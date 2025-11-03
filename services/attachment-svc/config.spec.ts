@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ConfigurationError } from '@intterra/errors';
-import { loadEnvironment, getEnvironment, resetEnvironment } from './environment';
+import { getConfigFromEnvironment, loadEnvironment, resetEnvironment } from './config';
 
-describe('Environment Configuration', () => {
+describe('Configuration', () => {
   beforeEach(() => {
     resetEnvironment();
     vi.unstubAllEnvs();
@@ -87,13 +87,13 @@ describe('Environment Configuration', () => {
 
       it('should use default port 3004 when PORT is not set', () => {
         const config = loadEnvironment();
-        expect(config.port).toBe(3004);
+        expect(config.server.port).toBe(3004);
       });
 
       it('should parse PORT correctly when provided', () => {
         vi.stubEnv('PORT', '8080');
         const config = loadEnvironment();
-        expect(config.port).toBe(8080);
+        expect(config.server.port).toBe(8080);
       });
 
       it('should throw ConfigurationError for invalid PORT (non-numeric)', () => {
@@ -117,26 +117,26 @@ describe('Environment Configuration', () => {
       it('should use default NODE_ENV as development when not set', () => {
         vi.stubEnv('NODE_ENV', '');
         const config = loadEnvironment();
-        expect(config.nodeEnv).toBe('development');
+        expect(config.server.nodeEnv).toBe('development');
       });
 
       it('should use default NODE_ENV as development when undefined', () => {
         // Explicitly delete NODE_ENV to test undefined case
         delete process.env.NODE_ENV;
         const config = loadEnvironment();
-        expect(config.nodeEnv).toBe('development');
+        expect(config.server.nodeEnv).toBe('development');
       });
 
       it('should parse NODE_ENV correctly when provided', () => {
         vi.stubEnv('NODE_ENV', 'production');
         const config = loadEnvironment();
-        expect(config.nodeEnv).toBe('production');
+        expect(config.server.nodeEnv).toBe('production');
       });
 
       it('should trim whitespace from NODE_ENV', () => {
         vi.stubEnv('NODE_ENV', '  staging  ');
         const config = loadEnvironment();
-        expect(config.nodeEnv).toBe('staging');
+        expect(config.server.nodeEnv).toBe('staging');
       });
     });
 
@@ -150,13 +150,13 @@ describe('Environment Configuration', () => {
       it('should parse PG_CONNECTION_STRING correctly', () => {
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@host:5432/dbname');
         const config = loadEnvironment();
-        expect(config.pgConnectionString).toBe('postgresql://user:pass@host:5432/dbname');
+        expect(config.db.pgConnectionString).toBe('postgresql://user:pass@host:5432/dbname');
       });
 
       it('should trim whitespace from PG_CONNECTION_STRING', () => {
         vi.stubEnv('PG_CONNECTION_STRING', '  postgresql://localhost:5432/test  ');
         const config = loadEnvironment();
-        expect(config.pgConnectionString).toBe('postgresql://localhost:5432/test');
+        expect(config.db.pgConnectionString).toBe('postgresql://localhost:5432/test');
       });
     });
 
@@ -172,9 +172,11 @@ describe('Environment Configuration', () => {
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
 
         const config = loadEnvironment();
-        expect(config.azureStorageAccountName).toBe('myaccount');
-        expect(config.azureStorageContainerName).toBe('mycontainer');
-        expect(config.azureStorageConnectionString).toBe('DefaultEndpointsProtocol=https;...');
+        expect(config.storage.azure?.azureStorageAccountName).toBe('myaccount');
+        expect(config.storage.azure?.azureStorageContainerName).toBe('mycontainer');
+        expect(config.storage.azure?.azureStorageConnectionString).toBe(
+          'DefaultEndpointsProtocol=https;...',
+        );
       });
 
       it('should use default container name "attachments" when not set', () => {
@@ -182,33 +184,36 @@ describe('Environment Configuration', () => {
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
 
         const config = loadEnvironment();
-        expect(config.azureStorageContainerName).toBe('attachments');
+        expect(config.storage.azure?.azureStorageContainerName).toBe('attachments');
       });
 
-      it('should set azureStorageUseMock to true when enabled', () => {
+      it('should set mock storage when AZURE_STORAGE_USE_MOCK is enabled', () => {
         vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', 'testaccount');
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
         vi.stubEnv('AZURE_STORAGE_USE_MOCK', 'true');
 
         const config = loadEnvironment();
-        expect(config.azureStorageUseMock).toBe(true);
+        expect(config.storage.mock?.isMock).toBe(true);
+        expect(config.storage.azure).toBeUndefined();
       });
 
-      it('should set azureStorageUseMock to false when not set', () => {
+      it('should use azure storage when AZURE_STORAGE_USE_MOCK is not set', () => {
         vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', 'testaccount');
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
 
         const config = loadEnvironment();
-        expect(config.azureStorageUseMock).toBe(false);
+        expect(config.storage.azure).toBeDefined();
+        expect(config.storage.mock).toBeUndefined();
       });
 
-      it('should set azureStorageUseMock to false when not "true"', () => {
+      it('should use azure storage when AZURE_STORAGE_USE_MOCK is not "true"', () => {
         vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', 'testaccount');
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
         vi.stubEnv('AZURE_STORAGE_USE_MOCK', 'false');
 
         const config = loadEnvironment();
-        expect(config.azureStorageUseMock).toBe(false);
+        expect(config.storage.azure).toBeDefined();
+        expect(config.storage.mock).toBeUndefined();
       });
     });
 
@@ -222,30 +227,30 @@ describe('Environment Configuration', () => {
 
       it('should default casbinIgnoreAuthorization to true when not set', () => {
         const config = loadEnvironment();
-        expect(config.casbinIgnoreAuthorization).toBe(true);
+        expect(config.auth.casbinIgnoreAuthorization).toBe(true);
       });
 
       it('should set casbinIgnoreAuthorization to true when explicitly set', () => {
         vi.stubEnv('CASBIN_IGNORE_AUTHORIZATION', 'true');
         const config = loadEnvironment();
-        expect(config.casbinIgnoreAuthorization).toBe(true);
+        expect(config.auth.casbinIgnoreAuthorization).toBe(true);
       });
 
       it('should set casbinIgnoreAuthorization to false when set to false', () => {
         vi.stubEnv('CASBIN_IGNORE_AUTHORIZATION', 'false');
         const config = loadEnvironment();
-        expect(config.casbinIgnoreAuthorization).toBe(false);
+        expect(config.auth.casbinIgnoreAuthorization).toBe(false);
       });
 
       it('should parse casbinRedis when provided', () => {
         vi.stubEnv('CASBIN_REDIS', 'redis://localhost:6379');
         const config = loadEnvironment();
-        expect(config.casbinRedis).toBe('redis://localhost:6379');
+        expect(config.auth.casbinRedis).toBe('redis://localhost:6379');
       });
 
       it('should leave casbinRedis undefined when not set', () => {
         const config = loadEnvironment();
-        expect(config.casbinRedis).toBeUndefined();
+        expect(config.auth.casbinRedis).toBeUndefined();
       });
     });
 
@@ -259,13 +264,13 @@ describe('Environment Configuration', () => {
 
       it('should use default maxFileSize of 104857600 (100MB) when not set', () => {
         const config = loadEnvironment();
-        expect(config.maxFileSize).toBe(104857600);
+        expect(config.fileUploads.maxFileSize).toBe(104857600);
       });
 
       it('should parse MAX_FILE_SIZE correctly when provided', () => {
         vi.stubEnv('MAX_FILE_SIZE', '52428800'); // 50MB
         const config = loadEnvironment();
-        expect(config.maxFileSize).toBe(52428800);
+        expect(config.fileUploads.maxFileSize).toBe(52428800);
       });
 
       it('should throw ConfigurationError for invalid MAX_FILE_SIZE (non-numeric)', () => {
@@ -288,7 +293,7 @@ describe('Environment Configuration', () => {
 
       it('should use default allowed file types when not set', () => {
         const config = loadEnvironment();
-        expect(config.allowedFileTypes).toEqual([
+        expect(config.fileUploads.allowedFileTypes).toEqual([
           'application/pdf',
           'image/jpeg',
           'image/png',
@@ -301,24 +306,36 @@ describe('Environment Configuration', () => {
       it('should parse ALLOWED_FILE_TYPES from comma-separated list', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', 'application/pdf,image/jpeg,image/png');
         const config = loadEnvironment();
-        expect(config.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
+        expect(config.fileUploads.allowedFileTypes).toEqual([
+          'application/pdf',
+          'image/jpeg',
+          'image/png',
+        ]);
       });
 
       it('should trim whitespace from ALLOWED_FILE_TYPES items', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', ' application/pdf , image/jpeg , image/png ');
         const config = loadEnvironment();
-        expect(config.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
+        expect(config.fileUploads.allowedFileTypes).toEqual([
+          'application/pdf',
+          'image/jpeg',
+          'image/png',
+        ]);
       });
 
       it('should filter out empty strings from ALLOWED_FILE_TYPES', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', 'application/pdf,,image/jpeg,,image/png');
         const config = loadEnvironment();
-        expect(config.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
+        expect(config.fileUploads.allowedFileTypes).toEqual([
+          'application/pdf',
+          'image/jpeg',
+          'image/png',
+        ]);
       });
 
       it('should use default allowed file extensions when not set', () => {
-        const config = getEnvironment();
-        expect(config.allowedFileExtensions).toEqual([
+        const config = getConfigFromEnvironment();
+        expect(config.fileUploads.allowedFileExtensions).toEqual([
           'pdf',
           'jpeg',
           'jpg',
@@ -339,20 +356,20 @@ describe('Environment Configuration', () => {
 
       it('should parse ALLOWED_FILE_EXTENSIONS from comma-separated list', () => {
         vi.stubEnv('ALLOWED_FILE_EXTENSIONS', 'pdf,jpg,docx');
-        const config = getEnvironment();
-        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
+        const config = getConfigFromEnvironment();
+        expect(config.fileUploads.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
       });
 
       it('should trim whitespace from ALLOWED_FILE_EXTENSIONS items', () => {
         vi.stubEnv('ALLOWED_FILE_EXTENSIONS', ' pdf , jpg , docx ');
-        const config = getEnvironment();
-        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
+        const config = getConfigFromEnvironment();
+        expect(config.fileUploads.allowedFileExtensions).toEqual(['pdf', 'jpg', 'docx']);
       });
 
       it('should filter out empty strings from ALLOWED_FILE_EXTENSIONS', () => {
         vi.stubEnv('ALLOWED_FILE_EXTENSIONS', 'pdf,,jpg,,');
-        const config = getEnvironment();
-        expect(config.allowedFileExtensions).toEqual(['pdf', 'jpg']);
+        const config = getConfigFromEnvironment();
+        expect(config.fileUploads.allowedFileExtensions).toEqual(['pdf', 'jpg']);
       });
     });
 
@@ -366,13 +383,13 @@ describe('Environment Configuration', () => {
 
       it('should use default defaultDownloadUrlExpiry of 3600 when not set', () => {
         const config = loadEnvironment();
-        expect(config.defaultDownloadUrlExpiry).toBe(3600);
+        expect(config.downloadUrls.defaultDownloadUrlExpiry).toBe(3600);
       });
 
       it('should parse DEFAULT_DOWNLOAD_URL_EXPIRY correctly when provided', () => {
         vi.stubEnv('DEFAULT_DOWNLOAD_URL_EXPIRY', '7200');
         const config = loadEnvironment();
-        expect(config.defaultDownloadUrlExpiry).toBe(7200);
+        expect(config.downloadUrls.defaultDownloadUrlExpiry).toBe(7200);
       });
 
       it('should throw ConfigurationError for invalid DEFAULT_DOWNLOAD_URL_EXPIRY (non-numeric)', () => {
@@ -389,13 +406,13 @@ describe('Environment Configuration', () => {
 
       it('should use default maxDownloadUrlExpiry of 86400 when not set', () => {
         const config = loadEnvironment();
-        expect(config.maxDownloadUrlExpiry).toBe(86400);
+        expect(config.downloadUrls.maxDownloadUrlExpiry).toBe(86400);
       });
 
       it('should parse MAX_DOWNLOAD_URL_EXPIRY correctly when provided', () => {
         vi.stubEnv('MAX_DOWNLOAD_URL_EXPIRY', '172800'); // 48 hours
         const config = loadEnvironment();
-        expect(config.maxDownloadUrlExpiry).toBe(172800);
+        expect(config.downloadUrls.maxDownloadUrlExpiry).toBe(172800);
       });
 
       it('should throw ConfigurationError for invalid MAX_DOWNLOAD_URL_EXPIRY (non-numeric)', () => {
@@ -422,25 +439,34 @@ describe('Environment Configuration', () => {
 
       it('should return empty array when ALLOWED_ORIGINS is not set', () => {
         const config = loadEnvironment();
-        expect(config.allowedOrigins).toEqual([]);
+        expect(config.cors.allowedOrigins).toEqual([]);
       });
 
       it('should parse ALLOWED_ORIGINS from comma-separated list', () => {
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
         const config = loadEnvironment();
-        expect(config.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+        expect(config.cors.allowedOrigins).toEqual([
+          'http://localhost:3000',
+          'https://example.com',
+        ]);
       });
 
       it('should trim whitespace from ALLOWED_ORIGINS items', () => {
         vi.stubEnv('ALLOWED_ORIGINS', ' http://localhost:3000 , https://example.com ');
         const config = loadEnvironment();
-        expect(config.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+        expect(config.cors.allowedOrigins).toEqual([
+          'http://localhost:3000',
+          'https://example.com',
+        ]);
       });
 
       it('should filter out empty strings from ALLOWED_ORIGINS', () => {
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,,https://example.com');
         const config = loadEnvironment();
-        expect(config.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+        expect(config.cors.allowedOrigins).toEqual([
+          'http://localhost:3000',
+          'https://example.com',
+        ]);
       });
     });
 
@@ -454,19 +480,19 @@ describe('Environment Configuration', () => {
 
       it('should use default logLevel of "info" when not set', () => {
         const config = loadEnvironment();
-        expect(config.logLevel).toBe('info');
+        expect(config.logging.logLevel).toBe('info');
       });
 
       it('should parse LOG_LEVEL correctly when provided', () => {
         vi.stubEnv('LOG_LEVEL', 'debug');
         const config = loadEnvironment();
-        expect(config.logLevel).toBe('debug');
+        expect(config.logging.logLevel).toBe('debug');
       });
 
       it('should trim whitespace from LOG_LEVEL', () => {
         vi.stubEnv('LOG_LEVEL', '  warn  ');
         const config = loadEnvironment();
-        expect(config.logLevel).toBe('warn');
+        expect(config.logging.logLevel).toBe('warn');
       });
     });
 
@@ -492,39 +518,58 @@ describe('Environment Configuration', () => {
         const config = loadEnvironment();
 
         expect(config).toEqual({
-          port: 8080,
-          nodeEnv: 'production',
-          pgConnectionString: 'postgresql://user:pass@host:5432/dbname',
-          jwtSecret: 'super-secret-key',
-          azureStorageAccountName: 'mystorageaccount',
-          azureStorageContainerName: 'mycontainer',
-          azureStorageConnectionString: 'DefaultEndpointsProtocol=https;...',
-          azureStorageUseMock: false,
-          casbinIgnoreAuthorization: false,
-          casbinRedis: 'redis://localhost:6379',
-          maxFileSize: 52428800,
-          allowedFileTypes: ['application/pdf', 'image/jpeg'],
-          allowedFileExtensions: [
-            'pdf',
-            'jpeg',
-            'jpg',
-            'png',
-            'gif',
-            'webp',
-            'txt',
-            'csv',
-            'json',
-            'xml',
-            'doc',
-            'docx',
-            'xls',
-            'xlsx',
-            'zip',
-          ],
-          defaultDownloadUrlExpiry: 7200,
-          maxDownloadUrlExpiry: 172800,
-          allowedOrigins: ['http://localhost:3000', 'https://example.com'],
-          logLevel: 'debug',
+          server: {
+            port: 8080,
+            nodeEnv: 'production',
+          },
+          db: {
+            pgConnectionString: 'postgresql://user:pass@host:5432/dbname',
+          },
+          jwt: {
+            jwtSecret: 'super-secret-key',
+          },
+          storage: {
+            azure: {
+              azureStorageAccountName: 'mystorageaccount',
+              azureStorageContainerName: 'mycontainer',
+              azureStorageConnectionString: 'DefaultEndpointsProtocol=https;...',
+            },
+          },
+          auth: {
+            casbinIgnoreAuthorization: false,
+            casbinRedis: 'redis://localhost:6379',
+          },
+          fileUploads: {
+            maxFileSize: 52428800,
+            allowedFileTypes: ['application/pdf', 'image/jpeg'],
+            allowedFileExtensions: [
+              'pdf',
+              'jpeg',
+              'jpg',
+              'png',
+              'gif',
+              'webp',
+              'txt',
+              'csv',
+              'json',
+              'xml',
+              'doc',
+              'docx',
+              'xls',
+              'xlsx',
+              'zip',
+            ],
+          },
+          downloadUrls: {
+            defaultDownloadUrlExpiry: 7200,
+            maxDownloadUrlExpiry: 172800,
+          },
+          cors: {
+            allowedOrigins: ['http://localhost:3000', 'https://example.com'],
+          },
+          logging: {
+            logLevel: 'debug',
+          },
         });
       });
     });
@@ -539,28 +584,28 @@ describe('Environment Configuration', () => {
     });
 
     it('should return the same instance on multiple calls (singleton)', () => {
-      const config1 = getEnvironment();
-      const config2 = getEnvironment();
+      const config1 = getConfigFromEnvironment();
+      const config2 = getConfigFromEnvironment();
       expect(config1).toBe(config2);
     });
 
     it('should load environment on first call', () => {
       vi.stubEnv('PORT', '9000');
-      const config = getEnvironment();
-      expect(config.port).toBe(9000);
+      const config = getConfigFromEnvironment();
+      expect(config.server.port).toBe(9000);
     });
 
     it('should cache configuration between calls', () => {
       vi.stubEnv('PORT', '9000');
-      const config1 = getEnvironment();
-      expect(config1.port).toBe(9000);
+      const config1 = getConfigFromEnvironment();
+      expect(config1.server.port).toBe(9000);
 
       // Change environment variable
       vi.stubEnv('PORT', '8000');
 
       // Should still return cached value
-      const config2 = getEnvironment();
-      expect(config2.port).toBe(9000);
+      const config2 = getConfigFromEnvironment();
+      expect(config2.server.port).toBe(9000);
     });
   });
 
@@ -574,8 +619,8 @@ describe('Environment Configuration', () => {
 
     it('should clear the cached configuration', () => {
       vi.stubEnv('PORT', '9000');
-      const config1 = getEnvironment();
-      expect(config1.port).toBe(9000);
+      const config1 = getConfigFromEnvironment();
+      expect(config1.server.port).toBe(9000);
 
       resetEnvironment();
 
@@ -583,20 +628,20 @@ describe('Environment Configuration', () => {
       vi.stubEnv('PORT', '8000');
 
       // Should load new value after reset
-      const config2 = getEnvironment();
-      expect(config2.port).toBe(8000);
+      const config2 = getConfigFromEnvironment();
+      expect(config2.server.port).toBe(8000);
     });
 
     it('should allow reconfiguration after reset', () => {
-      const config1 = getEnvironment();
-      const originalPort = config1.port;
+      const config1 = getConfigFromEnvironment();
+      const originalPort = config1.server.port;
 
       resetEnvironment();
       vi.stubEnv('PORT', '7000');
 
-      const config2 = getEnvironment();
-      expect(config2.port).toBe(7000);
-      expect(config2.port).not.toBe(originalPort);
+      const config2 = getConfigFromEnvironment();
+      expect(config2.server.port).toBe(7000);
+      expect(config2.server.port).not.toBe(originalPort);
     });
   });
 });

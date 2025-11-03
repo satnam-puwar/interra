@@ -12,12 +12,9 @@ import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { createPinoLoggingContext, Mediator, type Ctx } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
-import {
-  runtimeUseCases,
-  type AllUseCases,
-  type UseCaseKey,
-  type UseCaseMap,
-} from '@src/features/use-cases';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service';
+import type { AllUseCases, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
+import { runtimeUseCases } from '@src/features/use-cases';
 import { vi, type MockedObject } from 'vitest';
 
 export function createMockAttachment(
@@ -127,7 +124,9 @@ export function createMockAuthorizationService(): MockedObject<IAuthorizationSer
 
 export function createMockStorageClient(): MockedObject<IStorageClient> {
   return {
+    isHealthy: vi.fn().mockResolvedValue(true),
     calculateSHA256: vi.fn(),
+    deleteFile: vi.fn(),
     uploadFile: vi.fn(),
     generateDownloadUrl: vi.fn(),
   } as unknown as MockedObject<IStorageClient>;
@@ -143,6 +142,13 @@ export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
   return {
     generateAttachmentDownloadUrl: vi.fn(),
   } as unknown as MockedObject<IUrlGenerator>;
+}
+
+export function createMockDatabaseService(): MockedObject<IDatabaseService> {
+  return {
+    isHealthy: vi.fn().mockResolvedValue(true),
+    close: vi.fn().mockResolvedValue(undefined),
+  } as unknown as MockedObject<IDatabaseService>;
 }
 
 /**
@@ -173,6 +179,7 @@ export function buildMockedRuntimeUseCases(
     authorizationService: createMockAuthorizationService(),
     fileValidationService: createMockFileValidationService(),
     storageClient: createMockStorageClient(),
+    dbService: createMockDatabaseService(),
   });
 
   const mockedUseCases = {} as Record<UseCaseKey, MockedObject<AllUseCases>>;

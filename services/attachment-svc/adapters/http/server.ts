@@ -3,19 +3,19 @@ import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
-import { buildMediator } from '@src/bootstrap';
+import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
 import { buildAttachmentRoutes } from '@src/features/attachments';
 import { entityRoutes } from '@src/features/entities/routes';
 import { healthRoutes } from '@src/features/health/routes';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { EnvironmentConfig } from '@domain/config/environment-config';
-import type { AttachmentServiceDIContainer } from '@src/infrastructure/di';
+import type { ServiceConfig } from '@src/config';
 
 // Function to build and configure the Fastify server
 export async function buildServer(opts: {
-  config: EnvironmentConfig;
+  config: ServiceConfig;
   diContainer: AttachmentServiceDIContainer;
+  mediator: AttachmentServiceMediator;
 }): Promise<FastifyInstance> {
   const { config: env } = opts;
 
@@ -50,7 +50,7 @@ export async function buildServer(opts: {
     },
   });
 
-  if (env.nodeEnv !== 'production') {
+  if (env.server.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -76,7 +76,7 @@ export async function buildServer(opts: {
   // Register multipart for file uploads
   await fastify.register(import('@fastify/multipart'), {
     limits: {
-      fileSize: env.maxFileSize,
+      fileSize: env.fileUploads.maxFileSize,
       files: 1, // One file at a time
     },
   });
@@ -85,7 +85,7 @@ export async function buildServer(opts: {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  if (env.allowedOrigins.length === 0) {
+  if (env.cors.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
     // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
@@ -94,13 +94,12 @@ export async function buildServer(opts: {
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: env.allowedOrigins,
+      origin: env.cors.allowedOrigins,
       credentials: true,
     });
   }
 
-  const { diContainer } = opts;
-  const mediator = buildMediator(diContainer);
+  const { diContainer, mediator } = opts;
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
@@ -117,8 +116,7 @@ export async function buildServer(opts: {
 
   // Register health routes
   fastify.register(healthRoutes, {
-    db: diContainer.db,
-    storageClient: diContainer.storageClient,
+    mediator,
     prefix: '/health',
   });
 
@@ -142,12 +140,12 @@ export async function buildServer(opts: {
     prefix: '/entities',
   });
 
+  fastify.addHook('onClose', async () => {
+    await diContainer.dbService?.close();
+  });
+
   // Ensure the server is fully ready before returning
   await fastify.ready();
-
-  fastify.addHook('onClose', async () => {
-    await diContainer.db.destroy();
-  });
 
   return fastify; // Return the configured Fastify instance
 }

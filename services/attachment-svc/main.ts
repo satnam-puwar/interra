@@ -1,8 +1,8 @@
+import { buildServer } from '@adapters/http/server';
+import { getConfigFromEnvironment } from '@src/config';
 import * as dotenv from 'dotenv';
 import path from 'path';
-import { buildServer } from '@adapters/http/server';
-import { getEnvironment } from '@infrastructure/config/environment';
-import { createAttachmentServiceContainer } from '@infrastructure/di';
+import { buildMediator, createAttachmentServiceContainer } from './bootstrap';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
@@ -11,19 +11,21 @@ dotenv.config({ path: path.resolve(__dirname, './.env') });
 async function startServer(): Promise<void> {
   try {
     // Load and validate environment configuration
-    const env = getEnvironment();
-    const diContainer = await createAttachmentServiceContainer({ env });
+    const config = getConfigFromEnvironment();
+    const diContainer = await createAttachmentServiceContainer({ config });
+    const mediator = buildMediator(diContainer);
 
     // Build the Fastify server instance using the buildServer function.
     const fastify = await buildServer({
-      config: env,
+      config,
       diContainer,
+      mediator,
     });
 
     // Start the server and listen on the specified port and host.
     fastify.listen(
       {
-        port: env.port,
+        port: config.server.port,
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
       (err, address) => {

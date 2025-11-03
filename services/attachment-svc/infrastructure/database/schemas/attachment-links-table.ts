@@ -6,6 +6,7 @@ export interface AttachmentLinksTable extends EntityTable {
   attachmentId: string;
   entityType: string;
   entityId: string;
-  metadata: string | null; // Stored as JSON string in database
+  // Stored as JSON string in database
+  metadata: string | null;
   version: Generated<number>;
 }

@@ -8,6 +8,7 @@ import {
   createEntitySchema,
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
@@ -146,15 +147,12 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
       const { mediator, urlGenerator } = opts;
+      const ctx = extractCtxFromRequest(req);
 
-      const results = await mediator.execute(
-        'entity.attachments.get',
-        { principal, resolvedTenantId, logger: req.log },
-        {
-          entityType,
-          entityId: new UUID(entityId),
-        },
-      );
+      const results = await mediator.execute('entity.attachments.get', ctx, {
+        entityType,
+        entityId: new UUID(entityId),
+      });
 
       const attachmentLinks = new Map<string, { downloadUrl: string; expiresAt: Date }>();
       if (generateLinks === true) {

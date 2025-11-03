@@ -3,6 +3,7 @@ import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
@@ -54,16 +55,12 @@ export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteO
       },
     },
     handler: async (req, reply) => {
-      const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
+      const ctx = extractCtxFromRequest(req);
 
-      await mediator.execute(
-        'attachment.delete',
-        { principal, resolvedTenantId, logger: req.log },
-        {
-          id: new UUID(attachmentId),
-        },
-      );
+      await mediator.execute('attachment.delete', ctx, {
+        id: new UUID(attachmentId),
+      });
       return reply.code(204).send();
     },
   });

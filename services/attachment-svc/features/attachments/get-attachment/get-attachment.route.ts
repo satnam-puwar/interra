@@ -8,6 +8,7 @@ import { NotFoundError } from '@intterra/errors';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
@@ -58,16 +59,12 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
       },
     },
     handler: async req => {
-      const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
+      const ctx = extractCtxFromRequest(req);
 
-      const attachment = await mediator.execute(
-        'attachment.get',
-        { principal, resolvedTenantId, logger: req.log },
-        {
-          id: new UUID(attachmentId),
-        },
-      );
+      const attachment = await mediator.execute('attachment.get', ctx, {
+        id: new UUID(attachmentId),
+      });
 
       if (attachment === null || attachment === undefined) {
         throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);

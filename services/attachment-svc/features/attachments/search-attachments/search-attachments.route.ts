@@ -3,6 +3,7 @@ import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
+  extractCtxFromRequest,
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
@@ -75,22 +76,18 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
     },
     handler: async req => {
       const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
-      const { principal, resolvedTenantId } = req;
-      const result = await mediator.execute(
-        'attachment.search',
-        { principal, resolvedTenantId, logger: req.log },
-        {
-          criteria: {
-            contentType: contentType,
-            fromDate: fromDate != null ? new Date(fromDate) : undefined,
-            toDate: toDate != null ? new Date(toDate) : undefined,
-            includeDeleted: includeDeleted ?? false,
-            limit: limit ?? 100,
-            cursor: cursor,
-            sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
-          },
+      const ctx = extractCtxFromRequest(req);
+      const result = await mediator.execute('attachment.search', ctx, {
+        criteria: {
+          contentType: contentType,
+          fromDate: fromDate != null ? new Date(fromDate) : undefined,
+          toDate: toDate != null ? new Date(toDate) : undefined,
+          includeDeleted: includeDeleted ?? false,
+          limit: limit ?? 100,
+          cursor: cursor,
+          sortOrder: (sortOrder as 'asc' | 'desc') || 'desc',
         },
-      );
+      });
 
       return {
         data: result.data.map(attachment => mapAttachmentToDTO(attachment)),

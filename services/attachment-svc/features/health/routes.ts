@@ -1,13 +1,10 @@
-import type { IStorageClient } from '@src/domain/interfaces';
-import type { AttachmentDatabase } from '@src/infrastructure/database/database';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
 import type { FastifyPluginCallback } from 'fastify';
-import type { Kysely } from 'kysely';
 import { livenessRoute } from './get-liveness/get-liveness.route';
 import { readyRoute } from './get-ready/get-ready.route';
 
 export interface HealthRoutesOptions {
-  db: Kysely<AttachmentDatabase>;
-  storageClient: IStorageClient;
+  mediator: AttachmentServiceMediator;
 }
 
 export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (
@@ -17,6 +14,6 @@ export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (
 ) => {
   // Register routes
   fastify.register(livenessRoute);
-  fastify.register(readyRoute, { db: options.db, storageClient: options.storageClient });
+  fastify.register(readyRoute, options);
   done();
 };

@@ -19,17 +19,24 @@ import {
   type Deps as EntitiesDeps,
 } from './entities/use-cases';
 
+import {
+  runtimeUseCases as healthRuntimeUseCases,
+  type BuiltUseCases as HealthBuiltUseCases,
+  type Deps as HealthDeps,
+} from './health/use-cases';
+
 // ---- Service-level Context & Deps -------------------------------------------
 // If you add more factories with their own ctx/deps, intersect them here.
 export type Ctx = CommonContext;
 
-export type Deps = AttachmentLinkDeps & AttachmentsDeps & EntitiesDeps;
+export type Deps = AttachmentLinkDeps & AttachmentsDeps & EntitiesDeps & HealthDeps;
 
 // ---- Types for mediator generics --------------------------------------------
 export type AllUseCases =
   | AttachmentLinkBuiltUseCases[number]
   | AttachmentsBuiltUseCases[number]
-  | EntitiesBuiltUseCases[number];
+  | EntitiesBuiltUseCases[number]
+  | HealthBuiltUseCases[number];
 export type UseCaseKey = AllUseCases['key'];
 
 /**
@@ -45,5 +52,6 @@ export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
     ...attachmentLinkRuntimeUseCases(deps),
     ...attachmentsRuntimeUseCases(deps),
     ...entitiesRuntimeUseCases(deps),
+    ...healthRuntimeUseCases(deps),
   ];
 }

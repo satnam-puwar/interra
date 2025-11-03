@@ -13,8 +13,9 @@ export const attachmentLinkRoutes: FastifyPluginCallback<AttachmentLinkRouteOpti
   opts,
   done,
 ) => {
-  fastify.register(createAttachmentLinkRoute, opts);
-  fastify.register(getAttachmentLinkRoute, opts);
-  fastify.register(deleteAttachmentLinkRoute, opts);
+  const { mediator } = opts;
+  fastify.register(createAttachmentLinkRoute, { mediator });
+  fastify.register(getAttachmentLinkRoute, { mediator });
+  fastify.register(deleteAttachmentLinkRoute, { mediator });
   done();
 };
