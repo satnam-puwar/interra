@@ -1,14 +1,14 @@
 CREATE TABLE IF NOT EXISTS "core"."stations_regions"(
   "id" UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
-  "tenant_id" uuid NOT NULL REFERENCES "identity"."tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE,
+  "tenant_id" UUID NOT NULL REFERENCES "identity"."tenants"("id") ON DELETE CASCADE ON UPDATE CASCADE,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "created_by" uuid NOT NULL,
+  "created_by" UUID NOT NULL,
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "updated_by" uuid NOT NULL,
+  "updated_by" UUID NOT NULL,
   "version" int NOT NULL,
   "active" boolean DEFAULT true,
-  "station_id" uuid NOT NULL REFERENCES "core"."stations"("id"),
-  "region_id" uuid NOT NULL REFERENCES "core"."regions"("id"),
+  "station_id" UUID NOT NULL REFERENCES "core"."stations"("id"),
+  "region_id" UUID NOT NULL REFERENCES "core"."regions"("id"),
   "deleted_at" TIMESTAMPTZ
 );
 
