@@ -7,7 +7,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantResolutionMiddleware } from '../middleware/tenant-resolution.middleware';
+import { tenantResolutionMiddleware } from '@intterra/http';
 import { tenantHeaderSchema } from '../schemas/header.schema';
 import type { AuthenticatedRequest } from '../schemas/request.schema';
 

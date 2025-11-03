@@ -248,28 +248,8 @@ services:
     volumes:
       # mounting migrations from host for dev convenience to avoid rebuilding image on every change
       - ${HOST_PROJECT_PATH:-.}/services/event-log-svc/infrastructure/database/migrations:/flyway/sql
-  attachment-svc-migrate:
-    container_name: horizon-platform-attachment-svc-migrate
-    build:
-      context: ${HOST_PROJECT_PATH:-.}/services/attachment-svc
-      dockerfile: Dockerfile.migrations
-    profiles: ["attachment", "migrations"]
-    environment:
-      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/attachment
-      - FLYWAY_USER=local-admin
-      - FLYWAY_PASSWORD=local-dev
-      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
-      - FLYWAY_SCHEMAS=attachment
-    volumes:
-      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
-      - ${HOST_PROJECT_PATH:-.}/services/attachment-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
 
   event-log-svc-api:
     container_name: horizon-platform-event-log-svc-api
@@ -303,6 +283,29 @@ services:
       dev-pg-1:
         condition: service_healthy
       event-log-svc-migrate:
+        condition: service_completed_successfully
+
+  attachment-svc-migrate:
+    container_name: horizon-platform-attachment-svc-migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/attachment-svc
+      dockerfile: Dockerfile.migrations
+    profiles: ["attachment", "migrations"]
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/attachment
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=attachment
+    volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
+      - ${HOST_PROJECT_PATH:-.}/services/attachment-svc/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
         condition: service_completed_successfully
 
   attachment-svc-api:
