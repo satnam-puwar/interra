@@ -310,6 +310,11 @@ export default [
               disallow: ['infrastructure', 'adapters', 'domain', 'route', 'use-case'],
             },
             {
+              from: ['shared-schemas'],
+              allow: ['shared', 'domain'],
+              disallow: ['infrastructure', 'adapters', 'use-case', 'route'],
+            },
+            {
               from: ['feature-schemas'],
               allow: ['shared', 'domain'],
               disallow: ['infrastructure', 'adapters', 'use-case', 'route'],
