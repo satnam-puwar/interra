@@ -10,7 +10,7 @@ export type Ctx = CommonContext;
 export type Deps = GetEntityAttachmentsDeps;
 
 // ---- Tuple builder so literal keys are preserved -----------------------------
-type BuiltUseCases = readonly [ReturnType<typeof makeGetEntityAttachments>];
+export type BuiltUseCases = readonly [ReturnType<typeof makeGetEntityAttachments>];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
   return [makeGetEntityAttachments(deps)] as const;

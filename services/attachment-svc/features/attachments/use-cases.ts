@@ -25,7 +25,7 @@ export type Deps = CreateAttachmentDeps &
   SearchAttachmentsDeps;
 
 // ---- Tuple builder so literal keys are preserved -----------------------------
-type BuiltUseCases = readonly [
+export type BuiltUseCases = readonly [
   ReturnType<typeof makeCreateAttachment>,
   ReturnType<typeof makeDeleteAttachment>,
   ReturnType<typeof makeGetAttachment>,
