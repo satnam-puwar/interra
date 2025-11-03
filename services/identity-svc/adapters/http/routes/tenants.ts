@@ -93,6 +93,9 @@ const tenantsByUserQuerySchema = Type.Object({
   // Required filter
   userId: Type.String({ format: 'uuid' }),
 
+  // Filters
+  isActive: Type.Optional(Type.Boolean()),
+
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
 });
