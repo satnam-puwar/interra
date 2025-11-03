@@ -69,7 +69,7 @@ export default [
         {
           // Schema files that map domain to HTTP layer
           type: 'feature-schemas',
-          pattern: 'services/*/features/*/schemas/**',
+          pattern: 'services/*/features/*/schemas',
           mode: 'folder',
           capture: ['service'],
         },
