@@ -5,7 +5,7 @@ import { User, Role } from '@domain/entities';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IEntraService, ITenantRepository } from '@domain/interfaces';
+import type { IEntraService, ITenantRepository, IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   NotFoundError,
@@ -17,7 +17,6 @@ import {
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
-import type { IMagicLoginEmailService } from '@domain/interfaces/magic-login-email-service';
 
 // Use hoisted mock to avoid initialization order issues
 const hoisted = vi.hoisted(() => ({
@@ -87,10 +86,24 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
   } as unknown as MockedObject<ITenantRepository>;
 }
 
-function mockMagicLoginEmailService(): MockedObject<IMagicLoginEmailService> {
+function mockOAuthRepo(): MockedObject<IOauth2Repository> {
   return {
+    getAuthUrl: vi.fn(),
+    exchangeCodeForTokens: vi.fn(),
+    getLogoutUrl: vi.fn(),
+    decodeIdToken: vi.fn(),
+    createAuthExternalUser: vi.fn(),
+    createAuthExternalStaff: vi.fn(),
+    updateAuthExternalUserEmail: vi.fn(),
+    deleteAuthExternalUser: vi.fn(),
+    sendForgotPasswordUrl: vi.fn(),
+    verifyUserPassword: vi.fn(),
+    changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
+    createExternalTenant: vi.fn(),
+    deleteExternalTenant: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
-  } as unknown as MockedObject<IMagicLoginEmailService>;
+  } as unknown as MockedObject<IOauth2Repository>;
 }
 
 describe('StaffService', () => {
@@ -100,7 +113,7 @@ describe('StaffService', () => {
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
   let tenantRepo: MockedObject<ITenantRepository>;
   let entraUserService: MockedObject<IEntraService>;
-  let magicLoginEmailService: MockedObject<IMagicLoginEmailService>;
+  let oAuthRepo: MockedObject<IOauth2Repository>;
   let service: StaffService;
   let principal: Principal;
   beforeEach(() => {
@@ -122,7 +135,7 @@ describe('StaffService', () => {
     roleRepo = mockRoleRepo();
     staffTenantRepo = mockStaffTenantRepo();
     tenantRepo = mockTenantRepo();
-    magicLoginEmailService = mockMagicLoginEmailService();
+    oAuthRepo = mockOAuthRepo();
     // Mock Entra service with a successful lookup by default
     entraUserService = {
       checkUserExists: vi.fn().mockResolvedValue({
@@ -151,7 +164,7 @@ describe('StaffService', () => {
       staffTenantRepo,
       tenantRepo,
       entraUserService,
-      magicLoginEmailService,
+      oAuthRepo,
     );
   });
 
@@ -193,17 +206,18 @@ describe('StaffService', () => {
       expect(result.id).toBe(mockUser.id);
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
-        'create-staff:create',
+        'staff:create',
         expect.objectContaining({
-          kind: 'create-staff',
+          kind: 'staff',
           tenant: principal.tenantId,
+          service: 'identity',
         }),
       );
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
       expect(entraUserService.checkUserExists).toHaveBeenCalledWith(basePayload.email);
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
       expect(staffTenantRepo.save).not.toHaveBeenCalled();
-      expect(magicLoginEmailService.sendMagicLoginEmail).toHaveBeenCalled();
+      expect(oAuthRepo.sendMagicLoginEmail).toHaveBeenCalled();
     });
 
     it('throws UniqueConstraintViolationError if email already exists', async () => {
@@ -244,7 +258,7 @@ describe('StaffService', () => {
       );
     });
 
-    it('throws NotFoundError if Entra user missing first name', async () => {
+    it('throws BadValueError if Entra user missing first name', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       entraUserService.checkUserExists.mockResolvedValue({
         exists: true,
@@ -253,13 +267,13 @@ describe('StaffService', () => {
         lastname: 'Doe',
       });
 
-      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(NotFoundError);
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(BadValueError);
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(
         /missing first or last name/,
       );
     });
 
-    it('throws NotFoundError if Entra user missing last name', async () => {
+    it('throws BadValueError if Entra user missing last name', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       entraUserService.checkUserExists.mockResolvedValue({
         exists: true,
@@ -267,7 +281,7 @@ describe('StaffService', () => {
         firstname: 'John',
       });
 
-      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(NotFoundError);
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(BadValueError);
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(
         /missing first or last name/,
       );
@@ -399,7 +413,7 @@ describe('StaffService', () => {
         new UUID(),
         new UUID(),
       );
-      roleRepo.getById.mockResolvedValue(mockRole);
+      roleRepo.getRoleById.mockResolvedValue({ role: mockRole });
 
       const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [roleId] };
 
@@ -425,7 +439,7 @@ describe('StaffService', () => {
 
       await service.createStaff(payloadWithRole, principal);
 
-      expect(roleRepo.getById).toHaveBeenCalledWith(roleId);
+      expect(roleRepo.getRoleById).toHaveBeenCalledWith(principal.tenantId, roleId);
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
@@ -433,7 +447,7 @@ describe('StaffService', () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
 
-      roleRepo.getById.mockResolvedValue(null);
+      roleRepo.getRoleById.mockResolvedValue(null);
 
       const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [new UUID()] };
 
@@ -460,7 +474,7 @@ describe('StaffService', () => {
       const result = await service.createStaff(payloadWithRole, principal);
 
       expect(result.id).toBe(mockUser.id);
-      expect(roleRepo.getById).toHaveBeenCalled();
+      expect(roleRepo.getRoleById).toHaveBeenCalled();
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
@@ -483,7 +497,9 @@ describe('StaffService', () => {
         new UUID(),
       );
 
-      roleRepo.getById.mockResolvedValueOnce(activeRole).mockResolvedValueOnce(inactiveRole);
+      roleRepo.getRoleById
+        .mockResolvedValueOnce({ role: activeRole })
+        .mockResolvedValueOnce({ role: inactiveRole });
 
       const payloadWithRoles: CreateStaffPayload = {
         ...basePayload,
@@ -513,7 +529,7 @@ describe('StaffService', () => {
       const result = await service.createStaff(payloadWithRoles, principal);
 
       expect(result.id).toBe(mockUser.id);
-      expect(roleRepo.getById).toHaveBeenCalledTimes(2);
+      expect(roleRepo.getRoleById).toHaveBeenCalledTimes(2);
       expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
@@ -635,10 +651,8 @@ describe('StaffService', () => {
         tenants: [],
       });
 
-      // Mock the magic login service to throw UnauthorizedError
-      magicLoginEmailService.sendMagicLoginEmail.mockRejectedValue(
-        new UnauthorizedError('Invalid API key'),
-      );
+      // Mock the oAuth repo to throw UnauthorizedError
+      oAuthRepo.sendMagicLoginEmail.mockRejectedValue(new UnauthorizedError('Invalid API key'));
 
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
     });
@@ -667,14 +681,14 @@ describe('StaffService', () => {
         tenants: [],
       });
 
-      // Mock the magic login service to throw ConfigurationError
-      magicLoginEmailService.sendMagicLoginEmail.mockRejectedValue(
+      // Mock the oAuth repo to throw ConfigurationError
+      oAuthRepo.sendMagicLoginEmail.mockRejectedValue(
         new ConfigurationError('Magic login template ID is missing'),
       );
 
       await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
-      // Ensure the magic login service was called and threw the error
-      expect(magicLoginEmailService.sendMagicLoginEmail).toHaveBeenCalled();
+      // Ensure the oAuth repo was called and threw the error
+      expect(oAuthRepo.sendMagicLoginEmail).toHaveBeenCalled();
     });
   });
 

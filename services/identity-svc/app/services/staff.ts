@@ -6,7 +6,7 @@ import type {
   CreateTenantStaffPayload,
   IStaffService,
 } from '@domain/interfaces/staff-service';
-import type { IEntraService, ITenantRepository, IMagicLoginEmailService } from '@domain/interfaces';
+import type { IEntraService, IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
 import {
@@ -28,12 +28,12 @@ export class StaffService implements IStaffService {
     private readonly staffTenantRepo: IStaffTenantRepository,
     private readonly tenantRepo: ITenantRepository,
     private readonly entraUserService: IEntraService,
-    private readonly magicLoginEmailService: IMagicLoginEmailService,
+    private readonly oAuthRepo: IOauth2Repository,
   ) {}
 
   async createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User> {
-    await this.authz.enforceOrThrow(principal, 'create-staff:create', {
-      kind: 'create-staff',
+    await this.authz.enforceOrThrow(principal, 'staff:create', {
+      kind: 'staff',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/staff`,
@@ -65,32 +65,26 @@ export class StaffService implements IStaffService {
       entraLookup.lastname == null ||
       entraLookup.lastname.trim() === '';
     if (missingName) {
-      throw new NotFoundError('User missing first or last name in Microsoft Entra ID');
+      throw new BadValueError('User missing first or last name in Microsoft Entra ID');
     }
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(roleId));
+    if (Array.isArray(payload.roleIds)) {
+      // Only keep valid and active roles, ignore missing or inactive ones
+      const rolePromises = payload.roleIds.map(async roleId =>
+        this.roleRepo.getRoleById(principal.tenantId, roleId),
+      );
       const roleResults = await Promise.all(rolePromises);
       // Only keep valid and active roles, ignore missing or inactive ones
       roles.push(
-        ...roleResults.filter(
-          (role): role is Role => role !== null && role.attributes.isActive === true,
-        ),
+        ...roleResults
+          .filter((result): result is { role: Role } => result !== null)
+          .map(result => result.role),
       );
     }
 
-    // Re-validate and narrow values without non-null assertions
     const { firstname, lastname, middlename, username } = entraLookup;
-    if (
-      firstname == null ||
-      firstname.trim() === '' ||
-      lastname == null ||
-      lastname.trim() === ''
-    ) {
-      throw new NotFoundError('User missing first or last name in Microsoft Entra ID');
-    }
 
     // Normalize optional middle name: empty string -> null
     const normalizedMiddleName =
@@ -118,13 +112,14 @@ export class StaffService implements IStaffService {
     }
 
     // Create user entity
+    // firstname and lastname are guaranteed to be non-empty strings due to validation above
     const user = User.create(
       {
         authId: new UUID(authId),
         tenantId: principal.tenantId,
-        firstName: firstname,
+        firstName: firstname!,
         middleName: normalizedMiddleName,
-        lastName: lastname,
+        lastName: lastname!,
         email: payload.email,
         username: normalizedUsername,
         isActive: true,
@@ -146,8 +141,8 @@ export class StaffService implements IStaffService {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
 
-    // Send magic login email (firstname and lastname are already validated above)
-    await this.magicLoginEmailService.sendMagicLoginEmail(authId, firstname, lastname);
+    // Send magic login email (firstname and lastname are guaranteed non-empty due to validation above)
+    await this.oAuthRepo.sendMagicLoginEmail(authId, firstname!, lastname!);
 
     // Attach tenants to the user object for the response
     const userWithTenants = Object.assign(savedUser, {

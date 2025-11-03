@@ -10,7 +10,7 @@ export interface StaffDTO {
   attributes: {
     authId: string;
     firstName: string;
-    middleName: string | null;
+    middleName?: string;
     lastName: string;
     email: string;
     username: string;
@@ -18,21 +18,24 @@ export interface StaffDTO {
     isActive: boolean;
     tenantId: string;
   };
-  roles: Array<{ id: string; name: string; description: string | null }>;
-  tenants: Array<{ id: string; name: string; email: string | null }>;
+  roles: Array<{ id: string; name: string; description?: string }>;
+  tenants: Array<{ id: string; name: string; email?: string }>;
 }
 
 export function transformStaffToDTO(user: User): StaffDTO {
   const attributes: StaffDTO['attributes'] = {
     authId: user.attributes.authId.attributes.value,
     firstName: user.attributes.firstName,
-    middleName: user.attributes.middleName ?? null,
     lastName: user.attributes.lastName,
     email: user.attributes.email,
     username: user.attributes.username,
     isActive: user.attributes.isActive ?? false,
     tenantId: user.attributes.tenantId.attributes.value,
   };
+
+  if (user.attributes.middleName !== null && user.attributes.middleName !== undefined) {
+    attributes.middleName = user.attributes.middleName;
+  }
 
   if (user.attributes.phoneNumber !== undefined) {
     attributes.phoneNumber = user.attributes.phoneNumber;
@@ -49,15 +52,25 @@ export function transformStaffToDTO(user: User): StaffDTO {
     createdBy: user.createdBy.attributes.value,
     updatedBy: user.updatedBy.attributes.value,
     attributes,
-    roles: user.roles.map(role => ({
-      id: role.id.attributes.value,
-      name: role.attributes.name,
-      description: role.attributes.description ?? null,
-    })),
-    tenants: tenants.map(tenant => ({
-      id: tenant.id.attributes.value,
-      name: tenant.attributes.name,
-      email: tenant.attributes.contactEmail ?? null,
-    })),
+    roles: user.roles.map(role => {
+      const roleDTO: { id: string; name: string; description?: string } = {
+        id: role.id.attributes.value,
+        name: role.attributes.name,
+      };
+      if (role.attributes.description !== null && role.attributes.description !== undefined) {
+        roleDTO.description = role.attributes.description;
+      }
+      return roleDTO;
+    }),
+    tenants: tenants.map(tenant => {
+      const tenantDTO: { id: string; name: string; email?: string } = {
+        id: tenant.id.attributes.value,
+        name: tenant.attributes.name,
+      };
+      if (tenant.attributes.contactEmail !== null && tenant.attributes.contactEmail !== undefined) {
+        tenantDTO.email = tenant.attributes.contactEmail;
+      }
+      return tenantDTO;
+    }),
   };
 }

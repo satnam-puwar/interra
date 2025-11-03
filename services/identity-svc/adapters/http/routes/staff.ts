@@ -10,7 +10,7 @@ import {
 } from '@intterra/http';
 import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal, Resource } from '@intterra/authz';
+import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
 
@@ -25,19 +25,19 @@ export const createStaffSchema = Type.Object({
 const roleSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  description: Type.Optional(Type.String()),
 });
 
 const tenantSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  email: Type.Union([Type.String(), Type.Null()]),
+  email: Type.Optional(Type.String()),
 });
 
 const userAttributes = Type.Object({
   authId: Type.String({ format: 'uuid' }),
   firstName: Type.String(),
-  middleName: Type.Union([Type.String(), Type.Null()]),
+  middleName: Type.Optional(Type.String()),
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
@@ -101,9 +101,9 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'create-staff:create',
+              action: 'staff:create',
               resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'create-staff:create', SERVICE_NAME),
+                describeResource(req, 'staff:create', SERVICE_NAME),
             },
           ],
         },
@@ -127,7 +127,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
             ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
             : {}),
         },
-        principal as Principal,
+        principal,
       );
 
       return reply.status(201).send(transformStaffToDTO(user));

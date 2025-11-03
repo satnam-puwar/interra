@@ -526,4 +526,41 @@ export class ExternalAuthRepository implements IOauth2Repository {
       throw new UnauthorizedError('Failed to delete external auth tenant');
     }
   }
+
+  async sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void> {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: this.config.apiKey!,
+    };
+    const templateId = this.config.magicLoginTemplateId;
+    try {
+      const response = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          userIds: [authId],
+          requestData: {
+            firstName,
+            lastName,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text().catch(() => 'Unable to read response');
+        console.error(
+          `Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`,
+        );
+        throw new Error('Failed to send magic login email');
+      }
+    } catch (error) {
+      // Re-throw if it's already one of our custom error types
+      if (error instanceof ConfigurationError) {
+        throw error;
+      }
+      // For other errors (network issues, etc.), log and wrap
+      console.error(`Error sending magic login email`, error);
+      throw new Error('Failed to send magic login email');
+    }
+  }
 }

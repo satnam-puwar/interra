@@ -139,7 +139,6 @@ export class PgRoleRepo implements IRoleRepository {
       .where('identity.roles.id', '=', roleId.attributes.value)
       .where('identity.roles.isActive', '=', true)
       .executeTakeFirst();
-
     if (!role) return null;
     return {
       role: reconstructRole(role),
