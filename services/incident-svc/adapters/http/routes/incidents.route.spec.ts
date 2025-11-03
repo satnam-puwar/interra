@@ -50,6 +50,7 @@ describe('Incident Routes', () => {
     mockIncidentService = {
       createIncident: vi.fn(),
       getIncidentDetails: vi.fn(),
+      updateIncident: vi.fn(),
     };
 
     // Mock the complete DI container

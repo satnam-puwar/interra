@@ -72,6 +72,9 @@ function mockCountyRepo(): MockedObject<ICountyRepository> {
   return {
     getByIncidentId: vi.fn(),
     getAll: vi.fn(),
+    addCountiesToIncident: vi.fn(),
+    removeAllCountiesFromIncident: vi.fn(),
+    replaceIncidentCounties: vi.fn(),
   };
 }
 
@@ -79,6 +82,9 @@ function mockAgencyRepo(): MockedObject<IAgencyRepository> {
   return {
     getByIncidentId: vi.fn(),
     getByTenantId: vi.fn(),
+    addAgenciesToIncident: vi.fn(),
+    removeAllAgenciesFromIncident: vi.fn(),
+    replaceIncidentAgencies: vi.fn(),
   };
 }
 
@@ -92,12 +98,14 @@ function mockCommandTeamRepo(): MockedObject<ICommandTeamRepository> {
 function mockPerimeterRepo(): MockedObject<IPerimeterRepository> {
   return {
     getByIncidentId: vi.fn(),
+    save: vi.fn(),
   };
 }
 
 function mockWildfireMetadataRepo(): MockedObject<IWildfireMetadataRepository> {
   return {
     getByIncidentId: vi.fn(),
+    save: vi.fn(),
   };
 }
 

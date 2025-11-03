@@ -40,6 +40,9 @@ function mockAgencyRepo(): MockedObject<IAgencyRepository> {
   return {
     getByTenantId: vi.fn(),
     getByIncidentId: vi.fn(),
+    addAgenciesToIncident: vi.fn(),
+    removeAllAgenciesFromIncident: vi.fn(),
+    replaceIncidentAgencies: vi.fn(),
   };
 }
 
