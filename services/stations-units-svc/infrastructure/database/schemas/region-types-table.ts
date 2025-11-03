@@ -1,6 +1,6 @@
 import type { EntityTable } from './base-entity-table';
 
-export interface RegionTable extends EntityTable {
+export interface RegionTypeTable extends EntityTable {
   tenantId: string;
   title: number;
   description: string | null;

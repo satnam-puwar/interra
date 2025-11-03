@@ -1,6 +1,5 @@
 import { Type } from '@sinclair/typebox';
-import type { IStorageClient } from '@src/domain/interfaces';
-import type { AttachmentDatabase } from '@src/infrastructure/database/database';
+import type { StatioAndUnitDatabase } from '@src/infrastructure/database/database';
 import type { FastifyPluginCallback } from 'fastify';
 import type { Kysely } from 'kysely';
 
@@ -9,7 +8,6 @@ const readinessSchema = Type.Object({
   status: Type.Literal('ready'),
   checks: Type.Object({
     database: Type.String(),
-    blob_storage: Type.String(),
   }),
   timestamp: Type.String({ format: 'date-time' }),
 });
@@ -19,25 +17,23 @@ const notReadySchema = Type.Object({
   status: Type.Literal('not_ready'),
   checks: Type.Object({
     database: Type.String(),
-    blob_storage: Type.String(),
   }),
   timestamp: Type.String({ format: 'date-time' }),
 });
 
 export interface ReadyRouteOptions {
-  db: Kysely<AttachmentDatabase>;
-  storageClient: IStorageClient;
+  db: Kysely<StatioAndUnitDatabase>;
 }
 
 export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, opts, done) => {
-  const { db, storageClient } = opts;
+  const { db } = opts;
 
   fastify.get(
     '/ready',
     {
       schema: {
         summary: 'Readiness probe endpoint',
-        description: 'Checks database connectivity and Azure Blob Storage',
+        description: 'Checks database connectivity',
         tags: ['Health'],
         security: [],
         response: {
@@ -54,27 +50,15 @@ export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, op
     async (_, reply) => {
       const checks = {
         database: 'healthy',
-        blob_storage: 'healthy',
       };
 
       try {
-        await db.selectFrom('attachment.attachments').selectAll().limit(1).execute();
+        await db.selectFrom('core.stations').selectAll().limit(1).execute();
       } catch {
         checks.database = 'unhealthy';
       }
 
-      try {
-        const isHealthy = await storageClient.isHealthy();
-        if (isHealthy === false) {
-          checks.blob_storage = 'unhealthy';
-        }
-      } catch {
-        checks.blob_storage = 'unhealthy';
-      }
-
-      const allHealthy = Object.values(checks).every(status => status === 'healthy');
-
-      if (!allHealthy) {
+      if (checks.database === 'unhealthy') {
         return reply.code(503).send({
           status: 'not_ready' as const,
           checks,

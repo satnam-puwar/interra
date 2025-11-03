@@ -24,7 +24,9 @@
     "build:identity-svc": "tsx esbuild.config.ts --service=identity-svc",
     "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
     "build:attachment-svc": "tsx esbuild.config.ts --service=attachment-svc",
-    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
+    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
+    "start:stations-units-svc": "tsx --tsconfig ./services/stations-units-svc/tsconfig.json services/stations-units-svc/main.ts",
+    "build:stations-units-svc": "tsx esbuild.config.ts --service=stations-units-svc"
   },
   "keywords": [],
   "author": "",

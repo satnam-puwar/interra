@@ -1,1 +1,1 @@
-export * from './shared.schema';
+// Shared schema will be exported from here

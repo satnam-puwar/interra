@@ -8,7 +8,7 @@ export async function setupDatabaseSnapshot() {
   const network = await new Network().start();
 
   const pgContainer = await new PostgreSqlContainer('postgres:15-alpine')
-    .withDatabase('attachments')
+    .withDatabase('identity')
     .withNetwork(network)
     .withNetworkAliases('postgres')
     .start();

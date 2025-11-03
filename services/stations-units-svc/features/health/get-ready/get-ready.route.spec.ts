@@ -1,5 +1,3 @@
-import type { IStorageClient } from '@src/domain/interfaces';
-import type { AttachmentDatabase } from '@src/infrastructure/database/database';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,18 +17,9 @@ describe('health routes', () => {
       selectAll: vi.fn().mockReturnThis(),
       limit: vi.fn().mockReturnThis(),
       execute: vi.fn().mockResolvedValue([]),
-    } as unknown as Kysely<AttachmentDatabase>;
+    } as unknown as Kysely<any>;
 
-    // Mock IStorageClient
-    const storageClient = {
-      isHealthy: vi.fn().mockResolvedValue(true),
-      calculateSHA256: vi.fn(),
-      deleteFile: vi.fn(),
-      uploadFile: vi.fn(),
-      generateDownloadUrl: vi.fn(),
-    } as IStorageClient;
-
-    fastify.register(readyRoute, { db, storageClient });
+    fastify.register(readyRoute, { db });
 
     await fastify.ready();
   });
@@ -50,7 +39,6 @@ describe('health routes', () => {
       expect(body.status).toBe('ready');
       expect(body.checks).toEqual({
         database: 'healthy',
-        blob_storage: 'healthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -59,7 +47,7 @@ describe('health routes', () => {
       expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
     });
 
-    it('returns unhealthy status when storage client is unhealthy', async () => {
+    it('returns unhealthy status when database is unhealthy (variant 1)', async () => {
       // Create a new fastify instance with unhealthy storage client
       vi.stubEnv('JWT_SECRET', 'test-secret-unhealthy');
       const unhealthyFastify = buildFastifyWithAuth();
@@ -68,21 +56,10 @@ describe('health routes', () => {
         selectFrom: vi.fn().mockReturnThis(),
         selectAll: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
-        execute: vi.fn().mockResolvedValue([]),
-      } as unknown as Kysely<AttachmentDatabase>;
+        execute: vi.fn().mockRejectedValue(new Error('Database connection failed')),
+      } as unknown as Kysely<any>;
 
-      const unhealthyStorageClient = {
-        isHealthy: vi.fn().mockResolvedValue(false),
-        calculateSHA256: vi.fn(),
-        deleteFile: vi.fn(),
-        uploadFile: vi.fn(),
-        generateDownloadUrl: vi.fn(),
-      } as IStorageClient;
-
-      unhealthyFastify.register(readyRoute, {
-        db: healthyDb,
-        storageClient: unhealthyStorageClient,
-      });
+      unhealthyFastify.register(readyRoute, { db: healthyDb });
 
       await unhealthyFastify.ready();
 
@@ -93,8 +70,7 @@ describe('health routes', () => {
       const body = JSON.parse(res.body);
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
-        database: 'healthy',
-        blob_storage: 'unhealthy',
+        database: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -102,7 +78,7 @@ describe('health routes', () => {
       vi.unstubAllEnvs();
     });
 
-    it('returns unhealthy status when storage client throws error', async () => {
+    it('returns unhealthy status when database is unhealthy (variant 2)', async () => {
       vi.stubEnv('JWT_SECRET', 'test-secret-error');
       const unhealthyFastify = buildFastifyWithAuth();
 
@@ -110,18 +86,10 @@ describe('health routes', () => {
         selectFrom: vi.fn().mockReturnThis(),
         selectAll: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
-        execute: vi.fn().mockResolvedValue([]),
-      } as unknown as Kysely<AttachmentDatabase>;
+        execute: vi.fn().mockRejectedValue(new Error('Database connection failed')),
+      } as unknown as Kysely<any>;
 
-      const errorStorageClient = {
-        isHealthy: vi.fn().mockRejectedValue(new Error('Storage connection failed')),
-        calculateSHA256: vi.fn(),
-        deleteFile: vi.fn(),
-        uploadFile: vi.fn(),
-        generateDownloadUrl: vi.fn(),
-      } as IStorageClient;
-
-      unhealthyFastify.register(readyRoute, { db: healthyDb, storageClient: errorStorageClient });
+      unhealthyFastify.register(readyRoute, { db: healthyDb });
       await unhealthyFastify.ready();
 
       const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
@@ -131,8 +99,7 @@ describe('health routes', () => {
       const body = JSON.parse(res.body);
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
-        database: 'healthy',
-        blob_storage: 'unhealthy',
+        database: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -149,20 +116,9 @@ describe('health routes', () => {
         selectAll: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
         execute: vi.fn().mockRejectedValue(new Error('Database connection failed')),
-      } as unknown as Kysely<AttachmentDatabase>;
+      } as unknown as Kysely<any>;
 
-      const healthyStorageClient = {
-        isHealthy: vi.fn().mockResolvedValue(true),
-        calculateSHA256: vi.fn(),
-        deleteFile: vi.fn(),
-        uploadFile: vi.fn(),
-        generateDownloadUrl: vi.fn(),
-      } as IStorageClient;
-
-      unhealthyFastify.register(readyRoute, {
-        db: unhealthyDb,
-        storageClient: healthyStorageClient,
-      });
+      unhealthyFastify.register(readyRoute, { db: unhealthyDb });
 
       await unhealthyFastify.ready();
 
@@ -174,7 +130,6 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'unhealthy',
-        blob_storage: 'healthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -182,7 +137,7 @@ describe('health routes', () => {
       vi.unstubAllEnvs();
     });
 
-    it('returns unhealthy status when both database and storage are unhealthy', async () => {
+    it('returns unhealthy status when database is unhealthy (duplicate)', async () => {
       vi.stubEnv('JWT_SECRET', 'test-secret-both-error');
       const unhealthyFastify = buildFastifyWithAuth();
 
@@ -191,20 +146,9 @@ describe('health routes', () => {
         selectAll: vi.fn().mockReturnThis(),
         limit: vi.fn().mockReturnThis(),
         execute: vi.fn().mockRejectedValue(new Error('Database connection failed')),
-      } as unknown as Kysely<AttachmentDatabase>;
+      } as unknown as Kysely<any>;
 
-      const unhealthyStorageClient = {
-        isHealthy: vi.fn().mockResolvedValue(false),
-        calculateSHA256: vi.fn(),
-        deleteFile: vi.fn(),
-        uploadFile: vi.fn(),
-        generateDownloadUrl: vi.fn(),
-      } as IStorageClient;
-
-      unhealthyFastify.register(readyRoute, {
-        db: unhealthyDb,
-        storageClient: unhealthyStorageClient,
-      });
+      unhealthyFastify.register(readyRoute, { db: unhealthyDb });
       await unhealthyFastify.ready();
 
       const res = await unhealthyFastify.inject({ method: 'GET', url: '/ready' });
@@ -215,7 +159,6 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'unhealthy',
-        blob_storage: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -228,7 +171,7 @@ describe('health routes', () => {
 
       const body = JSON.parse(res.body);
       expect(Object.keys(body).sort()).toEqual(['checks', 'status', 'timestamp']);
-      expect(Object.keys(body.checks).sort()).toEqual(['blob_storage', 'database']);
+      expect(Object.keys(body.checks).sort()).toEqual(['database']);
     });
 
     it('timestamp is recent', async () => {
@@ -293,7 +236,6 @@ describe('health routes', () => {
       expect(body.status).toBe('ready');
       expect(body.checks).toMatchObject({
         database: expect.any(String),
-        blob_storage: expect.any(String),
       });
     });
   });

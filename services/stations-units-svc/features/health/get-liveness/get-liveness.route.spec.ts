@@ -44,12 +44,13 @@ describe('health routes', () => {
       const res = await fastify.inject({ method: 'GET', url: '/live' });
 
       const body = JSON.parse(res.body);
-      expect(Object.keys(body).sort()).toEqual([
-        'service',
+      // Ensure keys match the route's schema order: status, service, uptime_seconds, version, timestamp
+      expect(Object.keys(body)).toEqual([
         'status',
-        'timestamp',
+        'service',
         'uptime_seconds',
         'version',
+        'timestamp',
       ]);
     });
 
