@@ -1,5 +1,5 @@
 import type { CreateTenantRequestDTO } from '@app/dtos/tenant';
-import { transformTenantToDTO } from '@app/dtos/tenant';
+import { transformTenantListResponseToDTO, transformTenantToDTO } from '@app/dtos/tenant';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import type { Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
@@ -449,12 +449,14 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.code(204).send();
     },
   );
+
   // === Get Tenants by User ID (via query parameter) ===
   fastify.get<{
     Querystring: Static<typeof tenantsByUserQuerySchema>;
   }>(
     '/user-tenants',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Tenant'],
         querystring: tenantsByUserQuerySchema,
@@ -466,12 +468,24 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           404: errorResponseSchemas[404],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenants-by-userId:read',
+              resource: (req: FastifyRequest): Resource =>
+                describeResource(req, 'tenants-by-userId', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async req => {
+      const { principal } = req;
       const queryParams = req.query as QueryOptions & { userId: string; search?: string };
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: ['createdAt', 'updatedAt', 'isActive'],
+        allowedSortFields: ['createdAt'],
         allowedFilterFields: ['isActive'],
         defaultPage: 1,
         defaultLimit: 20,
@@ -497,28 +511,13 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       // Get tenants for specific user
-      const response = await tenantService.getTenantsByUserId(new UUID(queryParams.userId), query);
+      const response = await tenantService.getTenantsByUserId(
+        new UUID(queryParams.userId),
+        query,
+        principal,
+      );
 
-      // Transform response to match expected schema structure
-      const transformedResponse = {
-        tenants: response.tenants.map(tenant => ({
-          id: tenant.id,
-          createdAt: tenant.createdAt.toISOString(),
-          updatedAt: tenant.updatedAt.toISOString(),
-          attributes: {
-            name: tenant.name,
-            contactEmail: tenant.contactEmail,
-            contactNumber: tenant.contactNumber ?? null,
-            address: tenant.address ?? null,
-            isActive: tenant.isActive,
-            isPublic: tenant.isPublic,
-            modules: tenant.modules,
-          },
-        })),
-        pagination: response.pagination,
-      };
-
-      return transformedResponse;
+      return transformTenantListResponseToDTO(response);
     },
   );
 };

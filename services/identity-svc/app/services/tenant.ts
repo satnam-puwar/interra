@@ -330,13 +330,20 @@ export class TenantService implements ITenantService {
     };
   }
 
-  async getTenantsByUserId(userId: UUID, query: TenantListQuery): Promise<TenantListResponse> {
+  async getTenantsByUserId(
+    userId: UUID,
+    query: TenantListQuery,
+    principal: Principal,
+  ): Promise<TenantListResponse> {
     validatePagination(query.pagination);
 
-    // Validate userId format
-    const userUUID = userId;
+    await this.authz.enforceOrThrow(principal, 'tenants-by-userId:read', {
+      kind: 'tenants-by-userId',
+      id: principal.userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `user/${principal.userId.attributes.value}/user-tenants/`,
+    });
 
-    // Map service types to repository types
     const repoQuery: TenantListQueryData = {
       ...(query.filters && {
         filters: {
@@ -356,7 +363,7 @@ export class TenantService implements ITenantService {
       }),
     };
 
-    const data = await this.tenantRepository.getTenantsByUserId(userUUID, repoQuery);
+    const data = await this.tenantRepository.getTenantsByUserId(userId, repoQuery);
 
     return {
       tenants: data.tenants,
