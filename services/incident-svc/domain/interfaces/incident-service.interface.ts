@@ -91,6 +91,7 @@ export interface UpdateIncidentPayload {
     fuelType?: string;
     containmentPercentage?: number;
     expectedFullContainmentDate?: Date;
+    controlDate?: Date;
   };
 
   // Perimeter data

@@ -64,7 +64,7 @@ export class PgAgencyRepo implements IAgencyRepository {
     await this._client
       .insertInto('core.incident_agencies')
       .values(
-        agencyIds.map((agencyId) => ({
+        agencyIds.map(agencyId => ({
           tenantId: tenantId.attributes.value,
           incidentId: incidentId.attributes.value,
           agencyId: agencyId.attributes.value,
@@ -77,11 +77,9 @@ export class PgAgencyRepo implements IAgencyRepository {
 
   async removeAllAgenciesFromIncident(incidentId: UUID, tenantId: UUID): Promise<void> {
     await this._client
-      .updateTable('core.incident_agencies')
-      .set({ deletedAt: new Date() })
+      .deleteFrom('core.incident_agencies')
       .where('incidentId', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('deletedAt', 'is', null)
       .execute();
   }
 

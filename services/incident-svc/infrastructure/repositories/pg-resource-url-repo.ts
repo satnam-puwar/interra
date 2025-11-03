@@ -47,7 +47,7 @@ export class PgResourceUrlRepo implements IResourceUrlRepository {
       .where('deletedAt', 'is', null)
       .execute();
 
-    return resourceUrls.map((row) => {
+    return resourceUrls.map(row => {
       const attributes: ResourceUrlAttributes = {
         incidentId: new UUID(row.incidentId),
         name: row.name,
@@ -66,10 +66,33 @@ export class PgResourceUrlRepo implements IResourceUrlRepository {
 
   async deleteByIncidentId(incidentId: UUID, _tenantId?: UUID): Promise<void> {
     await this._client
-      .updateTable('core.resource_url')
-      .set({ deletedAt: new Date() })
+      .deleteFrom('core.resource_url')
       .where('incidentId', '=', incidentId.attributes.value)
-      .where('deletedAt', 'is', null)
       .execute();
+  }
+
+  async replaceIncidentResourceUrls(
+    incidentId: UUID,
+    resourceUrls: Array<{ name: string; link: string }>,
+    userId: UUID,
+  ): Promise<void> {
+    // Delete existing resource URLs
+    await this.deleteByIncidentId(incidentId);
+
+    // Add new resource URLs
+    if (resourceUrls.length > 0) {
+      await this._client
+        .insertInto('core.resource_url')
+        .values(
+          resourceUrls.map(url => ({
+            incidentId: incidentId.attributes.value,
+            name: url.name,
+            link: url.link,
+            createdBy: userId.attributes.value,
+            updatedBy: userId.attributes.value,
+          })),
+        )
+        .execute();
+    }
   }
 }

@@ -1,8 +1,9 @@
-import { type Kysely } from 'kysely';
+import { type Kysely, sql } from 'kysely';
 import type { IPerimeterRepository } from '@domain/interfaces';
 import { Perimeter, type PerimeterAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Polygon } from 'geojson';
 
 export class PgPerimeterRepo implements IPerimeterRepository {
   private readonly _client: Kysely<IncidentDatabase>;
@@ -28,7 +29,7 @@ export class PgPerimeterRepo implements IPerimeterRepository {
         createdBy: perimeter.createdBy.attributes.value,
         updatedBy: perimeter.updatedBy.attributes.value,
       })
-      .onConflict((oc) =>
+      .onConflict(oc =>
         oc.column('id').doUpdateSet({
           active: perimeter.attributes.active,
           affectedArea: perimeter.attributes.affectedArea,
@@ -40,7 +41,21 @@ export class PgPerimeterRepo implements IPerimeterRepository {
           updatedAt: new Date(),
         }),
       )
-      .returningAll()
+      .returning([
+        'id',
+        'tenantId',
+        'incidentId',
+        'active',
+        'affectedArea',
+        'affectedAreaUnitOfMeasure',
+        'name',
+        'description',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Polygon | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+      ])
       .executeTakeFirstOrThrow();
 
     const attributes: PerimeterAttributes = {
@@ -66,7 +81,21 @@ export class PgPerimeterRepo implements IPerimeterRepository {
   async getByIncidentId(incidentId: UUID, tenantId: UUID): Promise<Perimeter[]> {
     const perimeterRows = await this._client
       .selectFrom('core.incident_perimeters')
-      .selectAll()
+      .select([
+        'id',
+        'tenantId',
+        'incidentId',
+        'active',
+        'affectedArea',
+        'affectedAreaUnitOfMeasure',
+        'name',
+        'description',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Polygon | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+      ])
       .where('incidentId', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .where('deletedAt', 'is', null)

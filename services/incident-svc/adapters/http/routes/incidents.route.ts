@@ -125,6 +125,7 @@ interface UpdateIncidentRequestDTO {
     fuelType?: string;
     containmentPercentage?: number;
     expectedFullContainmentDate?: string;
+    controlDate?: string;
   };
 
   // Perimeter data
@@ -145,9 +146,7 @@ interface UpdateIncidentRequestDTO {
 }
 
 // Transform HTTP DTO to service payload for update - lives in the route layer
-function transformUpdateIncidentDTOToPayload(
-  dto: UpdateIncidentRequestDTO,
-): UpdateIncidentPayload {
+function transformUpdateIncidentDTOToPayload(dto: UpdateIncidentRequestDTO): UpdateIncidentPayload {
   const payload: UpdateIncidentPayload = {};
 
   // Core incident fields
@@ -167,17 +166,16 @@ function transformUpdateIncidentDTOToPayload(
   if (dto.geom !== undefined) payload.geom = dto.geom;
   if (dto.isPublic !== undefined) payload.isPublic = dto.isPublic;
   if (dto.hasAttachments !== undefined) payload.hasAttachments = dto.hasAttachments;
-  if (dto.parentIncidentId !== undefined)
-    payload.parentIncidentId = new UUID(dto.parentIncidentId);
+  if (dto.parentIncidentId !== undefined) payload.parentIncidentId = new UUID(dto.parentIncidentId);
   if (dto.hyperlinks !== undefined) payload.hyperlinks = dto.hyperlinks;
   if (dto.imageUrls !== undefined) payload.imageUrls = dto.imageUrls;
 
   // Related entities
   if (dto.countyIds !== undefined) {
-    payload.countyIds = dto.countyIds.map((id) => new UUID(id));
+    payload.countyIds = dto.countyIds.map(id => new UUID(id));
   }
   if (dto.agencyIds !== undefined) {
-    payload.agencyIds = dto.agencyIds.map((id) => new UUID(id));
+    payload.agencyIds = dto.agencyIds.map(id => new UUID(id));
   }
 
   // Wildfire metadata
@@ -199,6 +197,9 @@ function transformUpdateIncidentDTOToPayload(
       payload.wildfireMetadata.expectedFullContainmentDate = new Date(
         dto.wildfireMetadata.expectedFullContainmentDate,
       );
+    }
+    if (dto.wildfireMetadata.controlDate !== undefined) {
+      payload.wildfireMetadata.controlDate = new Date(dto.wildfireMetadata.controlDate);
     }
   }
 
@@ -304,7 +305,9 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = request.params;
 
       const incidentId = new UUID(id);
+      console.log('Updating incident with body:', request.body);
       const payload = transformUpdateIncidentDTOToPayload(request.body);
+      console.log('Updating incident with payload:', payload);
       const result = await incidentService.updateIncident(
         incidentId,
         payload,

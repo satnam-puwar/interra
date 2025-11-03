@@ -9,11 +9,7 @@ export interface ResourceUrlAttributes {
 }
 
 export class ResourceUrl extends Entity<ResourceUrlAttributes> {
-  static create(
-    attributes: ResourceUrlAttributes,
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): ResourceUrl {
+  static create(attributes: ResourceUrlAttributes, createdBy: UUID, updatedBy: UUID): ResourceUrl {
     if (attributes.name.trim().length === 0) {
       throw new BadValueError('Resource URL name cannot be empty');
     }

@@ -123,6 +123,7 @@ describe('PgWildfireMetadataRepo', () => {
     it('should insert new wildfire metadata with all fields', async () => {
       const metadataId = new UUID();
       const expectedContainmentDate = new Date('2024-12-31');
+      const controlDate = new Date('2024-12-25');
 
       const metadata = new (await import('@domain/entities')).WildfireMetadata(
         {
@@ -133,6 +134,7 @@ describe('PgWildfireMetadataRepo', () => {
           fuelType: 'Mixed',
           containmentPercentage: 75.5,
           expectedFullContainmentDate: expectedContainmentDate,
+          controlDate,
         },
         {
           id: metadataId,
@@ -149,6 +151,7 @@ describe('PgWildfireMetadataRepo', () => {
       expect(savedMetadata.fuelType).toBe('Mixed');
       expect(savedMetadata.containmentPercentage).toBe(75.5);
       expect(savedMetadata.expectedFullContainmentDate).toEqual(expectedContainmentDate);
+      expect(savedMetadata.controlDate).toEqual(controlDate);
 
       // Verify in database
       const dbMetadata = await db
@@ -160,6 +163,7 @@ describe('PgWildfireMetadataRepo', () => {
       expect(dbMetadata).not.toBeNull();
       expect(dbMetadata?.acresBurned).toBe(5000);
       expect(dbMetadata?.fuelType).toBe('Mixed');
+      expect(dbMetadata?.controlDate).toEqual(controlDate);
     });
 
     it('should insert wildfire metadata with only required fields', async () => {
@@ -186,6 +190,7 @@ describe('PgWildfireMetadataRepo', () => {
       expect(savedMetadata.fuelType).toBeUndefined();
       expect(savedMetadata.containmentPercentage).toBe(0);
       expect(savedMetadata.expectedFullContainmentDate).toBeUndefined();
+      expect(savedMetadata.controlDate).toBeUndefined();
     });
 
     it('should update existing wildfire metadata (upsert on conflict)', async () => {
@@ -203,12 +208,14 @@ describe('PgWildfireMetadataRepo', () => {
           fuelType: 'Grass',
           containmentPercentage: 25,
           expectedFullContainmentDate: null,
+          controlDate: null,
           createdBy: systemUserId,
           updatedBy: systemUserId,
         })
         .execute();
 
       // Update via save (upsert)
+      const controlDate = new Date('2025-01-10');
       const updateMetadata = new (await import('@domain/entities')).WildfireMetadata(
         {
           tenantId: new UUID(testTenantId),
@@ -218,6 +225,7 @@ describe('PgWildfireMetadataRepo', () => {
           fuelType: 'Timber',
           containmentPercentage: 75,
           expectedFullContainmentDate: new Date('2025-01-15'),
+          controlDate,
         },
         {
           id: metadataId,
@@ -233,6 +241,7 @@ describe('PgWildfireMetadataRepo', () => {
       expect(savedMetadata.acresBurned).toBe(5000);
       expect(savedMetadata.fuelType).toBe('Timber');
       expect(savedMetadata.containmentPercentage).toBe(75);
+      expect(savedMetadata.controlDate).toEqual(controlDate);
 
       // Verify in database
       const dbMetadata = await db
@@ -243,7 +252,8 @@ describe('PgWildfireMetadataRepo', () => {
 
       expect(dbMetadata?.acresBurned).toBe(5000);
       expect(dbMetadata?.fuelType).toBe('Timber');
-      expect(dbMetadata?.containmentPercentage).toBe(75);
+      expect(Number(dbMetadata?.containmentPercentage)).toBe(75);
+      expect(dbMetadata?.controlDate).toEqual(controlDate);
     });
 
     it('should update updatedAt timestamp on conflict', async () => {

@@ -133,7 +133,7 @@ describe('ResourceUrl', () => {
         'https://subdomain.example.com/resource',
       ];
 
-      urls.forEach((url) => {
+      urls.forEach(url => {
         const resourceUrl = ResourceUrl.create(
           {
             incidentId,
@@ -157,7 +157,7 @@ describe('ResourceUrl', () => {
         'Map/Resources',
       ];
 
-      namesWithSpecialChars.forEach((name) => {
+      namesWithSpecialChars.forEach(name => {
         const resourceUrl = ResourceUrl.create(
           {
             incidentId,
@@ -257,7 +257,7 @@ describe('ResourceUrl', () => {
 
       try {
         resourceUrl.updateName('', new UUID());
-      } catch (e) {
+      } catch {
         // Expected error
       }
 
@@ -349,7 +349,7 @@ describe('ResourceUrl', () => {
 
       try {
         resourceUrl.updateLink('', new UUID());
-      } catch (e) {
+      } catch {
         // Expected error
       }
 
@@ -435,7 +435,7 @@ describe('ResourceUrl', () => {
       const originalUpdatedAt = resourceUrl.updatedAt;
 
       // Wait to ensure timestamp difference
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise(resolve => setTimeout(resolve, 10));
 
       resourceUrl.updateName('New Name', new UUID());
 
@@ -456,7 +456,7 @@ describe('ResourceUrl', () => {
       const originalUpdatedAt = resourceUrl.updatedAt;
 
       // Wait to ensure timestamp difference
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise(resolve => setTimeout(resolve, 10));
 
       resourceUrl.updateLink('https://example.com/new', new UUID());
 

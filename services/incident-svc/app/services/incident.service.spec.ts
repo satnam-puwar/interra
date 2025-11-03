@@ -17,6 +17,7 @@ import type {
   ICommandTeamRepository,
   IPerimeterRepository,
   IWildfireMetadataRepository,
+  IResourceUrlRepository,
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -63,6 +64,7 @@ function mockIncidentRepo(): MockedObject<IIncidentRepository> {
   return {
     save: vi.fn(),
     getById: vi.fn(),
+    update: vi.fn(),
   };
 }
 
@@ -99,6 +101,15 @@ function mockWildfireMetadataRepo(): MockedObject<IWildfireMetadataRepository> {
   };
 }
 
+function mockResourceUrlRepo(): MockedObject<IResourceUrlRepository> {
+  return {
+    save: vi.fn(),
+    getByIncidentId: vi.fn(),
+    deleteByIncidentId: vi.fn(),
+    replaceIncidentResourceUrls: vi.fn(),
+  };
+}
+
 function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
@@ -113,6 +124,7 @@ describe('IncidentService', () => {
   let commandTeamRepo: MockedObject<ICommandTeamRepository>;
   let perimeterRepo: MockedObject<IPerimeterRepository>;
   let wildfireMetadataRepo: MockedObject<IWildfireMetadataRepository>;
+  let resourceUrlRepo: MockedObject<IResourceUrlRepository>;
   let authzService: MockedObject<IAuthorizationService>;
   let service: IncidentService;
 
@@ -135,6 +147,7 @@ describe('IncidentService', () => {
     commandTeamRepo = mockCommandTeamRepo();
     perimeterRepo = mockPerimeterRepo();
     wildfireMetadataRepo = mockWildfireMetadataRepo();
+    resourceUrlRepo = mockResourceUrlRepo();
     service = new IncidentService(
       authzService,
       incidentRepo,
@@ -143,6 +156,7 @@ describe('IncidentService', () => {
       commandTeamRepo,
       perimeterRepo,
       wildfireMetadataRepo,
+      resourceUrlRepo,
     );
   });
 
@@ -489,6 +503,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(mockCommandTeamDetails);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(mockWildfireMetadata);
       perimeterRepo.getByIncidentId.mockResolvedValue(mockPerimeters);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
@@ -531,6 +546,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
@@ -554,6 +570,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
@@ -629,6 +646,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(mockWildfireMetadata);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
@@ -685,6 +703,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue(mockPerimeters);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
@@ -718,12 +737,379 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(mockCommandTeamDetails);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      resourceUrlRepo.getByIncidentId.mockResolvedValue([]);
 
       const result = await service.getIncidentDetails(testIncidentId, validTenantId, principal);
 
       expect(result.commandTeamDetails).not.toBeUndefined();
       expect(result.commandTeamDetails?.attributes.name).toBe('Beta Team');
       expect(result.commandTeamDetails?.attributes.description).toBeUndefined();
+    });
+  });
+
+  describe('updateIncident', () => {
+    const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
+
+    it('should update incident with basic fields', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Original Name',
+        description: 'Original description',
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Updated Name',
+        description: 'Updated description',
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+
+      const payload = {
+        name: 'Updated Name',
+        description: 'Updated description',
+      };
+
+      const result = await service.updateIncident(
+        testIncidentId,
+        payload,
+        validTenantId,
+        principal,
+      );
+
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:update', {
+        kind: 'incident',
+        id: testIncidentId.attributes.value,
+        tenant: validTenantId,
+        service: 'incident-svc',
+        uri: `tenant/${validTenantId.attributes.value}/incident/${testIncidentId.attributes.value}`,
+      });
+      expect(incidentRepo.getById).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(incidentRepo.update).toHaveBeenCalled();
+      expect(result).toBe(updatedIncident);
+    });
+
+    it('should throw NotFoundError when incident does not exist', async () => {
+      incidentRepo.getById.mockResolvedValue(null);
+
+      const payload = { name: 'Updated Name' };
+
+      await expect(
+        service.updateIncident(testIncidentId, payload, validTenantId, principal),
+      ).rejects.toThrow(NotFoundError);
+    });
+
+    it('should update incident status', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+
+      const newStatusId = new UUID();
+      const payload = { incidentStatus: newStatusId };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(incidentRepo.update).toHaveBeenCalled();
+    });
+
+    it('should update incident dates', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+
+      const newEndedAt = new Date('2025-10-14T18:00:00.000Z');
+      const payload = { endedAt: newEndedAt };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(incidentRepo.update).toHaveBeenCalled();
+    });
+
+    it('should mark incident as public', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: false,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+
+      const payload = { isPublic: true };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(incidentRepo.update).toHaveBeenCalled();
+    });
+
+    it('should update counties', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      countyRepo.replaceIncidentCounties = vi.fn().mockResolvedValue(undefined);
+
+      const countyId1 = new UUID();
+      const countyId2 = new UUID();
+      const payload = { countyIds: [countyId1, countyId2] };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(countyRepo.replaceIncidentCounties).toHaveBeenCalledWith(
+        testIncidentId,
+        [countyId1, countyId2],
+        validTenantId,
+        validUserId,
+      );
+    });
+
+    it('should update agencies', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      agencyRepo.replaceIncidentAgencies = vi.fn().mockResolvedValue(undefined);
+
+      const agencyId1 = new UUID();
+      const agencyId2 = new UUID();
+      const payload = { agencyIds: [agencyId1, agencyId2] };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(agencyRepo.replaceIncidentAgencies).toHaveBeenCalledWith(
+        testIncidentId,
+        [agencyId1, agencyId2],
+        validTenantId,
+        validUserId,
+      );
+    });
+
+    it('should update existing wildfire metadata', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const existingWildfireMetadata = new WildfireMetadata(
+        {
+          tenantId: validTenantId,
+          incidentId: testIncidentId,
+          containmentPercentage: 25,
+        },
+        {
+          id: new UUID(),
+          createdBy: validUserId,
+          updatedBy: validUserId,
+        },
+      );
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(existingWildfireMetadata);
+      wildfireMetadataRepo.save = vi.fn().mockResolvedValue(existingWildfireMetadata);
+
+      const payload = {
+        wildfireMetadata: {
+          containmentPercentage: 50,
+          acresBurned: 1000,
+        },
+      };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(
+        testIncidentId,
+        validTenantId,
+      );
+      expect(wildfireMetadataRepo.save).toHaveBeenCalled();
+    });
+
+    it('should create new wildfire metadata when none exists', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      wildfireMetadataRepo.save = vi.fn().mockResolvedValue({} as WildfireMetadata);
+
+      const payload = {
+        wildfireMetadata: {
+          containmentPercentage: 25,
+          acresBurned: 500,
+        },
+      };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(wildfireMetadataRepo.save).toHaveBeenCalled();
+    });
+
+    it('should update existing perimeter', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const activePerimeter = new Perimeter(
+        {
+          tenantId: validTenantId,
+          incidentId: testIncidentId,
+          active: true,
+          affectedArea: 100,
+        },
+        {
+          id: new UUID(),
+          createdBy: validUserId,
+          updatedBy: validUserId,
+        },
+      );
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      perimeterRepo.getByIncidentId.mockResolvedValue([activePerimeter]);
+      perimeterRepo.save = vi.fn().mockResolvedValue(activePerimeter);
+
+      const payload = {
+        perimeter: {
+          affectedArea: 200,
+          affectedAreaUnitOfMeasure: 'acres',
+        },
+      };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(perimeterRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(perimeterRepo.save).toHaveBeenCalled();
+    });
+
+    it('should create new perimeter when none exists', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      perimeterRepo.save = vi.fn().mockResolvedValue({} as Perimeter);
+
+      const payload = {
+        perimeter: {
+          affectedArea: 150,
+          affectedAreaUnitOfMeasure: 'acres',
+        },
+      };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(perimeterRepo.save).toHaveBeenCalled();
+    });
+
+    it('should replace resource URLs', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.update.mockResolvedValue(updatedIncident);
+      resourceUrlRepo.replaceIncidentResourceUrls = vi.fn().mockResolvedValue(undefined);
+
+      const payload = {
+        resourceUrls: [
+          { name: 'Map', link: 'https://example.com/map' },
+          { name: 'Report', link: 'https://example.com/report' },
+        ],
+      };
+
+      await service.updateIncident(testIncidentId, payload, validTenantId, principal);
+
+      expect(resourceUrlRepo.replaceIncidentResourceUrls).toHaveBeenCalledWith(
+        testIncidentId,
+        payload.resourceUrls,
+        validUserId,
+      );
+    });
+
+    it('should handle authorization failure', async () => {
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+
+      const payload = { name: 'Updated Name' };
+
+      await expect(
+        service.updateIncident(testIncidentId, payload, validTenantId, principal),
+      ).rejects.toThrow('Unauthorized');
     });
   });
 });

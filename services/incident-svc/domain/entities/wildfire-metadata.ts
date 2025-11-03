@@ -9,6 +9,7 @@ export interface WildfireMetadataAttributes {
   fuelType?: string | undefined;
   containmentPercentage: number;
   expectedFullContainmentDate?: Date | undefined;
+  controlDate?: Date | undefined;
 }
 
 export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
@@ -49,5 +50,9 @@ export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
 
   get expectedFullContainmentDate(): Date | undefined {
     return this.attributes.expectedFullContainmentDate;
+  }
+
+  get controlDate(): Date | undefined {
+    return this.attributes.controlDate;
   }
 }

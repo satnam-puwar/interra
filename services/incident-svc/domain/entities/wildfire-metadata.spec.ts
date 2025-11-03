@@ -11,6 +11,7 @@ describe('WildfireMetadata Entity', () => {
 
   it('should create wildfire metadata with all fields', () => {
     const expectedContainmentDate = new Date('2024-12-31');
+    const controlDate = new Date('2024-12-25');
     const metadata = new WildfireMetadata(
       {
         tenantId,
@@ -20,6 +21,7 @@ describe('WildfireMetadata Entity', () => {
         fuelType: 'Mixed',
         containmentPercentage: 75.5,
         expectedFullContainmentDate: expectedContainmentDate,
+        controlDate,
       },
       {
         id: metadataId,
@@ -38,6 +40,7 @@ describe('WildfireMetadata Entity', () => {
     expect(metadata.fuelType).toBe('Mixed');
     expect(metadata.containmentPercentage).toBe(75.5);
     expect(metadata.expectedFullContainmentDate).toBe(expectedContainmentDate);
+    expect(metadata.controlDate).toBe(controlDate);
   });
 
   it('should create wildfire metadata with null optional fields', () => {
@@ -61,6 +64,7 @@ describe('WildfireMetadata Entity', () => {
     expect(metadata.fuelType).toBeUndefined();
     expect(metadata.containmentPercentage).toBe(0);
     expect(metadata.expectedFullContainmentDate).toBeUndefined();
+    expect(metadata.controlDate).toBeUndefined();
   });
 
   it('should have proper getters', () => {
@@ -73,6 +77,7 @@ describe('WildfireMetadata Entity', () => {
         fuelType: 'Grass',
         containmentPercentage: 50,
         expectedFullContainmentDate: new Date(),
+        controlDate: new Date(),
       },
       {
         id: metadataId,
@@ -90,6 +95,7 @@ describe('WildfireMetadata Entity', () => {
     expect(typeof metadata.fuelType).toBe('string');
     expect(typeof metadata.containmentPercentage).toBe('number');
     expect(metadata.expectedFullContainmentDate).toBeInstanceOf(Date);
+    expect(metadata.controlDate).toBeInstanceOf(Date);
   });
 
   it('should handle zero containment percentage', () => {

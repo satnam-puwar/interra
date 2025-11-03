@@ -225,7 +225,7 @@ describe('PgResourceUrlRepo', () => {
       expect(result[0].incidentId.attributes.value).toBe(testIncidentId);
       expect(result[1].incidentId.attributes.value).toBe(testIncidentId);
 
-      const names = result.map((r) => r.name);
+      const names = result.map(r => r.name);
       expect(names).toContain('Fire Map');
       expect(names).toContain('Weather Data');
     });
@@ -241,7 +241,7 @@ describe('PgResourceUrlRepo', () => {
       const resourceUrl1 = createMockResourceUrl('Active Resource', 'https://example.com/active');
       const resourceUrl2 = createMockResourceUrl('Deleted Resource', 'https://example.com/deleted');
 
-      const saved1 = await resourceUrlRepo.save(resourceUrl1);
+      await resourceUrlRepo.save(resourceUrl1);
       const saved2 = await resourceUrlRepo.save(resourceUrl2);
 
       // Soft delete the second one
@@ -326,15 +326,14 @@ describe('PgResourceUrlRepo', () => {
 
       await resourceUrlRepo.deleteByIncidentId(new UUID(testIncidentId));
 
-      // Check deletedAt is set in database
+      // Check resource is completely removed from database (hard DELETE)
       const dbResourceUrl = await db
         .selectFrom('core.resource_url')
         .where('id', '=', saved.id.attributes.value)
         .selectAll()
         .executeTakeFirst();
 
-      expect(dbResourceUrl?.deletedAt).not.toBeNull();
-      expect(dbResourceUrl?.deletedAt).toBeInstanceOf(Date);
+      expect(dbResourceUrl).toBeUndefined();
     });
 
     it('should not affect already deleted resources', async () => {
@@ -351,7 +350,7 @@ describe('PgResourceUrlRepo', () => {
         .executeTakeFirst();
 
       // Wait a bit
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise(resolve => setTimeout(resolve, 10));
 
       // Delete again
       await resourceUrlRepo.deleteByIncidentId(new UUID(testIncidentId));
@@ -391,20 +390,16 @@ describe('PgResourceUrlRepo', () => {
           id: otherIncidentId,
           tenantId: testTenantId,
           name: 'Other Incident',
-          incidentTypeId: (
-            await db
-              .selectFrom('core.incident_type')
-              .select('id')
-              .where('tenantId', '=', testTenantId)
-              .executeTakeFirst()
-          )!.id,
-          incidentStatus: (
-            await db
-              .selectFrom('core.incident_status')
-              .select('id')
-              .where('tenantId', '=', testTenantId)
-              .executeTakeFirst()
-          )!.id,
+          incidentTypeId: (await db
+            .selectFrom('core.incident_type')
+            .select('id')
+            .where('tenantId', '=', testTenantId)
+            .executeTakeFirst())!.id,
+          incidentStatus: (await db
+            .selectFrom('core.incident_status')
+            .select('id')
+            .where('tenantId', '=', testTenantId)
+            .executeTakeFirst())!.id,
           state: '06',
           startedAt: new Date(),
           isPublic: false,
@@ -440,6 +435,107 @@ describe('PgResourceUrlRepo', () => {
       const result2 = await resourceUrlRepo.getByIncidentId(new UUID(otherIncidentId));
       expect(result2).toHaveLength(1);
       expect(result2[0].name).toBe('Other Resource');
+    });
+  });
+
+  describe('replaceIncidentResourceUrls', () => {
+    it('should replace existing resource URLs with new ones', async () => {
+      // Create initial resource URLs
+      const resourceUrl1 = createMockResourceUrl('Resource 1', 'https://example.com/1');
+      const resourceUrl2 = createMockResourceUrl('Resource 2', 'https://example.com/2');
+      const resourceUrl3 = createMockResourceUrl('Resource 3', 'https://example.com/3');
+
+      await resourceUrlRepo.save(resourceUrl1);
+      await resourceUrlRepo.save(resourceUrl2);
+      await resourceUrlRepo.save(resourceUrl3);
+
+      // Verify initial state - 3 resources
+      const initialResults = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(initialResults).toHaveLength(3);
+
+      // Replace with 2 new resource URLs
+      const newResourceUrls = [
+        { name: 'New Resource A', link: 'https://example.com/new-a' },
+        { name: 'New Resource B', link: 'https://example.com/new-b' },
+      ];
+
+      await resourceUrlRepo.replaceIncidentResourceUrls(
+        new UUID(testIncidentId),
+        newResourceUrls,
+        new UUID(systemUserId),
+      );
+
+      // Verify replaced state - 2 resources
+      const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(results).toHaveLength(2);
+      expect(results[0].name).toBe('New Resource A');
+      expect(results[0].link).toBe('https://example.com/new-a');
+      expect(results[1].name).toBe('New Resource B');
+      expect(results[1].link).toBe('https://example.com/new-b');
+    });
+
+    it('should delete all resource URLs when replacing with empty array', async () => {
+      // Create initial resource URLs
+      const resourceUrl1 = createMockResourceUrl('Resource 1', 'https://example.com/1');
+      const resourceUrl2 = createMockResourceUrl('Resource 2', 'https://example.com/2');
+
+      await resourceUrlRepo.save(resourceUrl1);
+      await resourceUrlRepo.save(resourceUrl2);
+
+      // Verify initial state - 2 resources
+      const initialResults = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(initialResults).toHaveLength(2);
+
+      // Replace with empty array
+      await resourceUrlRepo.replaceIncidentResourceUrls(
+        new UUID(testIncidentId),
+        [],
+        new UUID(systemUserId),
+      );
+
+      // Verify all resources are deleted
+      const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(results).toHaveLength(0);
+    });
+
+    it('should handle replacing when no existing resource URLs', async () => {
+      // Verify no existing resources
+      const initialResults = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(initialResults).toHaveLength(0);
+
+      // Add new resource URLs
+      const newResourceUrls = [
+        { name: 'First Resource', link: 'https://example.com/first' },
+        { name: 'Second Resource', link: 'https://example.com/second' },
+      ];
+
+      await resourceUrlRepo.replaceIncidentResourceUrls(
+        new UUID(testIncidentId),
+        newResourceUrls,
+        new UUID(systemUserId),
+      );
+
+      // Verify new resources were added
+      const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(results).toHaveLength(2);
+      expect(results[0].name).toBe('First Resource');
+      expect(results[1].name).toBe('Second Resource');
+    });
+
+    it('should set correct createdBy and updatedBy when replacing', async () => {
+      const userId = new UUID();
+      const newResourceUrls = [{ name: 'Test Resource', link: 'https://example.com/test' }];
+
+      await resourceUrlRepo.replaceIncidentResourceUrls(
+        new UUID(testIncidentId),
+        newResourceUrls,
+        userId,
+      );
+
+      const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
+      expect(results).toHaveLength(1);
+      expect(results[0].createdBy.attributes.value).toBe(userId.attributes.value);
+      expect(results[0].updatedBy.attributes.value).toBe(userId.attributes.value);
     });
   });
 });

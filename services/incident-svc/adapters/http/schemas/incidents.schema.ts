@@ -114,6 +114,7 @@ export const updateIncidentRequestSchema = Type.Object({
       fuelType: Type.Optional(Type.String()),
       containmentPercentage: Type.Optional(Type.Number({ minimum: 0, maximum: 100 })),
       expectedFullContainmentDate: Type.Optional(Type.String({ format: 'date-time' })),
+      controlDate: Type.Optional(Type.String({ format: 'date-time' })),
     }),
   ),
 

@@ -14,16 +14,13 @@ export interface PerimeterAttributes {
 }
 
 export class Perimeter extends Entity<PerimeterAttributes> {
-  static create(
-    attributes: PerimeterAttributes,
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): Perimeter {
+  static create(attributes: PerimeterAttributes, createdBy: UUID, updatedBy: UUID): Perimeter {
     return new Perimeter(attributes, {
       createdBy,
       updatedBy,
     });
   }
+
   get tenantId(): UUID {
     return this.attributes.tenantId;
   }

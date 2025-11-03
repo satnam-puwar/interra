@@ -12,7 +12,7 @@ import type {
   IResourceUrlRepository,
 } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { Incident, Perimeter, WildfireMetadata, ResourceUrl } from '@domain/entities';
+import { Incident, Perimeter, WildfireMetadata } from '@domain/entities';
 import { SERVICE_NAME } from 'service-name';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
@@ -123,6 +123,7 @@ export class IncidentService implements IIncidentService {
       uri: `tenant/${tenantId.attributes.value}/incident/${incidentId.attributes.value}`,
     });
 
+    console.log('Update incident payload:===========', payload);
     // Get existing incident
     const incident = await this.incidentRepo.getById(incidentId, tenantId);
     if (!incident) {
@@ -251,6 +252,9 @@ export class IncidentService implements IIncidentService {
           existingWildfireMetadata.attributes.expectedFullContainmentDate =
             payload.wildfireMetadata.expectedFullContainmentDate;
         }
+        if (payload.wildfireMetadata.controlDate !== undefined) {
+          existingWildfireMetadata.attributes.controlDate = payload.wildfireMetadata.controlDate;
+        }
         existingWildfireMetadata.updatedBy = userId;
         updatePromises.push(this.wildfireMetadataRepo.save(existingWildfireMetadata));
       } else {
@@ -264,6 +268,7 @@ export class IncidentService implements IIncidentService {
             fuelType: payload.wildfireMetadata.fuelType,
             containmentPercentage: payload.wildfireMetadata.containmentPercentage ?? 0,
             expectedFullContainmentDate: payload.wildfireMetadata.expectedFullContainmentDate,
+            controlDate: payload.wildfireMetadata.controlDate,
           },
           userId,
           userId,
@@ -275,7 +280,7 @@ export class IncidentService implements IIncidentService {
     // Update perimeter if provided
     if (payload.perimeter) {
       const existingPerimeters = await this.perimeterRepo.getByIncidentId(incidentId, tenantId);
-      const activePerimeter = existingPerimeters.find((p) => p.attributes.active);
+      const activePerimeter = existingPerimeters.find(p => p.attributes.active);
 
       if (activePerimeter) {
         // Update existing active perimeter
@@ -320,21 +325,11 @@ export class IncidentService implements IIncidentService {
       }
     }
 
-    // Add resource URLs if provided
-    if (payload.resourceUrls && payload.resourceUrls.length > 0) {
-      const resourceUrlPromises = payload.resourceUrls.map((urlData) => {
-        const resourceUrl = ResourceUrl.create(
-          {
-            incidentId,
-            name: urlData.name,
-            link: urlData.link,
-          },
-          userId,
-          userId,
-        );
-        return this.resourceUrlRepo.save(resourceUrl);
-      });
-      updatePromises.push(...resourceUrlPromises);
+    // Replace resource URLs if provided
+    if (payload.resourceUrls !== undefined) {
+      updatePromises.push(
+        this.resourceUrlRepo.replaceIncidentResourceUrls(incidentId, payload.resourceUrls, userId),
+      );
     }
 
     // Wait for all updates to complete

@@ -126,15 +126,12 @@ describe('PgPerimeterRepo', () => {
         description: 'Initial perimeter mapping',
       };
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeter = new Perimeter(
-        perimeterData,
-        {
-          id: perimeterId,
-          createdBy: new UUID(systemUserId),
-          updatedBy: new UUID(systemUserId),
-        },
-      );
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeter = new perimeterClass(perimeterData, {
+        id: perimeterId,
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      });
 
       const savedPerimeter = await perimeterRepo.save(perimeter);
 
@@ -167,15 +164,12 @@ describe('PgPerimeterRepo', () => {
         active: false,
       };
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeter = new Perimeter(
-        perimeterData,
-        {
-          id: perimeterId,
-          createdBy: new UUID(systemUserId),
-          updatedBy: new UUID(systemUserId),
-        },
-      );
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeter = new perimeterClass(perimeterData, {
+        id: perimeterId,
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      });
 
       const savedPerimeter = await perimeterRepo.save(perimeter);
 
@@ -221,15 +215,12 @@ describe('PgPerimeterRepo', () => {
         description: 'Updated Description',
       };
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeter = new Perimeter(
-        updateData,
-        {
-          id: perimeterId,
-          createdBy: new UUID(systemUserId),
-          updatedBy: new UUID(systemUserId),
-        },
-      );
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeter = new perimeterClass(updateData, {
+        id: perimeterId,
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      });
 
       const savedPerimeter = await perimeterRepo.save(perimeter);
 
@@ -286,15 +277,12 @@ describe('PgPerimeterRepo', () => {
         affectedAreaUnitOfMeasure: 'acres',
       };
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeter = new Perimeter(
-        updateData,
-        {
-          id: perimeterId,
-          createdBy: new UUID(systemUserId),
-          updatedBy: new UUID(systemUserId),
-        },
-      );
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeter = new perimeterClass(updateData, {
+        id: perimeterId,
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      });
 
       const savedPerimeter = await perimeterRepo.save(perimeter);
 
@@ -305,8 +293,8 @@ describe('PgPerimeterRepo', () => {
       const perimeterId1 = new UUID();
       const perimeterId2 = new UUID();
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeterAcres = new Perimeter(
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeterAcres = new perimeterClass(
         {
           tenantId: new UUID(testTenantId),
           incidentId: new UUID(testIncidentId),
@@ -321,7 +309,7 @@ describe('PgPerimeterRepo', () => {
         },
       );
 
-      const perimeterHectares = new Perimeter(
+      const perimeterHectares = new perimeterClass(
         {
           tenantId: new UUID(testTenantId),
           incidentId: new UUID(testIncidentId),
@@ -373,15 +361,12 @@ describe('PgPerimeterRepo', () => {
         affectedAreaUnitOfMeasure: 'acres',
       };
 
-      const { Perimeter } = await import('@domain/entities');
-      const perimeter = new Perimeter(
-        updateData,
-        {
-          id: perimeterId,
-          createdBy: user1,
-          updatedBy: user2,
-        },
-      );
+      const { Perimeter: perimeterClass } = await import('@domain/entities');
+      const perimeter = new perimeterClass(updateData, {
+        id: perimeterId,
+        createdBy: user1,
+        updatedBy: user2,
+      });
 
       const savedPerimeter = await perimeterRepo.save(perimeter);
 

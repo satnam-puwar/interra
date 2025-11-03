@@ -152,6 +152,7 @@ export function transformIncidentDetailsToDTO(
               containmentPercentage: data.wildfireMetadata.containmentPercentage,
               expectedFullContainmentDate:
                 data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
+              controlDate: data.wildfireMetadata.controlDate?.toISOString(),
             },
           }
         : undefined,

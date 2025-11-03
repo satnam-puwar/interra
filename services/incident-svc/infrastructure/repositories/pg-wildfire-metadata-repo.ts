@@ -24,16 +24,18 @@ export class PgWildfireMetadataRepo implements IWildfireMetadataRepository {
         fuelType: wildfireMetadata.attributes.fuelType,
         containmentPercentage: wildfireMetadata.attributes.containmentPercentage,
         expectedFullContainmentDate: wildfireMetadata.attributes.expectedFullContainmentDate,
+        controlDate: wildfireMetadata.attributes.controlDate,
         createdBy: wildfireMetadata.createdBy.attributes.value,
         updatedBy: wildfireMetadata.updatedBy.attributes.value,
       })
-      .onConflict((oc) =>
+      .onConflict(oc =>
         oc.column('id').doUpdateSet({
           cause: wildfireMetadata.attributes.cause?.attributes.value,
           acresBurned: wildfireMetadata.attributes.acresBurned,
           fuelType: wildfireMetadata.attributes.fuelType,
           containmentPercentage: wildfireMetadata.attributes.containmentPercentage,
           expectedFullContainmentDate: wildfireMetadata.attributes.expectedFullContainmentDate,
+          controlDate: wildfireMetadata.attributes.controlDate,
           updatedBy: wildfireMetadata.updatedBy.attributes.value,
           updatedAt: new Date(),
         }),
@@ -49,6 +51,7 @@ export class PgWildfireMetadataRepo implements IWildfireMetadataRepository {
       fuelType: upserted.fuelType ?? undefined,
       containmentPercentage: Number(upserted.containmentPercentage),
       expectedFullContainmentDate: upserted.expectedFullContainmentDate ?? undefined,
+      controlDate: upserted.controlDate ?? undefined,
     };
 
     return new WildfireMetadata(attributes, {
@@ -81,6 +84,7 @@ export class PgWildfireMetadataRepo implements IWildfireMetadataRepository {
       fuelType: wildfireRow.fuelType ?? undefined,
       containmentPercentage: Number(wildfireRow.containmentPercentage),
       expectedFullContainmentDate: wildfireRow.expectedFullContainmentDate ?? undefined,
+      controlDate: wildfireRow.controlDate ?? undefined,
     };
 
     return new WildfireMetadata(attributes, {

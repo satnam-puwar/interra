@@ -34,7 +34,9 @@ export class PgIncidentRepo implements IIncidentRepository {
         isPublic: incident.attributes.isPublic,
         hasAttachments: incident.attributes.hasAttachments,
         parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
-        hyperlinks: incident.attributes.hyperlinks,
+        hyperlinks: incident.attributes.hyperlinks
+          ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+          : null,
         createdBy: incident.createdBy.attributes.value,
         updatedBy: incident.createdBy.attributes.value,
       })
@@ -81,6 +83,7 @@ export class PgIncidentRepo implements IIncidentRepository {
   }
 
   async update(incident: Incident): Promise<Incident> {
+    console.log('Updating incident in repo:', incident);
     const updatedIncident = await this._client
       .updateTable('core.incidents')
       .set({
@@ -101,12 +104,39 @@ export class PgIncidentRepo implements IIncidentRepository {
         isPublic: incident.attributes.isPublic,
         hasAttachments: incident.attributes.hasAttachments,
         parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
-        hyperlinks: incident.attributes.hyperlinks,
+        hyperlinks: incident.attributes.hyperlinks
+          ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+          : null,
         updatedBy: incident.updatedBy.attributes.value,
       })
       .where('id', '=', incident.id.attributes.value)
       .where('tenantId', '=', incident.attributes.tenantId.attributes.value)
-      .returningAll()
+      .returning([
+        'id',
+        'tenantId',
+        'name',
+        'description',
+        'incidentTypeId',
+        'incidentSubTypeId',
+        'incidentStatus',
+        'state',
+        'counties',
+        'startedAt',
+        'endedAt',
+        'workspaceId',
+        'incidentCommandTeam',
+        'adminUnits',
+        'locationDescription',
+        'isPublic',
+        'hasAttachments',
+        'parentIncidentId',
+        'hyperlinks',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Point | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+      ])
       .executeTakeFirstOrThrow();
 
     // Build incident attributes with required fields first

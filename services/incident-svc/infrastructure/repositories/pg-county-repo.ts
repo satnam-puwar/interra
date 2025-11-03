@@ -54,7 +54,7 @@ export class PgCountyRepo implements ICountyRepository {
     await this._client
       .insertInto('core.incident_counties')
       .values(
-        countyIds.map((countyId) => ({
+        countyIds.map(countyId => ({
           tenantId: tenantId.attributes.value,
           incidentId: incidentId.attributes.value,
           countyId: countyId.attributes.value,
@@ -67,11 +67,9 @@ export class PgCountyRepo implements ICountyRepository {
 
   async removeAllCountiesFromIncident(incidentId: UUID, tenantId: UUID): Promise<void> {
     await this._client
-      .updateTable('core.incident_counties')
-      .set({ deletedAt: new Date() })
+      .deleteFrom('core.incident_counties')
       .where('incidentId', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('deletedAt', 'is', null)
       .execute();
   }
 
