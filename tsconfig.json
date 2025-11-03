@@ -13,8 +13,5 @@
     {
       "path": "lib/tsconfig.json"
     },
-    {
-      "path": "services/cad-svc/tsconfig.json"
-    },
   ]
 }
