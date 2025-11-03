@@ -1112,7 +1112,7 @@ describe('tenant routes', () => {
         userId,
         {
           pagination: { page: 1, limit: 20 },
-          filters: { isActive: 'true' }, // Query params come as strings
+          filters: { isActive: true }, // TypeBox parses boolean from query string
         },
         expect.objectContaining({
           authenticated: true,
@@ -1150,7 +1150,7 @@ describe('tenant routes', () => {
         userId,
         {
           pagination: { page: 1, limit: 20 },
-          filters: { isActive: 'false' }, // Query params come as strings
+          filters: { isActive: false }, // TypeBox parses boolean from query string
         },
         expect.objectContaining({
           authenticated: true,
@@ -1256,7 +1256,7 @@ describe('tenant routes', () => {
         {
           pagination: { page: 1, limit: 20 },
           filters: {
-            isActive: 'true', // Query params come as strings
+            isActive: true, // TypeBox parses boolean from query string
             search: searchQuery,
           },
           // sortDir alone without a sortField doesn't create a sort object
