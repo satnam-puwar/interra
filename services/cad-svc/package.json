@@ -18,6 +18,7 @@
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
+    "fastify": "^5.5.0",
     "dotenv": "^17.2.1",
     "kysely": "^0.28.5",
     "pg": "^8.16.3"
