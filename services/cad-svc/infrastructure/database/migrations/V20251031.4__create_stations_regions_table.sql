@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS "core"."stations_regions"(
   "active" boolean DEFAULT true,
   "station_id" uuid NOT NULL REFERENCES "core"."stations"("id"),
   "region_id" uuid NOT NULL REFERENCES "core"."regions"("id"),
-  "deleted" boolean DEFAULT false
+  "deleted_at" TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_stations_regions_tenant_id ON "core"."stations_regions" ("tenant_id");

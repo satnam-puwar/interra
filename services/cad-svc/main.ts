@@ -1,7 +1,6 @@
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { buildServer } from '@adapters/http/server';
-import { getEnvironment } from '@infrastructure/config/environment';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
@@ -9,16 +8,13 @@ dotenv.config({ path: path.resolve(__dirname, './.env') });
 // Main function to start the server.
 async function startServer(): Promise<void> {
   try {
-    // Load and validate environment configuration
-    const env = getEnvironment();
-
     // Build the Fastify server instance using the buildServer function.
     const fastify = await buildServer();
 
     // Start the server and listen on the specified port and host.
     fastify.listen(
       {
-        port: env.port,
+        port: parseInt(process.env.PORT ?? '3005', 10),
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
       (err, address) => {

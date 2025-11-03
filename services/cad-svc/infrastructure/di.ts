@@ -1,5 +1,5 @@
 import type { StationAndUnitsDiContainer } from '@domain/di-container.interface';
-import type { StatioAndUnitDatabase } from '@infrastructure/database/database';
+import type { StationAndUnitDatabase } from '@infrastructure/database/database';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
   buildAlwaysTrueAuthorizationService,
@@ -16,7 +16,7 @@ export async function createStationUnitServiceContainer(): Promise<StationAndUni
   const env = getEnvironment();
 
   // Create database connection with PostgreSQL
-  const db = new Kysely<StatioAndUnitDatabase>({
+  const db = new Kysely<StationAndUnitDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
         connectionString: env.pgConnectionString,
@@ -50,6 +50,6 @@ export async function createStationUnitServiceContainer(): Promise<StationAndUni
   // Return configured container
   return {
     authorizationService,
-    db
+    db,
   };
 }

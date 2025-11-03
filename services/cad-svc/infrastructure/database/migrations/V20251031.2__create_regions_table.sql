@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS "core"."regions" (
   "description" TEXT,
   "geom" geometry(MultiPolygon, 4326),
   "geometry_style" UUID NOT NULL REFERENCES "core"."geometry_style"("id"),
-  "deleted" boolean DEFAULT false
+  "deleted_at" TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS "idx_regions_tenant_id" ON "core"."regions" ("tenant_id");

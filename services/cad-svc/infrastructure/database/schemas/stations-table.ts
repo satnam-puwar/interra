@@ -20,5 +20,4 @@ export interface Station extends EntityTable {
   country: string | null;
   staffing_level: number;
   geom: unknown[] | null;
-  deleted: boolean;
 }

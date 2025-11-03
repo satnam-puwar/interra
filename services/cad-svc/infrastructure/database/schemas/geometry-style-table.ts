@@ -6,5 +6,4 @@ export interface GeometryTable extends EntityTable {
   name: string;
   description: string | null;
   styleJson: object;
-  deleted: boolean;
 }

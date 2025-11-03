@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS "core"."geometry_style"(
   "name" TEXT NOT NULL,
   "description" TEXT,
   "style_json" JSONB NOT NULL,
-  "deleted" boolean DEFAULT false
+  "deleted_at" TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_geometry_style_tenant_id ON "core"."geometry_style" ("tenant_id");

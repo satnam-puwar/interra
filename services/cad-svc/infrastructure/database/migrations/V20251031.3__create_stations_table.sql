@@ -1,5 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE TYPE statusType AS ENUM ('Operational', 'Under Construction', 'Out of Service');
+CREATE TYPE "core".statusType AS ENUM ('Operational', 'Under Construction', 'Out of Service');
 
 CREATE TABLE IF NOT EXISTS "core"."stations"(
   "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS "core"."stations"(
   "title" TEXT NOT NULL, 
   "description" TEXT,
   "identifier" TEXT,
-  "status" statusType,
+  "status" "core".statusType,
   "start_date" DATE,
   "end_date" DATE,
   "agency_id" UUID NOT NULL REFERENCES "core"."agencies"("id"), 
@@ -26,11 +26,11 @@ CREATE TABLE IF NOT EXISTS "core"."stations"(
   "country" UUID,
   "staffing_level" int,
   "geom" geometry(Point, 4326),
-  "deleted" boolean DEFAULT false
+  "deleted_at" TIMESTAMPTZ
 );
 
 CREATE INDEX IF NOT EXISTS idx_stations_tenant_id ON "core"."stations" ("tenant_id");
-CREATE INDEX IF NOT EXISTS idx_stations_agency ON "core"."stations" ("agency");
+CREATE INDEX IF NOT EXISTS idx_stations_agency ON "core"."stations" ("agency_id");
 
 CREATE OR REPLACE FUNCTION "core".trigger_stations_updated_at()
 RETURNS TRIGGER AS $$
