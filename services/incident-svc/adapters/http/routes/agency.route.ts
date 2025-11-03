@@ -3,8 +3,8 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { agencyListResponseSchema } from '../schemas/agency.schema';
-import { serializeAgencyListResponseDTO } from '@app/dtos/agency.dto';
 import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { transformAgencyToDTO } from '@app/dtos';
 
 const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { agencyService } = fastify.diContainer;
@@ -42,9 +42,9 @@ const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
 
-      const result = await agencyService.getAgencies(resolvedTenantId, principal);
+      const agencies = await agencyService.getAgencies(resolvedTenantId, principal);
 
-      return reply.code(200).send(serializeAgencyListResponseDTO(result));
+      return reply.code(200).send(agencies.map(transformAgencyToDTO));
     },
   );
 };

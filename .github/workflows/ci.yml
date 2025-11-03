@@ -8,7 +8,7 @@ on:
 
 env:
   # Define all services here - update this list when adding new services
-  SERVICES: '["identity-svc", "incident-svc", "public-users"]'
+  SERVICES: '["identity-svc", "incident-svc", "public-users", "attachment-svc"]'
 
 jobs:
   # Setup job to generate dynamic configuration
@@ -130,9 +130,25 @@ jobs:
         with:
           version: 10
 
+      - name: Get pnpm store directory
+        if: steps.should-run.outputs.run == 'true'
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm cache
+        if: steps.should-run.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
       - name: Install dependencies
         if: steps.should-run.outputs.run == 'true'
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Run tests with coverage for ${{ matrix.test-suite }}
         if: steps.should-run.outputs.run == 'true'
@@ -205,9 +221,25 @@ jobs:
         with:
           version: 10
 
+      - name: Get pnpm store directory
+        if: steps.should-skip.outputs.skip == 'false'
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
+
+      - name: Setup pnpm cache
+        if: steps.should-skip.outputs.skip == 'false'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
       - name: Install dependencies
         if: steps.should-skip.outputs.skip == 'false'
-        run: pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Run lint (full - push to dev/main)
         if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'push'

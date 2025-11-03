@@ -1,19 +1,29 @@
-import type { IncidentStatusListResponse } from '@domain/interfaces';
+import type { IncidentStatus } from '@domain/entities';
 
-export interface SerializeIncidentStatusListResponse {
-  incidentStatuses: {
-    id: string;
+export interface IncidentStatusDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    tenantId: string;
     value: string;
-  }[];
+    active: boolean;
+  };
 }
 
-export function serializeIncidentStatusListResponseDTO(
-  response: IncidentStatusListResponse,
-): SerializeIncidentStatusListResponse {
+export function transformIncidentStatusToDTO(incidentStatus: IncidentStatus): IncidentStatusDTO {
   return {
-    incidentStatuses: response.incidentStatuses.map(incidentStatus => ({
-      id: incidentStatus.id.attributes.value,
-      value: incidentStatus.value,
-    })),
+    id: incidentStatus.id.attributes.value,
+    createdAt: incidentStatus.createdAt.toISOString(),
+    updatedAt: incidentStatus.updatedAt.toISOString(),
+    createdBy: incidentStatus.createdBy.attributes.value,
+    updatedBy: incidentStatus.updatedBy.attributes.value,
+    attributes: {
+      tenantId: incidentStatus.attributes.tenantId.attributes.value,
+      value: incidentStatus.attributes.value,
+      active: incidentStatus.attributes.active,
+    },
   };
 }
