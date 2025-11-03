@@ -18,6 +18,7 @@ export default defineConfig({
         'adapters/http/server.ts',
         'domain/entities/index.ts',
         'infrastructure/database/migrations/**',
+        'infrastructure/database/db-testcontainer.ts',
         'infrastructure/storage/index.ts',
         'infrastructure/di.ts',
         'vitest.config.ts',

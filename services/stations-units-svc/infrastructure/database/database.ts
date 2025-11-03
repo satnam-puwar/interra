@@ -4,7 +4,6 @@ import type { RegionTypeTable } from './schemas/region-types-table';
 import type { Station } from './schemas/stations-table';
 import type { StationRegion } from './schemas/stations-regions-table';
 
-
 export interface StatioAndUnitDatabase {
   'core.regions': RegionTable;
   'core.region_type': RegionTypeTable;
