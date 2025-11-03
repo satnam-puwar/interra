@@ -1,7 +1,7 @@
 import type { Attachment, AttachmentLink } from '@domain/entities';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import { SERVICE_NAME } from '@src/service-name';
 
@@ -46,25 +46,25 @@ export class GetEntityAttachments implements KeyedUseCase<Ctx, typeof key, Reque
       resolvedTenantId,
     );
 
-    // Group links by attachment ID
-    const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
+    // Collect unique attachment IDs
+    const uniqueAttachmentIds = new Set<string>();
+    for (const link of links) {
+      uniqueAttachmentIds.add(link.attributes.attachmentId.attributes.value);
+    }
 
+    // Batch fetch all attachments in a single query
+    const attachmentIdsArray = Array.from(uniqueAttachmentIds).map(id => new UUID(id));
+    const attachments = await attachmentRepository.findByIds(attachmentIdsArray, resolvedTenantId);
+
+    // Build map of attachments and associate links
+    const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
+    for (const attachment of attachments) {
+      attachmentMap.set(attachment.id.attributes.value, { attachment, links: [] });
+    }
+
+    // Associate links with their attachments
     for (const link of links) {
       const attachmentIdStr = link.attributes.attachmentId.attributes.value;
-
-      if (!attachmentMap.has(attachmentIdStr)) {
-        const attachment = await attachmentRepository.findById(
-          link.attributes.attachmentId,
-          resolvedTenantId,
-        );
-        if (attachment) {
-          attachmentMap.set(attachmentIdStr, {
-            attachment,
-            links: [],
-          });
-        }
-      }
-
       const entry = attachmentMap.get(attachmentIdStr);
       if (entry) {
         entry.links.push(link);

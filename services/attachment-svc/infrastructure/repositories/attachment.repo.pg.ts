@@ -57,6 +57,25 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
+  async findByIds(ids: UUID[], tenantId: UUID): Promise<Attachment[]> {
+    // Return empty array if no IDs provided
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const idStrings = ids.map(id => id.attributes.value);
+
+    const results = await this.db
+      .selectFrom('attachment.attachments')
+      .selectAll()
+      .where('id', 'in', idStrings)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .execute();
+
+    return results.map(result => PgAttachmentRepository.mapToEntity(result));
+  }
+
   async findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')

@@ -18,26 +18,35 @@ export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Resp
   readonly key = key;
   constructor(private readonly deps: Deps) {}
 
-  handle: Handler<Ctx, void, Response> = async (_ctx, _request) => {
+  handle: Handler<Ctx, void, Response> = async (ctx, _request) => {
     const { dbService, storageClient } = this.deps;
 
     const checks: Record<string, 'healthy' | 'unhealthy'> = {
       storage: 'healthy',
       database: 'healthy',
     };
+    const { logger } = ctx;
 
-    const dbResult = await dbService.isHealthy();
+    try {
+      const dbResult = await dbService.isHealthy();
 
-    if (dbResult === false) {
+      if (dbResult === false) {
+        logger.error('Database health check reported unhealthy');
+        checks.database = 'unhealthy';
+      }
+    } catch (err) {
+      logger.error('Database health check failed', { error: err });
       checks.database = 'unhealthy';
     }
 
     try {
       const isHealthy = await storageClient.isHealthy();
       if (isHealthy === false) {
+        logger.error('Storage health check reported unhealthy');
         checks.storage = 'unhealthy';
       }
-    } catch {
+    } catch (err) {
+      logger.error('Storage health check failed', { error: err });
       checks.storage = 'unhealthy';
     }
 

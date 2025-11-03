@@ -56,9 +56,7 @@ describe('GetEntityAttachments', () => {
       });
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
-      attachmentRepository.findById
-        .mockResolvedValueOnce(attachment1)
-        .mockResolvedValueOnce(attachment2);
+      attachmentRepository.findByIds.mockResolvedValue([attachment1, attachment2]);
 
       const result = await useCase.handle(ctx, { entityType, entityId });
 
@@ -87,7 +85,7 @@ describe('GetEntityAttachments', () => {
       });
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
-      attachmentRepository.findById.mockResolvedValue(attachment);
+      attachmentRepository.findByIds.mockResolvedValue([attachment]);
 
       const result = await useCase.handle(ctx, { entityType, entityId });
 
@@ -98,7 +96,7 @@ describe('GetEntityAttachments', () => {
       expect(result[0].links).toContain(link2);
     });
 
-    it('should filter out null attachments', async () => {
+    it('should filter out links when attachment does not exist', async () => {
       const entityId = new UUID();
       const entityType = 'IncidentReport';
 
@@ -111,7 +109,8 @@ describe('GetEntityAttachments', () => {
       const link2 = createMockAttachmentLink({ entityId, entityType });
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
-      attachmentRepository.findById.mockResolvedValueOnce(attachment1).mockResolvedValueOnce(null);
+      // Only return attachment1, not the one for link2
+      attachmentRepository.findByIds.mockResolvedValue([attachment1]);
 
       const result = await useCase.handle(ctx, { entityType, entityId });
 
@@ -124,6 +123,7 @@ describe('GetEntityAttachments', () => {
       const entityType = 'IncidentReport';
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([]);
+      attachmentRepository.findByIds.mockResolvedValue([]);
 
       const result = await useCase.handle(ctx, { entityType, entityId });
 

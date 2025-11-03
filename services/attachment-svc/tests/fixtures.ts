@@ -97,6 +97,7 @@ export function createMockPrincipal(overrides: Partial<Principal> = {}): Princip
 export function createMockAttachmentRepository(): MockedObject<IAttachmentRepository> {
   return {
     findById: vi.fn(),
+    findByIds: vi.fn(),
     findByHash: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),

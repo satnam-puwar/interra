@@ -1,7 +1,8 @@
 import {
+  attachmentIdParamsSchema,
   attachmentLinkResponseSchema,
   mapAttachmentLinkToAttachmentLinkResponseDTO,
-} from '@features/schemas/';
+} from '@features/schemas';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -17,10 +18,6 @@ import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 
 // schemas
-const attachmentIdParamsSchema = Type.Object({
-  attachmentId: Type.String({ format: 'uuid' }),
-});
-
 export const createLinkSchema = Type.Object({
   entityType: Type.String({ minLength: 1, maxLength: 100 }),
   entityId: Type.String({ format: 'uuid' }),

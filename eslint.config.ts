@@ -61,8 +61,15 @@ export default [
         // Specific file patterns MUST come before the broader 'features' folder pattern
         {
           // Schema files that map domain to HTTP layer
+          type: 'shared-schemas',
+          pattern: 'services/*/features/schemas',
+          mode: 'folder',
+          capture: ['service'],
+        },
+        {
+          // Schema files that map domain to HTTP layer
           type: 'feature-schemas',
-          pattern: 'services/*/features/schemas/**',
+          pattern: 'services/*/features/*/schemas/**',
           mode: 'folder',
           capture: ['service'],
         },
@@ -273,7 +280,7 @@ export default [
             {
               from: ['route'],
               allow: [
-                'composition-root', 'shared', 'adapters', 'feature-schemas', 'domain'
+                'composition-root', 'shared', 'adapters', 'shared-schemas', 'feature-schemas', 'domain'
               ],
               disallow: ['infrastructure', 'use-case'],
             },
