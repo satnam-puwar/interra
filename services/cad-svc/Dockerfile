@@ -19,12 +19,12 @@ COPY . .
 RUN NODE_ENV=development pnpm install
 
 # build service from root
-RUN pnpm run build:stations-units-svc
+RUN pnpm run build:cad-svc
 
 # Stage 2: Runtime
 FROM node:22-alpine AS runtime
 # Expose default port
-EXPOSE 3004
+EXPOSE 3005
 
 WORKDIR /app
 
@@ -40,4 +40,4 @@ COPY --from=builder /root/.local/share/pnpm /root/.local/share/pnpm
 
 # Final working directory (root) and start command
 WORKDIR /app
-CMD ["pnpm", "run", "start:stations-units-svc"]
+CMD ["pnpm", "run", "start:cad-svc"]

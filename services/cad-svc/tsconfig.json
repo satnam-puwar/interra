@@ -4,7 +4,7 @@
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
-      "@src/*": ["./../stations-units-svc/*"],
+      "@src/*": ["./../cad-svc/*"],
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
       "@config/*": ["infrastructure/config/*"],

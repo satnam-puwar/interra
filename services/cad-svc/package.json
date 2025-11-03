@@ -1,7 +1,7 @@
 {
-  "name": "@intterra/stations-units-svc",
+  "name": "@intterra/cad-svc",
   "version": "1.0.0",
-  "description": "Stations & Units service - Manages the stations and units",
+  "description": "CAD service",
   "main": "index.js",
   "scripts": {
     "test": "vitest --config vitest.config.ts --run",
