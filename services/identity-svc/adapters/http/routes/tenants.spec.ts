@@ -1075,5 +1075,198 @@ describe('tenant routes', () => {
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body)).toEqual(emptyResponse);
     });
+
+    it('handles isActive filter parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [
+          {
+            id: new UUID().attributes.value,
+            name: 'Active Tenant',
+            description: null,
+            contactEmail: 'active@example.com',
+            isActive: true,
+            isPublic: false,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            modules: [],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=true`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: { isActive: 'true' }, // Query params come as strings
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+
+      // Verify the response is transformed using the DTO
+      const expectedResponse = transformTenantListResponseToDTO(mockResponse);
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
+    });
+
+    it('handles isActive=false filter parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=false`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: { isActive: 'false' }, // Query params come as strings
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles sortDir=asc parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&sortDir=asc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {},
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles sortDir=desc parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&sortDir=desc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {},
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles combined filters: isActive, search, and sortDir', async () => {
+      const userId = new UUID();
+      const searchQuery = 'test';
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=true&search=${searchQuery}&sortDir=desc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {
+            isActive: 'true', // Query params come as strings
+            search: searchQuery,
+          },
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
   });
 });
