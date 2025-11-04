@@ -4,7 +4,7 @@ import type {
   IRGIIndexService,
   IIncidentRGIReindexService,
   IPerimeterStateService,
-  ILocationProcessorCoreService,
+  IProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
   INotificationJobRepository,
@@ -18,6 +18,7 @@ import type {
   IKeyValueService,
   IDatabaseService,
 } from '@domain/interfaces';
+import type { LocationEvent } from '@domain/types/events';
 import {
   IncidentPerimeterService,
   ReverseGeofenceService,
@@ -36,7 +37,7 @@ export interface ApplicationServices {
   rgiIndexService: IRGIIndexService;
   incidentRGIReindexService: IIncidentRGIReindexService;
   perimeterStateService: IPerimeterStateService;
-  locationProcessorService: ILocationProcessorCoreService;
+  locationProcessorService: IProcessorCoreService<LocationEvent>;
   loiUpdateProcessorService: ILoiUpdateProcessorService;
   notificationQueueService: INotificationQueueService;
 }

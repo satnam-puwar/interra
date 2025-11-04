@@ -4,7 +4,7 @@ import {
   type ReceivedEventData,
   type Subscription,
 } from '@azure/event-hubs';
-import type { ILocationProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
+import type { IProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
 import type { LocationEvent } from '@domain/types/events';
 import { UnprocessableEntityError } from '@intterra/errors';
 import type { LocationProcessorDeps } from './location-processor-core.service';
@@ -34,7 +34,7 @@ export interface LocationProcessorConfig extends LocationProcessorCoreConfig {
  * For Azure Functions triggers, use LocationProcessorCoreService directly to avoid
  * unnecessary EventHub consumer initialization.
  */
-export class LocationProcessorService implements ILocationProcessorService {
+export class LocationProcessorService implements IProcessorService<LocationEvent> {
   private consumerClient: EventHubConsumerClient | undefined;
   private isProcessing = false;
   private subscription: Subscription | undefined;
@@ -157,6 +157,14 @@ export class LocationProcessorService implements ILocationProcessorService {
     meta?: { sourcePartitionId?: string },
   ): Promise<void> {
     return this.core.processLocationEvents(events, meta);
+  }
+
+  // Generic processor contract compatibility
+  async processEvents(
+    events: LocationEvent[],
+    meta?: { sourcePartitionId?: string },
+  ): Promise<void> {
+    return this.processLocationEvents(events, meta);
   }
 
   async healthCheck(): Promise<void> {

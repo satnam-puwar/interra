@@ -8,7 +8,7 @@ import type {
   IIncidentRepository,
   IIncidentRGIReindexService,
   ILocationOfInterestRepository,
-  ILocationProcessorCoreService,
+  IProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IPerimeterStateService,
@@ -20,6 +20,7 @@ import type {
   INotificationJobRepository,
   INotificationHistoryRepository,
 } from '@domain/interfaces';
+import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildCosmos } from '@infrastructure/builders/build-cosmos';
@@ -58,7 +59,7 @@ export interface ProximityAlertsDIContainer {
   rgiIndexService: IRGIIndexService;
   incidentRGIReindexService: IIncidentRGIReindexService;
   perimeterStateService: IPerimeterStateService;
-  locationProcessorService: ILocationProcessorCoreService;
+  locationProcessorService: IProcessorCoreService<LocationEvent>;
   loiUpdateProcessorService: ILoiUpdateProcessorService;
   notificationQueueService: INotificationQueueService;
 }

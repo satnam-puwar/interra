@@ -1,12 +1,10 @@
 import { encodeGeohash } from '@app/utils/geohash';
-import type {
-  ILocationProcessorCoreService,
-  ILoiUpdateProcessorService,
-  Incident,
-} from '@domain/interfaces';
 import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
+  IProcessorCoreService,
+  ILoiUpdateProcessorService,
+  Incident,
   ICosmosService,
   IIncidentPerimeterService,
   IIncidentRepository,
@@ -50,7 +48,7 @@ export interface LocationProcessorDeps {
  * - Azure Functions v4 Event Hub trigger (AF2)
  * - Traditional EventHub consumer (LocationProcessorService wrapper)
  */
-export class LocationProcessorCoreService implements ILocationProcessorCoreService {
+export class LocationProcessorCoreService implements IProcessorCoreService<LocationEvent> {
   private loiUpdateProcessorService?: ILoiUpdateProcessorService;
 
   constructor(
@@ -60,6 +58,14 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
 
   public setLoiUpdateProcessorService(svc: ILoiUpdateProcessorService): void {
     this.loiUpdateProcessorService = svc;
+  }
+
+  // Generic processor contract compatibility
+  async processEvents(
+    events: LocationEvent[],
+    meta?: { sourcePartitionId?: string },
+  ): Promise<void> {
+    return this.processLocationEvents(events, meta);
   }
 
   async processLocationEvents(

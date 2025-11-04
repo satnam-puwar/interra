@@ -1,22 +1,23 @@
 import type { LocationEvent } from '../types/events.js';
 
 /**
- * Core interface for location event processing - pure business logic
- * This is used by Azure Functions triggers and other event-driven adapters
+ * Core interface for processing a specific event shape.
+ * Prefer this generic for reusability across different event types.
  */
-export interface ILocationProcessorCoreService {
-  processLocationEvents(
-    events: LocationEvent[],
-    meta?: { sourcePartitionId?: string },
-  ): Promise<void>;
+export interface IProcessorCoreService<TEvent> {
+  processEvents(events: TEvent[], meta?: { sourcePartitionId?: string }): Promise<void>;
 }
 
 /**
- * Full interface including EventHub consumer lifecycle management
- * This is used for standalone service deployments with built-in EventHub polling
+ * Full interface including consumer lifecycle management for a specific event shape.
+ * Prefer this generic for reusability across different event types.
  */
-export interface ILocationProcessorService extends ILocationProcessorCoreService {
+export interface IProcessorService<TEvent> extends IProcessorCoreService<TEvent> {
   start(): Promise<void>;
   stop(): Promise<void>;
   healthCheck(): Promise<void>;
 }
+
+// Convenience aliases for location-specific processors using the generic contracts
+export type LocationProcessorCoreService = IProcessorCoreService<LocationEvent>;
+export type LocationProcessorService = IProcessorService<LocationEvent>;
