@@ -33,11 +33,6 @@ const serviceConfig = {
     outfile: 'dist/incident-svc.cjs',
     tsconfig: 'services/incident-svc/tsconfig.json',
   },
-  'proximity-alerts': {
-    entryPoint: 'services/proximity-alerts/main.ts',
-    outfile: 'dist/proximity-alerts.cjs',
-    tsconfig: 'services/proximity-alerts/tsconfig.json',
-  },
   'attachment-svc': {
     entryPoint: 'services/attachment-svc/main.ts',
     outfile: 'dist/attachment-svc.cjs',

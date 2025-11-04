@@ -18,7 +18,7 @@
     "start:public-users": "tsx --tsconfig ./services/public-users/tsconfig.json services/public-users/main.ts",
     "start:identity-svc": "tsx --tsconfig ./services/identity-svc/tsconfig.json services/identity-svc/main.ts",
     "start:incident-svc": "tsx --tsconfig ./services/incident-svc/tsconfig.json services/incident-svc/main.ts",
-    "build:af2-di": "esbuild services/proximity-alerts/app/di.ts --bundle --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js --tsconfig=services/proximity-alerts/tsconfig.json",
+    "build:af2-di": "esbuild services/proximity-alerts/di.ts --bundle --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js --tsconfig=services/proximity-alerts/tsconfig.json",
   "build:af2-func": "esbuild services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts --platform=node --format=cjs --outfile=services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/index.js --tsconfig=services/proximity-alerts/tsconfig.json",
     "build:public-users": "tsx esbuild.config.ts --service=public-users",
     "build:identity-svc": "tsx esbuild.config.ts --service=identity-svc",
