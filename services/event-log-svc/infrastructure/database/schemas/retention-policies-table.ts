@@ -1,7 +1,6 @@
-import type { Generated } from 'kysely';
+import type { EntityTable } from './base-entity-table';
 
-export interface RetentionPoliciesTable {
-  id: Generated<string>;
+export interface RetentionPoliciesTable extends EntityTable {
   tenantId: string;
   policyName: string;
   description: string | null;
@@ -13,9 +12,4 @@ export interface RetentionPoliciesTable {
   autoDeleteEnabled: boolean;
   isDefault: boolean;
   isActive: boolean;
-  createdAt: Generated<Date>;
-  createdBy: string;
-  updatedAt: Generated<Date>;
-  updatedBy: string;
-  isDeleted: boolean;
 }

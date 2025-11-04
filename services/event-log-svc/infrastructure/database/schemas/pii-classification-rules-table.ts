@@ -1,7 +1,6 @@
-import type { Generated } from 'kysely';
+import type { EntityTable } from './base-entity-table';
 
-export interface PIIClassificationRulesTable {
-  id: Generated<string>;
+export interface PIIClassificationRulesTable extends EntityTable {
   tenantId: string;
   ruleName: string;
   description: string | null;
@@ -16,9 +15,4 @@ export interface PIIClassificationRulesTable {
   confidenceThreshold: number | null;
   isActive: boolean;
   priority: number;
-  createdAt: Generated<Date>;
-  createdBy: string;
-  updatedAt: Generated<Date>;
-  updatedBy: string;
-  isDeleted: boolean;
 }

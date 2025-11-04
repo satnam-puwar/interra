@@ -16,7 +16,7 @@ export class EventLogAuthorizationClient {
         eventId !== undefined
           ? `tenant/${tenantString}/event/${eventId}`
           : `tenant/${tenantString}/event/*`,
-      tenant: tenantString,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -30,7 +30,7 @@ export class EventLogAuthorizationClient {
     const resource: Resource = {
       kind: 'event-log',
       uri: `tenant/${tenantString}/event`,
-      tenant: tenantString,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -53,7 +53,7 @@ export class EventLogAuthorizationClient {
         action === 'create'
           ? `tenant/${tenantString}/event-type`
           : `tenant/${tenantString}/event-type/${eventTypeId}`,
-      tenant: tenantString,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -65,7 +65,7 @@ export class EventLogAuthorizationClient {
     const resource: Resource = {
       kind: 'event-log',
       uri: `tenant/${targetTenant.attributes.value}/event/aggregate`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -78,7 +78,7 @@ export class EventLogAuthorizationClient {
     const resource: Resource = {
       kind: 'retention-policy',
       uri: `tenant/${targetTenant.attributes.value}/retention-policy/`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -98,7 +98,7 @@ export class EventLogAuthorizationClient {
         action === 'create'
           ? `tenant/${targetTenant.attributes.value}/retention-policy`
           : `tenant/${targetTenant.attributes.value}/retention-policy/${policyId}`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -115,7 +115,7 @@ export class EventLogAuthorizationClient {
         id === undefined
           ? `tenant/${targetTenant.attributes.value}/pii-audit/${id}`
           : `tenant/${targetTenant.attributes.value}/pii-audit/*`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -136,7 +136,7 @@ export class EventLogAuthorizationClient {
         id === undefined
           ? `tenant/${targetTenant.attributes.value}/pii-classification`
           : `tenant/${targetTenant.attributes.value}/pii-classification/${id}`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -147,7 +147,7 @@ export class EventLogAuthorizationClient {
     const targetTenant = tenantId ?? principal.tenantId;
     const resource: Resource = {
       kind: 'pii-classification',
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
@@ -168,7 +168,7 @@ export class EventLogAuthorizationClient {
         action === 'create'
           ? `tenant/${targetTenant.attributes.value}/pii-classification`
           : `tenant/${targetTenant.attributes.value}/pii-classification/${id}`,
-      tenant: targetTenant.attributes.value,
+      tenant: targetTenant,
       service: SERVICE_NAME,
     };
 
