@@ -19,10 +19,14 @@ interface MockCosmosQueryResult<T> {
 interface MockCosmosItems<T extends MockCosmosItem> {
   create(doc: T): Promise<{ resource: T }>;
   replaceById(id: string, doc: T): Promise<{ resource: T }>;
-  query(q: {
-    query?: string;
-    parameters?: Array<{ name: string; value: unknown }>;
-  }): MockCosmosQueryResult<T>;
+  query(
+    q: {
+      query?: string;
+      parameters?: Array<{ name: string; value: unknown }>;
+    },
+    options?: { partitionKey?: string | number; maxItemCount?: number },
+  ): MockCosmosQueryResult<T>;
+  lastQueryOptions?: { partitionKey?: string | number; maxItemCount?: number } | undefined;
 }
 
 interface MockCosmosContainer<T extends MockCosmosItem> {
@@ -66,6 +70,7 @@ vi.mock('@azure/cosmos', () => {
 
   class Items<T extends MockCosmosItem> implements MockCosmosItems<T> {
     private rows: T[];
+    public lastQueryOptions?: { partitionKey?: string | number; maxItemCount?: number } | undefined;
     constructor(rows: T[] = []) {
       this.rows = rows;
     }
@@ -86,10 +91,15 @@ vi.mock('@azure/cosmos', () => {
       return { resource: doc };
     }
 
-    query(q: {
-      query?: string;
-      parameters?: Array<{ name: string; value: unknown }>;
-    }): MockCosmosQueryResult<T> {
+    query(
+      q: {
+        query?: string;
+        parameters?: Array<{ name: string; value: unknown }>;
+      },
+      options?: { partitionKey?: string | number; maxItemCount?: number },
+    ): MockCosmosQueryResult<T> {
+      // Store options for verification in tests
+      this.lastQueryOptions = options;
       const text: string = q?.query ?? '';
       const params: Array<{ name: string; value: unknown }> = q?.parameters ?? [];
       const get = (n: string): unknown => params.find(p => p.name === n)?.value;
@@ -300,5 +310,90 @@ describe('CosmosService', () => {
     expect(fakeClient.databases.createIfNotExists).toHaveBeenCalledTimes(1);
     expect(db.read).toHaveBeenCalledTimes(1);
     createSpy.mockRestore();
+  });
+
+  describe('query method with partitionKey', () => {
+    it('forwards partitionKey when provided', async () => {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      const db = svc.getDatabase();
+      const container = db.container<MockCosmosItem>('notification_jobs');
+
+      // Access the underlying mock to verify partitionKey is passed
+      const mockDb = (svc as unknown as { _database: MockCosmosDatabase })._database;
+      const mockContainer = mockDb.container('notification_jobs');
+
+      await container.query({
+        query: 'SELECT * FROM c WHERE c.id = @id',
+        parameters: [{ name: '@id', value: 'test-id' }],
+        partitionKey: 123,
+      });
+
+      expect(mockContainer.items.lastQueryOptions).toEqual({ partitionKey: 123 });
+    });
+
+    it('forwards partitionKey as string when provided', async () => {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      const db = svc.getDatabase();
+      const container = db.container<MockCosmosItem>('notification_jobs');
+
+      const mockDb = (svc as unknown as { _database: MockCosmosDatabase })._database;
+      const mockContainer = mockDb.container('notification_jobs');
+
+      await container.query({
+        query: 'SELECT * FROM c',
+        partitionKey: 'shard-1',
+      });
+
+      expect(mockContainer.items.lastQueryOptions).toEqual({ partitionKey: 'shard-1' });
+    });
+
+    it('forwards maxItemCount when provided with partitionKey', async () => {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      const db = svc.getDatabase();
+      const container = db.container<MockCosmosItem>('notification_jobs');
+
+      const mockDb = (svc as unknown as { _database: MockCosmosDatabase })._database;
+      const mockContainer = mockDb.container('notification_jobs');
+
+      await container.query({
+        query: 'SELECT * FROM c',
+        partitionKey: 5,
+        maxItemCount: 10,
+      });
+
+      expect(mockContainer.items.lastQueryOptions).toEqual({ partitionKey: 5, maxItemCount: 10 });
+    });
+
+    it('does not include partitionKey in options when not provided', async () => {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      const db = svc.getDatabase();
+      const container = db.container<MockCosmosItem>('notification_jobs');
+
+      const mockDb = (svc as unknown as { _database: MockCosmosDatabase })._database;
+      const mockContainer = mockDb.container('notification_jobs');
+
+      await container.query({
+        query: 'SELECT * FROM c',
+        maxItemCount: 10,
+      });
+
+      expect(mockContainer.items.lastQueryOptions).toEqual({ maxItemCount: 10 });
+      expect(mockContainer.items.lastQueryOptions).not.toHaveProperty('partitionKey');
+    });
+
+    it('does not pass options when neither partitionKey nor maxItemCount provided', async () => {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      const db = svc.getDatabase();
+      const container = db.container<MockCosmosItem>('notification_jobs');
+
+      const mockDb = (svc as unknown as { _database: MockCosmosDatabase })._database;
+      const mockContainer = mockDb.container('notification_jobs');
+
+      await container.query({
+        query: 'SELECT * FROM c',
+      });
+
+      expect(mockContainer.items.lastQueryOptions).toBeUndefined();
+    });
   });
 });
