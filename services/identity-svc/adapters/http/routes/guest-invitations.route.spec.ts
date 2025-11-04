@@ -537,6 +537,7 @@ describe('guest invitations routes', () => {
       expect(invitationService.deleteGuestInvitation).toHaveBeenCalledWith(
         expect.any(UUID),
         expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
+        expect.any(UUID),
       );
       const body = JSON.parse(res.body);
       expect(body).toHaveProperty('message');

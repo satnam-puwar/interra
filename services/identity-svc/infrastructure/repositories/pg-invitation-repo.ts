@@ -305,7 +305,9 @@ export class PgInvitationRepo implements IInvitationRepository {
           // Determine updatedBy from patch (required)
           const updatedBy = patch.updatedBy as unknown as UUID | undefined;
           if (!updatedBy) {
-            throw new Error('updatedBy is required in patch for update operations');
+            throw new UnprocessableEntityError(
+              'updatedBy is required in patch for update operations',
+            );
           }
 
           // Build update set
