@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "Azure Function (AF2) for proximity alerts location processing",
-  "main": "index.js",
+  "main": "dist/index.js",
   "license": "ISC",
   "scripts": {
     "start": "func start --language javascript --javascript",
