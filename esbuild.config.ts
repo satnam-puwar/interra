@@ -38,6 +38,16 @@ const serviceConfig = {
     outfile: 'dist/attachment-svc.cjs',
     tsconfig: 'services/attachment-svc/tsconfig.json',
   },
+  'proximity-alerts-af2-di': {
+    entryPoint: 'services/proximity-alerts/di.ts',
+    outfile: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
+  'proximity-alerts-af2-func': {
+    entryPoint: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts',
+    outfile: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/index.js',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
 } as const;
 
 type ServiceName = keyof typeof serviceConfig;
