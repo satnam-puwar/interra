@@ -101,7 +101,24 @@ async function warmupConnection(
   logger?.info({ eventHubName }, 'Warming up Event Hub connection');
 
   const warmupTimeout = 10000; // 10 seconds
+
+  // Create warmup promise and attach handler for late rejections
   const warmupPromise = performWarmup(producer, eventHubName, logger);
+
+  // Track if timeout occurred
+  let timedOut = false;
+
+  // Add late rejection handler that only logs if timeout already occurred
+  warmupPromise.catch((err: unknown) => {
+    if (timedOut) {
+      // If timeout occurred, warmup may still complete late - log but don't crash
+      logger?.warn(
+        { eventHubName, error: (err as Error).message },
+        'Warmup completed with error after timeout - service already started',
+      );
+    }
+    // If !timedOut, the error will be handled by the try/catch below
+  });
 
   let timeoutHandle: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
@@ -116,6 +133,7 @@ async function warmupConnection(
   } catch (error) {
     const err = error as Error;
     if (err.message === 'Event Hub warmup timed out') {
+      timedOut = true;
       logger?.warn(
         {
           eventHubName,
