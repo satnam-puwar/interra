@@ -32,6 +32,7 @@ import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateGuestUserDTO } from '@app/dtos';
 import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { GuestInvitationData } from '@domain/interfaces/invitation-repo';
 import type { Group, Role } from '@domain/entities';
 import { User } from '@domain/entities';
 
@@ -156,17 +157,16 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('Account expiry date must be a valid future date');
     }
 
-    const guestInvitations = [];
-    const invitationUrls = [];
-    const emailPromises = [];
+    const guestInvitations: GuestInvitation[] = [];
+    const invitationUrls: Array<{ email: string; url: string }> = [];
 
-    // Create invitation for each email
-    for (const email of payload.emails) {
-      // Generate a unique token
+    // Prepare batch create items (generate tokens for each email)
+    const createItems = payload.emails.map(email => {
       const token = randomBytes(32).toString('hex');
-
-      // Create the guest invitation
-      const guestInvitation = await this.invitationRepo.createGuestInvitation({
+      // store url mapping now (will be consistent with created items via token)
+      invitationUrls.push({ email, url: `${this.baseUrl}/guest-invite/${token}` });
+      return {
+        type: 'create' as const,
         tenantId,
         email,
         token,
@@ -177,28 +177,34 @@ export class InvitationService implements IInvitationService {
         updatedBy: new UUID(payload.updatedBy),
         roleIds: payload.roleIds,
         groupIds: payload.groupIds,
-      });
+      };
+    });
 
-      // Generate the invitation URL
-      const invitationUrl = `${this.baseUrl}/guest-invite/${token}`;
+    // Persist all guest invitations in a single batch call
+    const created: GuestInvitationData[] = await this.invitationRepo.saveMany(createItems);
 
-      guestInvitations.push(guestInvitation);
-      invitationUrls.push({ email, url: invitationUrl });
+    // created contains the newly created guest invitations; prepare emails and the response
+    const emailPromises: Array<Promise<unknown>> = [];
+    for (const g of created) {
+      // map created items to the service-level GuestInvitation[] for the response
+      guestInvitations.push(g as unknown as GuestInvitation);
 
-      // Prepare email sending promise (don't await yet)
-      emailPromises.push(
-        this.invitationNotifier
-          .sendGuestInvitation({
-            email,
-            link: invitationUrl,
-            linkExpiresAt: new Date(payload.linkExpiresAt),
-          })
-          .catch((error: unknown) => {
-            console.error(`Failed to send invitation email to ${email}:`, error);
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            return { email, error: errorMessage };
-          }),
-      );
+      if (g.token && g.email) {
+        const url = `${this.baseUrl}/guest-invite/${g.token}`;
+        emailPromises.push(
+          this.invitationNotifier
+            .sendGuestInvitation({
+              email: g.email,
+              link: url,
+              linkExpiresAt: new Date(payload.linkExpiresAt),
+            })
+            .catch((error: unknown) => {
+              console.error(`Failed to send invitation email to ${g.email}:`, error);
+              const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+              return { email: g.email, error: errorMessage };
+            }),
+        );
+      }
     }
 
     // Send all emails concurrently
@@ -633,12 +639,17 @@ export class InvitationService implements IInvitationService {
       }
     }
 
-    await this.invitationRepo.extendGuestInvitationLinkExpiry(
-      ids,
-      newExpiry,
-      principal.userId,
-      principal.tenantId,
-    );
+    // Use saveMany to batch-update link expiry for guest invitations
+    const updateItems = ids.map(id => ({
+      type: 'update' as const,
+      id,
+      patch: {
+        linkExpiresAt: newExpiry,
+        updatedBy: principal.userId,
+      },
+    }));
+
+    await this.invitationRepo.saveMany(updateItems);
   }
 
   async deleteGuestInvitation(id: UUID, principal: Principal): Promise<void> {

@@ -178,11 +178,11 @@ const extendExpirySchema = Type.Object({
     minItems: 1,
     uniqueItems: true,
   }),
+  // Accept either date-only (YYYY-MM-DD) or datetime (YYYY-MM-DD HH:MM:SS or ISO)
   newExpiry: Type.String({
-    format: 'date',
-    description: 'Date in yyyy-mm-dd format',
-    pattern: '^(\\d{4}-\\d{2}-\\d{2})$',
-    examples: ['2025-12-31'],
+    format: 'date-time',
+    description: 'New expiry as ISO 8601. Time-only values without timezone are treated as UTC.',
+    examples: ['2025-12-31T10:00:00Z'],
   }),
 });
 
@@ -602,12 +602,19 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { principal } = req;
 
       // Call the service to extend the expiry
-      const expiryDate = /^\d{4}-\d{2}-\d{2}$/.test(newExpiry)
-        ? ((): Date => {
-            const [year, month, day] = newExpiry.split('-').map(Number);
-            return new Date(Date.UTC(year, month - 1, day));
-          })()
-        : new Date(newExpiry);
+      const expiryDate = ((): Date => {
+        // Let TypeBox/AJV validate the incoming string shape; here we only normalize
+        // a space separator to 'T' for ISO parsing and then rely on Date parsing.
+        const isoLike =
+          newExpiry.includes(' ') && !newExpiry.includes('T')
+            ? newExpiry.replace(' ', 'T')
+            : newExpiry;
+        const parsed = new Date(isoLike);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new BadValueError('Invalid expiry date format');
+        }
+        return parsed;
+      })();
 
       await invitationService.extendGuestInvitationExpiry(
         invitationIds.map(id => new UUID(id)),

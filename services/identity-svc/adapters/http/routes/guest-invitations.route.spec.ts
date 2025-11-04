@@ -467,7 +467,7 @@ describe('guest invitations routes', () => {
         method: 'PATCH',
         url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { invitationIds: [id], newExpiry: '2026-12-31' },
+        payload: { invitationIds: [id], newExpiry: '2026-12-31T12:00:00Z' },
       });
 
       expect(res.statusCode).toBe(200);
@@ -488,7 +488,7 @@ describe('guest invitations routes', () => {
         method: 'PATCH',
         url: `/invitations/guests/extend-expiry`,
         headers: { authorization: `Bearer ${token}` },
-        payload: { invitationIds: [id], newExpiry: '2026-01-01' },
+        payload: { invitationIds: [id], newExpiry: '2026-01-01T10:00:00Z' },
       });
       expect(res.statusCode).toBe(200);
     });

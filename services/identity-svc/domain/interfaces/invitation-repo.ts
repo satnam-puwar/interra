@@ -179,8 +179,17 @@ export interface IInvitationRepository {
   getInvitationById(id: UUID): Promise<InvitationData | null>;
   revokeInvitation(id: UUID, revokedBy: UUID): Promise<InvitationData>;
   updateLastUsed(id: UUID): Promise<void>;
-
-  createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
+  /**
+   * Batch create or update guest invitations.
+   * - For creates, pass objects matching CreateGuestInvitationData with an additional `type: 'create'`.
+   * - For updates, pass objects with `type: 'update'`, `id` and a `patch` containing fields to update.
+   */
+  saveMany(
+    items: Array<
+      | (CreateGuestInvitationData & { type: 'create' })
+      | { type: 'update'; id: UUID; patch: Partial<CreateGuestInvitationData> }
+    >,
+  ): Promise<GuestInvitationData[]>;
   getGuestInvitationByToken(
     token: string,
   ): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
@@ -190,12 +199,6 @@ export interface IInvitationRepository {
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
-  extendGuestInvitationLinkExpiry(
-    ids: UUID[],
-    newExpiry: Date,
-    updatedBy: UUID,
-    tenantId: UUID,
-  ): Promise<void>;
   deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
   extendInvitationExpiration(
     expiresAt: Date,

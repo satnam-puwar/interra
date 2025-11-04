@@ -50,6 +50,7 @@ describe('InvitationService', () => {
     invitationRepo = {
       createInvitation: vi.fn(),
       createGuestInvitation: vi.fn(),
+      saveMany: vi.fn(),
       getActiveGuestInvitationsByEmail: vi.fn().mockResolvedValue([]),
       getGuestInvitations: vi.fn(),
       getGuestInvitationsById: vi.fn(),
@@ -64,8 +65,6 @@ describe('InvitationService', () => {
       getGuestInvitationById: vi.fn(),
       revokeGuestInvitation: vi.fn(),
       markGuestInvitationAsAccepted: vi.fn(),
-      extendGuestInvitationLinkExpiry: vi.fn().mockResolvedValue(undefined),
-      extendGuestInvitationAccountExpiry: vi.fn().mockResolvedValue(undefined),
       deleteGuestInvitation: vi.fn().mockResolvedValue(undefined),
     } as any;
 
@@ -274,27 +273,27 @@ describe('InvitationService', () => {
 
       const linkExpiresAt = new Date(Date.now() + 3600_000);
       const accountExpiresAt = new Date(Date.now() + 86400_000);
-      (invitationRepo.createGuestInvitation as any).mockImplementation(
-        ({ email, token }: { email: string; token: string }) => ({
+      (invitationRepo.saveMany as any).mockImplementation((items: any[]) =>
+        items.map(item => ({
           id: new UUID().attributes.value,
-          tenantId: tenantId.attributes.value,
-          email,
-          token,
-          linkExpiresAt,
-          accountExpiresAt,
-          purpose: 'Guest',
+          tenantId: item.tenantId.attributes.value,
+          email: item.email,
+          token: item.token,
+          linkExpiresAt: item.linkExpiresAt,
+          accountExpiresAt: item.accountExpiresAt,
+          purpose: item.purpose,
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
           revokedBy: null,
           createdAt: new Date(),
           updatedAt: new Date(),
-          createdBy: actorId.attributes.value,
-          updatedBy: actorId.attributes.value,
+          createdBy: item.createdBy.attributes.value,
+          updatedBy: item.updatedBy.attributes.value,
           isDeleted: false,
           roles: [],
           groups: [],
-        }),
+        })),
       );
 
       const res = await service.createGuestInvitations({
@@ -416,26 +415,48 @@ describe('InvitationService', () => {
       (roleRepo.getRoleById as any).mockResolvedValue({ role: { id: roleId } });
       (groupRepo.getById as any).mockResolvedValue({ id: groupId });
 
-      (invitationRepo.createGuestInvitation as any).mockResolvedValue({
-        id: new UUID().attributes.value,
-        tenantId: tenantId.attributes.value,
-        email: 'x@example.com',
-        token: 't',
-        linkExpiresAt: new Date(Date.now() + 3600_000),
-        accountExpiresAt: new Date(Date.now() + 86400_000),
-        purpose: 'Guest',
-        acceptedAt: null,
-        acceptedUserId: null,
-        revokedAt: null,
-        revokedBy: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: actorId.attributes.value,
-        updatedBy: actorId.attributes.value,
-        isDeleted: false,
-        roles: [],
-        groups: [],
-      });
+      (invitationRepo.saveMany as any).mockResolvedValue([
+        {
+          id: new UUID().attributes.value,
+          tenantId: tenantId.attributes.value,
+          email: 'a@example.com',
+          token: 't1',
+          linkExpiresAt: new Date(Date.now() + 3600_000),
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+        {
+          id: new UUID().attributes.value,
+          tenantId: tenantId.attributes.value,
+          email: 'b@example.com',
+          token: 't2',
+          linkExpiresAt: new Date(Date.now() + 3600_000),
+          accountExpiresAt: new Date(Date.now() + 86400_000),
+          purpose: 'Guest',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          revokedBy: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: actorId.attributes.value,
+          updatedBy: actorId.attributes.value,
+          isDeleted: false,
+          roles: [],
+          groups: [],
+        },
+      ]);
 
       await expect(
         service.createGuestInvitations({
@@ -942,11 +963,17 @@ describe('InvitationService', () => {
       ]) as any;
 
       await service.extendGuestInvitationExpiry([id], newExpiry, principal);
-      expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
-        [id],
-        newExpiry,
-        principal.userId,
-        principal.tenantId,
+      expect(invitationRepo.saveMany).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'update',
+            id: id,
+            patch: expect.objectContaining({
+              linkExpiresAt: newExpiry,
+              updatedBy: principal.userId,
+            }),
+          }),
+        ]),
       );
     });
 
@@ -965,11 +992,17 @@ describe('InvitationService', () => {
       ]) as any;
 
       await service.extendGuestInvitationExpiry([id], newExpiry, principal);
-      expect(invitationRepo.extendGuestInvitationLinkExpiry).toHaveBeenCalledWith(
-        [id],
-        newExpiry,
-        principal.userId,
-        principal.tenantId,
+      expect(invitationRepo.saveMany).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          expect.objectContaining({
+            type: 'update',
+            id: id,
+            patch: expect.objectContaining({
+              linkExpiresAt: newExpiry,
+              updatedBy: principal.userId,
+            }),
+          }),
+        ]),
       );
     });
 
