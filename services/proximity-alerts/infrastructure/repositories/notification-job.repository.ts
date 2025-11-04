@@ -71,9 +71,7 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
       (updated as unknown as { errorMessage?: string }).errorMessage = errorMessage;
     }
     const db = this.cosmos.getDatabase();
-    await db
-      .container<NotificationJob>('notification_jobs')
-      .replace(jobId, updated, String(job.shardId));
+    await db.container<NotificationJob>('notification_jobs').replace(jobId, updated, job.shardId);
   }
 
   async exists(userId: string, incidentId: string): Promise<boolean> {

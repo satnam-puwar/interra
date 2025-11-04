@@ -154,14 +154,14 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async findEnabledWithinDistanceOfPoint(
     pointWkt: string,
     maxDistanceMeters: number,
-  ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distance: number }>> {
+  ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>> {
     const rows = await this._client
       .selectFrom('proximity.locations_of_interest as loi')
       .select(_eb => [
         'loi.loiId',
         'loi.userId',
         'loi.radiusMeters',
-        sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distance'),
+        sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where('loi.enabled', '=', true)
       .where(
@@ -173,7 +173,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       const loiId = QueryResultMapper.extractField(r, 'loiId');
       const userId = QueryResultMapper.extractField(r, 'userId');
       const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters');
-      const distance = QueryResultMapper.extractField(r, 'distance');
+      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
 
       if (loiId === undefined) {
         throw new Error('Missing required field: loiId');
@@ -184,15 +184,15 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       if (radiusMeters === undefined) {
         throw new Error('Missing required field: radiusMeters');
       }
-      if (distance === undefined) {
-        throw new Error('Missing required field: distance');
+      if (distanceMeters === undefined) {
+        throw new Error('Missing required field: distanceMeters');
       }
 
       return {
         loiId: new UUID(loiId as string),
         userId: new UUID(userId as string),
         radiusMeters: radiusMeters as number,
-        distance: distance as number,
+        distanceMeters: distanceMeters as number,
       };
     });
   }

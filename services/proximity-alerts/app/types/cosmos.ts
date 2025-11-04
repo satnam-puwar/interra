@@ -53,9 +53,9 @@ export interface CosmosQueryResult<T = CosmosResource> {
  */
 export interface CosmosContainerOperations<T extends CosmosResource = CosmosResource> {
   create(item: T): Promise<CosmosOperationResult<T>>;
-  read(id: string, partitionKey?: string): Promise<CosmosOperationResult<T>>;
-  replace(id: string, item: T, partitionKey?: string): Promise<CosmosOperationResult<T>>;
-  delete(id: string, partitionKey?: string): Promise<void>;
+  read(id: string, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
+  replace(id: string, item: T, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
+  delete(id: string, partitionKey?: string | number): Promise<void>;
   query<TQuery = T>(query: CosmosQueryOptions): Promise<CosmosQueryResult<TQuery>>;
 }
 

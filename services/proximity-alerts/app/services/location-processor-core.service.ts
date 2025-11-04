@@ -130,13 +130,13 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
           },
           'LOI events present but loiUpdateProcessorService is not configured; skipping LOI processing',
         );
-        return;
-      }
-      for (const loiEvent of validLoiEvents) {
-        try {
-          await loiUpdateProcessorService.processLoiUpdate(loiEvent);
-        } catch (error) {
-          logger.error({ error, loiId: loiEvent.loiId }, 'Error processing LOI update event');
+      } else {
+        for (const loiEvent of validLoiEvents) {
+          try {
+            await loiUpdateProcessorService.processLoiUpdate(loiEvent);
+          } catch (error) {
+            logger.error({ error, loiId: loiEvent.loiId }, 'Error processing LOI update event');
+          }
         }
       }
     }
@@ -352,15 +352,23 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       await notificationQueueService.enqueueTransitions(queueItems);
     }
 
+    // Persist user location in Redis; failures should not stop overall processing
     const regionId = encodeGeohash(lat, lon, this.config.userLocationsGeohashPrecision);
-    await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
+    try {
+      await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
 
-    const locationKey = `user:location:${userIdStr}`;
-    await redisService.setField(locationKey, 'lat', lat.toString());
-    await redisService.setField(locationKey, 'lon', lon.toString());
-    const timestampMs = locationEvent.timestamp ?? Date.now();
-    await redisService.setField(locationKey, 'timestamp', timestampMs.toString());
-    await redisService.expire(locationKey, 86400);
+      const locationKey = `user:location:${userIdStr}`;
+      await redisService.setField(locationKey, 'lat', lat.toString());
+      await redisService.setField(locationKey, 'lon', lon.toString());
+      const timestampMs = locationEvent.timestamp ?? Date.now();
+      await redisService.setField(locationKey, 'timestamp', timestampMs.toString());
+      await redisService.expire(locationKey, 86400);
+    } catch (error) {
+      logger.error(
+        { userId: userIdStr, regionId, error },
+        'Error persisting user location in Redis',
+      );
+    }
 
     try {
       if (userUUID == null) {

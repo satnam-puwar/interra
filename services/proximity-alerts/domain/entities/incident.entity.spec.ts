@@ -5,6 +5,7 @@ import { Incident } from './incident.entity';
 
 // Minimal test doubles for payloads
 const tenantId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+const actorId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 
 describe('Incident entity', () => {
   it('creates a valid incident and trims name', () => {
@@ -19,7 +20,7 @@ describe('Incident entity', () => {
       metadata: { severity: 'high' },
     };
 
-    const inc = Incident.create(payload, createdAt);
+    const inc = Incident.create(payload, actorId, createdAt);
 
     expect(inc.incidentId).toBeInstanceOf(UUID);
     expect(inc.tenantId).toEqual(tenantId);
@@ -39,7 +40,7 @@ describe('Incident entity', () => {
       radiusMeters: 100,
       status: 'active' as const,
     };
-    expect(() => Incident.create(payload)).toThrow(BadValueError);
+    expect(() => Incident.create(payload, actorId)).toThrow(BadValueError);
   });
 
   it('throws when radiusMeters <= 0', () => {
@@ -50,7 +51,7 @@ describe('Incident entity', () => {
       radiusMeters: 0,
       status: 'inactive' as const,
     };
-    expect(() => Incident.create(payload)).toThrow(BadValueError);
+    expect(() => Incident.create(payload, actorId)).toThrow(BadValueError);
   });
 
   it('isActive reflects status and endedAt', () => {
@@ -68,16 +69,16 @@ describe('Incident entity', () => {
 
     expect(base.isActive()).toBe(true);
 
-    const inactive = base.deactivate();
+    const inactive = base.deactivate(actorId);
     expect(inactive.status).toBe('inactive');
     expect(inactive.isActive()).toBe(false);
 
-    const resolved = base.resolve();
+    const resolved = base.resolve(actorId);
     expect(resolved.status).toBe('resolved');
     expect(resolved.endedAt).toBeInstanceOf(Date);
     expect(resolved.isActive()).toBe(false);
 
-    const reactivated = resolved.reactivate();
+    const reactivated = resolved.reactivate(actorId);
     expect(reactivated.status).toBe('active');
     // endedAt is cleared (nullish)
     expect(reactivated.endedAt == null).toBe(true);
@@ -102,16 +103,19 @@ describe('Incident entity', () => {
   });
 
   it('update preserves createdAt and changes updatedAt', () => {
-    const created = Incident.create({
-      tenantId,
-      name: 'Name',
-      location: 'POINT(1 1)',
-      radiusMeters: 10,
-      status: 'active',
-    });
+    const created = Incident.create(
+      {
+        tenantId,
+        name: 'Name',
+        location: 'POINT(1 1)',
+        radiusMeters: 10,
+        status: 'active',
+      },
+      actorId,
+    );
 
     const beforeUpdatedAt = created.updatedAt;
-    const updated = created.update({ name: 'New Name' });
+    const updated = created.update({ name: 'New Name' }, actorId);
 
     expect(updated.name).toBe('New Name');
     expect(updated.createdAt).toEqual(created.createdAt);
@@ -126,41 +130,50 @@ describe('Incident entity', () => {
       radiusMeters: 10,
       status: 'active' as const,
     };
-    expect(() => Incident.create(payload)).toThrow();
+    expect(() => Incident.create(payload, actorId)).toThrow();
   });
 
   it('update throws when location is explicitly set to null', () => {
-    const created = Incident.create({
-      tenantId,
-      name: 'Name',
-      location: 'POINT(1 1)',
-      radiusMeters: 10,
-      status: 'active',
-    });
-    expect(() => created.update({ location: null })).toThrow();
+    const created = Incident.create(
+      {
+        tenantId,
+        name: 'Name',
+        location: 'POINT(1 1)',
+        radiusMeters: 10,
+        status: 'active',
+      },
+      actorId,
+    );
+    expect(() => created.update({ location: null }, actorId)).toThrow();
   });
 
   it('update accepts new valid location and radius', () => {
-    const created = Incident.create({
-      tenantId,
-      name: 'Name',
-      location: 'POINT(1 1)',
-      radiusMeters: 10,
-      status: 'active',
-    });
-    const updated = created.update({ location: 'POINT(2 2)', radiusMeters: 25 });
+    const created = Incident.create(
+      {
+        tenantId,
+        name: 'Name',
+        location: 'POINT(1 1)',
+        radiusMeters: 10,
+        status: 'active',
+      },
+      actorId,
+    );
+    const updated = created.update({ location: 'POINT(2 2)', radiusMeters: 25 }, actorId);
     expect(updated.location).toBe('POINT(2 2)');
     expect(updated.radiusMeters).toBe(25);
   });
 
   it('toPlainObject returns serializable values', () => {
-    const inc = Incident.create({
-      tenantId,
-      name: 'Serialize',
-      location: 'POINT(0 0)',
-      radiusMeters: 5,
-      status: 'inactive',
-    });
+    const inc = Incident.create(
+      {
+        tenantId,
+        name: 'Serialize',
+        location: 'POINT(0 0)',
+        radiusMeters: 5,
+        status: 'inactive',
+      },
+      actorId,
+    );
     const plain = inc.toPlainObject();
     expect(plain.tenantId).toEqual(tenantId);
     expect(plain.name).toBe('Serialize');

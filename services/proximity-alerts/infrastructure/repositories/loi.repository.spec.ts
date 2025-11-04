@@ -167,7 +167,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     // now clear incidentCreationTimestamp by passing explicit undefined
     const cleared = await repo.update(created.loiId, {
       incidentCreationTimestamp: undefined,
-    } as UpdateLocationOfInterestPayload);
+    } as unknown as UpdateLocationOfInterestPayload);
     expect(cleared?.incidentCreationTimestamp).toBeUndefined();
   });
 
@@ -231,6 +231,6 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     const ids = results.map(r => r.loiId.attributes.value);
     expect(ids).toContain(near.loiId.attributes.value);
     const first = results.find(r => r.loiId.attributes.value === near.loiId.attributes.value);
-    expect(typeof first?.distance).toBe('number');
+    expect(typeof first?.distanceMeters).toBe('number');
   });
 });

@@ -118,19 +118,22 @@ export class CosmosService {
             const res = await c.items.create(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          read: async (id: string, partitionKey?: string): Promise<CosmosOperationResult<T>> => {
+          read: async (
+            id: string,
+            partitionKey?: string | number,
+          ): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).read();
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
           replace: async (
             id: string,
             item: T,
-            partitionKey?: string,
+            partitionKey?: string | number,
           ): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).replace(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          delete: async (id: string, partitionKey?: string): Promise<void> => {
+          delete: async (id: string, partitionKey?: string | number): Promise<void> => {
             await c.item(id, partitionKey).delete();
           },
           query: async (q: CosmosQueryOptions): Promise<CosmosQueryResult<T>> => {

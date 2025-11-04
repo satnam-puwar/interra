@@ -43,7 +43,7 @@ export interface ILocationOfInterestRepository {
   findEnabledWithinDistanceOfPoint(
     pointWkt: string,
     maxDistanceMeters: number,
-  ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distance: number }>>;
+  ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>>;
 }
 
 export interface IReverseGeofenceIndexRepository {

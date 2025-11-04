@@ -63,14 +63,14 @@ describe('IncidentRGIReindexService', () => {
         {
           loiId: makeUUID('11111111-1111-4111-8111-111111111111'),
           userId: makeUUID('22222222-2222-4222-8222-222222222222'),
-          distance: 123.7,
+          distanceMeters: 123.7,
           radiusMeters: 150,
         },
         // outside effective radius -> filtered out
         {
           loiId: makeUUID('33333333-3333-4333-8333-333333333333'),
           userId: makeUUID('44444444-4444-4444-8444-444444444444'),
-          distance: 201,
+          distanceMeters: 201,
           radiusMeters: 200,
         },
       ]),
@@ -126,7 +126,7 @@ describe('IncidentRGIReindexService', () => {
         {
           loiId: makeUUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
           userId: makeUUID('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
-          distance: 100,
+          distanceMeters: 100,
           radiusMeters: 150,
         },
       ]),

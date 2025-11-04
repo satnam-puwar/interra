@@ -33,11 +33,11 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
 
     // Build entries array for atomic replace operation
     const entries = lois
-      .filter(loi => loi.distance <= loi.radiusMeters)
+      .filter(loi => loi.distanceMeters <= loi.radiusMeters)
       .map(loi => ({
         loiId: loi.loiId,
         userId: loi.userId,
-        distanceMeters: Math.round(loi.distance),
+        distanceMeters: Math.round(loi.distanceMeters),
         incidentCreationTimestamp: incident.incidentCreationTimestamp ?? incident.createdAt,
       }));
 
