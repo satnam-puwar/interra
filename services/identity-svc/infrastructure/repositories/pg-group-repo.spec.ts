@@ -25,7 +25,9 @@ describe('PgGroupRepo', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer !== undefined) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
