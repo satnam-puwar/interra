@@ -116,7 +116,7 @@ describe('role routes', () => {
   });
 
   describe('GET /roles/:id', () => {
-    it('returns role by id for tenant (default, no permissions)', async () => {
+    it('returns role by id for tenant (default, with empty permissions)', async () => {
       const role = buildMockRole();
       mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
       const res = await fastify.inject({
@@ -127,11 +127,65 @@ describe('role routes', () => {
       const dto = JSON.parse(res.body);
       expect(dto).toHaveProperty('id', role.id.attributes.value);
       expect(dto).toHaveProperty('attributes');
-      expect(dto).not.toHaveProperty('permissions');
+      expect(dto).toHaveProperty('permissions');
+      expect(dto.permissions).toEqual([]);
       expect(dto.attributes).toMatchObject({
         name: 'Admin',
         description: 'Administrator role',
         moduleId: fixedModuleId.attributes.value,
+        isActive: true,
+      });
+    });
+
+    it('returns role by id with permissions when permissions exist', async () => {
+      const role = buildMockRole();
+      const mockPermissions = [
+        {
+          id: new UUID(),
+          name: 'read:users',
+          description: 'Read users permission',
+          isActive: true,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: fixedUserId,
+          updatedBy: fixedUserId,
+        },
+        {
+          id: new UUID(),
+          name: 'write:users',
+          description: 'Write users permission',
+          isActive: true,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          createdBy: fixedUserId,
+          updatedBy: fixedUserId,
+        },
+      ];
+      mockRoleService.getRoleById.mockResolvedValue({
+        role,
+        permissions: mockPermissions,
+      });
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/roles/${role.id.attributes.value}`,
+      });
+
+      expect(res.statusCode).toBe(200);
+      const dto = JSON.parse(res.body);
+      expect(dto).toHaveProperty('id', role.id.attributes.value);
+      expect(dto).toHaveProperty('permissions');
+      expect(dto.permissions).toHaveLength(2);
+      expect(dto.permissions[0]).toMatchObject({
+        id: mockPermissions[0].id.attributes.value,
+        name: 'read:users',
+        description: 'Read users permission',
+        isActive: true,
+      });
+      expect(dto.permissions[1]).toMatchObject({
+        id: mockPermissions[1].id.attributes.value,
+        name: 'write:users',
+        description: 'Write users permission',
         isActive: true,
       });
     });
