@@ -11,38 +11,23 @@ export interface LocationEvent {
 }
 
 /**
- * Interface for publishing location update events to Azure Event Hub
+ * Generic event publisher interface
  * This follows DDD dependency inversion principle - domain defines the interface,
  * infrastructure provides the implementation
+ *
+ * @template TEvent - The type of event being published
  */
-export interface ILocationEventPublisher {
+export interface IEventPublisher<TEvent> {
   /**
-   * Verify connection to the Event Hub during application startup
-   * Tests ability to connect and retrieve Event Hub properties
+   * Publish an event
    *
-   * @throws {Error} If connection check fails
-   */
-  checkConnection(): Promise<void>;
-
-  /**
-   * Warm up Event Hub connection by establishing connection pool
-   * This should be called during startup after checkConnection to avoid
-   * cold start latency on the first real request
-   *
-   * @throws {Error} If warmup fails
-   */
-  warmup(): Promise<void>;
-
-  /**
-   * Publish a location update event to the Event Hub
-   *
-   * @param event - Location event matching AF2 schema
+   * @param event - Event to publish
    * @throws {Error} If publishing fails after all retry attempts
    */
-  publishLocationUpdate(event: LocationEvent): Promise<void>;
+  publish(event: TEvent): Promise<void>;
 
   /**
-   * Gracefully close the Event Hub connection
+   * Gracefully close the publisher connection
    * Should be called during application shutdown
    */
   close(): Promise<void>;

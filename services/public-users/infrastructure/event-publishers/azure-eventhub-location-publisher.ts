@@ -1,5 +1,5 @@
 import { EventHubProducerClient } from '@azure/event-hubs';
-import type { ILocationEventPublisher, LocationEvent } from '@domain/interfaces';
+import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
 
 /**
  * Sleep utility for retry delays
@@ -19,7 +19,7 @@ interface Logger {
  * Azure Event Hub implementation of location event publisher
  * Publishes location updates to Event Hub for downstream processing by AF2
  */
-export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
+export class AzureEventHubLocationPublisher implements IEventPublisher<LocationEvent> {
   private readonly _producer: EventHubProducerClient;
   private readonly _eventHubName: string;
   // Retry configuration for request-path publishing:
@@ -49,187 +49,20 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
   }
 
   /**
+   * Get the underlying Event Hub producer client
+   * Used by factory for initialization (checkConnection, warmup)
+   * @internal
+   */
+  getProducer(): EventHubProducerClient {
+    return this._producer;
+  }
+
+  /**
    * Set logger instance (Fastify logger with pino)
    * This allows structured logging with request context
    */
   setLogger(logger: Logger): void {
     this._logger = logger;
-  }
-
-  /**
-   * Verify connection to Azure Event Hub during application startup
-   * Tests ability to retrieve Event Hub properties without publishing data
-   * Implements retry logic to handle transient network failures during startup
-   *
-   * Timeout behavior:
-   * - Uses the client retryOptions.timeoutInMs (5s) per attempt (maxRetries: 0)
-   * - With backoff [500ms, 1000ms], worst-case total ≈16.5s
-   * - Matches the request-path publisher latency budget
-   *
-   * @throws {Error} If connection check fails after all retry attempts
-   */
-  async checkConnection(): Promise<void> {
-    // Use same retry logic as publishing to handle transient failures
-    for (let attempt = 0; attempt < this._retryDelays.length + 1; attempt++) {
-      try {
-        // Get Event Hub properties as a lightweight connection test
-        // This validates credentials and Event Hub existence without sending data
-        const properties = await this._producer.getEventHubProperties();
-
-        this._logger?.info(
-          {
-            eventHubName: this._eventHubName,
-            partitionIds: properties.partitionIds,
-            createdOn: properties.createdOn,
-          },
-          'Event Hub connection verified',
-        );
-
-        return;
-      } catch (error) {
-        const isLastAttempt = attempt === this._retryDelays.length;
-        const err = error as Error & { retryable?: boolean; code?: string };
-        const retryable = err?.retryable !== false; // default to retry if unknown
-
-        this._logger?.error(
-          {
-            eventHubName: this._eventHubName,
-            attempt: attempt + 1,
-            maxAttempts: this._retryDelays.length + 1,
-            retryable,
-            code: err?.code,
-            message: err?.message,
-          },
-          !retryable || isLastAttempt
-            ? 'Event Hub connection check failed (giving up)'
-            : 'Event Hub connection check failed, retrying...',
-        );
-
-        if (!retryable || isLastAttempt) {
-          throw new Error(
-            `Failed to connect to Event Hub '${this._eventHubName}' after ${
-              attempt + 1
-            } attempts: ${err?.message ?? 'Unknown error'}`,
-          );
-        }
-
-        // Wait before retry with exponential backoff
-        const delayMs = this._retryDelays[attempt];
-        this._logger?.info({ attempt: attempt + 1, delayMs }, 'Waiting before retry');
-        await sleep(delayMs);
-      }
-    }
-  }
-
-  /**
-   * Warm up Event Hub connection by creating a batch
-   * This establishes the connection pool and AMQP links before the first real request
-   *
-   * The Azure Event Hubs SDK uses lazy initialization - the actual TCP connection
-   * and AMQP link establishment happens on the first createBatch() call, not during
-   * client construction or getEventHubProperties(). This can add 5-10 seconds of
-   * latency to the first request.
-   *
-   * By creating a batch during startup, we:
-   * 1. Establish TCP connection to Event Hub
-   * 2. Negotiate AMQP protocol handshake
-   * 3. Create sender links for partitions
-   * 4. Validate credentials with actual connection (not just metadata access)
-   *
-   * This ensures first production request has ~300-400ms latency instead of 8+ seconds.
-   *
-   * Note: We only create a batch, we don't send any events, so no data is published.
-   *
-   * Timeout protection: If warmup takes longer than 10 seconds, it will be aborted
-   * to prevent blocking service startup indefinitely. The service will continue with
-   * cold start behavior (first request will have higher latency).
-   *
-   * @throws {Error} If warmup fails after all retry attempts or times out
-   */
-  async warmup(): Promise<void> {
-    this._logger?.info({ eventHubName: this._eventHubName }, 'Warming up Event Hub connection');
-
-    // Wrap the warmup logic in a timeout to prevent indefinite hangs during startup
-    const warmupTimeout = 10000; // 10 seconds
-    const warmupPromise = this.performWarmup();
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Event Hub warmup timed out')), warmupTimeout),
-    );
-
-    try {
-      await Promise.race([warmupPromise, timeoutPromise]);
-    } catch (error) {
-      const err = error as Error;
-      if (err.message === 'Event Hub warmup timed out') {
-        this._logger?.warn(
-          {
-            eventHubName: this._eventHubName,
-            timeoutMs: warmupTimeout,
-          },
-          'Event Hub warmup timed out - service will start with cold connection',
-        );
-        // Don't throw - warmup is an optimization, not required for functionality
-        // Service will work but first request will experience cold start latency
-        return;
-      }
-      // Re-throw other errors (connection failures, auth issues, etc.)
-      throw error;
-    }
-  }
-
-  /**
-   * Internal method to perform the actual warmup with retry logic
-   */
-  private async performWarmup(): Promise<void> {
-    // Use same retry logic as production publishing
-    for (let attempt = 0; attempt < this._retryDelays.length + 1; attempt++) {
-      try {
-        // Creating a batch establishes the AMQP connection without sending any data
-        // This is sufficient to warm up the connection for subsequent publishes
-        await this._producer.createBatch();
-
-        this._logger?.info(
-          {
-            eventHubName: this._eventHubName,
-            attempt: attempt + 1,
-          },
-          'Event Hub connection warmed up successfully',
-        );
-
-        return;
-      } catch (error) {
-        const isLastAttempt = attempt === this._retryDelays.length;
-        const err = error as Error & { retryable?: boolean; code?: string };
-        const retryable = err?.retryable !== false;
-
-        this._logger?.error(
-          {
-            eventHubName: this._eventHubName,
-            attempt: attempt + 1,
-            maxAttempts: this._retryDelays.length + 1,
-            retryable,
-            code: err?.code,
-            message: err?.message,
-          },
-          !retryable || isLastAttempt
-            ? 'Event Hub warmup failed (giving up)'
-            : 'Event Hub warmup failed, retrying...',
-        );
-
-        if (!retryable || isLastAttempt) {
-          throw new Error(
-            `Failed to warm up Event Hub connection after ${attempt + 1} attempts: ${
-              err?.message ?? 'Unknown error'
-            }`,
-          );
-        }
-
-        // Wait before retry with exponential backoff
-        const delayMs = this._retryDelays[attempt];
-        this._logger?.info({ attempt: attempt + 1, delayMs }, 'Waiting before retry');
-        await sleep(delayMs);
-      }
-    }
   }
 
   /**
@@ -239,7 +72,7 @@ export class AzureEventHubLocationPublisher implements ILocationEventPublisher {
    * @param event - Location event matching AF2 schema
    * @throws {Error} If publishing fails after all retry attempts
    */
-  async publishLocationUpdate(event: LocationEvent): Promise<void> {
+  async publish(event: LocationEvent): Promise<void> {
     const timestampSource = AzureEventHubLocationPublisher.determineTimestampSource(event);
 
     // Enhance metadata with timestamp source for AF2 debugging

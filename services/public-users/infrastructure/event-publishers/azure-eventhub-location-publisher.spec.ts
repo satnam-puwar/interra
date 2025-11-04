@@ -89,179 +89,11 @@ describe('AzureEventHubLocationPublisher', () => {
     });
   });
 
-  describe('checkConnection', () => {
-    it('should successfully verify Event Hub connection', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      await publisher.checkConnection();
-
-      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(1);
-    });
-
-    it('should log connection details on success', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-      const mockLogger = {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-      };
-      publisher.setLogger(mockLogger);
-
-      await publisher.checkConnection();
-
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventHubName,
-          partitionIds: ['0', '1', '2', '3'],
-          createdOn: expect.any(Date),
-        }),
-        'Event Hub connection verified',
-      );
-    });
-
-    it('should retry on retryable errors and eventually throw after all attempts fail', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-      const mockLogger = {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-      };
-      publisher.setLogger(mockLogger);
-
-      const connectionError = Object.assign(new Error('Connection refused'), { retryable: true });
-      // Mock to fail all 3 attempts
-      mockGetEventHubProperties.mockRejectedValue(connectionError);
-
-      await expect(publisher.checkConnection()).rejects.toThrow(
-        `Failed to connect to Event Hub '${eventHubName}' after 3 attempts: Connection refused`,
-      );
-
-      // Should have attempted 3 times (initial + 2 retries)
-      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(3);
-
-      // Should have logged "Waiting before retry" messages
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attempt: 1,
-          delayMs: 500,
-        }),
-        'Waiting before retry',
-      );
-
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attempt: 2,
-          delayMs: 1000,
-        }),
-        'Waiting before retry',
-      );
-    });
-
-    it('should not retry on non-retryable errors', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      const connectionError = Object.assign(new Error('Unauthorized'), {
-        code: 'EAUTH',
-        retryable: false,
-      });
-      mockGetEventHubProperties.mockRejectedValueOnce(connectionError);
-
-      await expect(publisher.checkConnection()).rejects.toThrow(
-        `Failed to connect to Event Hub '${eventHubName}' after 1 attempts: Unauthorized`,
-      );
-
-      // Should only attempt once (no retries for non-retryable errors)
-      expect(mockGetEventHubProperties).toHaveBeenCalledTimes(1);
-    });
-
-    it('should handle connection check without logger', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      // Should not throw even without logger
-      await expect(publisher.checkConnection()).resolves.not.toThrow();
-    });
-  });
-
-  describe('warmup', () => {
-    it('should successfully create batch to warm up connection on first attempt', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      await publisher.warmup();
-
-      expect(mockCreateBatch).toHaveBeenCalledTimes(1);
-      // Should not send any batch - just create it
-      expect(mockSendBatch).not.toHaveBeenCalled();
-    });
-
-    it('should log warmup success', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-      const mockLogger = {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-      };
-      publisher.setLogger(mockLogger);
-
-      await publisher.warmup();
-
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventHubName,
-        }),
-        expect.stringContaining('Warming up'),
-      );
-      expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          eventHubName,
-          attempt: 1,
-        }),
-        expect.stringContaining('warmed up successfully'),
-      );
-    });
-
-    it('should retry warmup on failure', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      // Fail first 2 attempts, succeed on 3rd
-      mockCreateBatch
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockRejectedValueOnce(new Error('Timeout'))
-        .mockResolvedValueOnce({
-          tryAdd: vi.fn().mockReturnValue(true),
-          count: 1,
-        });
-
-      await publisher.warmup();
-
-      expect(mockCreateBatch).toHaveBeenCalledTimes(3);
-    });
-
-    it('should throw error after all warmup retry attempts fail', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      // Fail all attempts
-      mockCreateBatch.mockRejectedValue(new Error('Persistent failure'));
-
-      await expect(publisher.warmup()).rejects.toThrow(
-        /Failed to warm up Event Hub connection after 3 attempts/,
-      );
-
-      expect(mockCreateBatch).toHaveBeenCalledTimes(3);
-    });
-
-    it('should handle warmup without logger', async () => {
-      const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
-
-      // Should not throw even without logger
-      await expect(publisher.warmup()).resolves.not.toThrow();
-    });
-  });
-
-  describe('publishLocationUpdate', () => {
+  describe('publish', () => {
     it('should successfully publish event on first attempt', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       expect(mockSendBatch).toHaveBeenCalledTimes(1);
       const [[events, options]] = mockSendBatch.mock.calls;
@@ -273,7 +105,7 @@ describe('AzureEventHubLocationPublisher', () => {
     it('should enrich event metadata with timestampSource', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       const [[events]] = mockSendBatch.mock.calls;
       expect(events[0].body.metadata).toHaveProperty('timestampSource');
@@ -283,7 +115,7 @@ describe('AzureEventHubLocationPublisher', () => {
     it('should use userId as partition key for event ordering', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       const [[, options]] = mockSendBatch.mock.calls;
       expect(options.partitionKey).toBe(validEvent.userId);
@@ -298,7 +130,7 @@ describe('AzureEventHubLocationPublisher', () => {
       };
       publisher.setLogger(mockLogger);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       expect(mockLogger.info).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -320,7 +152,7 @@ describe('AzureEventHubLocationPublisher', () => {
         .mockResolvedValueOnce(undefined);
 
       const startTime = Date.now();
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
       const duration = Date.now() - startTime;
 
       // Should have tried 3 times
@@ -343,7 +175,7 @@ describe('AzureEventHubLocationPublisher', () => {
         .mockRejectedValueOnce(new Error('Network error'))
         .mockResolvedValueOnce(undefined);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       // Should log error on first attempt
       expect(mockLogger.error).toHaveBeenCalledWith(
@@ -374,7 +206,7 @@ describe('AzureEventHubLocationPublisher', () => {
       // Fail all attempts
       mockSendBatch.mockRejectedValue(new Error('Persistent failure'));
 
-      await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow(
+      await expect(publisher.publish(validEvent)).rejects.toThrow(
         'Failed to publish location update to Event Hub: Persistent failure',
       );
 
@@ -393,7 +225,7 @@ describe('AzureEventHubLocationPublisher', () => {
 
       mockSendBatch.mockRejectedValue(new Error('Persistent failure'));
 
-      await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow();
+      await expect(publisher.publish(validEvent)).rejects.toThrow();
 
       // Should log final failure - check last call (3rd attempt)
       expect(mockLogger.error).toHaveBeenCalledTimes(3);
@@ -417,7 +249,7 @@ describe('AzureEventHubLocationPublisher', () => {
       error.code = 'MessageTooLargeError';
       mockSendBatch.mockRejectedValue(error);
 
-      await expect(publisher.publishLocationUpdate(validEvent)).rejects.toThrow(
+      await expect(publisher.publish(validEvent)).rejects.toThrow(
         'Failed to publish location update to Event Hub',
       );
     }, 10000);
@@ -434,7 +266,7 @@ describe('AzureEventHubLocationPublisher', () => {
         },
       };
 
-      await publisher.publishLocationUpdate(eventWithMetadata);
+      await publisher.publish(eventWithMetadata);
 
       // Check sendBatch was called with enriched metadata
       const [[events, options]] = mockSendBatch.mock.calls;
@@ -459,7 +291,7 @@ describe('AzureEventHubLocationPublisher', () => {
         timestamp: validEvent.timestamp,
       };
 
-      await publisher.publishLocationUpdate(eventWithoutMetadata);
+      await publisher.publish(eventWithoutMetadata);
 
       expect(mockSendBatch).toHaveBeenCalledTimes(1);
     }, 10000);
@@ -506,7 +338,7 @@ describe('AzureEventHubLocationPublisher', () => {
         },
       };
 
-      await publisher.publishLocationUpdate(eventWithTimestampSource);
+      await publisher.publish(eventWithTimestampSource);
 
       const [[events]] = mockSendBatch.mock.calls;
       expect(events[0].body.metadata.timestampSource).toBe('server');
@@ -515,7 +347,7 @@ describe('AzureEventHubLocationPublisher', () => {
     it('should default to client when timestampSource not in metadata', async () => {
       const publisher = new AzureEventHubLocationPublisher(validConnectionString, eventHubName);
 
-      await publisher.publishLocationUpdate(validEvent);
+      await publisher.publish(validEvent);
 
       const [[events]] = mockSendBatch.mock.calls;
       expect(events[0].body.metadata.timestampSource).toBe('client');

@@ -16,7 +16,7 @@ import locationRoutes from './routes/location';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
 import notificationRoutes from './routes/notification-settings';
-import locationUpdateRoute from './routes/location-update';
+import locationUpdateRoute from './routes/location-update.route';
 import { validateToken } from './validate-token';
 
 // Function to build and configure the Fastify server

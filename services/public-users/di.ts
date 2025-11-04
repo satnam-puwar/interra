@@ -33,8 +33,9 @@ import {
 } from '@intterra/authz';
 import pg from 'pg';
 import { ConfigurationError } from '@intterra/errors';
-import { AzureEventHubLocationPublisher } from '@infrastructure/event-publishers/azure-eventhub-location-publisher';
-import type { ILocationEventPublisher } from '@domain/interfaces';
+import { createEventHubPublisher } from '@infrastructure/event-publishers/event-hub-publisher.factory';
+import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
+import { LocationUpdateService } from '@app/services/location-update.service';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -52,7 +53,8 @@ export interface PublicUsersAPIDIContainer {
   notificationSettingsService: INotificationSettingsService;
   pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
-  locationEventPublisher: ILocationEventPublisher;
+  locationEventPublisher: IEventPublisher<LocationEvent>;
+  locationUpdateService: LocationUpdateService;
 }
 
 // Create and configure the DI container
@@ -164,29 +166,14 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   // Initialize Azure Event Hub publisher for location updates
   // Declare before initialization to enable cleanup in catch block
-  let locationEventPublisher: ILocationEventPublisher | undefined;
+  let locationEventPublisher: IEventPublisher<LocationEvent> | undefined;
 
   try {
-    const eventHubConnectionString = process.env.EH_CONN;
-    if (eventHubConnectionString == null) {
-      throw new ConfigurationError('EH_CONN must be set');
-    }
-    const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
-    locationEventPublisher = new AzureEventHubLocationPublisher(
-      eventHubConnectionString,
-      eventHubName,
-    );
+    // Use factory to create and initialize Event Hub publisher
+    locationEventPublisher = await createEventHubPublisher();
 
-    // Verify Event Hub connection during startup (fail fast if misconfigured)
-    console.log('🔍 Verifying Azure Event Hub connection...');
-    await locationEventPublisher.checkConnection();
-    console.log('✅ Azure Event Hub connection verified');
-
-    // Warm up Event Hub connection to avoid cold start latency on first request
-    // This establishes the AMQP connection pool and sender links
-    console.log('🔥 Warming up Azure Event Hub connection...');
-    await locationEventPublisher.warmup();
-    console.log('✅ Azure Event Hub connection warmed up');
+    // Create location update service
+    const locationUpdateService = new LocationUpdateService(locationEventPublisher);
 
     // Create use cases
     const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
@@ -219,6 +206,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
       pushNotificationDeviceService,
       authorizationService,
       locationEventPublisher,
+      locationUpdateService,
     };
   } catch (error) {
     // Cleanup partially-initialized resources on error

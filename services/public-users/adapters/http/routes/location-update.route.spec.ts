@@ -1,32 +1,28 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import locationUpdateRoute from './location-update';
+import locationUpdateRoute from './location-update.route';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { errorHandlerPlugin, DEFAULT_UUID } from '@intterra/http';
+import { ForbiddenError, BadValueError } from '@intterra/errors';
 
 describe('POST /location-update', () => {
   let fastify: FastifyInstance;
-  const mockPublisher = {
-    checkConnection: vi.fn(),
-    warmup: vi.fn(),
-    publishLocationUpdate: vi.fn(),
-    close: vi.fn(),
+  const mockService = {
+    processLocationUpdate: vi.fn(),
   };
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    mockPublisher.checkConnection.mockResolvedValue(undefined);
-    mockPublisher.warmup.mockResolvedValue(undefined);
-    mockPublisher.publishLocationUpdate.mockResolvedValue(undefined);
+    mockService.processLocationUpdate.mockResolvedValue(undefined);
 
     fastify = Fastify();
 
     // Set custom error handler to convert domain errors to HTTP status codes
     fastify.setErrorHandler(errorHandlerPlugin);
 
-    // Mock DI container with minimal structure
+    // Mock DI container with service
     const diContainer = {
-      locationEventPublisher: mockPublisher,
+      locationUpdateService: mockService,
     };
     fastify.decorate('diContainer', diContainer as any);
 
@@ -52,16 +48,18 @@ describe('POST /location-update', () => {
 
   describe('successful requests', () => {
     it('should accept valid location update with all fields', async () => {
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: 45.5231,
+        lon: -122.6765,
+        timestamp: Date.now(),
+        metadata: { deviceId: 'test-device', accuracy: 10.5 },
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-          timestamp: Date.now(),
-          metadata: { deviceId: 'test-device', accuracy: 10.5 },
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
@@ -69,74 +67,73 @@ describe('POST /location-update', () => {
         success: true,
         message: 'Location update queued for processing',
       });
-      expect(mockPublisher.publishLocationUpdate).toHaveBeenCalledOnce();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledWith(
+        payload,
+        expect.objectContaining({
+          authenticated: true,
+          userId: expect.any(UUID),
+        }),
+      );
     });
 
     it('should accept location update without timestamp (server generates)', async () => {
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: 45.5231,
+        lon: -122.6765,
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
-      expect(mockPublisher.publishLocationUpdate).toHaveBeenCalledOnce();
-      const [[publishedEvent]] = mockPublisher.publishLocationUpdate.mock.calls;
-      expect(publishedEvent.timestamp).toBeDefined();
-      expect(publishedEvent.metadata.timestampSource).toBe('server');
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledWith(
+        payload,
+        expect.objectContaining({
+          authenticated: true,
+          userId: expect.any(UUID),
+        }),
+      );
     });
 
     it('should accept location update without metadata', async () => {
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: 45.5231,
+        lon: -122.6765,
+        timestamp: Date.now(),
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-          timestamp: Date.now(),
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
-      expect(mockPublisher.publishLocationUpdate).toHaveBeenCalledOnce();
-    });
-
-    it('should include timestampSource in published event metadata', async () => {
-      const clientTimestamp = Date.now();
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-          timestamp: clientTimestamp,
-        },
-      });
-
-      expect(response.statusCode).toBe(202);
-      const [[publishedEvent]] = mockPublisher.publishLocationUpdate.mock.calls;
-      expect(publishedEvent.metadata.timestampSource).toBe('client');
-      expect(publishedEvent.timestamp).toBe(clientTimestamp);
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
 
     it('should accept location at boundary coordinates', async () => {
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: -90,
+        lon: 180,
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: -90,
-          lon: 180,
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
   });
 
@@ -152,12 +149,16 @@ describe('POST /location-update', () => {
         },
       });
 
-      // TypeBox validation fails first (invalid UUID format) before reaching authz check
+      // TypeBox validation fails first (invalid UUID format) before reaching service
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject when userId does not match authenticated user (valid format)', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(
+        new ForbiddenError('Users can only submit their own location'),
+      );
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
@@ -168,13 +169,13 @@ describe('POST /location-update', () => {
         },
       });
 
-      // ForbiddenError thrown by route handler
+      // ForbiddenError thrown by service, converted to 403 by error handler
       expect(response.statusCode).toBe(403);
       expect(response.json()).toMatchObject({
         error: 'Forbidden',
         message: 'Users can only submit their own location',
       });
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
   });
 
@@ -190,8 +191,9 @@ describe('POST /location-update', () => {
         },
       });
 
+      // Schema validation rejects before reaching service
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject invalid latitude (too high)', async () => {
@@ -205,8 +207,9 @@ describe('POST /location-update', () => {
         },
       });
 
+      // Schema validation rejects before reaching service
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject invalid longitude (too low)', async () => {
@@ -220,8 +223,9 @@ describe('POST /location-update', () => {
         },
       });
 
+      // Schema validation rejects before reaching service
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject invalid longitude (too high)', async () => {
@@ -235,11 +239,16 @@ describe('POST /location-update', () => {
         },
       });
 
+      // Schema validation rejects before reaching service
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject timestamp too far in the future', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(
+        new BadValueError('Timestamp cannot be more than 5 minutes in the future'),
+      );
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
@@ -251,12 +260,16 @@ describe('POST /location-update', () => {
         },
       });
 
-      // BadValueError from domain entity validation becomes 400 via error handler
+      // BadValueError from service becomes 400 via error handler
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
 
     it('should reject timestamp too far in the past', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(
+        new BadValueError('Timestamp cannot be more than 24 hours in the past'),
+      );
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
@@ -268,9 +281,9 @@ describe('POST /location-update', () => {
         },
       });
 
-      // BadValueError from domain entity validation becomes 400 via error handler
+      // BadValueError from service becomes 400 via error handler
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
 
     it('should reject missing userId', async () => {
@@ -284,7 +297,7 @@ describe('POST /location-update', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject missing lat', async () => {
@@ -298,7 +311,7 @@ describe('POST /location-update', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject missing lon', async () => {
@@ -312,7 +325,7 @@ describe('POST /location-update', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject invalid userId format', async () => {
@@ -327,10 +340,14 @@ describe('POST /location-update', () => {
       });
 
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
     });
 
     it('should reject null timestamp', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(
+        new BadValueError('Timestamp must be a valid number'),
+      );
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
@@ -342,15 +359,15 @@ describe('POST /location-update', () => {
         },
       });
 
-      // BadValueError from domain entity validation becomes 400 via error handler
+      // BadValueError from service becomes 400 via error handler
       expect(response.statusCode).toBe(400);
-      expect(mockPublisher.publishLocationUpdate).not.toHaveBeenCalled();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
   });
 
   describe('publisher failures', () => {
-    it('should return 502 when Event Hub publish fails', async () => {
-      mockPublisher.publishLocationUpdate.mockRejectedValueOnce(
+    it('should return 500 when service throws unexpected error', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(
         new Error('Event Hub connection failed'),
       );
 
@@ -364,15 +381,12 @@ describe('POST /location-update', () => {
         },
       });
 
-      expect(response.statusCode).toBe(502);
-      // Route returns custom response format, not error schema
-      const body = response.json();
-      expect(body).toHaveProperty('success', false);
-      expect(body).toHaveProperty('message', 'Failed to publish location update');
+      expect(response.statusCode).toBe(500);
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
 
-    it('should return 502 when Event Hub publish times out', async () => {
-      mockPublisher.publishLocationUpdate.mockRejectedValueOnce(new Error('Timeout'));
+    it('should return 500 when service times out', async () => {
+      mockService.processLocationUpdate.mockRejectedValueOnce(new Error('Timeout'));
 
       const response = await fastify.inject({
         method: 'POST',
@@ -384,34 +398,36 @@ describe('POST /location-update', () => {
         },
       });
 
-      expect(response.statusCode).toBe(502);
+      expect(response.statusCode).toBe(500);
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
   });
 
   describe('metadata handling', () => {
-    it('should preserve existing metadata and add timestampSource', async () => {
+    it('should accept metadata and pass it to service', async () => {
       const metadata = {
         deviceId: 'device-123',
         appVersion: '2.0.0',
         platform: 'iOS',
       };
 
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: 45.5231,
+        lon: -122.6765,
+        timestamp: Date.now(),
+        metadata,
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-          timestamp: Date.now(),
-          metadata,
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
-      const [[publishedEvent]] = mockPublisher.publishLocationUpdate.mock.calls;
-      expect(publishedEvent.metadata).toMatchObject(metadata);
-      expect(publishedEvent.metadata.timestampSource).toBeDefined();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
+      expect(mockService.processLocationUpdate).toHaveBeenCalledWith(payload, expect.any(Object));
     });
 
     it('should accept metadata with various data types', async () => {
@@ -425,18 +441,21 @@ describe('POST /location-update', () => {
         deviceId: 'abc-123',
       };
 
+      const payload = {
+        userId: '550e8400-e29b-41d4-a716-446655440000',
+        lat: 45.5231,
+        lon: -122.6765,
+        metadata,
+      };
+
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
-        payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
-          lat: 45.5231,
-          lon: -122.6765,
-          metadata,
-        },
+        payload,
       });
 
       expect(response.statusCode).toBe(202);
+      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
   });
 });
