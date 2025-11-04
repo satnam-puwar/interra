@@ -75,11 +75,11 @@ describe('PgDefaultPasswordRepo', () => {
       expect(policy.attributes.requireUppercase).toBe(true);
       expect(policy.attributes.requireLowercase).toBe(true);
       expect(policy.attributes.requireNumber).toBe(true);
-      expect(policy.attributes.requireSpecialChar).toBe(true);
-      expect(policy.attributes.history.enabled).toBe(false);
-      expect(policy.attributes.maxAge.enabled).toBe(false);
-      expect(policy.attributes.minAge.enabled).toBe(false);
-      expect(policy.attributes.requireChangeOnFirstLogin).toBe(false);
+      expect(policy.attributes.requireSpecialChar).toBe(false);
+      expect(policy.attributes.history.enabled).toBe(true);
+      expect(policy.attributes.maxAge.enabled).toBe(true);
+      expect(policy.attributes.minAge.enabled).toBe(true);
+      expect(policy.attributes.requireChangeOnFirstLogin).toBe(true);
       expect(policy.id).toBeInstanceOf(UUID);
       expect(policy.createdAt).toBeInstanceOf(Date);
       expect(policy.updatedAt).toBeInstanceOf(Date);
