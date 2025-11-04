@@ -46,10 +46,11 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     const policy = await this._defaultPasswordPolicyRepo.get();
 
     // Update the entity with the payload (entity validates invariants)
+    // Note: Don't use ?? 128 for maxLength - undefined means "keep existing value"
     policy.update(
       {
         minLength: payload.minLength,
-        maxLength: payload.maxLength ?? 128,
+        maxLength: payload.maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
