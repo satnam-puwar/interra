@@ -7,8 +7,7 @@ dist
 .env.test
 /.pnpm-store/
 local.settings.json
-services/**/dist/**
-services/**/azure-functions/**/dist/**
+**/dist/
 # Ignore compiled Azure Functions entry generated from index.ts
 services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.js
 services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.js.map
