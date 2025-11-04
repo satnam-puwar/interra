@@ -21,8 +21,7 @@ COPY . .
 # Install and build using workspace scripts
 RUN pnpm install --frozen-lockfile \
  && pnpm -w -r build \
- && pnpm run build:af2-di \
- && pnpm run build:af2-func
+ && pnpm run build:af2
 
 # Ensure the AF2 function can require the compiled DI bundle at the expected path
 # index.js expects ../dist/di.js relative to function dir (current handler)
