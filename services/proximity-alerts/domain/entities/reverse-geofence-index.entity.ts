@@ -12,7 +12,7 @@ export interface ReverseGeofenceIndexAttributes {
   loiId: UUID;
   userId: UUID;
   distanceMeters: number;
-  incidentCreationTimestamp: Date | null;
+  incidentCreationTimestamp?: Date | undefined;
 }
 
 export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes> {
@@ -32,8 +32,8 @@ export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes>
     return this.attributes.distanceMeters;
   }
 
-  get incidentCreationTimestamp(): Date | null {
-    return this.attributes.incidentCreationTimestamp;
+  get incidentCreationTimestamp(): Date | undefined {
+    return this.attributes.incidentCreationTimestamp ?? undefined;
   }
 
   /**
@@ -57,7 +57,10 @@ export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes>
       loiId: data.loiId,
       userId: data.userId,
       distanceMeters: data.distanceMeters,
-      incidentCreationTimestamp: data.incidentCreationTimestamp ?? null,
+      incidentCreationTimestamp:
+        data.incidentCreationTimestamp === null
+          ? undefined
+          : (data.incidentCreationTimestamp ?? undefined),
     };
 
     const metadata: EntityMetadata = {
@@ -79,7 +82,7 @@ export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes>
     loiId: string;
     userId: string;
     distanceMeters: number;
-    incidentCreationTimestamp: Date | null;
+    incidentCreationTimestamp?: Date | undefined;
     createdAt: Date;
     updatedAt: Date;
   } {

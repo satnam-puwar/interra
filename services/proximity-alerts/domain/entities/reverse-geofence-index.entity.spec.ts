@@ -3,7 +3,7 @@ import { ReverseGeofenceIndex } from './reverse-geofence-index.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('ReverseGeofenceIndex entity', () => {
-  it('fromRepository populates fields and normalizes undefined timestamp to null', () => {
+  it('fromRepository populates fields and leaves timestamp undefined when not provided', () => {
     const incidentId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     const loiId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
     const userId = new UUID('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
@@ -25,7 +25,7 @@ describe('ReverseGeofenceIndex entity', () => {
     expect(rgi.distanceMeters).toBe(123);
     expect(rgi.createdAt).toEqual(createdAt);
     expect(rgi.updatedAt).toEqual(updatedAt);
-    expect(rgi.incidentCreationTimestamp).toBeNull();
+    expect(rgi.incidentCreationTimestamp).toBeUndefined();
   });
 
   it('toPlainObject returns string UUIDs and preserves provided timestamp', () => {
