@@ -1,39 +1,39 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 
 /**
  * Reverse Geofence Index entity
  * Represents a precomputed relationship between an incident and a user's location of interest
  * This is a denormalized data structure for fast proximity lookups
  */
-export class ReverseGeofenceIndex {
-  public readonly incidentId: UUID;
-  public readonly loiId: UUID;
-  public readonly userId: UUID;
-  public readonly distanceMeters: number;
-  public readonly incidentCreationTimestamp: Date | null;
-  public readonly createdAt: Date;
-  public readonly updatedAt: Date;
+export interface ReverseGeofenceIndexAttributes {
+  incidentId: UUID;
+  loiId: UUID;
+  userId: UUID;
+  distanceMeters: number;
+  incidentCreationTimestamp: Date | null;
+}
 
-  private constructor(
-    incidentId: UUID,
-    loiId: UUID,
-    userId: UUID,
-    distanceMeters: number,
-    createdAt: Date,
-    updatedAt: Date,
-    incidentCreationTimestamp?: Date | null,
-  ) {
-    this.incidentId = incidentId;
-    this.loiId = loiId;
-    this.userId = userId;
-    if (distanceMeters < 0) {
-      throw new BadValueError('distanceMeters cannot be negative');
-    }
-    this.distanceMeters = distanceMeters;
-    this.incidentCreationTimestamp = incidentCreationTimestamp ?? null;
-    this.createdAt = createdAt;
-    this.updatedAt = updatedAt;
+export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes> {
+  get incidentId(): UUID {
+    return this.attributes.incidentId;
+  }
+
+  get loiId(): UUID {
+    return this.attributes.loiId;
+  }
+
+  get userId(): UUID {
+    return this.attributes.userId;
+  }
+
+  get distanceMeters(): number {
+    return this.attributes.distanceMeters;
+  }
+
+  get incidentCreationTimestamp(): Date | null {
+    return this.attributes.incidentCreationTimestamp;
   }
 
   /**
@@ -48,15 +48,27 @@ export class ReverseGeofenceIndex {
     createdAt: Date;
     updatedAt: Date;
   }): ReverseGeofenceIndex {
-    return new ReverseGeofenceIndex(
-      data.incidentId,
-      data.loiId,
-      data.userId,
-      data.distanceMeters,
-      data.createdAt,
-      data.updatedAt,
-      data.incidentCreationTimestamp ?? null,
-    );
+    if (data.distanceMeters < 0) {
+      throw new BadValueError('distanceMeters cannot be negative');
+    }
+
+    const attributes: ReverseGeofenceIndexAttributes = {
+      incidentId: data.incidentId,
+      loiId: data.loiId,
+      userId: data.userId,
+      distanceMeters: data.distanceMeters,
+      incidentCreationTimestamp: data.incidentCreationTimestamp ?? null,
+    };
+
+    const metadata: EntityMetadata = {
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      // Use userId as actor placeholder
+      createdBy: data.userId,
+      updatedBy: data.userId,
+    };
+
+    return new ReverseGeofenceIndex(attributes, metadata);
   }
 
   /**

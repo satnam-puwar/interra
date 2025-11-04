@@ -1,44 +1,53 @@
 import { BadValueError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
 } from '../interfaces/location-of-interest-service';
 
-export class LocationOfInterest {
-  public readonly loiId: UUID;
-  public readonly userId: UUID;
-  public readonly name: string;
-  public readonly description?: string | undefined;
-  public readonly location: string;
-  public readonly radiusMeters: number;
-  public readonly enabled: boolean;
-  public readonly incidentCreationTimestamp?: Date | undefined;
-  public readonly createdAt: Date;
-  public readonly updatedAt: Date;
+export interface LocationOfInterestAttributes {
+  userId: UUID;
+  name: string;
+  description?: string | null | undefined;
+  location: string;
+  radiusMeters: number;
+  enabled: boolean;
+  incidentCreationTimestamp?: Date | null | undefined;
+}
 
-  private constructor(
-    loiId: UUID,
-    userId: UUID,
-    name: string,
-    location: string,
-    radiusMeters: number,
-    enabled: boolean,
-    createdAt: Date,
-    updatedAt: Date,
-    description?: string,
-    incidentCreationTimestamp?: Date,
-  ) {
-    this.loiId = loiId;
-    this.userId = userId;
-    this.name = name;
-    this.description = description;
-    this.location = location;
-    this.radiusMeters = radiusMeters;
-    this.enabled = enabled;
-    this.incidentCreationTimestamp = incidentCreationTimestamp;
-    this.createdAt = createdAt;
-    this.updatedAt = updatedAt;
+export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
+  // Preserve previous API via getters
+  get loiId(): UUID {
+    return this.id;
+  }
+
+  get userId(): UUID {
+    return this.attributes.userId;
+  }
+
+  get name(): string {
+    return this.attributes.name;
+  }
+
+  get description(): string | undefined {
+    return this.attributes.description ?? undefined;
+  }
+
+  get location(): string {
+    return this.attributes.location;
+  }
+
+  get radiusMeters(): number {
+    return this.attributes.radiusMeters;
+  }
+
+  get enabled(): boolean {
+    return this.attributes.enabled;
+  }
+
+  get incidentCreationTimestamp(): Date | undefined {
+    return this.attributes.incidentCreationTimestamp ?? undefined;
   }
 
   /**
@@ -56,18 +65,24 @@ export class LocationOfInterest {
     createdAt: Date;
     updatedAt: Date;
   }): LocationOfInterest {
-    return new LocationOfInterest(
-      data.loiId,
-      data.userId,
-      data.name,
-      data.location,
-      data.radiusMeters,
-      data.enabled,
-      data.createdAt,
-      data.updatedAt,
-      data.description,
-      data.incidentCreationTimestamp,
-    );
+    const attributes: LocationOfInterestAttributes = {
+      userId: data.userId,
+      name: data.name,
+      description: data.description ?? undefined,
+      location: data.location,
+      radiusMeters: data.radiusMeters,
+      enabled: data.enabled,
+      incidentCreationTimestamp: data.incidentCreationTimestamp ?? undefined,
+    };
+    const metadata: EntityMetadata = {
+      id: data.loiId,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      // Use userId as actor until proper actor context is provided
+      createdBy: data.userId,
+      updatedBy: data.userId,
+    };
+    return new LocationOfInterest(attributes, metadata);
   }
 
   /**
@@ -75,7 +90,6 @@ export class LocationOfInterest {
    */
   static create(payload: CreateLocationOfInterestPayload, createdAt?: Date): LocationOfInterest {
     const now = createdAt ?? new Date();
-    const loiId = new UUID();
 
     // Validation
     if (payload.name.trim().length === 0) {
@@ -104,18 +118,24 @@ export class LocationOfInterest {
       throw new BadValueError('Invalid location format. Expected WKT POINT or PostGIS format');
     }
 
-    return new LocationOfInterest(
-      loiId,
-      payload.userId,
-      payload.name.trim(),
+    const attributes: LocationOfInterestAttributes = {
+      userId: payload.userId,
+      name: payload.name.trim(),
+      description: payload.description ?? undefined,
       location,
-      payload.radiusMeters,
-      payload.enabled,
-      now,
-      now,
-      payload.description ?? undefined,
-      payload.incidentCreationTimestamp ?? undefined,
-    );
+      radiusMeters: payload.radiusMeters,
+      enabled: payload.enabled,
+      incidentCreationTimestamp: payload.incidentCreationTimestamp ?? undefined,
+    };
+
+    const metadata: EntityMetadata = {
+      createdAt: now,
+      updatedAt: now,
+      createdBy: payload.userId,
+      updatedBy: payload.userId,
+    };
+
+    return new LocationOfInterest(attributes, metadata);
   }
 
   /**
@@ -135,9 +155,7 @@ export class LocationOfInterest {
   /**
    * Create updated version of the LOI
    */
-  update(payload: UpdateLocationOfInterestPayload): LocationOfInterest {
-    const now = new Date();
-
+  update(payload: UpdateLocationOfInterestPayload, actorId?: UUID): this {
     // Validate provided fields similar to create()
     if (payload.name !== undefined) {
       const trimmed = payload.name.trim();
@@ -152,40 +170,38 @@ export class LocationOfInterest {
       }
     }
 
-    // Three-state semantics: undefined = keep existing, null = clear, value = set
-    const description =
-      payload.description === undefined ? this.description : (payload.description ?? undefined);
-    const incidentCreationTimestamp =
-      payload.incidentCreationTimestamp === undefined
-        ? this.incidentCreationTimestamp
-        : (payload.incidentCreationTimestamp ?? undefined);
+    // Apply changes
+    if (payload.userId !== undefined) this.attributes.userId = payload.userId;
+    if (payload.name !== undefined) this.attributes.name = payload.name.trim();
+    if (payload.location !== undefined) {
+      if (payload.location !== null) {
+        this.attributes.location = payload.location;
+      }
+      // if null, keep existing per previous semantics
+    }
+    if (payload.radiusMeters !== undefined) this.attributes.radiusMeters = payload.radiusMeters;
+    if (payload.enabled !== undefined) this.attributes.enabled = payload.enabled;
+    if ('description' in payload) this.attributes.description = payload.description ?? undefined;
+    if ('incidentCreationTimestamp' in payload)
+      this.attributes.incidentCreationTimestamp = payload.incidentCreationTimestamp ?? undefined;
 
-    return new LocationOfInterest(
-      this.loiId,
-      payload.userId ?? this.userId,
-      payload.name !== undefined ? payload.name.trim() : this.name,
-      payload.location ?? this.location,
-      payload.radiusMeters ?? this.radiusMeters,
-      payload.enabled ?? this.enabled,
-      this.createdAt,
-      now,
-      description,
-      incidentCreationTimestamp,
-    );
+    // Touch metadata
+    this.touch(actorId ?? this.attributes.userId);
+    return this;
   }
 
   /**
    * Enable the LOI
    */
-  enable(): LocationOfInterest {
-    return this.update({ enabled: true });
+  enable(actorId?: UUID): this {
+    return this.update({ enabled: true }, actorId);
   }
 
   /**
    * Disable the LOI
    */
-  disable(): LocationOfInterest {
-    return this.update({ enabled: false });
+  disable(actorId?: UUID): this {
+    return this.update({ enabled: false }, actorId);
   }
 
   /**

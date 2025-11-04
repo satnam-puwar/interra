@@ -1,47 +1,61 @@
 import { BadValueError } from '@intterra/errors';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from '../interfaces/incident-service';
 
-export class Incident {
-  public readonly incidentId: UUID;
-  public readonly tenantId: UUID;
-  public readonly name: string;
-  public readonly description?: string | undefined;
-  public readonly location: string;
-  public readonly radiusMeters: number;
-  public readonly status: 'active' | 'inactive' | 'resolved';
-  public readonly incidentCreationTimestamp: Date;
-  public readonly endedAt?: Date | undefined;
-  public readonly metadata?: Record<string, unknown> | undefined;
-  public readonly createdAt: Date;
-  public readonly updatedAt: Date;
+export interface IncidentAttributes {
+  tenantId: UUID;
+  name: string;
+  description?: string | null | undefined;
+  location: string;
+  radiusMeters: number;
+  status: 'active' | 'inactive' | 'resolved';
+  incidentCreationTimestamp: Date;
+  endedAt?: Date | null | undefined;
+  metadata?: Record<string, unknown> | null | undefined;
+}
 
-  private constructor(
-    incidentId: UUID,
-    tenantId: UUID,
-    name: string,
-    location: string,
-    radiusMeters: number,
-    status: 'active' | 'inactive' | 'resolved',
-    incidentCreationTimestamp: Date,
-    createdAt: Date,
-    updatedAt: Date,
-    description?: string,
-    endedAt?: Date,
-    metadata?: Record<string, unknown>,
-  ) {
-    this.incidentId = incidentId;
-    this.tenantId = tenantId;
-    this.name = name;
-    this.description = description;
-    this.location = location;
-    this.radiusMeters = radiusMeters;
-    this.status = status;
-    this.incidentCreationTimestamp = incidentCreationTimestamp;
-    this.endedAt = endedAt;
-    this.metadata = metadata;
-    this.createdAt = createdAt;
-    this.updatedAt = updatedAt;
+export class Incident extends Entity<IncidentAttributes> {
+  // Keep the previous external API via getters
+  get incidentId(): UUID {
+    return this.id;
+  }
+
+  get tenantId(): UUID {
+    return this.attributes.tenantId;
+  }
+
+  get name(): string {
+    return this.attributes.name;
+  }
+
+  get description(): string | undefined {
+    // normalize to undefined for consumers
+    return this.attributes.description ?? undefined;
+  }
+
+  get location(): string {
+    return this.attributes.location;
+  }
+
+  get radiusMeters(): number {
+    return this.attributes.radiusMeters;
+  }
+
+  get status(): 'active' | 'inactive' | 'resolved' {
+    return this.attributes.status;
+  }
+
+  get incidentCreationTimestamp(): Date {
+    return this.attributes.incidentCreationTimestamp;
+  }
+
+  get endedAt(): Date | undefined {
+    return this.attributes.endedAt ?? undefined;
+  }
+
+  get metadata(): Record<string, unknown> | undefined {
+    return this.attributes.metadata ?? undefined;
   }
 
   /**
@@ -61,20 +75,28 @@ export class Incident {
     createdAt: Date;
     updatedAt: Date;
   }): Incident {
-    return new Incident(
-      data.incidentId,
-      data.tenantId,
-      data.name,
-      data.location,
-      data.radiusMeters,
-      data.status,
-      data.incidentCreationTimestamp,
-      data.createdAt,
-      data.updatedAt,
-      data.description,
-      data.endedAt,
-      data.metadata,
-    );
+    const attributes: IncidentAttributes = {
+      tenantId: data.tenantId,
+      name: data.name,
+      description: data.description ?? undefined,
+      location: data.location,
+      radiusMeters: data.radiusMeters,
+      status: data.status,
+      incidentCreationTimestamp: data.incidentCreationTimestamp,
+      endedAt: data.endedAt ?? undefined,
+      metadata: data.metadata ?? undefined,
+    };
+
+    const metadata: EntityMetadata = {
+      id: data.incidentId,
+      createdAt: data.createdAt,
+      updatedAt: data.updatedAt,
+      // This service does not yet persist createdBy/updatedBy; use tenantId as actor for now.
+      createdBy: data.tenantId,
+      updatedBy: data.tenantId,
+    };
+
+    return new Incident(attributes, metadata);
   }
 
   /**
@@ -105,9 +127,6 @@ export class Incident {
    * Create a new Incident from creation payload
    */
   static create(payload: CreateIncidentPayload, createdAt: Date = new Date()): Incident {
-    const now = new Date();
-    const incidentId = new UUID();
-
     if (
       payload.location === null ||
       payload.location === undefined ||
@@ -123,20 +142,27 @@ export class Incident {
     // Validation
     Incident.validateFields(name, radiusMeters, location);
 
-    return new Incident(
-      incidentId,
-      payload.tenantId,
+    const attributes: IncidentAttributes = {
+      tenantId: payload.tenantId,
       name,
+      description: payload.description ?? undefined,
       location,
       radiusMeters,
-      payload.status,
-      payload.incidentCreationTimestamp ?? createdAt,
+      status: payload.status,
+      incidentCreationTimestamp: payload.incidentCreationTimestamp ?? createdAt,
+      endedAt: payload.endedAt ?? undefined,
+      metadata: payload.metadata ?? undefined,
+    };
+
+    const metadata: EntityMetadata = {
       createdAt,
-      now,
-      payload.description !== null ? payload.description : undefined,
-      payload.endedAt ?? undefined,
-      payload.metadata ?? undefined,
-    );
+      updatedAt: new Date(),
+      // Until we have real actor context, use tenantId as actor.
+      createdBy: payload.tenantId,
+      updatedBy: payload.tenantId,
+    };
+
+    return new Incident(attributes, metadata);
   }
 
   /**
@@ -158,65 +184,67 @@ export class Incident {
   /**
    * Create updated version of the incident
    */
-  update(payload: UpdateIncidentPayload): Incident {
-    const now = new Date();
-
+  update(payload: UpdateIncidentPayload, actorId?: UUID): this {
     // Merge payload with existing values
     const name = payload.name !== undefined ? payload.name.trim() : this.name;
+
     // Three-state semantics for location: undefined = keep existing, null = reject (invalid), string = set new
-    const { location: currentLocation } = this;
-    let location: string;
-    if (payload.location === undefined) {
-      location = currentLocation;
-    } else if (payload.location === null) {
-      throw new BadValueError('Cannot set incident location to null. Location is required.');
-    } else {
+    let { location } = this;
+    if (payload.location !== undefined) {
+      if (payload.location === null) {
+        throw new BadValueError('Cannot set incident location to null. Location is required.');
+      }
       location = payload.location.trim();
     }
-    const { radiusMeters: radiusFromPayload } = payload;
-    const radiusMeters = radiusFromPayload ?? this.radiusMeters;
+
+    const radiusMeters = payload.radiusMeters ?? this.radiusMeters;
 
     // Validate updated fields (validate the final merged values)
     Incident.validateFields(name, radiusMeters, location);
 
-    return new Incident(
-      this.incidentId,
-      payload.tenantId ?? this.tenantId,
-      name,
-      location,
-      radiusMeters,
-      payload.status ?? this.status,
-      payload.incidentCreationTimestamp ?? this.incidentCreationTimestamp,
-      this.createdAt,
-      now,
-      // Three-state semantics: undefined = keep, null = clear, string = set
-      'description' in payload ? (payload.description ?? undefined) : this.description,
-      // Allow explicitly setting endedAt to null to clear it during reactivation
-      'endedAt' in payload ? (payload.endedAt ?? undefined) : this.endedAt,
-      // Three-state semantics for metadata as well
-      'metadata' in payload ? (payload.metadata ?? undefined) : this.metadata,
-    );
+    // Apply changes
+    if (payload.tenantId !== undefined) this.attributes.tenantId = payload.tenantId;
+    this.attributes.name = name;
+    this.attributes.location = location;
+    this.attributes.radiusMeters = radiusMeters;
+    if (payload.status !== undefined) this.attributes.status = payload.status;
+    if (payload.incidentCreationTimestamp !== undefined)
+      this.attributes.incidentCreationTimestamp = payload.incidentCreationTimestamp;
+
+    if ('description' in payload) {
+      this.attributes.description = payload.description ?? undefined;
+    }
+    if ('endedAt' in payload) {
+      this.attributes.endedAt = payload.endedAt ?? undefined;
+    }
+    if ('metadata' in payload) {
+      this.attributes.metadata = payload.metadata ?? undefined;
+    }
+
+    // Touch metadata
+    this.touch(actorId ?? this.attributes.tenantId);
+    return this;
   }
 
   /**
    * Mark incident as resolved
    */
-  resolve(): Incident {
-    return this.update({ status: 'resolved', endedAt: new Date() });
+  resolve(actorId?: UUID): this {
+    return this.update({ status: 'resolved', endedAt: new Date() }, actorId);
   }
 
   /**
    * Deactivate the incident
    */
-  deactivate(): Incident {
-    return this.update({ status: 'inactive', endedAt: new Date() });
+  deactivate(actorId?: UUID): this {
+    return this.update({ status: 'inactive', endedAt: new Date() }, actorId);
   }
 
   /**
    * Reactivate the incident
    */
-  reactivate(): Incident {
-    return this.update({ status: 'active', endedAt: null });
+  reactivate(actorId?: UUID): this {
+    return this.update({ status: 'active', endedAt: null }, actorId);
   }
 
   /**
