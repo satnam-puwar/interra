@@ -54,7 +54,7 @@ export class PgPerimeterRepo implements IPerimeterRepository {
         'updatedAt',
         'createdBy',
         'updatedBy',
-        sql<Polygon | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+        sql<Polygon | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
       ])
       .executeTakeFirstOrThrow();
 
@@ -94,7 +94,7 @@ export class PgPerimeterRepo implements IPerimeterRepository {
         'updatedAt',
         'createdBy',
         'updatedBy',
-        sql<Polygon | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+        sql<Polygon | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
       ])
       .where('incidentId', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
