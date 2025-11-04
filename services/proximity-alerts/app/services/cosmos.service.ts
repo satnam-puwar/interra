@@ -120,7 +120,7 @@ export class CosmosService {
           },
           read: async (
             id: string,
-            partitionKey?: string | number,
+            partitionKey: string | number,
           ): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).read();
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
@@ -128,12 +128,33 @@ export class CosmosService {
           replace: async (
             id: string,
             item: T,
+            partitionKey: string | number,
+          ): Promise<CosmosOperationResult<T>> => {
+            const res = await c.item(id, partitionKey).replace(item as unknown as object);
+            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
+          },
+          delete: async (id: string, partitionKey: string | number): Promise<void> => {
+            await c.item(id, partitionKey).delete();
+          },
+          readCrossPartition: async (
+            id: string,
+            partitionKey?: string | number,
+          ): Promise<CosmosOperationResult<T>> => {
+            const res = await c.item(id, partitionKey).read();
+            return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
+          },
+          replaceCrossPartition: async (
+            id: string,
+            item: T,
             partitionKey?: string | number,
           ): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).replace(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          delete: async (id: string, partitionKey?: string | number): Promise<void> => {
+          deleteCrossPartition: async (
+            id: string,
+            partitionKey?: string | number,
+          ): Promise<void> => {
             await c.item(id, partitionKey).delete();
           },
           query: async (q: CosmosQueryOptions): Promise<CosmosQueryResult<T>> => {

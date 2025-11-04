@@ -29,6 +29,28 @@ describe('cosmos types/helpers', () => {
     expect(isCosmosError(bad3)).toBe(false);
   });
 
+  it('isCosmosError accepts valid substatus types (number, string, undefined)', () => {
+    const withNumber = makeError({ code: 400, substatus: 1028 });
+    const withString = makeError({ code: 400, substatus: '1028' });
+    const withUndefined = makeError({ code: 400, substatus: undefined });
+    const withNoSubstatus = makeError({ code: 400 });
+
+    expect(isCosmosError(withNumber)).toBe(true);
+    expect(isCosmosError(withString)).toBe(true);
+    expect(isCosmosError(withUndefined)).toBe(true);
+    expect(isCosmosError(withNoSubstatus)).toBe(true);
+  });
+
+  it('isCosmosError rejects non-primitive substatus types', () => {
+    const withObject = makeError({ code: 400, substatus: { value: 1028 } as unknown as number });
+    const withArray = makeError({ code: 400, substatus: [1028] as unknown as number });
+    const withNull = makeError({ code: 400, substatus: null as unknown as number });
+
+    expect(isCosmosError(withObject)).toBe(false);
+    expect(isCosmosError(withArray)).toBe(false);
+    expect(isCosmosError(withNull)).toBe(false);
+  });
+
   it('isThroughputLimitError matches 400 with throughput substatus values', () => {
     const e1 = makeError({
       code: CosmosErrorCode.BadRequest,

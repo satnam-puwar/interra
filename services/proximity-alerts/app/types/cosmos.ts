@@ -53,9 +53,16 @@ export interface CosmosQueryResult<T = CosmosResource> {
  */
 export interface CosmosContainerOperations<T extends CosmosResource = CosmosResource> {
   create(item: T): Promise<CosmosOperationResult<T>>;
-  read(id: string, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
-  replace(id: string, item: T, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
-  delete(id: string, partitionKey?: string | number): Promise<void>;
+  read(id: string, partitionKey: string | number): Promise<CosmosOperationResult<T>>;
+  replace(id: string, item: T, partitionKey: string | number): Promise<CosmosOperationResult<T>>;
+  delete(id: string, partitionKey: string | number): Promise<void>;
+  readCrossPartition(id: string, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
+  replaceCrossPartition(
+    id: string,
+    item: T,
+    partitionKey?: string | number,
+  ): Promise<CosmosOperationResult<T>>;
+  deleteCrossPartition(id: string, partitionKey?: string | number): Promise<void>;
   query<TQuery = T>(query: CosmosQueryOptions): Promise<CosmosQueryResult<TQuery>>;
 }
 
@@ -151,10 +158,13 @@ export enum CosmosSubStatus {
  * Helper function to check if an error is a Cosmos DB error
  */
 export function isCosmosError(error: unknown): error is CosmosError {
+  const cosmosErr = error as CosmosError;
   return (
     error instanceof Error &&
-    typeof (error as CosmosError).code === 'number' &&
-    typeof (error as CosmosError).substatus !== 'undefined'
+    typeof cosmosErr.code === 'number' &&
+    (typeof cosmosErr.substatus === 'number' ||
+      typeof cosmosErr.substatus === 'string' ||
+      typeof cosmosErr.substatus === 'undefined')
   );
 }
 
