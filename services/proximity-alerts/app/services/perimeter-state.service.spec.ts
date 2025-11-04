@@ -10,11 +10,9 @@ import type { RedisService } from '@infrastructure/services/redis.service';
 
 // Mock dependencies
 const mockRedisService = {
-  hGetAll: vi.fn(),
-  hSet: vi.fn(),
-  client: {
-    expire: vi.fn(),
-  },
+  getAllFields: vi.fn(),
+  setField: vi.fn(),
+  expire: vi.fn(),
 } as unknown as RedisService;
 
 const mockUserPerimeterStateRepository = {
@@ -63,7 +61,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
@@ -115,7 +113,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
@@ -168,7 +166,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
@@ -221,7 +219,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
@@ -274,7 +272,7 @@ describe('PerimeterStateService', () => {
       ];
 
       // Mock no previous state for both incidents
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(null);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockImplementation(async state => {
         await Promise.resolve();
@@ -331,7 +329,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
       const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));
@@ -355,7 +353,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
       const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));
@@ -378,7 +376,7 @@ describe('PerimeterStateService', () => {
         updatedAt: new Date(),
       };
 
-      vi.mocked(mockRedisService.hGetAll).mockResolvedValue({});
+      vi.mocked(mockRedisService.getAllFields).mockResolvedValue({});
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(state);
 
       const shouldSend = await service.shouldSendReminder(new UUID(userId), new UUID(incidentId));

@@ -164,7 +164,7 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
     // Catch-up guardrail: run a targeted recent-incidents query if significant movement or time elapsed
     try {
       const catchupKey = `user:catchup:${userIdStr}`;
-      const last = await redisService.hGetAll(catchupKey);
+      const last = await redisService.getAllFields(catchupKey);
       const nowMs = Date.now();
       const minDistance = this.config.catchupMinDistanceMeters;
       const minIntervalMs = this.config.catchupMinIntervalMs;
@@ -263,10 +263,10 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
           }
         }
 
-        await redisService.hSet(catchupKey, 'lat', lat.toString());
-        await redisService.hSet(catchupKey, 'lon', lon.toString());
-        await redisService.hSet(catchupKey, 'timestamp', nowMs.toString());
-        await redisService.client.expire(catchupKey, 86400);
+        await redisService.setField(catchupKey, 'lat', lat.toString());
+        await redisService.setField(catchupKey, 'lon', lon.toString());
+        await redisService.setField(catchupKey, 'timestamp', nowMs.toString());
+        await redisService.expire(catchupKey, 86400);
       }
     } catch (err) {
       logger.error({ userId, error: err }, 'Catch-up guardrail execution error for user');
@@ -352,11 +352,11 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
     await redisService.geoAdd(`user_locations:${regionId}`, lon, lat, userIdStr);
 
     const locationKey = `user:location:${userIdStr}`;
-    await redisService.hSet(locationKey, 'lat', lat.toString());
-    await redisService.hSet(locationKey, 'lon', lon.toString());
+    await redisService.setField(locationKey, 'lat', lat.toString());
+    await redisService.setField(locationKey, 'lon', lon.toString());
     const timestampMs = locationEvent.timestamp ?? Date.now();
-    await redisService.hSet(locationKey, 'timestamp', timestampMs.toString());
-    await redisService.client.expire(locationKey, 86400);
+    await redisService.setField(locationKey, 'timestamp', timestampMs.toString());
+    await redisService.expire(locationKey, 86400);
 
     try {
       if (userUUID == null) {

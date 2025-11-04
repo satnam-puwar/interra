@@ -155,7 +155,7 @@ export class PerimeterStateService implements IPerimeterStateService {
   ): Promise<UserPerimeterState | null> {
     // Try Redis first (fast)
     const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
-    const cachedState = await this.redisService.hGetAll(redisKey);
+    const cachedState = await this.redisService.getAllFields(redisKey);
 
     if (Object.keys(cachedState).length > 0) {
       return PerimeterStateService.parseRedisState(cachedState, userId, incidentId);
@@ -180,34 +180,34 @@ export class PerimeterStateService implements IPerimeterStateService {
     const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
 
     if (state.isInside !== undefined) {
-      await this.redisService.hSet(redisKey, 'isInside', state.isInside.toString());
+      await this.redisService.setField(redisKey, 'isInside', state.isInside.toString());
     }
     if (state.distanceMeters !== undefined) {
-      await this.redisService.hSet(
+      await this.redisService.setField(
         redisKey,
         'distanceMeters',
         state.distanceMeters?.toString() ?? '',
       );
     }
     if (state.enteredAt !== undefined) {
-      await this.redisService.hSet(redisKey, 'enteredAt', state.enteredAt?.toISOString() ?? '');
+      await this.redisService.setField(redisKey, 'enteredAt', state.enteredAt?.toISOString() ?? '');
     }
     if (state.lastNotifiedAt !== undefined) {
-      await this.redisService.hSet(
+      await this.redisService.setField(
         redisKey,
         'lastNotifiedAt',
         state.lastNotifiedAt?.toISOString() ?? '',
       );
     }
     if (state.notificationCount !== undefined) {
-      await this.redisService.hSet(
+      await this.redisService.setField(
         redisKey,
         'notificationCount',
         state.notificationCount.toString(),
       );
     }
 
-    await this.redisService.client.expire(redisKey, 604800); // 7 days TTL
+    await this.redisService.expire(redisKey, 604800); // 7 days TTL
   }
 
   private static parseRedisState(

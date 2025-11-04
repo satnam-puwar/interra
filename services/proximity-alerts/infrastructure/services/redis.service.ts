@@ -1,5 +1,5 @@
 import type { IKeyValueService } from '@domain/interfaces';
-import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
+import { createClient, type RedisClientType } from 'redis';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -42,6 +42,7 @@ export class RedisService implements IKeyValueService {
     });
   }
 
+  // Intentionally avoid exposing raw client via the interface; keep internal.
   get client(): RedisClientType {
     return this._client;
   }
@@ -60,53 +61,21 @@ export class RedisService implements IKeyValueService {
     return await this._client.geoAdd(key, { longitude: lon, latitude: lat, member });
   }
 
-  async geoSearch(
-    key: string,
-    lon: number,
-    lat: number,
-    radius: number,
-    unit: string,
-  ): Promise<string[]> {
-    return await this._client.geoSearch(
-      key,
-      { longitude: lon, latitude: lat },
-      { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' },
-    );
-  }
+  // No geoSearch APIs in the generic contract; only keep geoAdd as used by app code.
 
-  async geoSearchWithDistance(
-    key: string,
-    lon: number,
-    lat: number,
-    radius: number,
-    unit: string,
-  ): Promise<Array<{ member: string; distance: number }>> {
-    const results = await this._client.geoSearchWith(
-      key,
-      { longitude: lon, latitude: lat },
-      { radius, unit: unit as 'm' | 'km' | 'mi' | 'ft' },
-      [GeoReplyWith.DISTANCE],
-    );
-    return results
-      .filter(
-        (result): result is { member: string; distance: number } => result.distance !== undefined,
-      )
-      .map(result => ({ member: result.member, distance: result.distance! }));
-  }
-
-  async hSet(key: string, field: string, value: string): Promise<number> {
+  async setField(key: string, field: string, value: string): Promise<number> {
     return await this._client.hSet(key, field, value);
   }
 
-  async hGet(key: string, field: string): Promise<string | undefined> {
+  async getField(key: string, field: string): Promise<string | undefined> {
     return await this._client.hGet(key, field);
   }
 
-  async hGetAll(key: string): Promise<Record<string, string>> {
+  async getAllFields(key: string): Promise<Record<string, string>> {
     return await this._client.hGetAll(key);
   }
 
-  async hDel(key: string, field: string): Promise<number> {
+  async deleteField(key: string, field: string): Promise<number> {
     return await this._client.hDel(key, field);
   }
 
@@ -116,6 +85,10 @@ export class RedisService implements IKeyValueService {
     pipeline.expire(key, ttlSeconds);
     const results = await pipeline.exec();
     return (results?.[0] as number) ?? 0;
+  }
+
+  async expire(key: string, seconds: number): Promise<number | boolean | void> {
+    return await this._client.expire(key, seconds);
   }
 
   async close(): Promise<void> {

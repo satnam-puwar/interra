@@ -5,20 +5,16 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Type definitions for Location Processor mock interfaces
 interface MockRedisService {
-  hGetAll?: ReturnType<typeof vi.fn>;
+  getAllFields?: ReturnType<typeof vi.fn>;
   geoAdd?: ReturnType<typeof vi.fn>;
-  hSet?: ReturnType<typeof vi.fn>;
-  hGet?: ReturnType<typeof vi.fn>;
-  hDel?: ReturnType<typeof vi.fn>;
-  geoSearch?: ReturnType<typeof vi.fn>;
-  geoSearchWithDistance?: ReturnType<typeof vi.fn>;
+  setField?: ReturnType<typeof vi.fn>;
+  getField?: ReturnType<typeof vi.fn>;
+  deleteField?: ReturnType<typeof vi.fn>;
   incrementWithTtl?: ReturnType<typeof vi.fn>;
+  expire?: ReturnType<typeof vi.fn>;
   connect?: ReturnType<typeof vi.fn>;
   close?: ReturnType<typeof vi.fn>;
   healthCheck?: ReturnType<typeof vi.fn>;
-  client?: {
-    expire?: ReturnType<typeof vi.fn>;
-  };
 }
 
 interface MockCosmosService {
@@ -131,7 +127,7 @@ describe('LocationProcessorService', () => {
 
   const container: MockLocationProcessorContainer = {
     redisService: {
-      hGetAll: vi.fn(async () => {
+      getAllFields: vi.fn(async () => {
         await Promise.resolve();
         return {} as Record<string, string>;
       }),
@@ -139,16 +135,14 @@ describe('LocationProcessorService', () => {
         await Promise.resolve();
         return 1;
       }),
-      hSet: vi.fn(async () => {
+      setField: vi.fn(async () => {
         await Promise.resolve();
         return 1;
       }),
-      client: {
-        expire: vi.fn(async () => {
-          await Promise.resolve();
-          return 1;
-        }),
-      },
+      expire: vi.fn(async () => {
+        await Promise.resolve();
+        return 1;
+      }),
     },
     cosmosService: {
       shouldEnqueue: vi.fn(async () => {
@@ -305,7 +299,7 @@ describe('LocationProcessorService', () => {
   it('skips catch-up query when movement and interval are below thresholds', async () => {
     // Simulate a recent last location very close by and very recent timestamp
     const now = Date.now();
-    container.redisService.hGetAll = vi.fn(async () => {
+    container.redisService.getAllFields = vi.fn(async () => {
       await Promise.resolve();
       return {
         lat: '1.000001',
@@ -378,7 +372,7 @@ describe('LocationProcessorService', () => {
   it('skips catch-up query when movement and interval are below thresholds', async () => {
     // Simulate a recent last location very close by and very recent timestamp
     const now = Date.now();
-    container.redisService.hGetAll = vi.fn(async () => {
+    container.redisService.getAllFields = vi.fn(async () => {
       await Promise.resolve();
       return {
         lat: '1.000001',
@@ -435,7 +429,7 @@ describe('LocationProcessorService', () => {
 
   it('executes catch-up path and enqueues notifications based on transitions', async () => {
     // No previous state -> force catch-up branch
-    container.redisService.hGetAll = vi.fn(async () => {
+    container.redisService.getAllFields = vi.fn(async () => {
       await Promise.resolve();
       return {} as Record<string, string>;
     });
@@ -489,16 +483,16 @@ describe('LocationProcessorService', () => {
     // We now batch via notificationQueueService; catch-up + main may both enqueue
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
     // Catch-up state updated and TTL set
-    expect(container.redisService.hSet).toHaveBeenCalledWith(
+    expect(container.redisService.setField).toHaveBeenCalledWith(
       expect.stringContaining('user:catchup:'),
       'lat',
       '1',
     );
-    expect(container.redisService.client!.expire).toHaveBeenCalled();
+    expect(container.redisService.expire).toHaveBeenCalled();
   });
 
   it('handles error during catch-up transition processing without failing batch', async () => {
-    container.redisService.hGetAll = vi.fn(async () => Promise.resolve({}));
+    container.redisService.getAllFields = vi.fn(async () => Promise.resolve({}));
     container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi.fn(async () => {
       await Promise.resolve();
       return [{ incidentId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'), distanceMeters: 30 }];
@@ -549,7 +543,7 @@ describe('LocationProcessorService', () => {
     // Reset calls
     container.redisService.geoAdd!.mockClear();
     container.rgiIndexService.computeIncidentsForLoi.mockClear();
-    container.redisService.hSet!.mockClear();
+    container.redisService.setField!.mockClear();
 
     // Access private method for test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
@@ -560,7 +554,7 @@ describe('LocationProcessorService', () => {
     expect(container.redisService.geoAdd!).not.toHaveBeenCalled();
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
     // Catch-up updates may have written to hSet, but location storage should not
-    const hsetCalls: unknown[][] = container.redisService.hSet!.mock.calls;
+    const hsetCalls: unknown[][] = container.redisService.setField!.mock.calls;
     expect(
       hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:')),
     ).toBe(false);
@@ -595,11 +589,10 @@ describe('LocationProcessorService', () => {
     const container: MockLocationProcessorContainer = {
       redisService: {
         geoAdd: vi.fn(),
-        geoSearch: vi.fn(),
-        hSet: vi.fn(),
-        hGet: vi.fn(),
-        hGetAll: vi.fn(),
-        hDel: vi.fn(),
+        setField: vi.fn(),
+        getField: vi.fn(),
+        getAllFields: vi.fn(),
+        deleteField: vi.fn(),
         incrementWithTtl: vi.fn(),
         connect: vi.fn(async () => Promise.resolve()),
         close: vi.fn(async () => Promise.resolve()),
@@ -669,11 +662,10 @@ describe('LocationProcessorService', () => {
     const container: MockLocationProcessorContainer = {
       redisService: {
         geoAdd: vi.fn(),
-        geoSearch: vi.fn(),
-        hSet: vi.fn(),
-        hGet: vi.fn(),
-        hGetAll: vi.fn(),
-        hDel: vi.fn(),
+        setField: vi.fn(),
+        getField: vi.fn(),
+        getAllFields: vi.fn(),
+        deleteField: vi.fn(),
         incrementWithTtl: vi.fn(),
         connect: vi.fn(async () => Promise.resolve()),
         close: vi.fn(async () => Promise.resolve()),
