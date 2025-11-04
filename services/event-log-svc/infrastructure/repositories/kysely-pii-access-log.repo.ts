@@ -17,7 +17,7 @@ type PIIAccessLogRow = {
   principalId: string;
   tenantId: string;
   accessType: string;
-  piiFields: string[];
+  piiFields: string; // JSONB stored as string
   accessReason: string | null;
   ipAddress: string | null;
   userAgent: string | null;
@@ -44,7 +44,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
         principalId: request.principalId,
         tenantId: request.tenantId,
         accessType: request.accessType,
-        piiFields: request.piiFields as string[],
+        piiFields: JSON.stringify(request.piiFields),
         accessReason: request.accessReason ?? null,
         ipAddress: request.ipAddress ?? null,
         userAgent: request.userAgent ?? null,
@@ -112,7 +112,12 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
     }
 
     if (criteria.piiField !== undefined && criteria.piiField !== null) {
-      query = query.where('piiFields', '@>', [criteria.piiField] as string[]);
+      // Use JSONB containment operator for searching within the JSON array
+      query = query.where(
+        'piiFields',
+        '@>',
+        JSON.stringify([criteria.piiField]) as unknown as string,
+      );
     }
 
     if (criteria.dateFrom !== undefined && criteria.dateFrom !== null) {
@@ -262,7 +267,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       principalId: row.principalId,
       tenantId: row.tenantId,
       accessType: row.accessType as PIIAccessType,
-      piiFields: row.piiFields,
+      piiFields: typeof row.piiFields === 'string' ? JSON.parse(row.piiFields) : row.piiFields,
       accessedAt: row.accessedAt,
       createdAt: row.createdAt,
     };

@@ -193,7 +193,7 @@ For **each route** in `adapters/http/routes/*.route.ts`:
 
          const event = await mediator.execute('event.get', ctx, {
            id,
-           piiLevel: req.query.pii_level || 'masked',
+           piiLevel: req.query.piiLevel || 'masked',
          });
 
          return reply.send(mapEventToResponseDTO(event));

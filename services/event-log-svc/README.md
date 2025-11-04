@@ -64,7 +64,7 @@ The Event Log Service provides centralized event logging capabilities with compr
 - `POST /pii/data-export` - Export personal data for data portability (GDPR Article 20)
 - `GET /pii/audit-log` - Retrieve PII access audit trail
 - `PUT /pii/retention-policy` - Configure PII-specific retention policies
-- `GET /events/{id}?pii_level=masked|partial|decrypted` - Enhanced event retrieval with PII level control
+- `GET /events/{id}?piiLevel=masked|partial|decrypted` - Enhanced event retrieval with PII level control
 - `GET /pii/classification` - Retrieve PII classification rules and status
 
 ### PII Classification Management
@@ -270,16 +270,16 @@ AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES=true
 **Message Format**:
 ```json
 {
-  "user_id": "uuid",
-  "tenant_id": "uuid",
+  "userId": "uuid",
+  "tenantId": "uuid",
   "service": "string",
-  "event_type": "string",
-  "event_data": "object",
-  "correlation_id": "uuid?",
-  "session_id": "string?",
-  "ip_address": "string?",
-  "user_agent": "string?",
-  "occurred_at": "iso_timestamp"
+  "eventType": "string",
+  "eventData": "object",
+  "correlationId": "uuid?",
+  "sessionId": "string?",
+  "ipAddress": "string?",
+  "userAgent": "string?",
+  "occurredAt": "iso_timestamp"
 }
 ```
 

@@ -6,7 +6,7 @@ export interface PIIAccessLogTable {
   principalId: string;
   tenantId: string;
   accessType: string;
-  piiFields: string[]; // JSONB array
+  piiFields: string; // JSONB stored as string, parsed as string[]
   accessReason: string | null;
   ipAddress: string | null;
   userAgent: string | null;

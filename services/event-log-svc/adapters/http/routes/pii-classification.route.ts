@@ -1,6 +1,6 @@
 import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
 import type { Resource } from '@intterra/authz';
-import { describeResource } from '@intterra/http';
+import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
@@ -118,6 +118,7 @@ export function piiClassificationRoutes(
   const createClassificationRuleRoute: RouteOptions = {
     method: 'POST',
     url: '/pii-classification-rules',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Create PII Classification Rule',
       description: 'Creates a new PII classification rule for the tenant.',
@@ -171,6 +172,7 @@ export function piiClassificationRoutes(
   const getClassificationRulesRoute: RouteOptions = {
     method: 'GET',
     url: '/pii-classification-rules',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get PII Classification Rules',
       description: 'Retrieves a list of PII classification rules based on query parameters.',
@@ -227,6 +229,7 @@ export function piiClassificationRoutes(
   const getClassificationRuleByIdRoute: RouteOptions = {
     method: 'GET',
     url: '/pii-classification-rules/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get PII Classification Rule by ID',
       description: 'Retrieves a specific PII classification rule by its ID.',
@@ -266,6 +269,7 @@ export function piiClassificationRoutes(
   const updateClassificationRuleRoute: RouteOptions = {
     method: 'PUT',
     url: '/pii-classification-rules/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Update PII Classification Rule',
       description: 'Updates a specific PII classification rule by its ID.',
@@ -311,6 +315,7 @@ export function piiClassificationRoutes(
   const deleteClassificationRuleRoute: RouteOptions = {
     method: 'DELETE',
     url: '/pii-classification-rules/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Delete PII Classification Rule',
       description: 'Deletes a specific PII classification rule by its ID.',
@@ -346,6 +351,7 @@ export function piiClassificationRoutes(
   const classifyDataRoute: RouteOptions = {
     method: 'POST',
     url: '/pii-classification/classify',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Classify Data for PII',
       description: "Classifies the provided data for PII using the tenant's classification rules.",
@@ -416,6 +422,7 @@ export function piiClassificationRoutes(
   const bulkClassifyRoute: RouteOptions = {
     method: 'POST',
     url: '/pii-classification/bulk-classify',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Bulk Classify Data Sets for PII',
       description: "Classifies multiple data sets for PII using the tenant's classification rules.",

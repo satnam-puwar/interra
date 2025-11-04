@@ -120,7 +120,7 @@ describe('PIIAccessLogService', () => {
         principalId: 'user-789',
         tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
         accessType: 'view',
-        piiFields: ['ssn', 'tax_id'], // High sensitivity fields
+        piiFields: ['ssn', 'taxId'], // High sensitivity fields
         accessReason: 'compliance_audit',
         riskScore: 0,
       };
@@ -481,7 +481,7 @@ describe('PIIAccessLogService', () => {
         principalId: 'user-2',
         tenantId: 'tenant-1',
         accessType: 'view',
-        piiFields: ['ssn', 'card_number'], // Higher sensitivity
+        piiFields: ['ssn', 'cardNumber'], // Higher sensitivity
         accessReason: 'admin_access',
         riskScore: 0,
       };

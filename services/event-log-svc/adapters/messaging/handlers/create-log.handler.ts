@@ -33,28 +33,28 @@ export class CreateLogMessageHandler {
       const systemPrincipal: Principal = {
         authenticated: true,
         userId: new UUID(),
-        tenantId: new UUID(message.tenant_id),
+        tenantId: new UUID(message.tenantId),
       };
 
       // Classify PII in event data before storing (if classification service is available)
       let piiClassificationResult;
-      if (this.piiClassificationService && message.event_data != null) {
+      if (this.piiClassificationService && message.eventData != null) {
         try {
           const classificationRequest: PIIClassificationRequest = {
-            eventData: message.event_data,
+            eventData: message.eventData,
             service: message.service,
-            eventType: message.event_type,
-            tenantId: message.tenant_id,
-            correlationId: message.correlation_id ?? '',
+            eventType: message.eventType,
+            tenantId: message.tenantId,
+            correlationId: message.correlationId ?? '',
           };
 
           piiClassificationResult = await this.piiClassificationService.classifyEventData(
             classificationRequest,
-            message.correlation_id,
+            message.correlationId,
           );
 
           console.log(
-            `🔍 PII classification completed for event ${message.event_type}: ${piiClassificationResult.classifications.length} PII fields detected`,
+            `🔍 PII classification completed for event ${message.eventType}: ${piiClassificationResult.classifications.length} PII fields detected`,
           );
         } catch (piiError) {
           // Log PII classification error but continue with event processing
@@ -64,16 +64,16 @@ export class CreateLogMessageHandler {
 
       // Transform message to create request
       const createRequest = {
-        userId: message.user_id,
-        tenantId: message.tenant_id,
+        userId: message.userId,
+        tenantId: message.tenantId,
         service: message.service,
-        eventType: message.event_type,
-        eventData: message.event_data,
-        correlationId: message.correlation_id,
-        sessionId: message.session_id,
-        ipAddress: message.ip_address,
-        userAgent: message.user_agent,
-        occurredAt: new Date(message.occurred_at),
+        eventType: message.eventType,
+        eventData: message.eventData,
+        correlationId: message.correlationId,
+        sessionId: message.sessionId,
+        ipAddress: message.ipAddress,
+        userAgent: message.userAgent,
+        occurredAt: new Date(message.occurredAt),
         createdBy: 'service-bus-processor',
         // Include PII classification metadata if available
         ...(piiClassificationResult && {
@@ -99,26 +99,26 @@ export class CreateLogMessageHandler {
           const accessLogRequest: CreatePIIAccessLogRequest = {
             eventId: eventLog.id,
             principalId: systemPrincipal.userId.attributes.value,
-            tenantId: message.tenant_id,
+            tenantId: message.tenantId,
             accessType: 'view', // System processing is considered a "view" access
             piiFields: piiClassificationResult.classifications.map(c => c.fieldPath),
             accessReason: 'system_event_processing',
-            ipAddress: message.ip_address,
-            userAgent: message.user_agent,
-            sessionId: message.session_id,
-            correlationId: message.correlation_id,
+            ipAddress: message.ipAddress,
+            userAgent: message.userAgent,
+            sessionId: message.sessionId,
+            correlationId: message.correlationId,
             riskScore:
               CreateLogMessageHandler.calculateProcessingRiskScore(piiClassificationResult),
           };
 
           const accessContext = {
             principalId: systemPrincipal.userId.attributes.value,
-            tenantId: message.tenant_id,
-            sessionId: message.session_id ?? '',
-            ipAddress: message.ip_address ?? '',
-            userAgent: message.user_agent ?? '',
+            tenantId: message.tenantId,
+            sessionId: message.sessionId ?? '',
+            ipAddress: message.ipAddress ?? '',
+            userAgent: message.userAgent ?? '',
             accessReason: 'system_event_processing' as const,
-            correlationId: message.correlation_id ?? '',
+            correlationId: message.correlationId ?? '',
           };
 
           await this.piiAccessLogService.logAccess(accessLogRequest, accessContext);
@@ -198,13 +198,13 @@ export class CreateLogMessageHandler {
     console.log({
       processingId: processingId.attributes.value,
       eventLogId: eventLog.id,
-      tenantId: message.tenant_id,
+      tenantId: message.tenantId,
       service: message.service,
-      eventType: message.event_type,
+      eventType: message.eventType,
       processingTimeMs,
       piiFieldsDetected: piiClassificationResult?.totalPIIFields ?? 0,
       highestSensitivityLevel: piiClassificationResult?.highestSensitivityLevel ?? 0,
-      correlationId: message.correlation_id,
+      correlationId: message.correlationId,
       event: 'message_processing_completed',
     });
   }

@@ -94,7 +94,7 @@ export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLo
       response: {
         200: Type.Object({
           status: Type.String(),
-          uptime_seconds: Type.Number(),
+          uptimeSeconds: Type.Number(),
           timestamp: Type.String({ format: 'date-time' }),
         }),
       },
@@ -103,7 +103,7 @@ export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLo
     handler: () => {
       return {
         status: 'alive',
-        uptime_seconds: process.uptime(),
+        uptimeSeconds: process.uptime(),
         timestamp: new Date().toISOString(),
       };
     },

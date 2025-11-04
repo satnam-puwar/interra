@@ -213,7 +213,7 @@ export class ServiceBusConsumer {
       const messageBody = message.body as CreateLogMessage;
 
       // Create system principal for processing repository operations
-      const tenantId = new UUID(messageBody.tenant_id);
+      const tenantId = new UUID(messageBody.tenantId);
       const systemPrincipal: Principal = {
         authenticated: true,
         userId: new UUID(this.systemUserConfig.userId),
@@ -231,7 +231,7 @@ export class ServiceBusConsumer {
         this.logger.info({
           messageId,
           correlationId,
-          tenantId: messageBody.tenant_id,
+          tenantId: messageBody.tenantId,
           event: 'message_already_processed',
         });
 
@@ -245,9 +245,9 @@ export class ServiceBusConsumer {
         {
           messageId,
           correlationId: correlationId === 'unknown' ? null : correlationId,
-          tenantId: messageBody.tenant_id,
+          tenantId: messageBody.tenantId,
           service: messageBody.service,
-          eventType: messageBody.event_type,
+          eventType: messageBody.eventType,
           maxRetries: 3,
           messageSize: JSON.stringify(message.body).length,
         },

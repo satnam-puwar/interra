@@ -92,7 +92,7 @@ describe('Event Log Server', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.payload);
       expect(body.status).toBe('alive');
-      expect(body.uptime_seconds).toBeGreaterThanOrEqual(0);
+      expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
       expect(body.timestamp).toBeDefined();
     });
   });

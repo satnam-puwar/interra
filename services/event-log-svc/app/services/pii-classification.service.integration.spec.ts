@@ -169,8 +169,8 @@ describe('PIIClassificationService Integration Tests', () => {
     it('should classify event data and identify PII fields', async () => {
       const request: PIIClassificationRequest = {
         eventData: {
-          user_email: 'john.doe@example.com',
-          phone_number: '+1-555-0123',
+          userEmail: 'john.doe@example.com',
+          phoneNumber: '+1-555-0123',
           message: 'Hello world',
           timestamp: '2024-01-15T10:30:00Z',
         },

@@ -205,7 +205,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
   private static encodeCursor(cursor: { createdAt: Date; id: string }): string {
     return Buffer.from(
       JSON.stringify({
-        created_at: cursor.createdAt.toISOString(),
+        createdAt: cursor.createdAt.toISOString(),
         id: cursor.id,
       }),
     ).toString('base64');

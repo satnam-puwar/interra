@@ -36,10 +36,10 @@ const eventSearchQuerySchema = Type.Object({
 
 const aggregationQuerySchema = Type.Object({
   aggregationType: Type.Union([
-    Type.Literal('dailyCounts'),
-    Type.Literal('hourlyCounts'),
-    Type.Literal('serviceSummary'),
-    Type.Literal('eventTypeSummary'),
+    Type.Literal('daily_counts'),
+    Type.Literal('hourly_counts'),
+    Type.Literal('service_summary'),
+    Type.Literal('event_type_summary'),
   ]),
   service: Type.Optional(Type.String()),
   eventType: Type.Optional(Type.String()),

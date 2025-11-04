@@ -1,6 +1,6 @@
 import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
 import type { Resource } from '@intterra/authz';
-import { describeResource } from '@intterra/http';
+import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
@@ -77,6 +77,7 @@ export function piiAccessLogRoutes(
   const logPIIAccessRoute: RouteOptions = {
     method: 'POST',
     url: '/pii-access-logs',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Log PII Access',
       description: 'Logs an access event for PII data by a principal.',
@@ -131,6 +132,7 @@ export function piiAccessLogRoutes(
   const getPIIAccessLogsRoute: RouteOptions = {
     method: 'GET',
     url: '/pii-access-logs',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get PII Access Logs',
       description: 'Retrieves PII access logs based on query parameters.',
@@ -216,6 +218,7 @@ export function piiAccessLogRoutes(
   const getPIIAccessLogByIdRoute: RouteOptions = {
     method: 'GET',
     url: '/pii-access-logs/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get PII Access Log by ID',
       description: 'Retrieves a specific PII access log by its ID.',
@@ -255,6 +258,7 @@ export function piiAccessLogRoutes(
   const generateComplianceReportRoute: RouteOptions = {
     method: 'POST',
     url: '/pii-access-logs/compliance-report',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Generate Compliance Report',
       description: 'Generates a compliance report for PII access logs.',
@@ -321,6 +325,7 @@ export function piiAccessLogRoutes(
   const getAuditTrailRoute: RouteOptions = {
     method: 'GET',
     url: '/event-logs/:eventLogId/pii-audit-trail',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get PII Audit Trail for Event Log',
       description: 'Retrieves the PII audit trail for a specific event log.',

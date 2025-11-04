@@ -1,6 +1,6 @@
 import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
 import type { Resource } from '@intterra/authz';
-import { describeResource } from '@intterra/http';
+import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
@@ -52,6 +52,7 @@ export function retentionPoliciesRoutes(
   const createRetentionPolicyRoute: RouteOptions = {
     method: 'POST',
     url: '/retention-policies',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Create Retention Policy',
       description: 'Creates a new retention policy for the tenant.',
@@ -104,6 +105,7 @@ export function retentionPoliciesRoutes(
   const getRetentionPoliciesRoute: RouteOptions = {
     method: 'GET',
     url: '/retention-policies',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get Retention Policies',
       description: 'Retrieves a list of retention policies for the tenant.',
@@ -155,6 +157,7 @@ export function retentionPoliciesRoutes(
   const getRetentionPolicyByIdRoute: RouteOptions = {
     method: 'GET',
     url: '/retention-policies/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Get Retention Policy by ID',
       description: 'Retrieves a retention policy by its ID.',
@@ -194,6 +197,7 @@ export function retentionPoliciesRoutes(
   const updateRetentionPolicyRoute: RouteOptions = {
     method: 'PUT',
     url: '/retention-policies/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Update Retention Policy',
       description: 'Updates an existing retention policy.',
@@ -239,6 +243,7 @@ export function retentionPoliciesRoutes(
   const setAsDefaultRoute: RouteOptions = {
     method: 'PUT',
     url: '/retention-policies/:id/set-default',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Set Retention Policy as Default',
       description: 'Sets a retention policy as the default policy for the tenant.',
@@ -274,6 +279,7 @@ export function retentionPoliciesRoutes(
   const deleteRetentionPolicyRoute: RouteOptions = {
     method: 'DELETE',
     url: '/retention-policies/:id',
+    preHandler: [tenantResolutionMiddleware],
     schema: {
       summary: 'Delete Retention Policy',
       description: 'Deletes a retention policy by its ID.',

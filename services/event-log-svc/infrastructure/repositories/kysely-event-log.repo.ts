@@ -434,7 +434,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
   private static encodeCursor(cursor: { createdAt: Date; id: string }): string {
     return Buffer.from(
       JSON.stringify({
-        created_at: cursor.createdAt.toISOString(),
+        createdAt: cursor.createdAt.toISOString(),
         id: cursor.id,
       }),
     ).toString('base64');
@@ -443,7 +443,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
   private static decodeCursor(cursor: string): { createdAt: Date; id: string } {
     const decoded = JSON.parse(Buffer.from(cursor, 'base64').toString());
     return {
-      createdAt: new Date(decoded.created_at),
+      createdAt: new Date(decoded.createdAt),
       id: decoded.id,
     };
   }

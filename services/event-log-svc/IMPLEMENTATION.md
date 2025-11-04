@@ -163,12 +163,12 @@ All endpoints support:
 ### Message Format
 ```json
 {
-  "user_id": "uuid",
-  "tenant_id": "uuid", 
+  "userId": "uuid",
+  "tenantId": "uuid", 
   "service": "string",
-  "event_type": "string",
-  "event_data": "object",
-  "occurred_at": "iso_timestamp"
+  "eventType": "string",
+  "eventData": "object",
+  "occurredAt": "iso_timestamp"
 }
 ```
 

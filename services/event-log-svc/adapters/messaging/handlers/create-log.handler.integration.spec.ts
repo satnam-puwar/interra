@@ -12,21 +12,21 @@ describe('CreateLogMessageHandler Integration', () => {
   let mockPIIAccessLogService: IPIIAccessLogService;
 
   const mockMessage: CreateLogMessage = {
-    user_id: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
-    tenant_id: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
+    userId: 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11',
+    tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     service: 'auth-service',
-    event_type: 'user_login',
-    event_data: {
+    eventType: 'userLogin',
+    eventData: {
       email: 'user@example.com',
-      ip_address: '192.168.1.1',
-      user_agent: 'Mozilla/5.0...',
-      session_token: 'secret-token-123',
+      ipAddress: '192.168.1.1',
+      userAgent: 'Mozilla/5.0...',
+      sessionToken: 'secret-token-123',
     },
-    correlation_id: '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
-    session_id: 'sess-abc',
-    ip_address: '192.168.1.1',
-    user_agent: 'Mozilla/5.0...',
-    occurred_at: '2024-01-01T12:00:00Z',
+    correlationId: '6ba7b810-9dad-11d1-80b4-00c04fd430c8',
+    sessionId: 'sess-abc',
+    ipAddress: '192.168.1.1',
+    userAgent: 'Mozilla/5.0...',
+    occurredAt: '2024-01-01T12:00:00Z',
   };
 
   beforeEach(() => {
@@ -97,13 +97,13 @@ describe('CreateLogMessageHandler Integration', () => {
       // Verify PII classification was called
       expect(mockPIIClassificationService.classifyEventData).toHaveBeenCalledWith(
         {
-          eventData: mockMessage.event_data,
+          eventData: mockMessage.eventData,
           service: mockMessage.service,
-          eventType: mockMessage.event_type,
-          tenantId: mockMessage.tenant_id,
-          correlationId: mockMessage.correlation_id,
+          eventType: mockMessage.eventType,
+          tenantId: mockMessage.tenantId,
+          correlationId: mockMessage.correlationId,
         },
-        mockMessage.correlation_id,
+        mockMessage.correlationId,
       );
 
       // Verify event creation with PII metadata
@@ -130,7 +130,7 @@ describe('CreateLogMessageHandler Integration', () => {
         }),
         expect.objectContaining({
           principalId: expect.any(String),
-          tenantId: mockMessage.tenant_id,
+          tenantId: mockMessage.tenantId,
           accessReason: 'system_event_processing',
         }),
       );
@@ -241,7 +241,7 @@ describe('CreateLogMessageHandler Integration', () => {
     });
 
     it('should handle missing correlation ID gracefully', async () => {
-      const messageWithoutCorrelation = { ...mockMessage, correlation_id: undefined };
+      const messageWithoutCorrelation = { ...mockMessage, correlationId: undefined };
 
       handler = new CreateLogMessageHandler(
         mockEventService,

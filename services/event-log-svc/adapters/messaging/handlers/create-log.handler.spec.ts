@@ -23,34 +23,34 @@ describe('CreateLogMessageHandler', () => {
 
   describe('handle', () => {
     const validMessage: CreateLogMessage = {
-      user_id: new UUID().attributes.value,
-      tenant_id: new UUID().attributes.value,
+      userId: new UUID().attributes.value,
+      tenantId: new UUID().attributes.value,
       service: 'identity-svc',
-      event_type: 'user.login',
-      event_data: {
-        login_method: 'password',
+      eventType: 'user.login',
+      eventData: {
+        loginMethod: 'password',
         success: true,
       },
-      correlation_id: '123e4567-e89b-12d3-a456-426614174000',
-      session_id: 'sess_abc123def456',
-      ip_address: '192.168.1.100',
-      user_agent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-      occurred_at: '2025-09-29T10:15:30Z',
+      correlationId: '123e4567-e89b-12d3-a456-426614174000',
+      sessionId: 'sess_abc123def456',
+      ipAddress: '192.168.1.100',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+      occurredAt: '2025-09-29T10:15:30Z',
     };
 
     it('should process valid message successfully', async () => {
       const mockEventLog: EventLog = {
         id: 'created-event-id',
         ...validMessage,
-        userId: validMessage.user_id,
-        tenantId: validMessage.tenant_id,
-        eventType: validMessage.event_type,
-        eventData: validMessage.event_data,
-        correlationId: validMessage.correlation_id,
-        sessionId: validMessage.session_id,
-        ipAddress: validMessage.ip_address,
-        userAgent: validMessage.user_agent,
-        occurredAt: new Date(validMessage.occurred_at),
+        userId: validMessage.userId,
+        tenantId: validMessage.tenantId,
+        eventType: validMessage.eventType,
+        eventData: validMessage.eventData,
+        correlationId: validMessage.correlationId,
+        sessionId: validMessage.sessionId,
+        ipAddress: validMessage.ipAddress,
+        userAgent: validMessage.userAgent,
+        occurredAt: new Date(validMessage.occurredAt),
         createdAt: new Date(),
         createdBy: 'service-bus-processor',
       };
@@ -61,16 +61,16 @@ describe('CreateLogMessageHandler', () => {
 
       expect(mockEventService.createEventLog).toHaveBeenCalledWith(
         expect.objectContaining({
-          userId: validMessage.user_id,
-          tenantId: validMessage.tenant_id,
+          userId: validMessage.userId,
+          tenantId: validMessage.tenantId,
           service: validMessage.service,
-          eventType: validMessage.event_type,
-          eventData: validMessage.event_data,
-          correlationId: validMessage.correlation_id,
-          sessionId: validMessage.session_id,
-          ipAddress: validMessage.ip_address,
-          userAgent: validMessage.user_agent,
-          occurredAt: new Date(validMessage.occurred_at),
+          eventType: validMessage.eventType,
+          eventData: validMessage.eventData,
+          correlationId: validMessage.correlationId,
+          sessionId: validMessage.sessionId,
+          ipAddress: validMessage.ipAddress,
+          userAgent: validMessage.userAgent,
+          occurredAt: new Date(validMessage.occurredAt),
           createdBy: 'service-bus-processor',
         }),
         expect.objectContaining({
@@ -83,22 +83,22 @@ describe('CreateLogMessageHandler', () => {
 
     it('should handle optional fields', async () => {
       const minimalMessage = {
-        user_id: new UUID().attributes.value,
-        tenant_id: new UUID().attributes.value,
+        userId: new UUID().attributes.value,
+        tenantId: new UUID().attributes.value,
         service: 'identity-svc',
-        event_type: 'user.login',
-        event_data: {},
-        occurred_at: '2025-09-29T10:15:30Z',
+        eventType: 'user.login',
+        eventData: {},
+        occurredAt: '2025-09-29T10:15:30Z',
       };
 
       const mockEventLog = {
         id: 'created-event-id',
         ...minimalMessage,
-        userId: minimalMessage.user_id,
-        tenantId: minimalMessage.tenant_id,
-        eventType: minimalMessage.event_type,
-        eventData: minimalMessage.event_data,
-        occurredAt: new Date(minimalMessage.occurred_at),
+        userId: minimalMessage.userId,
+        tenantId: minimalMessage.tenantId,
+        eventType: minimalMessage.eventType,
+        eventData: minimalMessage.eventData,
+        occurredAt: new Date(minimalMessage.occurredAt),
         createdAt: new Date(),
         createdBy: 'service-bus-processor',
       };
@@ -120,8 +120,8 @@ describe('CreateLogMessageHandler', () => {
 
     it('should validate message format', async () => {
       const invalidMessage = {
-        user_id: 'invalid-uuid',
-        tenant_id: '987fcdeb-51d2-43f8-b123-123456789abc',
+        userId: 'invalid-uuid',
+        tenantId: '987fcdeb-51d2-43f8-b123-123456789abc',
         service: 'identity-svc',
         // missing required fields
       };
