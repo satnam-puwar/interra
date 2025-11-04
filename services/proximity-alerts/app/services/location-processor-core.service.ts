@@ -7,7 +7,16 @@ import type {
 } from '@domain/interfaces';
 import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { LocationProcessorDeps } from './location-processor.deps';
+import type {
+  ICosmosService,
+  IIncidentPerimeterService,
+  IIncidentRepository,
+  INotificationQueueService,
+  IPerimeterStateService,
+  IRedisService,
+  IReverseGeofenceService,
+  IRGIIndexService,
+} from '@domain/interfaces';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
@@ -22,6 +31,18 @@ export interface LocationProcessorCoreConfig {
   catchupMinIntervalMs: number;
   userLocationsGeohashPrecision: number;
   enableLoiEventsInLocationStream?: boolean;
+}
+
+export interface LocationProcessorDeps {
+  redisService: IRedisService;
+  cosmosService: ICosmosService;
+  incidentPerimeterService: IIncidentPerimeterService;
+  reverseGeofenceService: IReverseGeofenceService;
+  rgiIndexService: IRGIIndexService;
+  perimeterStateService: IPerimeterStateService;
+  incidentRepository: IIncidentRepository;
+  notificationQueueService: INotificationQueueService;
+  loiUpdateProcessorService?: ILoiUpdateProcessorService;
 }
 
 /**

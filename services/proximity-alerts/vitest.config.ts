@@ -44,7 +44,6 @@ export default defineConfig({
         '**/domain/types/**',
         '**/app/di.ts',
         '**/app/services/index.ts',
-        '**/app/services/location-processor.deps.ts',
         '**/service-name.ts',
         '**/adapters/azure-functions/**',
         '**/adapters/**/scripts/**',

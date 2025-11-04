@@ -6,7 +6,7 @@ import type {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerimeterStateService } from './perimeter-state.service';
-import type { RedisService } from './redis.service';
+import type { RedisService } from '@infrastructure/services/redis.service';
 
 // Mock dependencies
 const mockRedisService = {

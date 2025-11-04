@@ -7,11 +7,8 @@ import {
 import type { ILocationProcessorService, ILoiUpdateProcessorService } from '@domain/interfaces';
 import type { LocationEvent } from '@domain/types/events';
 import { UnprocessableEntityError } from '@intterra/errors';
-import type { LocationProcessorDeps } from './location-processor.deps';
-import {
-  LocationProcessorCoreService,
-  type LocationProcessorCoreConfig,
-} from './location-processor-core.service';
+import type { LocationProcessorDeps } from './location-processor-core.service';
+import { LocationProcessorCoreService, type LocationProcessorCoreConfig } from './location-processor-core.service';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { RedisService } from './redis.service';
+import { RedisService } from '@infrastructure/services/redis.service';
 import { GenericContainer, Wait } from 'testcontainers';
 import type { RedisClientType } from 'redis';
 
@@ -32,10 +32,7 @@ describe('RedisService (with Testcontainers Redis)', () => {
   });
 
   it('connects only when closed', async () => {
-    // First connection should succeed
     await expect(svc.connect()).resolves.toBeUndefined();
-
-    // Second connection should also succeed (idempotent)
     await expect(svc.connect()).resolves.toBeUndefined();
   });
 
@@ -50,14 +47,11 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const lon = -122.4194;
     const radius = 1000;
 
-    // Add a location
     await expect(svc.geoAdd(key, lon, lat, member)).resolves.toBe(1);
 
-    // Search for nearby locations
     const results = await svc.geoSearch(key, lon, lat, radius, 'm');
     expect(results).toContain(member);
 
-    // Search with distance
     const resultsWithDistance = await svc.geoSearchWithDistance(key, lon, lat, radius, 'm');
     expect(resultsWithDistance).toHaveLength(1);
     expect(resultsWithDistance[0].member).toBe(member);
@@ -69,20 +63,13 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const field = 'test-field';
     const value = 'test-value';
 
-    // Set hash field
     await expect(svc.hSet(key, field, value)).resolves.toBe(1);
-
-    // Get hash field
     await expect(svc.hGet(key, field)).resolves.toBe(value);
 
-    // Get all hash fields
     const allFields = await svc.hGetAll(key);
     expect(allFields[field]).toBe(value);
 
-    // Delete hash field
     await expect(svc.hDel(key, field)).resolves.toBe(1);
-
-    // Verify deletion
     await expect(svc.hGet(key, field)).resolves.toBeNull();
   });
 
@@ -93,7 +80,6 @@ describe('RedisService (with Testcontainers Redis)', () => {
     const result = await svc.incrementWithTtl(key, ttl);
     expect(result).toBe(1);
 
-    // Verify the key exists and has TTL by checking the raw value via the underlying client
     const value = await (svc.client as RedisClientType).get(key);
     expect(value).toBe('1');
   });

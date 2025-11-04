@@ -1,8 +1,8 @@
 import type { EnvironmentConfig } from '@infrastructure/config/environment';
-import { EventHubService } from '@app/services/event-hub.service';
+import { AzureEventHubService } from '@infrastructure/services/event-hub.service.azure';
 
-export function buildEventHub(env: EnvironmentConfig): EventHubService {
-  return new EventHubService(
+export function buildEventHub(env: EnvironmentConfig): AzureEventHubService {
+  return new AzureEventHubService(
     env.eventHubConnectionString,
     env.incidentsEventHubName,
     env.locationsEventHubName,
