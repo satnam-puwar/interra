@@ -398,4 +398,35 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     const deletedByUser = await repo.deleteByUserId(user);
     expect(deletedByUser).toBe(0);
   });
+
+  it('replaceForIncident clears entries when provided empty list', async () => {
+    const incident = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab9'),
+      name: 'Inc To Replace',
+      location: 'POINT(10 10)',
+      radiusMeters: 250,
+      status: 'active',
+    });
+    const loi = await loiRepo.create({
+      userId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaab10'),
+      name: 'LOI',
+      location: 'POINT(10 10)',
+      radiusMeters: 100,
+      enabled: true,
+    });
+
+    // Seed one row
+    await repo.create({
+      incidentId: incident.incidentId,
+      loiId: loi.loiId,
+      userId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaab11'),
+      distanceMeters: 5,
+      incidentCreationTimestamp: incident.incidentCreationTimestamp,
+    });
+    expect((await repo.getByIncidentId(incident.incidentId)).length).toBe(1);
+
+    // Replace with empty entries should delete and not insert
+    await repo.replaceForIncident(incident.incidentId, []);
+    expect((await repo.getByIncidentId(incident.incidentId)).length).toBe(0);
+  });
 });

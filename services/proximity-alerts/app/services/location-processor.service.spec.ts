@@ -730,4 +730,48 @@ describe('LocationProcessorService', () => {
       'Event Hub consumer health check failed: Unknown error',
     );
   });
+
+  it('start fails: subscribe throws; attempts cleanup and rethrows (client close fails)', async () => {
+    // Override subscribe to throw and close to throw to hit nested catch branches
+    const anySvc = svc as unknown as any;
+    anySvc.consumerClient.subscribe = vi.fn(() => {
+      throw new Error('subscribe fail');
+    });
+    anySvc.consumerClient.close = vi.fn(() => {
+      throw new Error('close fail');
+    });
+
+    await expect(svc.start()).rejects.toThrow('subscribe fail');
+    // Since close threw, consumerClient remains defined (cleanup partially failed)
+    expect(anySvc.consumerClient).toBeDefined();
+  });
+
+  it('start fails: subscribe throws; cleans up client successfully', async () => {
+    // New instance to isolate mocked methods
+    const svc2 = new LocationProcessorService(config, container as unknown as any);
+    const anySvc2 = svc2 as unknown as any;
+    anySvc2.consumerClient.subscribe = vi.fn(() => {
+      throw new Error('subscribe blew up');
+    });
+    const closeSpy = vi.fn(async () => Promise.resolve());
+    anySvc2.consumerClient.close = closeSpy;
+
+    await expect(svc2.start()).rejects.toThrow('subscribe blew up');
+    // On successful close, service should clear the reference
+    expect(anySvc2.consumerClient).toBeUndefined();
+    expect(closeSpy).toHaveBeenCalled();
+  });
+
+  it('processEvents proxies to processLocationEvents', async () => {
+    const events = [
+      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
+    ];
+    const meta = { sourcePartitionId: 'proxy' };
+    const spy = vi
+      .spyOn((svc as unknown as any).core, 'processLocationEvents')
+      .mockResolvedValueOnce(undefined as unknown as void);
+
+    await expect(svc.processEvents(events as any, meta)).resolves.toBeUndefined();
+    expect(spy).toHaveBeenCalledWith(events, meta);
+  });
 });

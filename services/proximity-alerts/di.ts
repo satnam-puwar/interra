@@ -1,7 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { ProximityDatabase } from '@infrastructure/database/database';
 import type {
-  ICosmosService,
   IDatabaseService,
   IEventHubService,
   IIncidentPerimeterService,
@@ -42,7 +41,6 @@ export interface ProximityAlertsDIContainer {
   // Infrastructure Services
   databaseService: IDatabaseService;
   redisService: IKeyValueService;
-  cosmosService: ICosmosService;
   eventHubService: IEventHubService;
 
   // Repository Services
@@ -113,7 +111,6 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     // App services
     const services = buildApplicationServices(env, repos, {
       redisService,
-      cosmosService,
       eventHubService,
       databaseService,
     });
@@ -122,7 +119,6 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       db: db!,
       databaseService,
       redisService,
-      cosmosService,
       eventHubService,
       ...repos,
       ...services,

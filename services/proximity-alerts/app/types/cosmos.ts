@@ -173,5 +173,12 @@ export function isThroughputLimitError(error: CosmosError): boolean {
  * Helper function to extract substatus from Cosmos error
  */
 export function getCosmosSubStatus(error: CosmosError): number | string | undefined {
-  return error.substatus ?? error.headers?.['x-ms-substatus'];
+  if (typeof error.substatus === 'number' || typeof error.substatus === 'string') {
+    return error.substatus;
+  }
+  const headerSub = error.headers?.['x-ms-substatus'];
+  if (typeof headerSub === 'number' || typeof headerSub === 'string') {
+    return headerSub;
+  }
+  return undefined;
 }

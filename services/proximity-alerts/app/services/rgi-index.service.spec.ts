@@ -69,4 +69,40 @@ describe('RGIIndexService', () => {
     expect(mockIncidentRepo.findActiveWithinPerimeter).toHaveBeenCalled();
     expect(mockRgiRepo.replaceForLoiUser).toHaveBeenCalled();
   });
+
+  it('filters out incidents beyond radius before replacing', async () => {
+    const mockIncidentRepo: any = {
+      findActiveWithinPerimeter: vi.fn(async () =>
+        Promise.resolve([
+          {
+            incidentId: new UUID('00000000-0000-4000-8000-000000000010'),
+            incidentCreationTimestamp: new Date(),
+            distanceMeters: 50,
+          },
+          {
+            incidentId: new UUID('00000000-0000-4000-8000-000000000011'),
+            incidentCreationTimestamp: new Date(),
+            distanceMeters: 150,
+          },
+        ]),
+      ),
+      create: vi.fn(),
+      getById: vi.fn(),
+      getByTenantId: vi.fn(),
+      getActiveByTenantId: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      findRecentActiveWithinPerimeter: vi.fn(),
+    };
+    const mockRgiRepo: any = { replaceForLoiUser: vi.fn(async () => Promise.resolve(undefined)) };
+    const svc = new RGIIndexService(mockIncidentRepo, mockRgiRepo);
+    const loi = new UUID('00000000-0000-4000-8000-000000000012');
+    const user = new UUID('00000000-0000-4000-8000-000000000013');
+    await svc.computeIncidentsForLoi(loi, user, 1, 2, 100);
+    expect(mockRgiRepo.replaceForLoiUser).toHaveBeenCalledTimes(1);
+    const [[, , entries]] = mockRgiRepo.replaceForLoiUser.mock.calls;
+    expect(entries).toHaveLength(1);
+    const [firstEntry] = entries;
+    expect(firstEntry.incidentId.attributes.value).toBe('00000000-0000-4000-8000-000000000010');
+  });
 });

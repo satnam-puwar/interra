@@ -1,10 +1,10 @@
 import type { INotificationJobRepository } from '@domain/interfaces';
 import type { NotificationJob } from '@domain/types/jobs';
-import type { ICosmosService } from '@domain/interfaces';
+import type { CosmosService } from '@app/services/cosmos.service';
 import { getEnvironment } from '@infrastructure/config/environment';
 
 export class CosmosNotificationJobRepository implements INotificationJobRepository {
-  constructor(private readonly cosmos: ICosmosService) {}
+  constructor(private readonly cosmos: CosmosService) {}
 
   async create(job: NotificationJob): Promise<void> {
     const db = this.cosmos.getDatabase();

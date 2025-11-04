@@ -6,10 +6,10 @@ import type {
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
-  ICosmosService,
   INotificationJobRepository,
   INotificationHistoryRepository,
 } from '@domain/interfaces';
+import type { CosmosService } from '@app/services/cosmos.service';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
@@ -30,7 +30,7 @@ export interface Repositories {
 
 export function buildRepositories(
   databaseService: IDatabaseService,
-  cosmosService: ICosmosService,
+  cosmosService: CosmosService,
 ): Repositories {
   const db = databaseService.db as Kysely<ProximityDatabase>;
   const incidentRepository = new PgIncidentRepository(db);

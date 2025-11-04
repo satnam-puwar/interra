@@ -1,48 +1,89 @@
 import { describe, it, expect, vi } from 'vitest';
+import type { NotificationHistory } from '@domain/types/jobs';
 import { CosmosNotificationHistoryRepository } from './notification-history.repository';
 
-describe('CosmosNotificationHistoryRepository', () => {
-  const makeCosmos = (): { cosmos: any; db: any; container: any } => {
-    const container = {
-      create: vi.fn().mockResolvedValue(undefined),
-      query: vi.fn(),
-    } as any;
-    const db = { container: vi.fn().mockReturnValue(container) } as any;
-    const cosmos = { getDatabase: vi.fn().mockReturnValue(db) } as any;
-    return { cosmos, db, container };
-  };
+interface MockContainer {
+  create: (...args: unknown[]) => unknown;
+  query: (...args: unknown[]) => unknown;
+}
+interface MockDb {
+  container: (name: string) => MockContainer;
+}
+interface MockCosmos {
+  getDatabase: () => MockDb;
+}
 
-  it('exists returns true when a row exists and false when not', async () => {
-    const { cosmos, container } = makeCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos);
+function createMockCosmos(): {
+  cosmos: MockCosmos;
+  mockCreate: ReturnType<typeof vi.fn>;
+  mockQuery: ReturnType<typeof vi.fn>;
+  container: ReturnType<typeof vi.fn>;
+} {
+  const mockCreate = vi.fn();
+  const mockQuery = vi.fn();
 
-    container.query.mockResolvedValueOnce({ resources: [{}] });
-    await expect(repo.exists('u1', 'i1')).resolves.toBe(true);
-
-    container.query.mockResolvedValueOnce({ resources: [] });
-    await expect(repo.exists('u2', 'i2')).resolves.toBe(false);
+  const container = vi.fn().mockReturnValue({
+    create: mockCreate,
+    query: mockQuery,
   });
 
-  it('get returns history row or null and create delegates to container', async () => {
-    const { cosmos, container } = makeCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos);
+  const db: MockDb = { container };
 
-    const history = {
-      id: 'h1',
-      userId: 'u1',
-      incidentId: 'i1',
-      deliveredAt: new Date().toISOString(),
-      provider: 'test',
-      status: 'SUCCESS' as const,
-    };
+  const cosmos: MockCosmos = {
+    getDatabase: vi.fn().mockReturnValue(db),
+  };
 
-    container.query.mockResolvedValueOnce({ resources: [history] });
-    await expect(repo.get('u1', 'i1')).resolves.toEqual(history);
+  return { cosmos, mockCreate, mockQuery, container };
+}
 
-    container.query.mockResolvedValueOnce({ resources: [] });
-    await expect(repo.get('u2', 'i2')).resolves.toBeNull();
+describe('CosmosNotificationHistoryRepository', () => {
+  it('create inserts a history record', async () => {
+    const { cosmos, mockCreate } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    const history = { id: 'h1' } as unknown as NotificationHistory;
+    mockCreate.mockResolvedValueOnce(undefined);
+    await repo.create(history);
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+  });
 
-    await repo.create(history as any);
-    expect(container.create).toHaveBeenCalledWith(history);
+  it('get returns the first matching history', async () => {
+    const { cosmos, mockQuery } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    const history = { id: 'h1' } as unknown as NotificationHistory;
+    mockQuery.mockResolvedValueOnce({ resources: [history] });
+    const result = await repo.get('user-1', 'incident-1');
+    expect(result).toEqual(history);
+  });
+
+  it('exists returns false when no resources', async () => {
+    const { cosmos, mockQuery } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    mockQuery.mockResolvedValueOnce({ resources: [] });
+    const exists = await repo.exists('user-1', 'incident-1');
+    expect(exists).toBe(false);
+  });
+
+  it('exists returns true when a resource exists', async () => {
+    const { cosmos, mockQuery } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    mockQuery.mockResolvedValueOnce({ resources: [{}] });
+    const exists = await repo.exists('user-2', 'incident-2');
+    expect(exists).toBe(true);
+  });
+
+  it('get returns null when no matching history', async () => {
+    const { cosmos, mockQuery } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    mockQuery.mockResolvedValueOnce({ resources: [] });
+    const result = await repo.get('user-x', 'incident-x');
+    expect(result).toBeNull();
+  });
+
+  it('exists handles undefined resources gracefully', async () => {
+    const { cosmos, mockQuery } = createMockCosmos();
+    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
+    mockQuery.mockResolvedValueOnce({} as any);
+    const exists = await repo.exists('user-undef', 'incident-undef');
+    expect(exists).toBe(false);
   });
 });

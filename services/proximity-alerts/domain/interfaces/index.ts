@@ -88,7 +88,6 @@ export type * from './incident-perimeter.interface';
 export type * from './reverse-geofence.interface';
 export type * from './rgi-index.interface';
 export type * from './incident-rgi-reindex.interface';
-export type * from './cosmos.interface';
 export type * from './database.interface';
 export type * from './event-hub.interface';
 export type * from './key-value.interface';
@@ -101,7 +100,7 @@ export type * from './incident-service';
 export type * from './location-of-interest-service';
 export type * from './reverse-geofence-service';
 
-// Cosmos repositories
+// Notification repositories
 export interface INotificationJobRepository {
   create(job: NotificationJob): Promise<void>;
   createIdempotent(job: NotificationJob): Promise<NotificationJob | null>;

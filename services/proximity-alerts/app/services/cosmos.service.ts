@@ -1,15 +1,14 @@
 import { CosmosClient } from '@azure/cosmos';
 import { ExternalServiceError } from '@intterra/errors';
-import type { ICosmosService } from '@domain/interfaces';
 import type { SqlQuerySpec } from '@azure/cosmos';
-import type {
-  CosmosDatabaseOperations,
-  CosmosOperationResult,
-  CosmosQueryOptions,
-  CosmosQueryResult,
-} from '@domain/types/cosmos';
-// Queries moved to repositories; no direct job/history types needed here
-import { isCosmosError, isThroughputLimitError } from '@domain/types';
+import {
+  type CosmosDatabaseOperations,
+  type CosmosOperationResult,
+  type CosmosQueryOptions,
+  type CosmosQueryResult,
+  isCosmosError,
+  isThroughputLimitError,
+} from '@app/types/cosmos';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -18,7 +17,7 @@ const logger = pino({
   base: { service: 'cosmos' },
 });
 
-export class CosmosService implements ICosmosService {
+export class CosmosService {
   private readonly _database: ReturnType<CosmosClient['database']>;
   private readonly _ready: Promise<void>;
 

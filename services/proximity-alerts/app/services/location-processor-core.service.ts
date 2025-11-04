@@ -5,7 +5,6 @@ import type {
   IProcessorCoreService,
   ILoiUpdateProcessorService,
   Incident,
-  ICosmosService,
   IIncidentPerimeterService,
   IIncidentRepository,
   INotificationQueueService,
@@ -32,7 +31,6 @@ export interface LocationProcessorCoreConfig {
 
 export interface LocationProcessorDeps {
   redisService: IKeyValueService;
-  cosmosService: ICosmosService;
   incidentPerimeterService: IIncidentPerimeterService;
   reverseGeofenceService: IReverseGeofenceService;
   rgiIndexService: IRGIIndexService;

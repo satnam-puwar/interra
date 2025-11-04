@@ -1,4 +1,4 @@
-import type { ICosmosService, NotificationTransitionItem } from '@domain/interfaces';
+import type { NotificationTransitionItem } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { describe, expect, it, vi } from 'vitest';
 import { NotificationQueueService } from './notification-queue.service';
@@ -171,7 +171,7 @@ describe('NotificationQueueService', () => {
 
   it('covers repository helpers and type guard in non-legacy constructor path', async () => {
     // Force non-legacy path by passing an object without cosmos methods
-    const svc = new NotificationQueueService({} as unknown as ICosmosService);
+    const svc = new NotificationQueueService({} as unknown as unknown);
 
     // Access internal repos to exercise dummy methods for coverage
     const anySvc = svc as unknown as {
@@ -277,5 +277,67 @@ describe('NotificationQueueService', () => {
     expect(historyRepo.exists).toHaveBeenCalledTimes(2);
     expect(jobRepo.exists).toHaveBeenCalledTimes(2);
     expect(jobRepo.createIdempotent).not.toHaveBeenCalled();
+  });
+
+  it('repo path: logs and continues when createIdempotent throws', async () => {
+    const jobRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+      createIdempotent: vi.fn().mockRejectedValue(new Error('db-fail')),
+    } as any;
+    const historyRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+    } as any;
+
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const items: NotificationTransitionItem[] = [
+      {
+        userId: new UUID('00000000-0000-4000-8000-00000000c001'),
+        incidentId: new UUID('11111111-1111-4111-8111-11111111c001'),
+        notificationType: 'ENTER',
+      },
+    ];
+
+    const res = await svc.enqueueTransitions(items);
+    expect(res).toEqual({ attempted: 1, enqueued: 0 });
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    warnSpy.mockRestore();
+    errSpy.mockRestore();
+  });
+
+  it('repo path: logs and continues when jobRepo.exists throws', async () => {
+    const jobRepo = {
+      exists: vi.fn().mockRejectedValue(new Error('exists-fail')),
+      createIdempotent: vi.fn(),
+    } as any;
+    const historyRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+    } as any;
+
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const items: NotificationTransitionItem[] = [
+      {
+        userId: new UUID('00000000-0000-4000-8000-00000000d001'),
+        incidentId: new UUID('11111111-1111-4111-8111-11111111d001'),
+        notificationType: 'EXIT',
+      },
+    ];
+
+    const res = await svc.enqueueTransitions(items);
+    expect(res).toEqual({ attempted: 1, enqueued: 0 });
+    expect(errSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+
+    warnSpy.mockRestore();
+    errSpy.mockRestore();
   });
 });

@@ -1,9 +1,9 @@
 import type { INotificationHistoryRepository } from '@domain/interfaces';
 import type { NotificationHistory } from '@domain/types/jobs';
-import type { ICosmosService } from '@domain/interfaces';
+import type { CosmosService } from '@app/services/cosmos.service';
 
 export class CosmosNotificationHistoryRepository implements INotificationHistoryRepository {
-  constructor(private readonly cosmos: ICosmosService) {}
+  constructor(private readonly cosmos: CosmosService) {}
 
   async create(history: NotificationHistory): Promise<void> {
     const db = this.cosmos.getDatabase();

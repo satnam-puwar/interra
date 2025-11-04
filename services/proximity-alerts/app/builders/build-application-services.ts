@@ -13,7 +13,6 @@ import type {
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
-  ICosmosService,
   IEventHubService,
   IKeyValueService,
   IDatabaseService,
@@ -54,7 +53,6 @@ export function buildApplicationServices(
   },
   infra: {
     redisService: IKeyValueService;
-    cosmosService: ICosmosService;
     eventHubService: IEventHubService;
     databaseService: IDatabaseService;
   },
@@ -67,7 +65,7 @@ export function buildApplicationServices(
     notificationJobRepository,
     notificationHistoryRepository,
   } = repos;
-  const { redisService, cosmosService } = infra;
+  const { redisService } = infra;
 
   const notificationQueueService = new NotificationQueueService(
     notificationJobRepository,
@@ -110,7 +108,6 @@ export function buildApplicationServices(
     },
     {
       redisService,
-      cosmosService,
       incidentPerimeterService,
       reverseGeofenceService,
       rgiIndexService,

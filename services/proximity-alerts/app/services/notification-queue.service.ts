@@ -3,7 +3,6 @@ import type {
   NotificationTransitionItem,
   INotificationJobRepository,
   INotificationHistoryRepository,
-  ICosmosService,
 } from '@domain/interfaces';
 import type { NotificationJob, NotificationHistory } from '@domain/types/jobs';
 import pino from 'pino';
@@ -28,7 +27,7 @@ export class NotificationQueueService implements INotificationQueueService {
 
   // Back-compat: allow constructing with either Cosmos service (legacy) or explicit repositories (current)
   constructor(
-    jobRepoOrCosmos: INotificationJobRepository | ICosmosService,
+    jobRepoOrCosmos: INotificationJobRepository | unknown,
     historyRepoMaybe?: INotificationHistoryRepository,
   ) {
     if (historyRepoMaybe != null && NotificationQueueService.isJobRepo(jobRepoOrCosmos)) {
@@ -36,7 +35,7 @@ export class NotificationQueueService implements INotificationQueueService {
       return;
     }
 
-    this.initializeWithLegacyCosmos(jobRepoOrCosmos as ICosmosService);
+    this.initializeWithLegacyCosmos(jobRepoOrCosmos as unknown);
   }
 
   private static isJobRepo(x: unknown): x is INotificationJobRepository {
@@ -58,7 +57,7 @@ export class NotificationQueueService implements INotificationQueueService {
     this.legacyCosmos = null;
   }
 
-  private initializeWithLegacyCosmos(cosmosLike: ICosmosService): void {
+  private initializeWithLegacyCosmos(cosmosLike: unknown): void {
     // Duck-typed legacy support
     const cosmos = cosmosLike as unknown as {
       shouldEnqueue?: (userId: string, incidentId: string) => Promise<boolean>;

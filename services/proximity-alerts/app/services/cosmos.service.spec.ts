@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CosmosService } from './cosmos.service';
+import { resetEnvironment } from '@infrastructure/config/environment';
 
 // Type definitions for Cosmos mock interfaces
 interface MockCosmosItem {
@@ -242,5 +243,62 @@ describe('CosmosService', () => {
     await svc.verifyInfrastructure();
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
+  });
+
+  it('healthCheck awaits ready and reads database', async () => {
+    // Given the mocked client and COSMOS_AUTO_PROVISION=false, ready resolves immediately
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+    // Access private database for spy
+    const db = (svc as unknown as { _database: MockCosmosDatabase })._database;
+    const readSpy = vi.spyOn(db, 'read');
+    await expect(svc.healthCheck()).resolves.toBeUndefined();
+    expect(readSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('initializeCosmos: skips provisioning on throughput-limit error and still passes healthCheck', async () => {
+    // Force auto-provision path for this test
+    process.env.COSMOS_AUTO_PROVISION = 'true';
+    // Ensure environment cache is rebuilt with new env vars
+    resetEnvironment();
+
+    // Build a fake client that throws a Cosmos-like throughput limit error during provision
+    const throughputError: any = new Error('throughput-limit');
+    (throughputError as any).code = 400; // BadRequest
+    (throughputError as any).substatus = 1028; // AccountThroughputLimit
+
+    const db: MockCosmosDatabase = {
+      read: vi.fn(async () => Promise.resolve({ resource: { id: 'db-ok' } })),
+      container: (_name: string): MockCosmosContainer<any> => ({
+        items: {} as any,
+        item: (_id: string, _pk: unknown) => ({
+          replace: async (doc: any) => Promise.resolve({ resource: doc }),
+        }),
+        read: vi.fn(async () => Promise.resolve({ resource: { id: 'c' } })),
+      }),
+    } as any;
+
+    const fakeClient = {
+      databases: {
+        createIfNotExists: vi.fn(() => {
+          throw throughputError;
+        }),
+      },
+      database: vi.fn((_name: string) => db),
+    } as any;
+
+    const createSpy = vi
+      .spyOn(
+        CosmosService as unknown as { createCosmosClient: (...args: any[]) => any },
+        'createCosmosClient',
+      )
+      .mockReturnValue(fakeClient);
+
+    const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+    // healthCheck should await ready and succeed despite provisioning error being skipped
+    await expect(svc.healthCheck()).resolves.toBeUndefined();
+
+    expect(fakeClient.databases.createIfNotExists).toHaveBeenCalledTimes(1);
+    expect(db.read).toHaveBeenCalledTimes(1);
+    createSpy.mockRestore();
   });
 });
