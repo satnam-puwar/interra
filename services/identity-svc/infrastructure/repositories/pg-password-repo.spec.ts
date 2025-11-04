@@ -23,7 +23,9 @@ describe('PgPasswordRepo', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer !== undefined) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
