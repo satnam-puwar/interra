@@ -67,8 +67,9 @@ export class RedisService implements IKeyValueService {
     return await this._client.hSet(key, field, value);
   }
 
-  async getField(key: string, field: string): Promise<string | undefined> {
-    return await this._client.hGet(key, field);
+  async getField(key: string, field: string): Promise<string | null> {
+    const value = await this._client.hGet(key, field);
+    return value ?? null;
   }
 
   async getAllFields(key: string): Promise<Record<string, string>> {

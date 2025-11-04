@@ -9,7 +9,7 @@ export interface IKeyValueService {
 
   // Map-style field operations (generic cache contract)
   setField(key: string, field: string, value: string): Promise<number>;
-  getField(key: string, field: string): Promise<string | undefined>;
+  getField(key: string, field: string): Promise<string | null>;
   getAllFields(key: string): Promise<Record<string, string>>;
   deleteField(key: string, field: string): Promise<number>;
 
