@@ -49,15 +49,26 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
 
   async processLoiUpdate(event: unknown): Promise<void> {
     // Minimal inline validation; detailed validation should live in the entity layer
+    if (event == null || typeof event !== 'object') {
+      logger.error('Invalid LOI update event');
+      return;
+    }
+
+    const e = event as Record<string, unknown>;
+    const { loiId } = e;
+    const { userId } = e;
+    const { lat } = e;
+    const { lon } = e;
+    const { radiusMeters } = e;
+    const { enabled } = e;
+
     if (
-      event == null ||
-      typeof event !== 'object' ||
-      typeof (event as any).loiId !== 'string' ||
-      typeof (event as any).userId !== 'string' ||
-      typeof (event as any).lat !== 'number' ||
-      typeof (event as any).lon !== 'number' ||
-      typeof (event as any).radiusMeters !== 'number' ||
-      typeof (event as any).enabled !== 'boolean'
+      typeof loiId !== 'string' ||
+      typeof userId !== 'string' ||
+      typeof lat !== 'number' ||
+      typeof lon !== 'number' ||
+      typeof radiusMeters !== 'number' ||
+      typeof enabled !== 'boolean'
     ) {
       logger.error('Invalid LOI update event');
       return;

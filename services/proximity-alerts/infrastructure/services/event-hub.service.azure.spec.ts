@@ -115,9 +115,10 @@ describe('AzureEventHubService', () => {
     await expect(svc.healthCheck()).resolves.toBeUndefined();
 
     const mod = await import('@azure/event-hubs');
-    vi.spyOn((mod as any).EventHubProducerClient.prototype, 'getEventHubProperties').mockRejectedValue(
-      new Error('down'),
-    );
+    vi.spyOn(
+      (mod as any).EventHubProducerClient.prototype,
+      'getEventHubProperties',
+    ).mockRejectedValue(new Error('down'));
 
     await expect(svc.healthCheck()).rejects.toThrow(ExternalServiceError);
   });

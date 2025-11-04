@@ -393,11 +393,16 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
 // Inline, minimal runtime guards to keep processing robust without shared validators
 function isValidLocationEvent(payload: unknown): payload is LocationEvent {
   if (payload == null || typeof payload !== 'object') return false;
-  const e = payload as any;
-  if (typeof e.userId !== 'string') return false;
-  if (typeof e.lat !== 'number' || e.lat < -90 || e.lat > 90) return false;
-  if (typeof e.lon !== 'number' || e.lon < -180 || e.lon > 180) return false;
-  if (e.proximityKm !== undefined && (typeof e.proximityKm !== 'number' || e.proximityKm <= 0)) {
+  const e = payload as Record<string, unknown>;
+  const { userId } = e;
+  const { lat } = e;
+  const { lon } = e;
+  const { proximityKm } = e;
+
+  if (typeof userId !== 'string') return false;
+  if (typeof lat !== 'number' || lat < -90 || lat > 90) return false;
+  if (typeof lon !== 'number' || lon < -180 || lon > 180) return false;
+  if (proximityKm !== undefined && (typeof proximityKm !== 'number' || proximityKm <= 0)) {
     return false;
   }
   return true;
@@ -405,12 +410,19 @@ function isValidLocationEvent(payload: unknown): payload is LocationEvent {
 
 function isValidLoiUpdateEvent(payload: unknown): payload is LoiUpdateEvent {
   if (payload == null || typeof payload !== 'object') return false;
-  const e = payload as any;
-  if (typeof e.loiId !== 'string') return false;
-  if (typeof e.userId !== 'string') return false;
-  if (typeof e.lat !== 'number' || e.lat < -90 || e.lat > 90) return false;
-  if (typeof e.lon !== 'number' || e.lon < -180 || e.lon > 180) return false;
-  if (typeof e.radiusMeters !== 'number' || e.radiusMeters <= 0) return false;
-  if (typeof e.enabled !== 'boolean') return false;
+  const e = payload as Record<string, unknown>;
+  const { loiId } = e;
+  const { userId } = e;
+  const { lat } = e;
+  const { lon } = e;
+  const { radiusMeters } = e;
+  const { enabled } = e;
+
+  if (typeof loiId !== 'string') return false;
+  if (typeof userId !== 'string') return false;
+  if (typeof lat !== 'number' || lat < -90 || lat > 90) return false;
+  if (typeof lon !== 'number' || lon < -180 || lon > 180) return false;
+  if (typeof radiusMeters !== 'number' || radiusMeters <= 0) return false;
+  if (typeof enabled !== 'boolean') return false;
   return true;
 }
