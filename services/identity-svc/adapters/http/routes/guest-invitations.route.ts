@@ -603,13 +603,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
 
       // Call the service to extend the expiry
       const expiryDate = ((): Date => {
-        // Let TypeBox/AJV validate the incoming string shape; here we only normalize
-        // a space separator to 'T' for ISO parsing and then rely on Date parsing.
-        const isoLike =
-          newExpiry.includes(' ') && !newExpiry.includes('T')
-            ? newExpiry.replace(' ', 'T')
-            : newExpiry;
-        const parsed = new Date(isoLike);
+        const parsed = new Date(newExpiry);
         if (Number.isNaN(parsed.getTime())) {
           throw new BadValueError('Invalid expiry date format');
         }
