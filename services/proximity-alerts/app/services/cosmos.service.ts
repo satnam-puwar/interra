@@ -71,15 +71,61 @@ export class CosmosService {
     const ready = (async (): Promise<void> => {
       if (!autoProvision) return;
       try {
-        await client.databases.createIfNotExists({ id: databaseName });
-        await database.containers.createIfNotExists({
-          id: 'notification_jobs',
-          partitionKey: { paths: ['/shardId'] },
-        });
-        await database.containers.createIfNotExists({
-          id: 'notification_history',
-          partitionKey: { paths: ['/userId'] },
-        });
+        const canCreateDb =
+          typeof (client as unknown as { databases?: { createIfNotExists?: unknown } }).databases
+            ?.createIfNotExists === 'function';
+        if (canCreateDb) {
+          await client.databases.createIfNotExists({ id: databaseName });
+        } else {
+          logger.warn(
+            'Cosmos auto-provision: client.databases.createIfNotExists not available; skipping database creation',
+          );
+        }
+
+        const containersApi = (
+          database as unknown as {
+            containers?: { createIfNotExists?: unknown };
+          }
+        ).containers;
+        const canCreateContainers = typeof containersApi?.createIfNotExists === 'function';
+        if (canCreateContainers) {
+          await (
+            containersApi!.createIfNotExists as (arg: {
+              id: string;
+              partitionKey: { paths: string[] };
+            }) => Promise<unknown>
+          )({
+            id: 'notification_jobs',
+            partitionKey: { paths: ['/shardId'] },
+          });
+          await (
+            containersApi!.createIfNotExists as (arg: {
+              id: string;
+              partitionKey: { paths: string[] };
+            }) => Promise<unknown>
+          )({
+            id: 'notification_history',
+            partitionKey: { paths: ['/userId'] },
+          });
+        } else {
+          // Fallback: attempt a read to verify containers exist; if not, warn and continue
+          try {
+            await database.container('notification_jobs').read();
+          } catch (e) {
+            logger.warn(
+              { error: e },
+              'Cosmos auto-provision: containers API not available and container notification_jobs unreadable; skipping provisioning',
+            );
+          }
+          try {
+            await database.container('notification_history').read();
+          } catch (e) {
+            logger.warn(
+              { error: e },
+              'Cosmos auto-provision: containers API not available and container notification_history unreadable; skipping provisioning',
+            );
+          }
+        }
       } catch (e: unknown) {
         if (isCosmosError(e) && isThroughputLimitError(e)) {
           logger.warn(

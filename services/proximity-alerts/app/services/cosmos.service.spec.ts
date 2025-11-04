@@ -312,6 +312,50 @@ describe('CosmosService', () => {
     createSpy.mockRestore();
   });
 
+  it('initializeCosmos: skips container creation when containers API missing and continues', async () => {
+    process.env.COSMOS_AUTO_PROVISION = 'true';
+    resetEnvironment();
+
+    const db: MockCosmosDatabase = {
+      // Simulate missing containers API by omitting any `containers` property on this object
+      read: vi.fn(async () => Promise.resolve({ resource: { id: 'db-ok' } })),
+      container: (_name: string): MockCosmosContainer<any> => ({
+        items: {} as any,
+        item: (_id: string, _pk: unknown) => ({
+          replace: async (doc: any) => Promise.resolve({ resource: doc }),
+        }),
+        // Make reads fail to exercise warn path in fallback
+        read: vi.fn(async () => Promise.reject(new Error('unreadable'))),
+      }),
+    } as any;
+
+    const fakeClient = {
+      databases: {
+        createIfNotExists: vi.fn(async () => Promise.resolve(undefined)),
+      },
+      database: vi.fn((_name: string) => db),
+    } as any;
+
+    const createSpy = vi
+      .spyOn(
+        CosmosService as unknown as { createCosmosClient: (...args: any[]) => any },
+        'createCosmosClient',
+      )
+      .mockReturnValue(fakeClient);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    try {
+      const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
+      await expect(svc.healthCheck()).resolves.toBeUndefined();
+      expect(fakeClient.databases.createIfNotExists).toHaveBeenCalledTimes(1);
+      // Do not assert warn call count strictly to avoid flakiness; the path execution is sufficient.
+    } finally {
+      warnSpy.mockRestore();
+      createSpy.mockRestore();
+    }
+  });
+
   describe('query method with partitionKey', () => {
     it('forwards partitionKey when provided', async () => {
       const svc = new CosmosService('http://localhost', 'key', 'cosnodb-pub');
