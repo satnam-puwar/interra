@@ -3,28 +3,13 @@ import tsconfigPaths from 'vite-tsconfig-paths';
 
 export default defineConfig({
   test: {
-    include: [
-      'services/**/*.spec.ts',
-      'lib/**/*.spec.ts',
-      'scripts/**/*.spec.ts'
-    ],
-    exclude: [
-      '**/node_modules/**',
-      '**/dist/**',
-      'services/**/adapters/**/scripts/**',
-      '**/__tests__/**'
-    ],
+    include: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
+    exclude: ['**/node_modules/**', '**/dist/**'],
     environment: 'node',
     globals: true,
     coverage: {
       provider: 'v8',
       reporter: ['lcov', 'text'],
-      exclude: [
-        '**/node_modules/**',
-        '**/dist/**',
-        'services/**/adapters/**/scripts/**',
-        '**/__tests__/**'
-      ],
       thresholds: {
         statements: 85,
         branches: 85,
