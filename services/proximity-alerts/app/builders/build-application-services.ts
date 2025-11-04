@@ -13,7 +13,6 @@ import type {
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
-  IEventHubService,
   IKeyValueService,
   IDatabaseService,
 } from '@domain/interfaces';
@@ -53,7 +52,6 @@ export function buildApplicationServices(
   },
   infra: {
     redisService: IKeyValueService;
-    eventHubService: IEventHubService;
     databaseService: IDatabaseService;
   },
 ): ApplicationServices {

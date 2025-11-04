@@ -2,7 +2,7 @@ import type { Kysely } from 'kysely';
 import type { ProximityDatabase } from '@infrastructure/database/database';
 import type {
   IDatabaseService,
-  IEventHubService,
+  IEventPublisher,
   IIncidentPerimeterService,
   IIncidentRepository,
   IIncidentRGIReindexService,
@@ -23,7 +23,7 @@ import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildCosmos } from '@infrastructure/builders/build-cosmos';
-import { buildEventHub } from '@infrastructure/builders/build-eventhub';
+import { buildLocationPublisher } from '@infrastructure/builders/build-eventhub';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
 import { DatabaseService } from '@infrastructure/services/database.service';
@@ -41,7 +41,7 @@ export interface ProximityAlertsDIContainer {
   // Infrastructure Services
   databaseService: IDatabaseService;
   redisService: IKeyValueService;
-  eventHubService: IEventHubService;
+  locationEventPublisher: IEventPublisher<LocationEvent>;
 
   // Repository Services
   incidentRepository: IIncidentRepository;
@@ -68,7 +68,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   // Track partially initialized services for cleanup if a later step fails
   let databaseService: IDatabaseService | undefined;
   let redisService: IKeyValueService | undefined;
-  let eventHubService: IEventHubService | undefined;
+  let locationEventPublisher: IEventPublisher<LocationEvent> | undefined;
   let db: Kysely<ProximityDatabase> | undefined;
 
   try {
@@ -102,8 +102,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       }
     }
 
-    // Event Hub
-    eventHubService = buildEventHub(env);
+    // Event Hub - Only locations publisher is required
+    locationEventPublisher = buildLocationPublisher(env);
 
     // Repositories
     const repos = buildRepositories(databaseService, cosmosService);
@@ -111,7 +111,6 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     // App services
     const services = buildApplicationServices(env, repos, {
       redisService,
-      eventHubService,
       databaseService,
     });
 
@@ -119,7 +118,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       db: db!,
       databaseService,
       redisService,
-      eventHubService,
+      locationEventPublisher: locationEventPublisher!,
       ...repos,
       ...services,
     };
@@ -130,7 +129,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       '❌ Error during container initialization; cleaning up partial resources',
     );
     try {
-      await eventHubService?.close();
+      await locationEventPublisher?.close();
     } catch (ehErr) {
       logger.warn({ error: ehErr }, '⚠️ Error closing event hub service during cleanup');
     }
@@ -156,7 +155,7 @@ export async function disposeContainer(container: ProximityAlertsDIContainer): P
   try {
     await container.databaseService.close();
     await container.redisService.close();
-    await container.eventHubService.close();
+    await container.locationEventPublisher.close();
     logger.info('✅ Container disposed successfully');
   } catch (error) {
     logger.error({ error }, '❌ Error disposing container');

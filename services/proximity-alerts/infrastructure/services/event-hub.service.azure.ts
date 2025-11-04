@@ -1,75 +1,38 @@
 import { EventHubProducerClient } from '@azure/event-hubs';
 import { ExternalServiceError, BadValueError } from '@intterra/errors';
-import type { IEventHubService, IncidentEvent, LocationEvent } from '@domain/interfaces';
+import type { IEventPublisher } from '@domain/interfaces';
 
-// Azure-specific implementation of the Event Hub service
-export class AzureEventHubService implements IEventHubService {
-  private readonly _incidentsProducer: EventHubProducerClient;
-  private readonly _locationsProducer: EventHubProducerClient;
+// Azure-specific generic publisher for a single Event Hub
+export class AzureEventPublisher<T> implements IEventPublisher<T> {
+  private readonly producer: EventHubProducerClient;
 
-  constructor(
-    connectionString: string,
-    incidentsEventHubName: string = 'incidents-eh',
-    locationsEventHubName: string = 'locations-eh',
-  ) {
-    this._incidentsProducer = AzureEventHubService.createProducer(
-      connectionString,
-      incidentsEventHubName,
-    );
-    this._locationsProducer = AzureEventHubService.createProducer(
-      connectionString,
-      locationsEventHubName,
-    );
+  constructor(connectionString: string, eventHubName: string) {
+    this.producer = new EventHubProducerClient(connectionString, eventHubName);
   }
 
-  private static createProducer(connectionString: string, hubName: string): EventHubProducerClient {
-    return new EventHubProducerClient(connectionString, hubName);
-  }
-
-  async publishIncident(incident: IncidentEvent): Promise<void> {
-    const batch = await this._incidentsProducer.createBatch();
+  async publish(event: T): Promise<void> {
+    const batch = await this.producer.createBatch();
     const added = batch.tryAdd({
-      body: incident,
+      body: event,
       contentType: 'application/json',
     });
-
     if (!added) {
       throw new BadValueError(
-        'Failed to add incident event to batch - event may be too large for the batch',
+        'Failed to add event to batch - event may be too large for the batch',
       );
     }
-
-    await this._incidentsProducer.sendBatch(batch);
-  }
-
-  async publishLocation(location: LocationEvent): Promise<void> {
-    const batch = await this._locationsProducer.createBatch();
-    const added = batch.tryAdd({
-      body: location,
-      contentType: 'application/json',
-    });
-
-    if (!added) {
-      throw new BadValueError(
-        'Failed to add location event to batch - event may be too large for the batch',
-      );
-    }
-
-    await this._locationsProducer.sendBatch(batch);
+    await this.producer.sendBatch(batch);
   }
 
   async healthCheck(): Promise<void> {
-    // Test connectivity by getting the properties of the Event Hub
     try {
-      await this._incidentsProducer.getEventHubProperties();
-      await this._locationsProducer.getEventHubProperties();
+      await this.producer.getEventHubProperties();
     } catch (error) {
       throw new ExternalServiceError('Event Hub connectivity failed', { cause: error });
     }
   }
 
   async close(): Promise<void> {
-    await this._incidentsProducer.close();
-    await this._locationsProducer.close();
+    await this.producer.close();
   }
 }

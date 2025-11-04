@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BadValueError, ExternalServiceError } from '@intterra/errors';
-import { AzureEventHubService } from '@infrastructure/services/event-hub.service.azure';
+import { AzureEventPublisher } from '@infrastructure/services/event-hub.service.azure';
 
 // Type definitions for EventHub mock interfaces
 interface MockEventDataBatch {
@@ -61,39 +61,18 @@ vi.mock('@azure/event-hubs', () => {
   return { EventHubProducerClient };
 });
 
-describe('AzureEventHubService', () => {
+describe('AzureEventPublisher', () => {
   const conn = 'Endpoint=sb://test/;SharedAccessKeyName=x;SharedAccessKey=y;EntityPath=z';
-  let svc: AzureEventHubService;
+  let svc: AzureEventPublisher<unknown>;
 
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.clearAllMocks();
-    svc = new AzureEventHubService(conn, 'incidents-eh', 'locations-eh');
-  });
-
-  it('publishes an incident', async () => {
-    await expect(
-      svc.publishIncident({ tenantId: 't', name: 'n', lat: 1, lon: 2, radiusMeters: 100 }),
-    ).resolves.toBeUndefined();
-  });
-
-  it('throws when incident cannot be added to batch', async () => {
-    const mod = await import('@azure/event-hubs');
-    vi.spyOn((mod as any).EventHubProducerClient.prototype, 'createBatch').mockResolvedValue({
-      count: 0,
-      sizeInBytes: 0,
-      maxSizeInBytes: 1024,
-      tryAdd: vi.fn(() => false),
-    });
-
-    const local = new AzureEventHubService(conn, 'incidents-eh', 'locations-eh');
-    await expect(
-      local.publishIncident({ tenantId: 't', name: 'n', lat: 1, lon: 2, radiusMeters: 1 }),
-    ).rejects.toThrow(BadValueError);
+    svc = new AzureEventPublisher(conn, 'locations-eh');
   });
 
   it('publishes a location', async () => {
-    await expect(svc.publishLocation({ userId: 'u', lat: 1, lon: 2 })).resolves.toBeUndefined();
+    await expect(svc.publish({ userId: 'u', lat: 1, lon: 2 })).resolves.toBeUndefined();
   });
 
   it('throws when location cannot be added to batch', async () => {
@@ -105,13 +84,11 @@ describe('AzureEventHubService', () => {
       tryAdd: vi.fn(() => false),
     });
 
-    const local = new AzureEventHubService(conn, 'incidents-eh', 'locations-eh');
-    await expect(local.publishLocation({ userId: 'u', lat: 1, lon: 2 })).rejects.toThrow(
-      BadValueError,
-    );
+    const local = new AzureEventPublisher(conn, 'locations-eh');
+    await expect(local.publish({ userId: 'u', lat: 1, lon: 2 })).rejects.toThrow(BadValueError);
   });
 
-  it('healthCheck calls producers and throws on failure', async () => {
+  it('healthCheck calls producer and throws on failure', async () => {
     await expect(svc.healthCheck()).resolves.toBeUndefined();
 
     const mod = await import('@azure/event-hubs');
@@ -123,10 +100,10 @@ describe('AzureEventHubService', () => {
     await expect(svc.healthCheck()).rejects.toThrow(ExternalServiceError);
   });
 
-  it('close closes both producers', async () => {
+  it('close closes producer', async () => {
     const mod = await import('@azure/event-hubs');
     const closeSpy = vi.spyOn((mod as any).EventHubProducerClient.prototype, 'close');
     await svc.close();
-    expect(closeSpy).toHaveBeenCalledTimes(2);
+    expect(closeSpy).toHaveBeenCalledTimes(1);
   });
 });

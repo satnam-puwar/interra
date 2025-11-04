@@ -53,7 +53,7 @@ describe('af2 processLocationEventsHandler (integration)', () => {
     // Ensure any infra clients (DB, Redis, EventHub) are closed before stopping containers
     if (capturedContainer) {
       try {
-        await capturedContainer.eventHubService.close?.();
+        await capturedContainer.locationEventPublisher.close?.();
       } catch {}
       try {
         await capturedContainer.redisService.close?.();

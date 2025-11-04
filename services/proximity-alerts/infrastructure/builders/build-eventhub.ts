@@ -1,10 +1,11 @@
 import type { EnvironmentConfig } from '@infrastructure/config/environment';
-import { AzureEventHubService } from '@infrastructure/services/event-hub.service.azure';
+import { AzureEventPublisher } from '@infrastructure/services/event-hub.service.azure';
+import type { IEventPublisher } from '@domain/interfaces';
+import type { LocationEvent } from '@domain/types/events';
 
-export function buildEventHub(env: EnvironmentConfig): AzureEventHubService {
-  return new AzureEventHubService(
+export function buildLocationPublisher(env: EnvironmentConfig): IEventPublisher<LocationEvent> {
+  return new AzureEventPublisher<LocationEvent>(
     env.eventHubConnectionString,
-    env.incidentsEventHubName,
     env.locationsEventHubName,
   );
 }
