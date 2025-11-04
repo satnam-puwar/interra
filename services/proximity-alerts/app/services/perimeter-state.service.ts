@@ -1,6 +1,6 @@
 import type {
   Incident,
-  IRedisService,
+  IKeyValueService,
   IUserPerimeterStateRepository,
   UserPerimeterState,
 } from '@domain/interfaces';
@@ -13,7 +13,7 @@ export class PerimeterStateService implements IPerimeterStateService {
   private readonly reminderIntervalMs: number;
 
   constructor(
-    private readonly redisService: IRedisService,
+    private readonly redisService: IKeyValueService,
     private readonly userPerimeterStateRepository: IUserPerimeterStateRepository,
   ) {
     const env = getEnvironment();

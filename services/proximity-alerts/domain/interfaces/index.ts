@@ -91,7 +91,7 @@ export type * from './incident-rgi-reindex.interface';
 export type * from './cosmos.interface';
 export type * from './database.interface';
 export type * from './event-hub.interface';
-export type * from './redis.interface';
+export type * from './key-value.interface';
 export type * from './notification-queue.interface';
 export type * from './perimeter-state.interface';
 export type * from './loi-update-processor.interface';

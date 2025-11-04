@@ -1,4 +1,4 @@
-import type { IRedisService } from '@domain/interfaces';
+import type { IKeyValueService } from '@domain/interfaces';
 import { createClient, GeoReplyWith, type RedisClientType } from 'redis';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
@@ -8,7 +8,7 @@ const logger = pino({
   base: { service: 'redis' },
 });
 
-export class RedisService implements IRedisService {
+export class RedisService implements IKeyValueService {
   private readonly _client: RedisClientType;
 
   constructor(

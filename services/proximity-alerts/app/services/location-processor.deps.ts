@@ -5,13 +5,13 @@ import type {
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IPerimeterStateService,
-  IRedisService,
+  IKeyValueService,
   IReverseGeofenceService,
   IRGIIndexService,
 } from '@domain/interfaces';
 
 export interface LocationProcessorDeps {
-  redisService: IRedisService;
+  redisService: IKeyValueService;
   cosmosService: ICosmosService;
   incidentPerimeterService: IIncidentPerimeterService;
   reverseGeofenceService: IReverseGeofenceService;

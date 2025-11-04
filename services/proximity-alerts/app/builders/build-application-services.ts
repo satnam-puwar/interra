@@ -15,7 +15,7 @@ import type {
   IUserPerimeterStateRepository,
   ICosmosService,
   IEventHubService,
-  IRedisService,
+  IKeyValueService,
   IDatabaseService,
 } from '@domain/interfaces';
 import {
@@ -52,7 +52,7 @@ export function buildApplicationServices(
     notificationHistoryRepository: INotificationHistoryRepository;
   },
   infra: {
-    redisService: IRedisService;
+    redisService: IKeyValueService;
     cosmosService: ICosmosService;
     eventHubService: IEventHubService;
     databaseService: IDatabaseService;

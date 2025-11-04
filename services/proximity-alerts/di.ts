@@ -12,7 +12,7 @@ import type {
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IPerimeterStateService,
-  IRedisService,
+  IKeyValueService,
   IReverseGeofenceIndexRepository,
   IReverseGeofenceService,
   IRGIIndexService,
@@ -40,7 +40,7 @@ export interface ProximityAlertsDIContainer {
 
   // Infrastructure Services
   databaseService: IDatabaseService;
-  redisService: IRedisService;
+  redisService: IKeyValueService;
   cosmosService: ICosmosService;
   eventHubService: IEventHubService;
 
@@ -68,7 +68,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
 
   // Track partially initialized services for cleanup if a later step fails
   let databaseService: IDatabaseService | undefined;
-  let redisService: IRedisService | undefined;
+  let redisService: IKeyValueService | undefined;
   let eventHubService: IEventHubService | undefined;
   let db: Kysely<ProximityDatabase> | undefined;
 
