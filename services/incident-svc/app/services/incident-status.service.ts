@@ -1,8 +1,5 @@
-import type {
-  IIncidentStatusRepository,
-  IIncidentStatusService,
-  IncidentStatusListResponse,
-} from '@domain/interfaces';
+import type { IncidentStatus } from '@domain/entities';
+import type { IIncidentStatusRepository, IIncidentStatusService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
@@ -13,10 +10,7 @@ export class IncidentStatusService implements IIncidentStatusService {
     private readonly incidentStatusRepo: IIncidentStatusRepository,
   ) {}
 
-  async getIncidentStatuses(
-    tenantId: UUID,
-    principal: Principal,
-  ): Promise<IncidentStatusListResponse> {
+  async getIncidentStatuses(tenantId: UUID, principal: Principal): Promise<IncidentStatus[]> {
     await this.authz.enforceOrThrow(principal, 'incident-status:read', {
       kind: 'incident-status',
       tenant: tenantId,
@@ -26,11 +20,6 @@ export class IncidentStatusService implements IIncidentStatusService {
 
     const incidentStatuses = await this.incidentStatusRepo.getByTenantId(tenantId);
 
-    return {
-      incidentStatuses: incidentStatuses.map(incidentStatus => ({
-        id: incidentStatus.id,
-        value: incidentStatus.attributes.value,
-      })),
-    };
+    return incidentStatuses;
   }
 }

@@ -11,7 +11,7 @@ function reconstructIncidentType(
     {
       tenantId: new UUID(incidentTypeData.tenantId),
       value: incidentTypeData.value,
-      description: incidentTypeData.description,
+      description: incidentTypeData.description ?? undefined,
       active: incidentTypeData.active,
     },
     {

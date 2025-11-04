@@ -1,0 +1,14 @@
+import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type {
+  AttachmentLink,
+  CreateAttachmentLinkRequest,
+} from '@domain/entities/attachment-link.entity';
+
+export interface IAttachmentLinkRepository {
+  create(request: CreateAttachmentLinkRequest): Promise<AttachmentLink>;
+  delete(id: UUID, principal: Principal, tenantId: UUID): Promise<void>;
+  findById(id: UUID, tenantId: UUID): Promise<AttachmentLink | null>;
+  findByEntity(entityType: string, entityId: UUID, tenantId: UUID): Promise<AttachmentLink[]>;
+  findByAttachment(attachmentId: UUID, tenantId: UUID): Promise<AttachmentLink[]>;
+}
