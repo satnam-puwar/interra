@@ -10,6 +10,7 @@ const external = [
   'tedious',
   'oracledb',
   'pg-query-stream',
+  '@azure/functions-core',
 ];
 
 // Get service from command line arguments
