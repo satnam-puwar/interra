@@ -251,6 +251,44 @@ describe('createEventHubPublisher', () => {
       expect(producer.getEventHubProperties).toHaveBeenCalledTimes(3);
     });
 
+    it('should close publisher if connection check fails', async () => {
+      // eslint-disable-next-line @typescript-eslint/naming-convention
+      const { AzureEventHubLocationPublisher } = await import(
+        './azure-eventhub-location-publisher'
+      );
+
+      const nonRetryableError = Object.assign(new Error('Unauthorized'), {
+        code: 'EAUTH',
+        retryable: false,
+      });
+
+      // Setup a fresh mock for this test - clear previous calls
+      vi.clearAllMocks();
+
+      // Create a new mock instance to track
+      const mockInstance = new AzureEventHubLocationPublisher('mock', 'mock');
+      const producer = mockInstance.getProducer();
+
+      (producer.getEventHubProperties as any).mockRejectedValue(nonRetryableError);
+
+      await expect(createEventHubPublisher(mockLogger)).rejects.toThrow(/Unauthorized/);
+
+      // Verify close() was called on the most recent instance created by the factory
+      const constructorCalls = (AzureEventHubLocationPublisher as any).mock.calls;
+      expect(constructorCalls.length).toBeGreaterThan(0);
+
+      // Get the last created instance (the one from createEventHubPublisher)
+      const lastCreatedInstance = (AzureEventHubLocationPublisher as any).mock.results[
+        constructorCalls.length - 1
+      ].value;
+      expect(lastCreatedInstance.close).toHaveBeenCalledOnce();
+
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        { eventHubName: 'test-locations-eh' },
+        'Event Hub initialization failed, closing publisher',
+      );
+    });
+
     it('should not retry on non-retryable errors', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
       const { AzureEventHubLocationPublisher } = await import(

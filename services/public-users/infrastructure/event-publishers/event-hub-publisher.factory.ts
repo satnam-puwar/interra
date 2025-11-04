@@ -215,17 +215,29 @@ export async function createEventHubPublisher(
     publisher.setLogger(logger);
   }
 
-  // Access the internal producer for initialization
-  const producer = publisher.getProducer();
+  try {
+    // Access the internal producer for initialization
+    const producer = publisher.getProducer();
 
-  // Verify connection and warm up (fail fast on startup)
-  logger?.info({ eventHubName }, 'Verifying Event Hub connection...');
-  await checkConnection(producer, eventHubName, logger);
-  logger?.info({ eventHubName }, 'Event Hub connection verified');
+    // Verify connection and warm up (fail fast on startup)
+    logger?.info({ eventHubName }, 'Verifying Event Hub connection...');
+    await checkConnection(producer, eventHubName, logger);
+    logger?.info({ eventHubName }, 'Event Hub connection verified');
 
-  logger?.info({ eventHubName }, 'Warming up Event Hub connection...');
-  await warmupConnection(producer, eventHubName, logger);
-  logger?.info({ eventHubName }, 'Event Hub connection ready');
+    logger?.info({ eventHubName }, 'Warming up Event Hub connection...');
+    await warmupConnection(producer, eventHubName, logger);
+    logger?.info({ eventHubName }, 'Event Hub connection ready');
 
-  return publisher;
+    return publisher;
+  } catch (error) {
+    // Clean up the publisher if initialization fails
+    logger?.error({ eventHubName }, 'Event Hub initialization failed, closing publisher');
+    try {
+      await publisher.close();
+    } catch (closeError) {
+      logger?.warn({ eventHubName, closeError }, 'Failed to close publisher during cleanup');
+    }
+    // Rethrow the original initialization error
+    throw error;
+  }
 }
