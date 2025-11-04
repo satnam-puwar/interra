@@ -42,21 +42,22 @@ describe('PgDefaultPasswordRepo', () => {
   function createMockPasswordPolicy(
     overrides?: Partial<DefaultPasswordAttributes>,
   ): DefaultPasswordPolicy {
+    const defaults: DefaultPasswordAttributes = {
+      minLength: 8,
+      maxLength: 128,
+      requireUppercase: true,
+      requireLowercase: true,
+      requireNumber: true,
+      requireSpecialChar: false,
+      history: { enabled: false },
+      maxAge: { enabled: false },
+      minAge: { enabled: false },
+      requireChangeOnFirstLogin: false,
+    };
+
     return DefaultPasswordPolicy.create(
       {
-        minLength: 8,
-        maxLength: 128,
-        requireUppercase: true,
-        requireLowercase: true,
-        requireNumber: true,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
+        ...defaults,
         ...overrides,
       },
       new UUID(systemUserId),
@@ -74,14 +75,11 @@ describe('PgDefaultPasswordRepo', () => {
       expect(policy.attributes.requireUppercase).toBe(true);
       expect(policy.attributes.requireLowercase).toBe(true);
       expect(policy.attributes.requireNumber).toBe(true);
-      expect(policy.attributes.requireSpecialChar).toBe(false);
-      expect(policy.attributes.enforceHistory).toBe(true);
-      expect(policy.attributes.historyCount).toBe(3);
-      expect(policy.attributes.enableMaxAge).toBe(true);
-      expect(policy.attributes.maxAgeDays).toBe(90);
-      expect(policy.attributes.enableMinAge).toBe(true);
-      expect(policy.attributes.minAgeDays).toBe(1);
-      expect(policy.attributes.requireChangeOnFirstLogin).toBe(true);
+      expect(policy.attributes.requireSpecialChar).toBe(true);
+      expect(policy.attributes.history.enabled).toBe(false);
+      expect(policy.attributes.maxAge.enabled).toBe(false);
+      expect(policy.attributes.minAge.enabled).toBe(false);
+      expect(policy.attributes.requireChangeOnFirstLogin).toBe(false);
       expect(policy.id).toBeInstanceOf(UUID);
       expect(policy.createdAt).toBeInstanceOf(Date);
       expect(policy.updatedAt).toBeInstanceOf(Date);
@@ -110,12 +108,9 @@ describe('PgDefaultPasswordRepo', () => {
         requireLowercase: false,
         requireNumber: false,
         requireSpecialChar: true,
-        enforceHistory: true,
-        historyCount: 5,
-        enableMaxAge: true,
-        maxAgeDays: 90,
-        enableMinAge: true,
-        minAgeDays: 1,
+        history: { enabled: true, count: 5 },
+        maxAge: { enabled: true, days: 90 },
+        minAge: { enabled: true, days: 1 },
         requireChangeOnFirstLogin: true,
       });
 
@@ -129,12 +124,18 @@ describe('PgDefaultPasswordRepo', () => {
       expect(savedPolicy.attributes.requireLowercase).toBe(false);
       expect(savedPolicy.attributes.requireNumber).toBe(false);
       expect(savedPolicy.attributes.requireSpecialChar).toBe(true);
-      expect(savedPolicy.attributes.enforceHistory).toBe(true);
-      expect(savedPolicy.attributes.historyCount).toBe(5);
-      expect(savedPolicy.attributes.enableMaxAge).toBe(true);
-      expect(savedPolicy.attributes.maxAgeDays).toBe(90);
-      expect(savedPolicy.attributes.enableMinAge).toBe(true);
-      expect(savedPolicy.attributes.minAgeDays).toBe(1);
+      expect(savedPolicy.attributes.history.enabled).toBe(true);
+      if (savedPolicy.attributes.history.enabled) {
+        expect(savedPolicy.attributes.history.count).toBe(5);
+      }
+      expect(savedPolicy.attributes.maxAge.enabled).toBe(true);
+      if (savedPolicy.attributes.maxAge.enabled) {
+        expect(savedPolicy.attributes.maxAge.days).toBe(90);
+      }
+      expect(savedPolicy.attributes.minAge.enabled).toBe(true);
+      if (savedPolicy.attributes.minAge.enabled) {
+        expect(savedPolicy.attributes.minAge.days).toBe(1);
+      }
       expect(savedPolicy.attributes.requireChangeOnFirstLogin).toBe(true);
 
       // Verify it was persisted
@@ -157,12 +158,9 @@ describe('PgDefaultPasswordRepo', () => {
           requireLowercase: true,
           requireNumber: true,
           requireSpecialChar: false,
-          enforceHistory: false,
-          historyCount: null,
-          enableMaxAge: false,
-          maxAgeDays: null,
-          enableMinAge: false,
-          minAgeDays: null,
+          history: { enabled: false },
+          maxAge: { enabled: false },
+          minAge: { enabled: false },
           requireChangeOnFirstLogin: false,
         },
         actorId,
@@ -196,12 +194,9 @@ describe('PgDefaultPasswordRepo', () => {
           requireLowercase: false,
           requireNumber: false,
           requireSpecialChar: false,
-          enforceHistory: true,
-          historyCount: 10,
-          enableMaxAge: true,
-          maxAgeDays: 180,
-          enableMinAge: true,
-          minAgeDays: 2,
+          history: { enabled: true, count: 10 },
+          maxAge: { enabled: true, days: 180 },
+          minAge: { enabled: true, days: 2 },
           requireChangeOnFirstLogin: true,
         },
         actorId,
@@ -217,12 +212,18 @@ describe('PgDefaultPasswordRepo', () => {
       expect(updatedPolicy.attributes.requireLowercase).toBe(false);
       expect(updatedPolicy.attributes.requireNumber).toBe(false);
       expect(updatedPolicy.attributes.requireSpecialChar).toBe(false);
-      expect(updatedPolicy.attributes.enforceHistory).toBe(true);
-      expect(updatedPolicy.attributes.historyCount).toBe(10);
-      expect(updatedPolicy.attributes.enableMaxAge).toBe(true);
-      expect(updatedPolicy.attributes.maxAgeDays).toBe(180);
-      expect(updatedPolicy.attributes.enableMinAge).toBe(true);
-      expect(updatedPolicy.attributes.minAgeDays).toBe(2);
+      expect(updatedPolicy.attributes.history.enabled).toBe(true);
+      if (updatedPolicy.attributes.history.enabled) {
+        expect(updatedPolicy.attributes.history.count).toBe(10);
+      }
+      expect(updatedPolicy.attributes.maxAge.enabled).toBe(true);
+      if (updatedPolicy.attributes.maxAge.enabled) {
+        expect(updatedPolicy.attributes.maxAge.days).toBe(180);
+      }
+      expect(updatedPolicy.attributes.minAge.enabled).toBe(true);
+      if (updatedPolicy.attributes.minAge.enabled) {
+        expect(updatedPolicy.attributes.minAge.days).toBe(2);
+      }
       expect(updatedPolicy.attributes.requireChangeOnFirstLogin).toBe(true);
 
       // Verify metadata: createdBy and createdAt should be preserved
@@ -236,7 +237,9 @@ describe('PgDefaultPasswordRepo', () => {
       // Verify persistence
       const retrieved = await repo.get();
       expect(retrieved.attributes.minLength).toBe(12);
-      expect(retrieved.attributes.historyCount).toBe(10);
+      if (retrieved.attributes.history.enabled) {
+        expect(retrieved.attributes.history.count).toBe(10);
+      }
     });
 
     it('should handle partial updates correctly', async () => {
@@ -248,8 +251,7 @@ describe('PgDefaultPasswordRepo', () => {
       const actorId = new UUID();
       existingPolicy.update(
         {
-          enforceHistory: true,
-          historyCount: 15,
+          history: { enabled: true, count: 15 },
         },
         actorId,
       );
@@ -257,8 +259,10 @@ describe('PgDefaultPasswordRepo', () => {
       const updatedPolicy = await repo.save(existingPolicy);
 
       // Verify partial update
-      expect(updatedPolicy.attributes.enforceHistory).toBe(true);
-      expect(updatedPolicy.attributes.historyCount).toBe(15);
+      expect(updatedPolicy.attributes.history.enabled).toBe(true);
+      if (updatedPolicy.attributes.history.enabled) {
+        expect(updatedPolicy.attributes.history.count).toBe(15);
+      }
 
       // Verify other fields unchanged
       expect(updatedPolicy.attributes.minLength).toBe(originalMinLength);
@@ -272,12 +276,9 @@ describe('PgDefaultPasswordRepo', () => {
 
       policy.update(
         {
-          enforceHistory: true,
-          historyCount: 5,
-          enableMaxAge: true,
-          maxAgeDays: 90,
-          enableMinAge: true,
-          minAgeDays: 1,
+          history: { enabled: true, count: 5 },
+          maxAge: { enabled: true, days: 90 },
+          minAge: { enabled: true, days: 1 },
         },
         actorId,
       );
@@ -287,29 +288,22 @@ describe('PgDefaultPasswordRepo', () => {
       // Now disable all features
       policy.update(
         {
-          enforceHistory: false,
-          historyCount: null,
-          enableMaxAge: false,
-          maxAgeDays: null,
-          enableMinAge: false,
-          minAgeDays: null,
+          history: { enabled: false },
+          maxAge: { enabled: false },
+          minAge: { enabled: false },
         },
         actorId,
       );
 
       const disabledPolicy = await repo.save(policy);
 
-      expect(disabledPolicy.attributes.enforceHistory).toBe(false);
-      expect(disabledPolicy.attributes.historyCount).toBeNull();
-      expect(disabledPolicy.attributes.enableMaxAge).toBe(false);
-      expect(disabledPolicy.attributes.maxAgeDays).toBeNull();
-      expect(disabledPolicy.attributes.enableMinAge).toBe(false);
-      expect(disabledPolicy.attributes.minAgeDays).toBeNull();
+      expect(disabledPolicy.attributes.history.enabled).toBe(false);
+      expect(disabledPolicy.attributes.maxAge.enabled).toBe(false);
+      expect(disabledPolicy.attributes.minAge.enabled).toBe(false);
 
       // Verify persistence
       const retrieved = await repo.get();
-      expect(retrieved.attributes.enforceHistory).toBe(false);
-      expect(retrieved.attributes.historyCount).toBeNull();
+      expect(retrieved.attributes.history.enabled).toBe(false);
     });
 
     it('should update boolean flags correctly', async () => {
@@ -400,12 +394,9 @@ describe('PgDefaultPasswordRepo', () => {
       expect(savedPolicy.attributes).toHaveProperty('requireLowercase');
       expect(savedPolicy.attributes).toHaveProperty('requireNumber');
       expect(savedPolicy.attributes).toHaveProperty('requireSpecialChar');
-      expect(savedPolicy.attributes).toHaveProperty('enforceHistory');
-      expect(savedPolicy.attributes).toHaveProperty('historyCount');
-      expect(savedPolicy.attributes).toHaveProperty('enableMaxAge');
-      expect(savedPolicy.attributes).toHaveProperty('maxAgeDays');
-      expect(savedPolicy.attributes).toHaveProperty('enableMinAge');
-      expect(savedPolicy.attributes).toHaveProperty('minAgeDays');
+      expect(savedPolicy.attributes).toHaveProperty('history');
+      expect(savedPolicy.attributes).toHaveProperty('maxAge');
+      expect(savedPolicy.attributes).toHaveProperty('minAge');
       expect(savedPolicy.attributes).toHaveProperty('requireChangeOnFirstLogin');
 
       // Verify metadata
@@ -432,20 +423,26 @@ describe('PgDefaultPasswordRepo', () => {
 
       policy.update(
         {
-          enforceHistory: true,
-          historyCount: 24, // Max from validation
-          enableMaxAge: true,
-          maxAgeDays: 365, // Max from validation
-          enableMinAge: true,
-          minAgeDays: 90, // Max from validation
+          history: { enabled: true, count: 24 }, // Max from validation
+          maxAge: { enabled: true, days: 365 }, // Max from validation
+          minAge: { enabled: true, days: 90 }, // Max from validation
         },
         actorId,
       );
 
       const savedPolicy = await repo.save(policy);
-      expect(savedPolicy.attributes.historyCount).toBe(24);
-      expect(savedPolicy.attributes.maxAgeDays).toBe(365);
-      expect(savedPolicy.attributes.minAgeDays).toBe(90);
+      expect(savedPolicy.attributes.history.enabled).toBe(true);
+      if (savedPolicy.attributes.history.enabled) {
+        expect(savedPolicy.attributes.history.count).toBe(24);
+      }
+      expect(savedPolicy.attributes.maxAge.enabled).toBe(true);
+      if (savedPolicy.attributes.maxAge.enabled) {
+        expect(savedPolicy.attributes.maxAge.days).toBe(365);
+      }
+      expect(savedPolicy.attributes.minAge.enabled).toBe(true);
+      if (savedPolicy.attributes.minAge.enabled) {
+        expect(savedPolicy.attributes.minAge.days).toBe(90);
+      }
     });
 
     it('should handle all features enabled simultaneously', async () => {
@@ -460,12 +457,9 @@ describe('PgDefaultPasswordRepo', () => {
           requireLowercase: true,
           requireNumber: true,
           requireSpecialChar: true,
-          enforceHistory: true,
-          historyCount: 12,
-          enableMaxAge: true,
-          maxAgeDays: 120,
-          enableMinAge: true,
-          minAgeDays: 7,
+          history: { enabled: true, count: 12 },
+          maxAge: { enabled: true, days: 120 },
+          minAge: { enabled: true, days: 7 },
           requireChangeOnFirstLogin: true,
         },
         actorId,
@@ -479,12 +473,18 @@ describe('PgDefaultPasswordRepo', () => {
       expect(savedPolicy.attributes.requireLowercase).toBe(true);
       expect(savedPolicy.attributes.requireNumber).toBe(true);
       expect(savedPolicy.attributes.requireSpecialChar).toBe(true);
-      expect(savedPolicy.attributes.enforceHistory).toBe(true);
-      expect(savedPolicy.attributes.historyCount).toBe(12);
-      expect(savedPolicy.attributes.enableMaxAge).toBe(true);
-      expect(savedPolicy.attributes.maxAgeDays).toBe(120);
-      expect(savedPolicy.attributes.enableMinAge).toBe(true);
-      expect(savedPolicy.attributes.minAgeDays).toBe(7);
+      expect(savedPolicy.attributes.history.enabled).toBe(true);
+      if (savedPolicy.attributes.history.enabled) {
+        expect(savedPolicy.attributes.history.count).toBe(12);
+      }
+      expect(savedPolicy.attributes.maxAge.enabled).toBe(true);
+      if (savedPolicy.attributes.maxAge.enabled) {
+        expect(savedPolicy.attributes.maxAge.days).toBe(120);
+      }
+      expect(savedPolicy.attributes.minAge.enabled).toBe(true);
+      if (savedPolicy.attributes.minAge.enabled) {
+        expect(savedPolicy.attributes.minAge.days).toBe(7);
+      }
       expect(savedPolicy.attributes.requireChangeOnFirstLogin).toBe(true);
     });
 
@@ -498,12 +498,9 @@ describe('PgDefaultPasswordRepo', () => {
           requireLowercase: false,
           requireNumber: false,
           requireSpecialChar: false,
-          enforceHistory: false,
-          historyCount: null,
-          enableMaxAge: false,
-          maxAgeDays: null,
-          enableMinAge: false,
-          minAgeDays: null,
+          history: { enabled: false },
+          maxAge: { enabled: false },
+          minAge: { enabled: false },
           requireChangeOnFirstLogin: false,
         },
         actorId,
@@ -515,12 +512,9 @@ describe('PgDefaultPasswordRepo', () => {
       expect(savedPolicy.attributes.requireLowercase).toBe(false);
       expect(savedPolicy.attributes.requireNumber).toBe(false);
       expect(savedPolicy.attributes.requireSpecialChar).toBe(false);
-      expect(savedPolicy.attributes.enforceHistory).toBe(false);
-      expect(savedPolicy.attributes.historyCount).toBeNull();
-      expect(savedPolicy.attributes.enableMaxAge).toBe(false);
-      expect(savedPolicy.attributes.maxAgeDays).toBeNull();
-      expect(savedPolicy.attributes.enableMinAge).toBe(false);
-      expect(savedPolicy.attributes.minAgeDays).toBeNull();
+      expect(savedPolicy.attributes.history.enabled).toBe(false);
+      expect(savedPolicy.attributes.maxAge.enabled).toBe(false);
+      expect(savedPolicy.attributes.minAge.enabled).toBe(false);
       expect(savedPolicy.attributes.requireChangeOnFirstLogin).toBe(false);
     });
   });

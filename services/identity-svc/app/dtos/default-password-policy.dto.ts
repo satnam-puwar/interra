@@ -45,18 +45,16 @@ export function transformDefaultPasswordPolicyToDTO(
       requireLowercase: payload.attributes.requireLowercase,
       requireNumber: payload.attributes.requireNumber,
       requireSpecialChar: payload.attributes.requireSpecialChar,
-      history: {
-        enabled: payload.attributes.enforceHistory,
-        ...(payload.attributes.historyCount != null && { count: payload.attributes.historyCount }),
-      },
-      maxAge: {
-        enabled: payload.attributes.enableMaxAge,
-        ...(payload.attributes.maxAgeDays != null && { days: payload.attributes.maxAgeDays }),
-      },
-      minAge: {
-        enabled: payload.attributes.enableMinAge,
-        ...(payload.attributes.minAgeDays != null && { days: payload.attributes.minAgeDays }),
-      },
+      // Entity structure matches DTO structure - no transformation needed
+      history: payload.attributes.history.enabled
+        ? { enabled: true, count: payload.attributes.history.count }
+        : { enabled: false },
+      maxAge: payload.attributes.maxAge.enabled
+        ? { enabled: true, days: payload.attributes.maxAge.days }
+        : { enabled: false },
+      minAge: payload.attributes.minAge.enabled
+        ? { enabled: true, days: payload.attributes.minAge.days }
+        : { enabled: false },
       requireChangeOnFirstLogin: payload.attributes.requireChangeOnFirstLogin,
     },
   };
