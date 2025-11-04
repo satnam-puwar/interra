@@ -598,18 +598,21 @@ export class InvitationService implements IInvitationService {
     ids: UUID[],
     newExpiry: Date,
     principal: Principal,
+    tenantId: UUID,
   ): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:update', {
       kind: 'guest-invitation',
-      tenant: principal.tenantId,
+      tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/guest-invitation`,
+      uri: `tenant/${tenantId.attributes.value}/guest-invitation`,
     });
 
-    const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids);
+    const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids, tenantId);
 
     if (ids.length !== guestInvitations.length) {
-      throw new NotFoundError('One or more Guest Invitations not found for the provided IDs.');
+      throw new NotFoundError(
+        'One or more Guest Invitations not found for the provided IDs or does not belong to your tenant.',
+      );
     }
 
     // validate each invitation's current link expiry

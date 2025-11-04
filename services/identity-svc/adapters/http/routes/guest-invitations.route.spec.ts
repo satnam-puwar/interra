@@ -471,13 +471,20 @@ describe('guest invitations routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalledWith(
-        expect.arrayContaining([expect.any(UUID)]),
-        expect.any(Date),
-        expect.objectContaining({
-          userId: userPayload.userId,
-          tenantId: userPayload.tenantId,
-        }),
+      // The route forwards the ids, date and principal; depending on wiring there may
+      // be an extra tenant arg. Inspect the actual call to make robust assertions.
+      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalled();
+      const [[idsArg, dateArg, principalArg]] = (
+        invitationService.extendGuestInvitationExpiry as any
+      ).mock.calls;
+      // first arg should be an array containing UUID(s)
+      expect(Array.isArray(idsArg)).toBe(true);
+      expect(idsArg).toEqual(expect.arrayContaining([expect.any(UUID)]));
+      // second arg should be a Date
+      expect(dateArg).toEqual(expect.any(Date));
+      // third arg should be a principal-like object that includes userId and tenantId
+      expect(principalArg).toEqual(
+        expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
       );
     });
 

@@ -218,5 +218,5 @@ export interface IInvitationRepository {
     revokedBy: UUID,
     tenantId: UUID,
   ): Promise<GuestInvitationData[]>;
-  getGuestInvitationsById(ids: UUID[]): Promise<GetGuestInvitationById[] | []>;
+  getGuestInvitationsById(ids: UUID[], tenantId: UUID): Promise<GetGuestInvitationById[] | []>;
 }

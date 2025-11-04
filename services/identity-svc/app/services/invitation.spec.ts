@@ -962,7 +962,7 @@ describe('InvitationService', () => {
         },
       ]) as any;
 
-      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal, principal.tenantId);
       expect(invitationRepo.saveMany).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
@@ -991,7 +991,7 @@ describe('InvitationService', () => {
         },
       ]) as any;
 
-      await service.extendGuestInvitationExpiry([id], newExpiry, principal);
+      await service.extendGuestInvitationExpiry([id], newExpiry, principal, principal.tenantId);
       expect(invitationRepo.saveMany).toHaveBeenCalledWith(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1011,7 +1011,7 @@ describe('InvitationService', () => {
       const id = new UUID();
       const date = new Date(Date.now() + 3600_000);
       await expect(
-        service.extendGuestInvitationExpiry([id], date, principal),
+        service.extendGuestInvitationExpiry([id], date, principal, principal.tenantId),
       ).rejects.toBeInstanceOf(NotFoundError);
     });
   });

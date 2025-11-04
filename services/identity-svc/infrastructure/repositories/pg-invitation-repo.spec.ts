@@ -349,7 +349,7 @@ describe('PgInvitationRepo', async () => {
     ] as any);
 
     const ids = [created[0].id as UUID];
-    const results = await invitationRepo.getGuestInvitationsById(ids);
+    const results = await invitationRepo.getGuestInvitationsById(ids, new UUID(systemUserId));
     expect(results).toHaveLength(1);
     expect(results[0].email).toBe('guest7@example.com');
     expect(results[0].linkExpiresAt).toBeDefined();
@@ -858,7 +858,10 @@ describe('PgInvitationRepo', async () => {
   });
 
   it('getGuestInvitationsById returns empty when ids do not exist and getInvitationWithUsages returns null for missing', async () => {
-    const empty = await invitationRepo.getGuestInvitationsById([new UUID()]);
+    const empty = await invitationRepo.getGuestInvitationsById(
+      [new UUID()],
+      new UUID(systemUserId),
+    );
     expect(empty).toHaveLength(0);
 
     const missingUsage = await invitationRepo.getInvitationWithUsages(

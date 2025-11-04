@@ -1280,11 +1280,15 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async getGuestInvitationsById(ids: UUID[]): Promise<GetGuestInvitationById[] | []> {
+  async getGuestInvitationsById(
+    ids: UUID[],
+    tenantId: UUID,
+  ): Promise<GetGuestInvitationById[] | []> {
     const stringifiedIds = ids.map(id => id.attributes.value);
     const guestInvitations = await this._client
       .selectFrom('identity.guest_invitations')
       .where('id', 'in', stringifiedIds)
+      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .select(['acceptedAt', 'accountExpiresAt', 'email', 'id', 'linkExpiresAt', 'revokedAt'])
       .execute();

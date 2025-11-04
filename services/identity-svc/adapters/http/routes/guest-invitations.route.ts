@@ -599,7 +599,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     },
     async (req, reply) => {
       const { invitationIds, newExpiry } = req.body;
-      const { principal } = req;
+      const { principal, resolvedTenantId } = req;
 
       // Call the service to extend the expiry
       const expiryDate = ((): Date => {
@@ -614,6 +614,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         invitationIds.map(id => new UUID(id)),
         expiryDate,
         principal,
+        resolvedTenantId,
       );
 
       return reply.status(200).send({ message: 'Expiry extended successfully' });
