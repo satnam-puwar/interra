@@ -65,6 +65,7 @@ export interface CosmosContainerOperations<T extends CosmosResource = CosmosReso
 export interface CosmosQueryOptions {
   query: string;
   parameters?: Array<{ name: string; value: unknown }>;
+  partitionKey?: string | number;
   maxItemCount?: number;
   continuationToken?: string;
   enableCrossPartitionQuery?: boolean;

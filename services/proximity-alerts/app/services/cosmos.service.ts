@@ -141,9 +141,16 @@ export class CosmosService {
               query: q.query,
               parameters: q.parameters ?? [],
             } as unknown as SqlQuerySpec;
+            const requestOptions: { partitionKey?: string | number; maxItemCount?: number } = {};
+            if (q.partitionKey !== undefined) {
+              requestOptions.partitionKey = q.partitionKey;
+            }
+            if (q.maxItemCount !== undefined) {
+              requestOptions.maxItemCount = q.maxItemCount;
+            }
             const iter = c.items.query(
               spec,
-              q.maxItemCount !== undefined ? { maxItemCount: q.maxItemCount } : undefined,
+              Object.keys(requestOptions).length > 0 ? requestOptions : undefined,
             );
             const res = await iter.fetchNext();
             return { resources: res.resources as unknown as T[] } as CosmosQueryResult<T>;
