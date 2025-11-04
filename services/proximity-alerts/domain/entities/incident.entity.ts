@@ -203,7 +203,14 @@ export class Incident extends Entity<IncidentAttributes> {
     Incident.validateFields(name, radiusMeters, location);
 
     // Apply changes
-    if (payload.tenantId !== undefined) this.attributes.tenantId = payload.tenantId;
+    // Enforce immutability of tenantId for existing incidents.
+    // If tenant reassignment is ever needed, implement as a dedicated operation with
+    // authorization, audit logging, and referential integrity handling.
+    if (payload.tenantId !== undefined) {
+      throw new BadValueError(
+        'Cannot change tenantId of an existing incident. Use a dedicated reassignment operation.',
+      );
+    }
     this.attributes.name = name;
     this.attributes.location = location;
     this.attributes.radiusMeters = radiusMeters;

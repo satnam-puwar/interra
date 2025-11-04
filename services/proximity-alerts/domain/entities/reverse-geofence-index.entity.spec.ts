@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ReverseGeofenceIndex } from './reverse-geofence-index.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 
 describe('ReverseGeofenceIndex entity', () => {
   it('fromRepository populates fields and leaves timestamp undefined when not provided', () => {
@@ -54,5 +55,63 @@ describe('ReverseGeofenceIndex entity', () => {
     expect(plain.incidentCreationTimestamp).toEqual(ts);
     expect(plain.createdAt).toEqual(createdAt);
     expect(plain.updatedAt).toEqual(updatedAt);
+  });
+
+  it('fromRepository throws BadValueError for negative distanceMeters', () => {
+    const incidentId = new UUID('44444444-4444-4444-8444-444444444444');
+    const loiId = new UUID('55555555-5555-4555-8555-555555555555');
+    const userId = new UUID('66666666-6666-4666-8666-666666666666');
+    const createdAt = new Date('2024-03-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-03-02T00:00:00.000Z');
+
+    expect(() =>
+      ReverseGeofenceIndex.fromRepository({
+        incidentId,
+        loiId,
+        userId,
+        distanceMeters: -1,
+        createdAt,
+        updatedAt,
+      }),
+    ).toThrowError(BadValueError);
+  });
+
+  it('fromRepository maps incidentCreationTimestamp null to undefined', () => {
+    const incidentId = new UUID('77777777-7777-4777-8777-777777777777');
+    const loiId = new UUID('88888888-8888-4888-8888-888888888888');
+    const userId = new UUID('99999999-9999-4999-8999-999999999999');
+    const createdAt = new Date('2024-04-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-04-02T00:00:00.000Z');
+
+    const rgi = ReverseGeofenceIndex.fromRepository({
+      incidentId,
+      loiId,
+      userId,
+      distanceMeters: 10,
+      incidentCreationTimestamp: null,
+      createdAt,
+      updatedAt,
+    });
+
+    expect(rgi.incidentCreationTimestamp).toBeUndefined();
+  });
+
+  it('fromRepository accepts distanceMeters = 0', () => {
+    const incidentId = new UUID('aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee');
+    const loiId = new UUID('bbbbbbbb-cccc-4ddd-8eee-ffffffffffff');
+    const userId = new UUID('cccccccc-dddd-4eee-8fff-000000000000');
+    const createdAt = new Date('2024-05-01T00:00:00.000Z');
+    const updatedAt = new Date('2024-05-02T00:00:00.000Z');
+
+    const rgi = ReverseGeofenceIndex.fromRepository({
+      incidentId,
+      loiId,
+      userId,
+      distanceMeters: 0,
+      createdAt,
+      updatedAt,
+    });
+
+    expect(rgi.distanceMeters).toBe(0);
   });
 });

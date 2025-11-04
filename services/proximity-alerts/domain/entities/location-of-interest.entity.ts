@@ -174,10 +174,24 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
     if (payload.userId !== undefined) this.attributes.userId = payload.userId;
     if (payload.name !== undefined) this.attributes.name = payload.name.trim();
     if (payload.location !== undefined) {
-      if (payload.location !== null) {
-        this.attributes.location = payload.location;
+      // If explicitly null, keep existing value (no overwrite)
+      if (payload.location === null) {
+        // no-op
+      } else {
+        // Trim and validate similar to create()
+        const loc = payload.location.trim();
+        if (loc.length === 0) {
+          throw new BadValueError('Location of interest location is required and cannot be empty');
+        }
+
+        // Accept either raw WKT POINT(...) or SRID=####;POINT(...)
+        const sridPointRegex = /^SRID=\d+;POINT\(/i;
+        if (!loc.toUpperCase().startsWith('POINT(') && !sridPointRegex.test(loc)) {
+          throw new BadValueError('Invalid location format. Expected WKT POINT or PostGIS format');
+        }
+
+        this.attributes.location = loc;
       }
-      // if null, keep existing per previous semantics
     }
     if (payload.radiusMeters !== undefined) this.attributes.radiusMeters = payload.radiusMeters;
     if (payload.enabled !== undefined) this.attributes.enabled = payload.enabled;
