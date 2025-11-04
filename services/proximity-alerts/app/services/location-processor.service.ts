@@ -35,9 +35,9 @@ export interface LocationProcessorConfig extends LocationProcessorCoreConfig {
  * unnecessary EventHub consumer initialization.
  */
 export class LocationProcessorService implements ILocationProcessorService {
-  private consumerClient?: EventHubConsumerClient;
+  private consumerClient: EventHubConsumerClient | undefined;
   private isProcessing = false;
-  private subscription?: Subscription;
+  private subscription: Subscription | undefined;
   private readonly core: LocationProcessorCoreService;
 
   constructor(
@@ -116,7 +116,24 @@ export class LocationProcessorService implements ILocationProcessorService {
       this.isProcessing = true;
       logger.info('Location processor started successfully');
     } catch (err) {
+      // Ensure we clean up any partially initialized resources
       this.isProcessing = false;
+      try {
+        if (this.subscription) {
+          await this.subscription.close();
+          this.subscription = undefined;
+        }
+      } catch (closeErr) {
+        logger.warn({ error: closeErr }, 'Error closing subscription after start failure');
+      }
+      try {
+        if (this.consumerClient) {
+          await this.consumerClient.close();
+          this.consumerClient = undefined;
+        }
+      } catch (clientCloseErr) {
+        logger.warn({ error: clientCloseErr }, 'Error closing consumer client after start failure');
+      }
       logger.error({ error: err }, 'Failed to start location processor subscription');
       throw err;
     }
@@ -126,11 +143,11 @@ export class LocationProcessorService implements ILocationProcessorService {
     this.isProcessing = false;
     if (this.subscription) {
       await this.subscription.close();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (this as any).subscription = undefined;
+      this.subscription = undefined;
     }
     if (this.consumerClient) {
       await this.consumerClient.close();
+      this.consumerClient = undefined;
     }
     logger.info('Location processor stopped');
   }

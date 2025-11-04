@@ -55,10 +55,6 @@ export class AzureEventHubService implements IEventHubService {
       );
     }
 
-    if (batch.count === 0) {
-      throw new BadValueError('Cannot send empty batch - no events were added');
-    }
-
     await this._locationsProducer.sendBatch(batch);
   }
 
