@@ -1,4 +1,3 @@
-import { validateLoiUpdateEvent } from '@domain/events/validators';
 import type {
   IIncidentRepository,
   ILoiUpdateProcessorService,
@@ -49,13 +48,22 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
   }
 
   async processLoiUpdate(event: unknown): Promise<void> {
-    const validation = validateLoiUpdateEvent(event);
-    if (validation.isValid === false) {
-      logger.error({ errors: validation.errors }, 'Invalid LOI update event');
+    // Minimal inline validation; detailed validation should live in the entity layer
+    if (
+      event == null ||
+      typeof event !== 'object' ||
+      typeof (event as any).loiId !== 'string' ||
+      typeof (event as any).userId !== 'string' ||
+      typeof (event as any).lat !== 'number' ||
+      typeof (event as any).lon !== 'number' ||
+      typeof (event as any).radiusMeters !== 'number' ||
+      typeof (event as any).enabled !== 'boolean'
+    ) {
+      logger.error('Invalid LOI update event');
       return;
     }
 
-    const loiEvent = validation.data as LoiUpdateEvent;
+    const loiEvent = event as LoiUpdateEvent;
     if (loiEvent.enabled === false) {
       return;
     }

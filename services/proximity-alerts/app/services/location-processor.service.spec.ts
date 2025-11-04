@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocationProcessorService } from './location-processor.service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import * as validators from '@domain/events/validators';
+// validators have been removed; tests now rely on inline guards in core service
 
 // Type definitions for Location Processor mock interfaces
 interface MockRedisService {
@@ -250,17 +250,13 @@ describe('LocationProcessorService', () => {
   });
 
   it('skips invalid events', async () => {
-    const spy = vi
-      .spyOn(validators, 'validateLocationEvent')
-      .mockReturnValue({ isValid: false, errors: ['bad'] });
+    // Invalid payload should be filtered by inline guards
     // Access private method for unit test
     await expect(
       (svc as unknown as LocationProcessorServicePrivate).processLocationEvents([{}], {
         sourcePartitionId: '0',
       }),
     ).resolves.toBeUndefined();
-    expect(spy).toHaveBeenCalled();
-    spy.mockRestore();
   });
 
   it('still computes RGI and writes to redis when shouldEnqueue=false (only notifications are gated)', async () => {
@@ -578,10 +574,7 @@ describe('LocationProcessorService', () => {
     );
     // Late-bind LOI processor in new design
     svc2.setLoiUpdateProcessorService(container.loiUpdateProcessorService as unknown as any);
-    // Make location validator invalid so LOI path is used
-    const locSpy = vi
-      .spyOn(validators, 'validateLocationEvent')
-      .mockReturnValue({ isValid: false, errors: ['invalid'] });
+    // Provide a payload that fails location guard but passes LOI guard
     const loiPayload = {
       loiId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       userId: '00000000-0000-0000-0000-000000000000',
@@ -590,18 +583,12 @@ describe('LocationProcessorService', () => {
       radiusMeters: 25,
       enabled: true,
     };
-    const loiSpy = vi
-      .spyOn(validators, 'validateLoiUpdateEvent')
-      .mockReturnValue({ isValid: true, data: loiPayload, errors: [] });
 
     // Access private method for test
     await (svc2 as unknown as LocationProcessorServicePrivate).processLocationEvents([loiPayload], {
       sourcePartitionId: '0',
     });
     expect(container.loiUpdateProcessorService.processLoiUpdate).toHaveBeenCalledWith(loiPayload);
-
-    locSpy.mockRestore();
-    loiSpy.mockRestore();
   });
 
   it('handles health check failure', async () => {

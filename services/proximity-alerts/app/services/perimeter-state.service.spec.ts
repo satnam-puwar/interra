@@ -36,7 +36,7 @@ describe('PerimeterStateService', () => {
       const incidentId = new UUID('11111111-1111-4111-8111-111111111111');
       const distanceMeters = 500; // Inside perimeter (radius is 1000m)
 
-      const incident: Incident = {
+      const incident = {
         incidentId,
         tenantId: new UUID('22222222-2222-4222-8222-222222222222'),
         name: 'Test Incident',
@@ -46,7 +46,7 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
       const incidentsWithRadius = [{ incident, distanceMeters }];
 
@@ -88,7 +88,7 @@ describe('PerimeterStateService', () => {
       const incidentId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
       const distanceMeters = 1500; // Outside perimeter (radius is 1000m)
 
-      const incident: Incident = {
+      const incident = {
         incidentId,
         tenantId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
         name: 'Test Incident',
@@ -98,7 +98,7 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
       const incidentsWithRadius = [{ incident, distanceMeters }];
 
@@ -140,7 +140,7 @@ describe('PerimeterStateService', () => {
       const incidentId = new UUID('33333333-3333-4333-8333-333333333333');
       const distanceMeters = 500; // Inside perimeter
 
-      const incident: Incident = {
+      const incident = {
         incidentId,
         tenantId: new UUID('44444444-4444-4444-8444-444444444444'),
         name: 'Test Incident',
@@ -150,7 +150,7 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
       const incidentsWithRadius = [{ incident, distanceMeters }];
 
@@ -193,7 +193,7 @@ describe('PerimeterStateService', () => {
       const incidentId = new UUID('55555555-5555-4555-8555-555555555555');
       const distanceMeters = 500; // Inside perimeter
 
-      const incident: Incident = {
+      const incident = {
         incidentId,
         tenantId: new UUID('66666666-6666-4666-8666-666666666666'),
         name: 'Test Incident',
@@ -203,7 +203,7 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
       const incidentsWithRadius = [{ incident, distanceMeters }];
 
@@ -244,7 +244,7 @@ describe('PerimeterStateService', () => {
     it('should handle multiple incidents independently', async () => {
       const userId = '00000000-0000-4000-8000-000000000005';
 
-      const incident1: Incident = {
+      const incident1 = {
         incidentId: new UUID('77777777-7777-4777-8777-777777777777'),
         tenantId: new UUID('88888888-8888-4888-8888-888888888888'),
         name: 'Test Incident 1',
@@ -254,9 +254,9 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
-      const incident2: Incident = {
+      const incident2 = {
         incidentId: new UUID('99999999-9999-4999-8999-999999999999'),
         tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab'),
         name: 'Test Incident 2',
@@ -266,7 +266,7 @@ describe('PerimeterStateService', () => {
         incidentCreationTimestamp: new Date(),
         createdAt: new Date(),
         updatedAt: new Date(),
-      };
+      } as unknown as Incident;
 
       const incidentsWithRadius = [
         { incident: incident1, distanceMeters: 500 }, // Inside incident 1

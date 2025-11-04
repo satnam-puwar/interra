@@ -225,7 +225,7 @@ Entities are used appropriately based on business logic needs.
 **Compliance**: External service clients are in infrastructure:
 - `CosmosService` - Cosmos DB operations
 - `RedisService` - Redis cache operations
-- `EventHubService` - Azure Event Hub operations
+- `AzureEventHubService` - Azure Event Hub operations
 
 ### ✅ Response Handling
 

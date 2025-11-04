@@ -30,7 +30,7 @@ describe('IncidentPerimeterService', () => {
         ]),
       ),
     };
-    const svc = new IncidentPerimeterService(mockIncidentRepo);
+    const svc = new IncidentPerimeterService(mockIncidentRepo as unknown as any);
     const res = await svc.findIncidentsWithinPerimeter(1, 2, 100);
     expect(res).toEqual([
       { incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 124 },

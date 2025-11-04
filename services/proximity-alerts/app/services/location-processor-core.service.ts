@@ -1,5 +1,4 @@
 import { encodeGeohash } from '@app/utils/geohash';
-import { validateLocationEvent, validateLoiUpdateEvent } from '@domain/events/validators';
 import type {
   ILocationProcessorCoreService,
   ILoiUpdateProcessorService,
@@ -77,22 +76,22 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
     const validLocationEvents: LocationEvent[] = [];
     const validLoiEvents: LoiUpdateEvent[] = [];
 
-    // Validate and route events
+    // Validate and route events (inline lightweight guards)
     for (const event of events) {
       const payload: unknown = event;
       try {
-        const loc = validateLocationEvent(payload);
-        if (loc.isValid === true && loc.data !== undefined) {
-          validLocationEvents.push(loc.data);
+        // If LOI-in-location-stream is enabled, prefer routing LOI events first
+        if (
+          this.config.enableLoiEventsInLocationStream === true &&
+          isValidLoiUpdateEvent(payload)
+        ) {
+          validLoiEvents.push(payload as LoiUpdateEvent);
           continue;
         }
 
-        if (this.config.enableLoiEventsInLocationStream === true) {
-          const loi = validateLoiUpdateEvent(payload);
-          if (loi.isValid === true && loi.data !== undefined) {
-            validLoiEvents.push(loi.data);
-            continue;
-          }
+        if (isValidLocationEvent(payload)) {
+          validLocationEvents.push(payload as LocationEvent);
+          continue;
         }
 
         logger.warn('Invalid event payload for both LocationEvent and (optional) LoiUpdateEvent');
@@ -389,4 +388,29 @@ export class LocationProcessorCoreService implements ILocationProcessorCoreServi
       logger.error({ userId: userIdStr, error }, 'Error updating reverse geofence index for user');
     }
   }
+}
+
+// Inline, minimal runtime guards to keep processing robust without shared validators
+function isValidLocationEvent(payload: unknown): payload is LocationEvent {
+  if (payload == null || typeof payload !== 'object') return false;
+  const e = payload as any;
+  if (typeof e.userId !== 'string') return false;
+  if (typeof e.lat !== 'number' || e.lat < -90 || e.lat > 90) return false;
+  if (typeof e.lon !== 'number' || e.lon < -180 || e.lon > 180) return false;
+  if (e.proximityKm !== undefined && (typeof e.proximityKm !== 'number' || e.proximityKm <= 0)) {
+    return false;
+  }
+  return true;
+}
+
+function isValidLoiUpdateEvent(payload: unknown): payload is LoiUpdateEvent {
+  if (payload == null || typeof payload !== 'object') return false;
+  const e = payload as any;
+  if (typeof e.loiId !== 'string') return false;
+  if (typeof e.userId !== 'string') return false;
+  if (typeof e.lat !== 'number' || e.lat < -90 || e.lat > 90) return false;
+  if (typeof e.lon !== 'number' || e.lon < -180 || e.lon > 180) return false;
+  if (typeof e.radiusMeters !== 'number' || e.radiusMeters <= 0) return false;
+  if (typeof e.enabled !== 'boolean') return false;
+  return true;
 }
