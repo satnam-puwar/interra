@@ -33,29 +33,25 @@ const roleWithPermissionsSchema = Type.Intersect([
   Type.Object({ permissions: Type.Array(permissionAttributesSchema) }),
 ]);
 
-function transformPermissionToDTO(
-  p: PermissionAttributes,
-): Static<typeof permissionAttributesSchema> {
-  return {
-    id: p.id.attributes.value,
-    name: p.name,
-    description: p.description,
-    isActive: p.isActive,
-    createdAt: p.createdAt.toISOString(),
-    updatedAt: p.updatedAt.toISOString(),
-    createdBy: p.createdBy.attributes.value,
-    updatedBy: p.updatedBy.attributes.value,
-  };
-}
+type RoleWithPermissions = Static<typeof roleWithPermissionsSchema>;
+
 function transformRoleWithPermissionsToDTO(input: {
   role: Role;
   permissions: PermissionAttributes[];
-}): object {
+}): RoleWithPermissions {
   const dto = transformRoleToDTO(input.role);
   return {
     ...dto,
-    // permissions: input.permissions,
-    permissions: input.permissions.map(transformPermissionToDTO),
+    permissions: input.permissions.map(p => ({
+      id: p.id.attributes.value,
+      name: p.name,
+      description: p.description,
+      isActive: p.isActive,
+      createdAt: p.createdAt.toISOString(),
+      updatedAt: p.updatedAt.toISOString(),
+      createdBy: p.createdBy.attributes.value,
+      updatedBy: p.updatedBy.attributes.value,
+    })),
   };
 }
 
@@ -86,11 +82,6 @@ const roleListResponseSchema = Type.Object({
   }),
 });
 
-const roleIdQuerySchema = Type.Object({
-  include: Type.Optional(Type.Array(Type.String({ enum: ['permissions'] }))),
-});
-
-type RoleIdQuery = Static<typeof roleIdQuerySchema>;
 type RoleIdParams = { id: string };
 
 const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -147,7 +138,7 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
   // GET /roles/:id - get specific role by ID
-  fastify.get<{ Params: RoleIdParams; Querystring: RoleIdQuery }>(
+  fastify.get<{ Params: RoleIdParams }>(
     '/:id',
     {
       schema: {
@@ -158,9 +149,8 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
-        querystring: roleIdQuerySchema,
         response: {
-          200: { oneOf: [roleSchema, roleWithPermissionsSchema] },
+          200: roleWithPermissionsSchema, // Always use the fuller schema
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -174,18 +164,14 @@ const roleRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const tenantId =
         request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const { id } = request.params;
-      const { include } = request.query; // include?: 'permissions'
-      const result = await roleService.getRoleById(tenantId, new UUID(id), principal, {
-        includePermissions: Boolean(include?.includes('permissions')),
-      });
+
+      const result = await roleService.getRoleById(tenantId, new UUID(id), principal);
       if (result === null) {
         throw new NotFoundError(`Role with id ${id} not found`);
       }
 
-      if (include?.includes('permissions') ?? false) {
-        return reply.code(200).send(transformRoleWithPermissionsToDTO(result));
-      }
-      return reply.code(200).send(transformRoleToDTO(result.role));
+      const response = transformRoleWithPermissionsToDTO(result);
+      return reply.code(200).send(response);
     },
   );
 };
