@@ -3,7 +3,7 @@ import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
 import boundaries from 'eslint-plugin-boundaries';
 import { recommended } from 'eslint-plugin-boundaries/config';
-import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
   {
@@ -15,19 +15,11 @@ export default [
       '.vscode',
       'pnpm*',
       './dist',
-      // Ignore compiled Azure Functions JS bundles
-      'services/**/dist/**',
-      // Ignore helper scripts under proximity-alerts (used only for local testing)
-      'services/proximity-alerts/**/scripts/**',
       './pnpm-store',
     ],
   },
   {
     files: ['services/**/*.ts', 'lib/**/*.ts'],
-    ignores: [
-      // 'services/**/*.spec.ts',
-      'services/**/vitest.config.ts',
-    ],
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
     },
@@ -243,18 +235,12 @@ export default [
     },
   },
   {
-    // Rules that apply only to test specification files and related test configs
-    files: [
-      'services/**/*.spec.ts',
-      'services/**/__tests__/**/*.ts',
-      'services/**/vitest.config.ts',
-      'lib/**/*.spec.ts',
-    ],
+    // Rules that apply only to test specification files
+    files: ['services/**/*.spec.ts', 'lib/**/*.spec.ts'],
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        // Let tests be linted even if excluded from tsconfig projects
-        allowDefaultProject: true,
+        projectService: './tsconfig.json',
         sourceType: 'module',
       },
     },
@@ -265,5 +251,5 @@ export default [
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
-  eslintPluginPrettierRecommended,
+  eslintPluginPrettierRecommended['default'],
 ];
