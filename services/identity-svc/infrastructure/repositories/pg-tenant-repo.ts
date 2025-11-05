@@ -163,23 +163,55 @@ export class PgTenantRepo implements ITenantRepository {
 
   // Upsert tenant module status so it works when the entry does not exist
   async setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void> {
-    await this._client
-      .insertInto('identity.tenant_modules')
-      .values({
-        tenantId: payload.tenant_id.attributes.value,
-        moduleId: payload.module_id.attributes.value,
-        isActive: payload.status,
-        createdBy: payload.actorId.attributes.value,
-        updatedBy: payload.actorId.attributes.value,
-      })
-      .onConflict(oc =>
-        oc.columns(['tenantId', 'moduleId']).doUpdateSet({
+    await this._client.transaction().execute(async trx => {
+      // Update tenant module status
+      await trx
+        .insertInto('identity.tenant_modules')
+        .values({
+          tenantId: payload.tenant_id.attributes.value,
+          moduleId: payload.module_id.attributes.value,
           isActive: payload.status,
+          createdBy: payload.actorId.attributes.value,
           updatedBy: payload.actorId.attributes.value,
-          updatedAt: new Date(),
-        }),
-      )
-      .execute();
+        })
+        .onConflict(oc =>
+          oc.columns(['tenantId', 'moduleId']).doUpdateSet({
+            isActive: payload.status,
+            updatedBy: payload.actorId.attributes.value,
+            updatedAt: new Date(),
+          }),
+        )
+        .execute();
+
+      // Update all user roles for users under this tenant and module to match the module status
+      // Upsert user_roles for all users in tenant × all active roles in module
+      await trx
+        .insertInto('identity.user_roles')
+        .columns(['userId', 'roleId', 'isActive', 'createdBy', 'updatedBy'])
+        .expression(eb =>
+          eb
+            .selectFrom('identity.users')
+            .crossJoin('identity.roles')
+            .select([
+              'identity.users.id as userId',
+              'identity.roles.id as roleId',
+              eb.val(payload.status).as('isActive'),
+              eb.val(payload.actorId.attributes.value).as('createdBy'),
+              eb.val(payload.actorId.attributes.value).as('updatedBy'),
+            ])
+            .where('identity.users.tenantId', '=', payload.tenant_id.attributes.value)
+            .where('identity.roles.moduleId', '=', payload.module_id.attributes.value)
+            .where('identity.roles.isActive', '=', true),
+        )
+        .onConflict(oc =>
+          oc.columns(['userId', 'roleId']).doUpdateSet({
+            isActive: payload.status,
+            updatedBy: payload.actorId.attributes.value,
+            updatedAt: new Date(),
+          }),
+        )
+        .execute();
+    });
   }
 
   async searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData> {
