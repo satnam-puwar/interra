@@ -492,8 +492,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'tenants-by-userId:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'tenants-by-userId', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'tenants-by-userId', SERVICE_NAME),
             },
           ],
         },
@@ -517,8 +516,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         pagination: processedQuery.pagination,
         filters: {
           ...processedQuery.filters,
-          ...(queryParams.search != null &&
-            queryParams.search.trim() !== '' && { search: queryParams.search }),
+          ...(queryParams.search != null && queryParams.search.trim() !== '' && { search: queryParams.search }),
         },
       };
 
@@ -530,11 +528,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       // Get tenants for specific user
-      const response = await tenantService.getTenantsByUserId(
-        new UUID(queryParams.userId),
-        query,
-        principal,
-      );
+      const response = await tenantService.getTenantsByUserId(new UUID(queryParams.userId), query, principal);
 
       return transformUserTenantListResponseToDTO(response);
     },

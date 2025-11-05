@@ -335,8 +335,7 @@ export class TenantService implements ITenantService {
       ...(query.filters && {
         filters: {
           ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
-          ...(query.filters.search != null &&
-            query.filters.search.trim() !== '' && { search: query.filters.search }),
+          ...(query.filters.search != null && query.filters.search.trim() !== '' && { search: query.filters.search }),
         },
       }),
       ...(query.sort && {

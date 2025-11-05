@@ -134,9 +134,5 @@ export interface ITenantService {
   >;
 
   searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse>;
-  getTenantsByUserId(
-    userId: UUID,
-    query: TenantListQuery,
-    principal: Principal,
-  ): Promise<UserTenantListResponse>;
+  getTenantsByUserId(userId: UUID, query: TenantListQuery, principal: Principal): Promise<UserTenantListResponse>;
 }

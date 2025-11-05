@@ -281,10 +281,7 @@ export class PgTenantRepo implements ITenantRepository {
     };
   }
 
-  async getTenantsByUserId(
-    userId: UUID,
-    query: TenantListQueryData,
-  ): Promise<UserTenantListResponseData> {
+  async getTenantsByUserId(userId: UUID, query: TenantListQueryData): Promise<UserTenantListResponseData> {
     const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
     const offset = (pagination.page - 1) * pagination.limit;
 
@@ -293,11 +290,7 @@ export class PgTenantRepo implements ITenantRepository {
     const buildBaseQuery = (): SelectQueryBuilder<IdentityDatabase, 'identity.tenants', {}> => {
       let baseQuery = this._client
         .selectFrom('identity.tenants')
-        .innerJoin(
-          'identity.staff_tenants',
-          'identity.tenants.id',
-          'identity.staff_tenants.tenantId',
-        )
+        .innerJoin('identity.staff_tenants', 'identity.tenants.id', 'identity.staff_tenants.tenantId')
         .where('identity.staff_tenants.userId', '=', userId.attributes.value);
 
       // Apply filters

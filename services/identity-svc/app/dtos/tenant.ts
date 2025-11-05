@@ -85,9 +85,7 @@ export interface TenantListResponseDTO {
  * @param response - The tenant list response from the service layer
  * @returns Transformed DTO matching the API schema
  */
-export function transformTenantListResponseToDTO(
-  response: TenantListResponse,
-): TenantListResponseDTO {
+export function transformTenantListResponseToDTO(response: TenantListResponse): TenantListResponseDTO {
   return {
     tenants: response.tenants.map(tenant => ({
       id: tenant.id,
@@ -137,9 +135,7 @@ export interface UserTenantListResponseDTO {
  * @param response - The user tenant list response from the service layer
  * @returns Transformed DTO without modules field
  */
-export function transformUserTenantListResponseToDTO(
-  response: UserTenantListResponse,
-): UserTenantListResponseDTO {
+export function transformUserTenantListResponseToDTO(response: UserTenantListResponse): UserTenantListResponseDTO {
   return {
     tenants: response.tenants.map(tenant => ({
       id: tenant.id,
