@@ -95,9 +95,7 @@ export class TenantService implements ITenantService {
     let internalTenantAdminUser = null;
     try {
       // Create the tenant in the external auth system
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(
-        payload.name,
-      );
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name);
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer
@@ -229,16 +227,10 @@ export class TenantService implements ITenantService {
       existingTenant.renameTenant(updates.name, actorUuid);
     }
 
-    if (
-      updates.contactEmail != null ||
-      updates.contactNumber !== undefined ||
-      updates.address !== undefined
-    ) {
+    if (updates.contactEmail != null || updates.contactNumber !== undefined || updates.address !== undefined) {
       existingTenant.updateContactDetails(
         updates.contactEmail ?? existingTenant.attributes.contactEmail,
-        updates.contactNumber !== undefined
-          ? updates.contactNumber
-          : existingTenant.attributes.contactNumber,
+        updates.contactNumber !== undefined ? updates.contactNumber : existingTenant.attributes.contactNumber,
         updates.address !== undefined ? updates.address : existingTenant.attributes.address,
         actorUuid,
       );
@@ -286,10 +278,7 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(
-    payload: TenantModuleStatusPayload,
-    principal: Principal,
-  ): Promise<void> {
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload, principal: Principal): Promise<void> {
     // implement enforceOrThrow
     await this.authz.enforceOrThrow(principal, 'tenant-module:update', {
       kind: 'tenant-module',
@@ -308,8 +297,7 @@ export class TenantService implements ITenantService {
       ...(query.filters && {
         filters: {
           ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
-          ...(query.filters.search != null &&
-            query.filters.search.trim() !== '' && { search: query.filters.search }),
+          ...(query.filters.search != null && query.filters.search.trim() !== '' && { search: query.filters.search }),
         },
       }),
       ...(query.sort && {

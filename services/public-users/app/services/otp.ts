@@ -39,9 +39,7 @@ export class OtpService implements IOtpService {
   }
 
   async generateAndSendOtp(payload: GenerateOtpPayload): Promise<void> {
-    const otpCode = crypto
-      .randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1)
-      .toString();
+    const otpCode = crypto.randomInt(10 ** (this.OTP_LENGTH - 1), 10 ** this.OTP_LENGTH - 1).toString();
     const expiresAt = new Date(Date.now() + this.OTP_EXPIRY_MINUTES * 60 * 1000);
 
     // First, invalidate any existing active OTPs for this email
@@ -196,11 +194,7 @@ export class OtpService implements IOtpService {
 
     // Store refresh token in Redis with longer expiry
     const refreshTokenTTL = OtpService.calculateTokenTTL(refreshToken);
-    await this.tokenStore.storeRefreshToken(
-      refreshToken,
-      user.id.attributes.value,
-      refreshTokenTTL,
-    );
+    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, refreshTokenTTL);
 
     return {
       accessToken,

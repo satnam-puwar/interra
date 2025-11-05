@@ -13,11 +13,7 @@ export interface IAttachmentLinkService {
     tenantId?: UUID,
   ): Promise<AttachmentLink>;
 
-  getAttachmentLinks(
-    attachmentId: UUID,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<AttachmentLink[]>;
+  getAttachmentLinks(attachmentId: UUID, principal: Principal, tenantId?: UUID): Promise<AttachmentLink[]>;
 
   getEntityAttachments(
     entityType: string,
@@ -26,10 +22,5 @@ export interface IAttachmentLinkService {
     tenantId?: UUID,
   ): Promise<Array<{ attachment: Attachment; links: AttachmentLink[] }>>;
 
-  removeAttachmentLink(
-    attachmentId: UUID,
-    linkId: UUID,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<void>;
+  removeAttachmentLink(attachmentId: UUID, linkId: UUID, principal: Principal, tenantId?: UUID): Promise<void>;
 }

@@ -28,11 +28,7 @@ export class FirebaseAuthService implements IFirebaseAuthService {
 
   public static validateEnvironmentVariables(): void {
     // required environment variables
-    const requiredVariables: string[] = [
-      'FIREBASE_PROJECT_ID',
-      'FIREBASE_PRIVATE_KEY',
-      'FIREBASE_CLIENT_EMAIL',
-    ];
+    const requiredVariables: string[] = ['FIREBASE_PROJECT_ID', 'FIREBASE_PRIVATE_KEY', 'FIREBASE_CLIENT_EMAIL'];
 
     const missingVars = requiredVariables.filter(name => {
       const v = process.env[name];
@@ -40,9 +36,7 @@ export class FirebaseAuthService implements IFirebaseAuthService {
     });
 
     if (missingVars.length > 0) {
-      throw new ConfigurationError(
-        `Missing required environment variables: ${missingVars.join(', ')}`,
-      );
+      throw new ConfigurationError(`Missing required environment variables: ${missingVars.join(', ')}`);
     }
   }
 

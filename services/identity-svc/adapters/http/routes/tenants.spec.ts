@@ -511,11 +511,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
-        tenant.id.attributes.value,
-        true,
-        expect.any(String),
-      );
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true, expect.any(String));
     });
   });
 
@@ -533,11 +529,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
-        tenant.id.attributes.value,
-        false,
-        expect.any(String),
-      );
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false, expect.any(String));
     });
   });
 

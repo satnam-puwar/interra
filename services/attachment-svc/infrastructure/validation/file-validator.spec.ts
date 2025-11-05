@@ -249,9 +249,7 @@ describe('FileValidationService', () => {
           mimetype: 'text/plain',
           size: buffer.length,
         }),
-      ).rejects.toThrow(
-        'File size 104857601 bytes exceeds maximum allowed size of 104857600 bytes',
-      );
+      ).rejects.toThrow('File size 104857601 bytes exceeds maximum allowed size of 104857600 bytes');
     });
 
     it('should accept files at exactly 100MB', async () => {

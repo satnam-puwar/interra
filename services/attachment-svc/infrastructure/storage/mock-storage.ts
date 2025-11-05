@@ -27,9 +27,7 @@ export class MockStorageClient implements IStorageClient {
   async generateDownloadUrl(storageUri: string, options: DownloadUrlOptions): Promise<string> {
     // For mock implementation, just return the storage URI with a fake SAS token
     return Promise.resolve(
-      `${storageUri}?sig=mock-sas-token&se=${new Date(
-        Date.now() + options.expiresInSeconds * 1000,
-      ).toISOString()}`,
+      `${storageUri}?sig=mock-sas-token&se=${new Date(Date.now() + options.expiresInSeconds * 1000).toISOString()}`,
     );
   }
 

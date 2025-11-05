@@ -32,8 +32,7 @@ const agencyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'agency:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'agency', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'agency', SERVICE_NAME),
             },
           ],
         },

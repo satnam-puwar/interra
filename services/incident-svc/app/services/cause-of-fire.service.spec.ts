@@ -8,9 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockCauseOfFire(
-  overrides: Partial<
-    CauseOfFireAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }
-  > = {},
+  overrides: Partial<CauseOfFireAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): CauseOfFire {
   const {
     id: overrideId,
@@ -140,9 +138,7 @@ describe('CauseOfFireService', () => {
     it('should handle repository failure', async () => {
       causeOfFireRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -150,9 +146,7 @@ describe('CauseOfFireService', () => {
     it('should handle authorization failure', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();

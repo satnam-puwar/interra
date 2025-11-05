@@ -41,10 +41,8 @@ describe('User2FaService', () => {
 
   it('calls enforceOrThrow and send2FaCode for send2FaCode', async () => {
     const body: User2FaRequest = {
-      tenantId: principal.tenantId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: principal.userId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: principal.tenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: principal.userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       method: 'email',
       email: 'user@example.com',
     };
@@ -61,10 +59,8 @@ describe('User2FaService', () => {
 
   it('calls enforceOrThrow and activate2Fa for activate2Fa', async () => {
     const body: UserActivate2FaRequest = {
-      tenantId: principal.tenantId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: principal.userId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: principal.tenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: principal.userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       method: 'email',
       email: 'user@example.com',
       code: '123456',
@@ -82,10 +78,8 @@ describe('User2FaService', () => {
 
   it('calls enforceOrThrow and deactivate2Fa for deactivate2Fa', async () => {
     const body: UserDeactivate2FaRequest = {
-      tenantId: principal.tenantId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: principal.userId.attributes
-        .value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: principal.tenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      userId: principal.userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       method: 'email',
       code: '123456',
     };

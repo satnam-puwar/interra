@@ -165,12 +165,8 @@ describe('PgCountyRepo', () => {
 
       expect(result).toHaveLength(2);
 
-      const state1Counties = result.filter(
-        c => c.attributes.stateId.attributes.value === testStateId1,
-      );
-      const state2Counties = result.filter(
-        c => c.attributes.stateId.attributes.value === testStateId2,
-      );
+      const state1Counties = result.filter(c => c.attributes.stateId.attributes.value === testStateId1);
+      const state2Counties = result.filter(c => c.attributes.stateId.attributes.value === testStateId2);
 
       expect(state1Counties).toHaveLength(1);
       expect(state2Counties).toHaveLength(1);
@@ -630,10 +626,7 @@ describe('PgCountyRepo', () => {
         ])
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBeInstanceOf(UUID);
@@ -643,10 +636,7 @@ describe('PgCountyRepo', () => {
     });
 
     it('should return empty array when incident has no counties', async () => {
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
@@ -683,10 +673,7 @@ describe('PgCountyRepo', () => {
         })
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(otherTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(otherTenantId));
 
       expect(result).toHaveLength(0);
     });
@@ -721,10 +708,7 @@ describe('PgCountyRepo', () => {
         })
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.stateId.attributes.value).toBe(testStateId1);

@@ -7,12 +7,7 @@ import {
 } from '@adapters/http/schemas';
 import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantHeaderSchema,
-  tenantResolutionMiddleware,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantHeaderSchema, tenantResolutionMiddleware } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';

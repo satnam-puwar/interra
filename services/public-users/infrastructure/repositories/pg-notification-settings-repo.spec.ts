@@ -2,10 +2,7 @@ import { describe, it, expect, beforeEach, vi, type MockedFunction } from 'vites
 import type { Kysely } from 'kysely';
 import type { PublicUsersDB } from '../database/database';
 // Import reconstructNotificationSetting directly
-import {
-  reconstructNotificationSetting,
-  PgNotificationSettingsRepository,
-} from './pg-notification-settings-repo';
+import { reconstructNotificationSetting, PgNotificationSettingsRepository } from './pg-notification-settings-repo';
 import { NotificationSetting } from '@domain/entities/notification-setting';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PushNotificationDevice } from '@domain/entities/push-notification-device';
@@ -194,9 +191,7 @@ describe('PgNotificationSettingsRepository', () => {
         .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440002', name: 'push' })
         .mockResolvedValueOnce({ id: '550e8400-e29b-41d4-a716-446655440003', name: 'user_action' });
 
-      await expect(repo.getByUserId(mockUuid)).rejects.toThrow(
-        'Required notification method or trigger not found',
-      );
+      await expect(repo.getByUserId(mockUuid)).rejects.toThrow('Required notification method or trigger not found');
     });
 
     it('should insert default email & push settings when none exist', async () => {

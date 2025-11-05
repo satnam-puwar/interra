@@ -4,10 +4,7 @@ import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
-import {
-  AttachmentLink,
-  type CreateAttachmentLinkRequest,
-} from '@domain/entities/attachment-link.entity';
+import { AttachmentLink, type CreateAttachmentLinkRequest } from '@domain/entities/attachment-link.entity';
 import type { AttachmentLinksTable } from '@infrastructure/database/schemas/attachment-links-table';
 
 export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
@@ -45,11 +42,7 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
     return result ? PgAttachmentLinkRepository.mapToEntity(result) : null;
   }
 
-  async findByEntity(
-    entityType: string,
-    entityId: UUID,
-    tenantId: UUID,
-  ): Promise<AttachmentLink[]> {
+  async findByEntity(entityType: string, entityId: UUID, tenantId: UUID): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()

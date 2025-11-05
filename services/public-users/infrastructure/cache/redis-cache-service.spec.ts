@@ -80,14 +80,8 @@ describe('RedisCacheService', () => {
       await service.initialize();
 
       expect(mockClient.connect).toHaveBeenCalledTimes(3);
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Redis connection attempt 1 failed:',
-        expect.any(Error),
-      );
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Redis connection attempt 2 failed:',
-        expect.any(Error),
-      );
+      expect(consoleSpy).toHaveBeenCalledWith('Redis connection attempt 1 failed:', expect.any(Error));
+      expect(consoleSpy).toHaveBeenCalledWith('Redis connection attempt 2 failed:', expect.any(Error));
       expect(consoleLogSpy).toHaveBeenCalledWith('Redis Cache Service connected on attempt', 3);
 
       consoleSpy.mockRestore();
@@ -102,9 +96,7 @@ describe('RedisCacheService', () => {
         // Mock implementation to suppress console output
       });
 
-      await expect(service.initialize()).rejects.toThrow(
-        'Failed to connect to Redis after 3 attempts',
-      );
+      await expect(service.initialize()).rejects.toThrow('Failed to connect to Redis after 3 attempts');
       expect(mockClient.connect).toHaveBeenCalledTimes(3);
 
       consoleSpy.mockRestore();
@@ -126,10 +118,7 @@ describe('RedisCacheService', () => {
       const testError = new AggregateError([new Error('Redis connection failed')]);
       errorHandler(testError);
 
-      expect(consoleSpy).toHaveBeenCalledWith(
-        'Redis Cache Service Error:',
-        'Redis connection failed',
-      );
+      expect(consoleSpy).toHaveBeenCalledWith('Redis Cache Service Error:', 'Redis connection failed');
 
       consoleSpy.mockRestore();
     });

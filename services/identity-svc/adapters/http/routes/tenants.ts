@@ -247,8 +247,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'tenant-module:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'tenant-module:update', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'tenant-module:update', SERVICE_NAME),
             },
           ],
         },
@@ -266,11 +265,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      await tenantService.setTenantStatus(
-        request.params.id,
-        true,
-        userPayload.userId.attributes.value,
-      );
+      await tenantService.setTenantStatus(request.params.id, true, userPayload.userId.attributes.value);
       reply.code(204).send();
     },
   );
@@ -286,8 +281,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'tenant-module:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'tenant-module:update', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'tenant-module:update', SERVICE_NAME),
             },
           ],
         },
@@ -305,11 +299,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const userPayload = getAuthenticatedUser(request);
-      await tenantService.setTenantStatus(
-        request.params.id,
-        false,
-        userPayload.userId.attributes.value,
-      );
+      await tenantService.setTenantStatus(request.params.id, false, userPayload.userId.attributes.value);
       return reply.code(204).send();
     },
   );
@@ -414,8 +404,7 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         pagination: processedQuery.pagination,
         filters: {
           ...processedQuery.filters,
-          ...(queryParams.search != null &&
-            queryParams.search.trim() !== '' && { search: queryParams.search }),
+          ...(queryParams.search != null && queryParams.search.trim() !== '' && { search: queryParams.search }),
         },
       };
 
