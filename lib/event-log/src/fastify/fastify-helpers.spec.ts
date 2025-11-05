@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { extractEventContext } from './fastify-helpers';
-import type { EventContext } from './event';
+import type { EventContext } from '../event';
 
 // System UUID value - should match the one in fastify-helpers.ts
 const SYSTEM_UUID_VALUE = '00000000-0000-0000-0000-000000000000';

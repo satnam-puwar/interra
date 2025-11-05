@@ -10,6 +10,7 @@ Event Log Client for publishing events to the event-log-svc via Azure Service Bu
 - ⚙️ **Environment-based configuration** - Type-safe configuration loading
 - 🔄 **Automatic retries** - Configurable retry logic with exponential backoff
 - 📦 **Batch publishing** - Support for publishing multiple events efficiently
+- 🎯 **Fastify plugin** - Automatic event publishing via route configuration
 
 ## Installation
 
@@ -502,6 +503,646 @@ fastify.post('/users/:id/actions', async (request, reply) => {
 
 await fastify.listen({ port: 3000 });
 ```
+
+## Automatic Event Publishing with Fastify Plugin
+
+The Fastify Events Plugin provides automatic event publishing through route configuration. Instead of manually calling `publisher.publish()` in every handler, declare events at the route level and let the plugin handle publishing automatically.
+
+### Plugin Features
+
+- 🎯 **Declarative configuration** - Define events in route config, not handler code
+- 🔄 **Lifecycle hooks** - Publish events at different request stages (attempt, success, failure)
+- 📊 **Static and dynamic data** - Support for both fixed event data and request-based callbacks
+- ⚡ **Non-blocking** - Event publishing failures don't break requests (configurable)
+- 🧪 **Testable** - Easy to test routes without worrying about event publishing
+- 🔌 **Request decoration** - Automatically decorates `FastifyRequest` with `eventPublishContext` for manual publishing
+
+### Installation
+
+The plugin registers a `preHandler` hook that decorates every `FastifyRequest` with an `eventPublishContext` property, making event context available in all route handlers for manual event publishing.
+
+```typescript
+import fastifyEventsPlugin from '@intterra/event-log';
+
+await fastify.register(fastifyEventsPlugin, {
+  publisher: eventLogPublisher,
+  serviceName: 'identity-svc',
+  logPublishErrors: true, // Default: true - log errors when publishing fails
+  throwOnPublishError: false, // Default: false - don't break requests on publish errors
+});
+
+// After registration, request.eventPublishContext is available in all handlers
+fastify.post('/users', async (request, reply) => {
+  // Access event context directly - no null checks needed
+  const { userId, tenantId, service } = request.eventPublishContext;
+  
+  // Use for manual event publishing
+  await publisher.publish(
+    buildEvent(request.eventPublishContext, {
+      eventType: 'custom.event',
+      eventData: { action: 'performed' },
+    })
+  );
+});
+```
+
+### Basic Usage - Static Events
+
+Publish events with static data that doesn't depend on the request:
+
+```typescript
+fastify.post(
+  '/users/:id/verify',
+  {
+    config: {
+      events: {
+        attempt: {
+          eventType: 'user.verification.attempt',
+        },
+        success: {
+          eventType: 'user.verification.success',
+          eventData: { method: 'email' },
+        },
+        failure: {
+          eventType: 'user.verification.failure',
+          eventData: { reason: 'unknown' },
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    // Your handler logic - events publish automatically!
+    const { id } = request.params;
+    await verifyUser(id);
+    return { verified: true };
+  },
+);
+```
+
+### Dynamic Events - Request-Based Data
+
+Use callbacks to extract data from the request, reply, or error:
+
+```typescript
+interface UserLoginData {
+  email: string;
+  loginMethod: string;
+  successful: boolean;
+}
+
+fastify.post<{ Body: { email: string; password: string } }>(
+  '/auth/login',
+  {
+    config: {
+      events: {
+        attempt: {
+          eventType: 'user.login.attempt',
+          eventData: request => ({
+            email: request.body.email,
+            loginMethod: 'password',
+          }),
+        },
+        success: {
+          eventType: 'user.login.success',
+          eventData: async (request, reply) => ({
+            email: request.body.email,
+            loginMethod: 'password',
+            successful: true,
+            statusCode: reply?.statusCode,
+          }),
+        },
+        failure: {
+          eventType: 'user.login.failure',
+          eventData: async (request, reply, error) => ({
+            email: request.body.email,
+            loginMethod: 'password',
+            successful: false,
+            errorMessage: error?.message,
+          }),
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    const { email, password } = request.body;
+    const user = await authenticateUser(email, password);
+    return reply.send({ user });
+  },
+);
+```
+
+### Event Lifecycle Stages
+
+The plugin publishes events at three different lifecycle stages:
+
+| Stage       | Hook         | When It Fires                          | Use Case                                      |
+| ----------- | ------------ | -------------------------------------- | --------------------------------------------- |
+| **attempt** | `onRequest`  | Before route handler executes          | Track all requests, including those that fail |
+| **success** | `onResponse` | After successful response (2xx status) | Track successful operations only              |
+| **failure** | `onError`    | When an error is thrown                | Track failures, capture error details         |
+
+```typescript
+// Example: Track all three stages
+fastify.post(
+  '/incidents',
+  {
+    config: {
+      events: {
+        // Fires immediately when request arrives
+        attempt: {
+          eventType: 'incident.create.attempt',
+          eventData: request => ({
+            requestId: request.id,
+          }),
+        },
+        // Fires only if handler succeeds with 2xx status
+        success: {
+          eventType: 'incident.create.success',
+          eventData: async (request, reply) => ({
+            incidentId: (reply as any).incident?.id,
+            statusCode: reply?.statusCode,
+          }),
+        },
+        // Fires only if handler throws an error
+        failure: {
+          eventType: 'incident.create.failure',
+          eventData: async (request, reply, error) => ({
+            errorType: error?.name,
+            errorMessage: error?.message,
+          }),
+        },
+      },
+    },
+  },
+  createIncidentHandler,
+);
+```
+
+### Disabling Events for Specific Routes
+
+Temporarily disable event publishing for a route:
+
+```typescript
+fastify.get(
+  '/health',
+  {
+    config: {
+      events: {
+        disabled: true, // Don't publish events for health checks
+      },
+    },
+  },
+  async () => ({ status: 'healthy' }),
+);
+```
+
+### Accessing Request Context
+
+Event callbacks receive the full Fastify request, reply, and error objects. Additionally, the plugin decorates all requests with `eventPublishContext` in the `preHandler` hook, making event context available in route handlers for manual publishing:
+
+```typescript
+fastify.put<{ Params: { id: string }; Body: UpdateData }>(
+  '/users/:id',
+  {
+    config: {
+      events: {
+        success: {
+          eventType: 'user.updated',
+          eventData: async (request, reply) => ({
+            userId: request.params.id,
+            updatedFields: Object.keys(request.body),
+            principal: request.principal?.userId.toString(),
+            tenantId: request.resolvedTenantId?.toString(),
+            ipAddress: request.ip,
+            userAgent: request.headers['user-agent'],
+            statusCode: reply?.statusCode,
+          }),
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    const user = await updateUser(request.params.id, request.body);
+    
+    // Access event context directly in handler - no null checks needed
+    // Context is extracted after auth/tenant middleware in preHandler hook
+    await publisher.publish(
+      buildEvent(request.eventPublishContext, {
+        eventType: 'user.profile.updated',
+        eventData: { userId: user.id, section: 'personal-info' },
+      })
+    );
+    
+    return reply.send({ user });
+  },
+);
+```
+
+### Error Handling Configuration
+
+Control how the plugin handles publishing failures:
+
+```typescript
+// Option 1: Silent failures (default) - log but don't throw
+await fastify.register(fastifyEventsPlugin, {
+  publisher: eventLogPublisher,
+  serviceName: 'identity-svc',
+  logPublishErrors: true, // Log to request.log.error
+  throwOnPublishError: false, // Don't throw, continue processing
+});
+
+// Option 2: Throw on failures - break the request if publishing fails
+await fastify.register(fastifyEventsPlugin, {
+  publisher: eventLogPublisher,
+  serviceName: 'identity-svc',
+  throwOnPublishError: true, // Throw error, fail the request
+});
+
+// Option 3: Completely silent - no logging
+await fastify.register(fastifyEventsPlugin, {
+  publisher: eventLogPublisher,
+  serviceName: 'identity-svc',
+  logPublishErrors: false, // Don't log errors
+  throwOnPublishError: false, // Don't throw errors
+});
+```
+
+### Manual Event Publishing with Request Context
+
+The plugin automatically decorates `FastifyRequest` with `eventPublishContext` in the `preHandler` hook. This makes event context available in all route handlers for manual event publishing, without needing to call `extractEventContext()` yourself.
+
+**Benefits:**
+- ✅ Context extracted once per request (after auth/tenant middleware)
+- ✅ Available in all route handlers without null checks
+- ✅ Consistent with other request properties like `principal` and `resolvedTenantId`
+- ✅ No need to pass `serviceName` - already configured at plugin registration
+
+```typescript
+// TypeScript type declaration (automatically available after plugin registration)
+declare module 'fastify' {
+  interface FastifyRequest {
+    eventPublishContext: EventContext; // Required property, no null checks needed
+  }
+}
+
+// Usage in route handlers
+fastify.post('/users', async (request, reply) => {
+  const user = await createUser(request.body);
+  
+  // Access context directly from request - no extractEventContext() call needed
+  await publisher.publish(
+    buildEvent(request.eventPublishContext, {
+      eventType: 'user.profile.created',
+      eventData: { userId: user.id },
+    })
+  );
+  
+  return reply.send({ user });
+});
+
+// Use with batch publishing
+fastify.post('/incidents', async (request, reply) => {
+  const incident = await createIncident(request.body);
+  
+  // Reuse context for multiple events
+  const events = [
+    buildEvent(request.eventPublishContext, {
+      eventType: 'incident.created',
+      eventData: { incidentId: incident.id },
+    }),
+    buildEvent(request.eventPublishContext, {
+      eventType: 'notification.queued',
+      eventData: { recipientCount: 5 },
+    }),
+  ];
+  
+  await publisher.publishBatch(events);
+  
+  return reply.send({ incident });
+});
+```
+
+**Note:** The `eventPublishContext` is extracted in the `preHandler` hook, which runs after authentication and tenant resolution middleware. This ensures that `userId` and `tenantId` are properly populated from `request.principal` and `request.resolvedTenantId`.
+
+### Real-World Example - User Registration Flow
+
+```typescript
+interface UserRegistrationData {
+  email: string;
+  registrationMethod: 'email' | 'oauth';
+  referralSource?: string;
+  userId?: string;
+}
+
+fastify.post<{ Body: { email: string; password: string; referralCode?: string } }>(
+  '/auth/register',
+  {
+    config: {
+      events: {
+        // Track all registration attempts
+        attempt: {
+          eventType: 'user.registration.attempt',
+          eventData: request => ({
+            email: request.body.email,
+            registrationMethod: 'email',
+            referralSource: request.body.referralCode,
+          }),
+        },
+        // Track successful registrations with user ID
+        success: {
+          eventType: 'user.registration.success',
+          eventData: async (request, reply) => {
+            const userId = (reply as any).user?.id;
+            return {
+              email: request.body.email,
+              registrationMethod: 'email',
+              referralSource: request.body.referralCode,
+              userId,
+            };
+          },
+        },
+        // Track failures with error details
+        failure: {
+          eventType: 'user.registration.failure',
+          eventData: async (request, reply, error) => ({
+            email: request.body.email,
+            registrationMethod: 'email',
+            errorType: error?.name,
+            errorMessage: error?.message,
+          }),
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    const { email, password, referralCode } = request.body;
+
+    // Validate input
+    if (!isValidEmail(email)) {
+      throw new BadValueError('Invalid email address');
+    }
+
+    // Create user
+    const user = await createUser({ email, password, referralCode });
+
+    return reply.code(201).send({ user });
+  },
+);
+```
+
+### Testing with the Events Plugin
+
+The plugin integrates seamlessly with Fastify's test injection:
+
+```typescript
+import { describe, it, expect, beforeEach } from 'vitest';
+import Fastify from 'fastify';
+import fastifyEventsPlugin from '@intterra/event-log';
+import { MockEventLogPublisher } from '@intterra/event-log';
+
+describe('User routes with events', () => {
+  let fastify: FastifyInstance;
+  let mockPublisher: MockEventLogPublisher;
+
+  beforeEach(async () => {
+    fastify = Fastify();
+    mockPublisher = new MockEventLogPublisher();
+
+    await fastify.register(fastifyEventsPlugin, {
+      publisher: mockPublisher,
+      serviceName: 'test-service',
+    });
+
+    fastify.post(
+      '/users',
+      {
+        config: {
+          events: {
+            success: {
+              eventType: 'user.created',
+              eventData: request => ({
+                email: request.body.email,
+              }),
+            },
+          },
+        },
+      },
+      async request => {
+        return { id: '123', email: request.body.email };
+      },
+    );
+  });
+
+  it('should publish event on successful user creation', async () => {
+    const response = await fastify.inject({
+      method: 'POST',
+      url: '/users',
+      payload: { email: 'test@example.com' },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(mockPublisher.getPublishedEvents()).toHaveLength(1);
+    expect(mockPublisher.getPublishedEvents()[0]?.eventType).toBe('user.created');
+  });
+});
+```
+
+### Type Safety with EventStageConfig
+
+The plugin provides full TypeScript support for type-safe event configuration:
+
+```typescript
+import type { EventStageConfig } from '@intterra/event-log';
+
+interface CustomEventData {
+  action: string;
+  resourceId: string;
+  metadata: Record<string, unknown>;
+}
+
+// Define reusable event configurations
+const auditEventConfig: EventStageConfig<CustomEventData> = {
+  eventType: 'audit.action',
+  eventData: request => ({
+    action: 'resource_accessed',
+    resourceId: request.params.id,
+    metadata: {
+      method: request.method,
+      url: request.url,
+    },
+  }),
+};
+
+// Use in routes
+fastify.get(
+  '/resources/:id',
+  {
+    config: {
+      events: {
+        success: auditEventConfig,
+      },
+    },
+  },
+  resourceHandler,
+);
+```
+
+### Benefits Over Manual Publishing
+
+**Before (Manual):**
+
+```typescript
+fastify.post('/users', async (request, reply) => {
+  try {
+    // Attempt event
+    await publisher.publish(buildEvent(context, { eventType: 'user.create.attempt' }));
+
+    const user = await createUser(request.body);
+
+    // Success event
+    await publisher.publish(
+      buildEvent(context, {
+        eventType: 'user.create.success',
+        eventData: { userId: user.id },
+      }),
+    );
+
+    return reply.send({ user });
+  } catch (error) {
+    // Failure event
+    await publisher.publish(
+      buildEvent(context, {
+        eventType: 'user.create.failure',
+        eventData: { error: error.message },
+      }),
+    );
+    throw error;
+  }
+});
+```
+
+**After (Automatic):**
+
+```typescript
+fastify.post(
+  '/users',
+  {
+    config: {
+      events: {
+        attempt: { eventType: 'user.create.attempt' },
+        success: {
+          eventType: 'user.create.success',
+          eventData: async (request, reply) => ({
+            userId: (reply as any).user?.id,
+          }),
+        },
+        failure: {
+          eventType: 'user.create.failure',
+          eventData: (request, reply, error) => ({
+            error: error?.message,
+          }),
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+    const user = await createUser(request.body);
+    return reply.send({ user });
+  },
+);
+```
+
+**Advantages:**
+
+- ✅ Less boilerplate - no try/catch for event publishing
+- ✅ Cleaner handlers - business logic separated from event publishing
+- ✅ Consistent patterns - same configuration style across all routes
+- ✅ Error resilient - publishing failures don't break requests by default
+- ✅ Better testing - easier to test handlers without mocking publishers
+
+### When to Use Manual vs Automatic Publishing
+
+Both approaches have value depending on your use case:
+
+**Use the Fastify Events Plugin when:**
+
+- ✅ Publishing HTTP request/response lifecycle events (attempt, success, failure)
+- ✅ Tracking API endpoint usage patterns
+- ✅ You want consistent event publishing across all routes
+- ✅ Event data can be derived from request, reply, or error objects
+- ✅ You prefer declarative configuration over imperative code
+
+**Use Manual Publishing when:**
+
+- ✅ Publishing from **domain services or use cases** (application layer)
+- ✅ Events represent **business domain events** not tied to HTTP
+- ✅ Publishing from background jobs, scheduled tasks, or message handlers
+- ✅ Complex event logic that depends on business rules or aggregates
+- ✅ Publishing multiple related events as part of a single business transaction
+- ✅ Need fine-grained control over when and how events are published
+
+**Example - Hybrid Approach:**
+
+```typescript
+// Route handler with automatic HTTP lifecycle events
+fastify.post(
+  '/users',
+  {
+    config: {
+      events: {
+        attempt: { eventType: 'api.user.create.attempt' }, // HTTP tracking
+        success: { eventType: 'api.user.create.success' }, // HTTP tracking
+      },
+    },
+  },
+  async (request, reply) => {
+    // Delegate to use case which handles domain events manually
+    const result = await createUserUseCase.execute(request.body);
+    return reply.send(result);
+  },
+);
+
+// Use case layer - Manual publishing for domain events
+class CreateUserUseCase {
+  constructor(
+    private userRepository: IUserRepository,
+    private eventPublisher: IEventLogPublisher,
+  ) {}
+
+  async execute(data: CreateUserData): Promise<User> {
+    const user = User.create(data);
+    await this.userRepository.save(user);
+
+    // Publish domain event manually - this represents a business event
+    const context = {
+      userId: user.id,
+      tenantId: user.tenantId,
+      service: 'identity-svc',
+    };
+
+    await this.eventPublisher.publish(
+      buildEvent(context, {
+        eventType: 'user.created', // Domain event
+        eventData: {
+          userId: user.id.toString(),
+          email: user.email,
+          role: user.role,
+          createdAt: user.createdAt.toISOString(),
+        },
+      }),
+    );
+
+    return user;
+  }
+}
+```
+
+In this hybrid approach:
+
+- **Fastify plugin** tracks HTTP-level events (`api.user.create.attempt`, `api.user.create.success`)
+- **Manual publishing** in use cases tracks domain events (`user.created`) with rich business context
+
+This separation keeps your domain layer independent of HTTP concerns while still benefiting from automatic request/response tracking.
 
 ## Advanced Usage
 
