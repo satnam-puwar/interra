@@ -277,8 +277,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         groupIds: payload.groupIds.map((id: string) => new UUID(id)),
       };
 
-      const guestInvitationResponse =
-        await invitationService.createGuestInvitations(guestInvitationPayload);
+      const guestInvitationResponse = await invitationService.createGuestInvitations(
+        guestInvitationPayload,
+      );
 
       const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
 
@@ -601,18 +602,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { invitationIds, newExpiry } = req.body;
       const { principal, resolvedTenantId } = req;
 
-      // Call the service to extend the expiry
-      const expiryDate = ((): Date => {
-        const parsed = new Date(newExpiry);
-        if (Number.isNaN(parsed.getTime())) {
-          throw new BadValueError('Invalid expiry date format');
-        }
-        return parsed;
-      })();
-
       await invitationService.extendGuestInvitationExpiry(
         invitationIds.map(id => new UUID(id)),
-        expiryDate,
+        new Date(newExpiry),
         principal,
         resolvedTenantId,
       );
