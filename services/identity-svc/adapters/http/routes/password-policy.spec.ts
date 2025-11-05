@@ -1,8 +1,5 @@
 import type { PasswordPolicyDTO } from '@app/dtos/passwordPolicy';
-import type {
-  UpdatePasswordPolicyPayload,
-  IPasswordPolicyService,
-} from '@domain/interfaces/password-service';
+import type { UpdatePasswordPolicyPayload, IPasswordPolicyService } from '@domain/interfaces/password-service';
 import type { IAuthorizationService } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
@@ -76,9 +73,7 @@ describe('password policy routes', () => {
     roles: ['administrator'],
   };
 
-  function buildPayload(
-    overrides: Partial<UpdatePasswordPolicyPayload> = {},
-  ): UpdatePasswordPolicyPayload {
+  function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
     return {
       id: '550e8400-e29b-41d4-a716-446655440022',
       minLength: 8,
@@ -226,9 +221,7 @@ describe('password policy routes', () => {
     it('returns 200 with password policy', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(
-        mockEntity,
-      );
+      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'GET',

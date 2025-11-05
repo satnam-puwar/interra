@@ -14,21 +14,13 @@ import {
 import type { IAttachmentService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantHeaderSchema,
-  tenantResolutionMiddleware,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantHeaderSchema, tenantResolutionMiddleware } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-export function attachmentRoutes(
-  fastify: FastifyInstance,
-  attachmentService: IAttachmentService,
-): void {
+export function attachmentRoutes(fastify: FastifyInstance, attachmentService: IAttachmentService): void {
   // POST /attachments - Upload a new file
   fastify.route({
     method: 'POST',
@@ -109,10 +101,7 @@ export function attachmentRoutes(
           contentType: data.mimetype,
           createdBy: principal.userId,
           entityType: entityType ?? undefined,
-          entityId:
-            entityId !== undefined && entityId != null && entityId !== ''
-              ? new UUID(entityId)
-              : undefined,
+          entityId: entityId !== undefined && entityId != null && entityId !== '' ? new UUID(entityId) : undefined,
           linkMetadata:
             linkMetadata !== undefined && linkMetadata != null && linkMetadata !== ''
               ? JSON.parse(linkMetadata)
@@ -163,11 +152,7 @@ export function attachmentRoutes(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const attachment = await attachmentService.getAttachment(
-        new UUID(attachmentId),
-        principal,
-        resolvedTenantId,
-      );
+      const attachment = await attachmentService.getAttachment(new UUID(attachmentId), principal, resolvedTenantId);
 
       if (!attachment) {
         throw new NotFoundError(`Attachment not found for attachmentId: ${attachmentId}`);

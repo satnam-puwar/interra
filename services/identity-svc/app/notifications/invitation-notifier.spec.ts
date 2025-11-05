@@ -75,9 +75,7 @@ describe('InvitationNotifier', () => {
       const emailError = new Error('Email service unavailable');
       mockEmailService.sendEmail.mockRejectedValueOnce(emailError);
 
-      await expect(invitationNotifier.sendGuestInvitation(templateData)).rejects.toThrow(
-        emailError,
-      );
+      await expect(invitationNotifier.sendGuestInvitation(templateData)).rejects.toThrow(emailError);
     });
   });
 });

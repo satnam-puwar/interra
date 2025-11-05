@@ -1,10 +1,6 @@
 import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import {
-  attachmentAttributes,
-  attachmentResponseSchema,
-  attachmentLinkResponseSchema,
-} from './shared.schema';
+import { attachmentAttributes, attachmentResponseSchema, attachmentLinkResponseSchema } from './shared.schema';
 
 // Request schemas
 export const attachmentDownloadQuerySchema = Type.Object({
@@ -17,9 +13,7 @@ export const attachmentDownloadQuerySchema = Type.Object({
 export const attachmentUploadFormSchema = Type.Object({
   file: Type.String({ format: 'binary', description: 'The file to upload' }),
   fileName: Type.String({ minLength: 1, maxLength: 255, description: 'Name for the attachment' }),
-  fileDescription: Type.Optional(
-    Type.String({ maxLength: 1000, description: 'Optional description of the file' }),
-  ),
+  fileDescription: Type.Optional(Type.String({ maxLength: 1000, description: 'Optional description of the file' })),
   entityType: Type.Optional(
     Type.String({
       minLength: 1,
@@ -27,12 +21,8 @@ export const attachmentUploadFormSchema = Type.Object({
       description: 'Optional entity type to link to (e.g., "incident")',
     }),
   ),
-  entityId: Type.Optional(
-    Type.String({ format: 'uuid', description: 'Optional entity UUID to link to' }),
-  ),
-  linkMetadata: Type.Optional(
-    Type.String({ description: 'Optional JSON string containing link metadata' }),
-  ), // JSON string, validate after parsing
+  entityId: Type.Optional(Type.String({ format: 'uuid', description: 'Optional entity UUID to link to' })),
+  linkMetadata: Type.Optional(Type.String({ description: 'Optional JSON string containing link metadata' })), // JSON string, validate after parsing
 });
 
 export const searchQuerySchema = Type.Object({
@@ -42,9 +32,7 @@ export const searchQuerySchema = Type.Object({
   includeDeleted: Type.Optional(Type.Boolean({ default: false })),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: 100 })),
   cursor: Type.Optional(Type.String()),
-  sortOrder: Type.Optional(
-    Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' }),
-  ),
+  sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' })),
 });
 
 // Response schemas
@@ -58,10 +46,7 @@ export const downloadAttributes = Type.Object({
   expiresAt: Type.String({ format: 'date-time' }),
 });
 
-export const attachmentDownloadAttributes = Type.Intersect([
-  attachmentAttributes,
-  downloadAttributes,
-]);
+export const attachmentDownloadAttributes = Type.Intersect([attachmentAttributes, downloadAttributes]);
 
 export const attachmentDownloadResponseSchema = Type.Object({
   attachment: createEntitySchema(attachmentDownloadAttributes),

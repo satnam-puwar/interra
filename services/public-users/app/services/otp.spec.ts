@@ -100,9 +100,7 @@ describe('OtpService', () => {
       dependencies.otpRepo.findActiveOtpsByEmail.mockResolvedValue([]);
       dependencies.emailService.sendEmail.mockRejectedValue(new Error('Email failed'));
 
-      await expect(service.generateAndSendOtp({ email: 'test@example.com' })).rejects.toThrow(
-        'Email failed',
-      );
+      await expect(service.generateAndSendOtp({ email: 'test@example.com' })).rejects.toThrow('Email failed');
     });
   });
 
@@ -132,10 +130,7 @@ describe('OtpService', () => {
       const result = await service.verifyOtp(payload);
 
       expect(result.isValid).toBe(true);
-      expect(dependencies.otpRepo.findByEmailAndCode).toHaveBeenCalledWith(
-        'test@example.com',
-        '123456',
-      );
+      expect(dependencies.otpRepo.findByEmailAndCode).toHaveBeenCalledWith('test@example.com', '123456');
       expect(dependencies.userRepo.getByEmail).toHaveBeenCalledWith('test@example.com');
       expect(dependencies.otpRepo.save).toHaveBeenCalled();
     });
@@ -152,10 +147,7 @@ describe('OtpService', () => {
       const result = await service.verifyOtpForEmail('TEST@EXAMPLE.COM', '123456');
 
       expect(result).toBe(true);
-      expect(dependencies.otpRepo.consumeByEmailAndCode).toHaveBeenCalledWith(
-        'test@example.com',
-        '123456',
-      );
+      expect(dependencies.otpRepo.consumeByEmailAndCode).toHaveBeenCalledWith('test@example.com', '123456');
     });
   });
 

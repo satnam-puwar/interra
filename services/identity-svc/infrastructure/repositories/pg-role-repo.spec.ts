@@ -238,9 +238,7 @@ describe('PgRoleRepo', async () => {
       const roles = await roleRepo.getRolesByNames(roleNames, tenantId);
 
       expect(roles).toHaveLength(2);
-      expect(roles.map(r => r.attributes.name)).toEqual(
-        expect.arrayContaining(['Editor', 'Admin']),
-      );
+      expect(roles.map(r => r.attributes.name)).toEqual(expect.arrayContaining(['Editor', 'Admin']));
     });
 
     it('should not return roles for different tenant', async () => {
@@ -299,9 +297,7 @@ describe('PgRoleRepo', async () => {
       const roleNames = roles.map(r => r.attributes.name);
 
       expect(roles).toHaveLength(3); // excludes inactive
-      expect(roleNames).toEqual(
-        expect.arrayContaining(['TenantEditor', 'TenantViewer', 'TenantAdmin']),
-      );
+      expect(roleNames).toEqual(expect.arrayContaining(['TenantEditor', 'TenantViewer', 'TenantAdmin']));
       expect(roleNames).not.toContain('TenantInactive');
       roles.forEach(r => expect(r.attributes.isActive).toBe(true));
     });

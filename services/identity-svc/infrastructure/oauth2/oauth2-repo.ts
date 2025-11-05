@@ -85,8 +85,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
-                userIds:
-                  typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
+                userIds: typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
                 requestData: {
                   loginAt: new Date().toISOString(),
                 },
@@ -199,16 +198,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async deleteAuthExternalUser(authId: UUID): Promise<void> {
     try {
-      const response = await fetch(
-        `${this.config.baseUrl}/api/user/${authId.attributes.value}?hardDelete=true`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: this.config.apiKey!,
-            'Content-Type': 'application/json',
-          },
+      const response = await fetch(`${this.config.baseUrl}/api/user/${authId.attributes.value}?hardDelete=true`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: this.config.apiKey!,
+          'Content-Type': 'application/json',
         },
-      );
+      });
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -227,12 +223,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
     try {
       // Step 1: Check if user already exists
-      const searchRes = await fetch(
-        `${this.config.baseUrl}/api/user?email=${encodeURIComponent(payload.email)}`,
-        {
-          headers: { Authorization: this.config.apiKey },
-        },
-      );
+      const searchRes = await fetch(`${this.config.baseUrl}/api/user?email=${encodeURIComponent(payload.email)}`, {
+        headers: { Authorization: this.config.apiKey },
+      });
 
       let userId: string | undefined;
 
@@ -283,23 +276,20 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       // Step 3: Send magic login email using template
-      const emailRes = await fetch(
-        `${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: this.config.apiKey,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            userIds: [userId], // or recipientEmails: [payload.email] if no user yet
-            requestData: {
-              firstName: payload.firstName,
-              lastName: payload.lastName,
-            },
-          }),
+      const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${this.config.magicLoginTemplateId}`, {
+        method: 'POST',
+        headers: {
+          Authorization: this.config.apiKey,
+          'Content-Type': 'application/json',
         },
-      );
+        body: JSON.stringify({
+          userIds: [userId], // or recipientEmails: [payload.email] if no user yet
+          requestData: {
+            firstName: payload.firstName,
+            lastName: payload.lastName,
+          },
+        }),
+      });
 
       if (!emailRes.ok) {
         const errText = await emailRes.text();
@@ -479,9 +469,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   // Sends an account re-enabled notification email via FusionAuth template
   async sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void> {
-    const templateId = status
-      ? this.config.accountReenabledTemplateId
-      : this.config.accountDisabledTemplateId;
+    const templateId = status ? this.config.accountReenabledTemplateId : this.config.accountDisabledTemplateId;
     if (typeof templateId === 'string' && templateId.trim() !== '') {
       try {
         const emailRes = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
@@ -506,16 +494,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async deleteExternalTenant(tenantId: UUID): Promise<void> {
     try {
-      const response = await fetch(
-        `${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: this.config.superKey,
-            'Content-Type': 'application/json',
-          },
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+        method: 'DELETE',
+        headers: {
+          Authorization: this.config.superKey,
+          'Content-Type': 'application/json',
         },
-      );
+      });
 
       if (!response.ok) {
         throw new Error(`Could not delete tenant! status: ${response.status}`);

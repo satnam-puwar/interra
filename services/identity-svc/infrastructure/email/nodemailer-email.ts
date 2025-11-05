@@ -7,14 +7,7 @@ export class NodemailerEmailService implements IEmailService {
   private readonly fromEmail: string;
 
   constructor(service: string, email: string, password: string) {
-    if (
-      service == null ||
-      service === '' ||
-      email == null ||
-      email === '' ||
-      password == null ||
-      password === ''
-    ) {
+    if (service == null || service === '' || email == null || email === '' || password == null || password === '') {
       throw new Error('Nodemailer configuration parameters are required.');
     }
 

@@ -52,8 +52,7 @@ const authRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       config: { auth: { allowAnonymous: true } },
       schema: {
-        description:
-          'Register a new user account. An OTP will be sent to the provided email address for verification.',
+        description: 'Register a new user account. An OTP will be sent to the provided email address for verification.',
         summary: 'Register new user',
         tags: ['Authentication'],
         body: registerSchema,

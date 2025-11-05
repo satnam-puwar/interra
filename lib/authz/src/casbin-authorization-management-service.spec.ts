@@ -28,49 +28,21 @@ describe('CasbinAuthorizationManagementService', () => {
 
   it('createFineGrainedPolicy calls enforcer.addNamedPolicy', async () => {
     await service.createFineGrainedPolicy('tenant', 'subject', '/resource', 'read', 'svc');
-    expect(enforcer.addNamedPolicy).toHaveBeenCalledWith(
-      'p',
-      'tenant',
-      'subject',
-      '/resource',
-      'read',
-      'svc',
-    );
+    expect(enforcer.addNamedPolicy).toHaveBeenCalledWith('p', 'tenant', 'subject', '/resource', 'read', 'svc');
   });
 
   it('deleteFineGrainedPolicy calls enforcer.removeNamedPolicy', async () => {
     await service.deleteFineGrainedPolicy('tenant', 'subject', '/resource', 'read', 'svc');
-    expect(enforcer.removeNamedPolicy).toHaveBeenCalledWith(
-      'p',
-      'tenant',
-      'subject',
-      '/resource',
-      'read',
-      'svc',
-    );
+    expect(enforcer.removeNamedPolicy).toHaveBeenCalledWith('p', 'tenant', 'subject', '/resource', 'read', 'svc');
   });
 
   it('createCoarseGrainedPolicy calls enforcer.addNamedPolicy', async () => {
     await service.createCoarseGrainedPolicy('tenant', 'role', 'kind', 'write', 'svc');
-    expect(enforcer.addNamedPolicy).toHaveBeenCalledWith(
-      'p2',
-      'tenant',
-      'role',
-      'kind',
-      'write',
-      'svc',
-    );
+    expect(enforcer.addNamedPolicy).toHaveBeenCalledWith('p2', 'tenant', 'role', 'kind', 'write', 'svc');
   });
 
   it('deleteCoarseGrainedPolicy calls enforcer.removeNamedPolicy', async () => {
     await service.deleteCoarseGrainedPolicy('tenant', 'role', 'kind', 'write', 'svc');
-    expect(enforcer.removeNamedPolicy).toHaveBeenCalledWith(
-      'p2',
-      'tenant',
-      'role',
-      'kind',
-      'write',
-      'svc',
-    );
+    expect(enforcer.removeNamedPolicy).toHaveBeenCalledWith('p2', 'tenant', 'role', 'kind', 'write', 'svc');
   });
 });

@@ -10,10 +10,7 @@ import { Tenant } from '@domain/entities/tenant';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-type PrefixedTenantColumn = `identity.tenants.${Extract<
-  keyof IdentityDatabase['identity.tenants'],
-  string
->}`;
+type PrefixedTenantColumn = `identity.tenants.${Extract<keyof IdentityDatabase['identity.tenants'], string>}`;
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructTenant(tenantData: {
@@ -38,8 +35,7 @@ function reconstructTenant(tenantData: {
       contactNumber: tenantData.contactNumber,
       isActive: tenantData.isActive,
       isPublic: tenantData.isPublic,
-      externalAuthId:
-        tenantData.externalAuthId !== null ? new UUID(tenantData.externalAuthId) : null,
+      externalAuthId: tenantData.externalAuthId !== null ? new UUID(tenantData.externalAuthId) : null,
     },
     {
       id: new UUID(tenantData.id),
@@ -129,11 +125,7 @@ export class PgTenantRepo implements ITenantRepository {
     return tenant ? reconstructTenant(tenant) : null;
   }
 
-  async enableModuleForTenant(input: {
-    tenantId: UUID;
-    moduleId: UUID;
-    enabledBy: UUID;
-  }): Promise<void> {
+  async enableModuleForTenant(input: { tenantId: UUID; moduleId: UUID; enabledBy: UUID }): Promise<void> {
     await this._client
       .insertInto('identity.tenant_modules')
       .values({
@@ -300,8 +292,7 @@ export class PgTenantRepo implements ITenantRepository {
           contactEmail: tenant.contactEmail,
           ...(tenant.contactNumber != null &&
             tenant.contactNumber.trim() !== '' && { contactNumber: tenant.contactNumber }),
-          ...(tenant.address != null &&
-            tenant.address.trim() !== '' && { address: tenant.address }),
+          ...(tenant.address != null && tenant.address.trim() !== '' && { address: tenant.address }),
           isActive: tenant.isActive,
           isPublic: tenant.isPublic,
           createdAt: tenant.createdAt,
@@ -359,9 +350,6 @@ export class PgTenantRepo implements ITenantRepository {
   }
 
   async delete(id: UUID): Promise<void> {
-    await this._client
-      .deleteFrom('identity.tenants')
-      .where('id', '=', id.attributes.value)
-      .execute();
+    await this._client.deleteFrom('identity.tenants').where('id', '=', id.attributes.value).execute();
   }
 }

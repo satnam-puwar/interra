@@ -160,10 +160,7 @@ describe('incident type routes', () => {
       expect(responseBody).toEqual([]);
       expect(responseBody).toHaveLength(0);
 
-      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.any(Object),
-      );
+      expect(mockIncidentTypeService.getIncidentTypes).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should handle incident types with null descriptions', async () => {
@@ -223,9 +220,7 @@ describe('incident type routes', () => {
     });
 
     it('should return error when user lacks required permissions', async () => {
-      mockIncidentTypeService.getIncidentTypes.mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
+      mockIncidentTypeService.getIncidentTypes.mockRejectedValue(new Error('Insufficient permissions'));
 
       const response = await fastify.inject({
         method: 'GET',

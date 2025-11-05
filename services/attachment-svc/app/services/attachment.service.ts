@@ -2,17 +2,9 @@ import type { IAuthorizationService, Principal, Resource } from '@intterra/authz
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
-import type {
-  Attachment,
-  AttachmentSearchCriteria,
-  CreateAttachmentRequest,
-} from '@domain/entities/attachment.entity';
+import type { Attachment, AttachmentSearchCriteria, CreateAttachmentRequest } from '@domain/entities/attachment.entity';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
-import type {
-  IAttachmentService,
-  IFileValidationService,
-  IStorageClient,
-} from '@domain/interfaces';
+import type { IAttachmentService, IFileValidationService, IStorageClient } from '@domain/interfaces';
 import type { IAttachmentLinkRepository } from '@domain/repositories/attachment-link.repo.interface';
 import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
 import { SERVICE_NAME } from '@src/service-name';
@@ -65,13 +57,12 @@ export class AttachmentService implements IAttachmentService {
       );
 
       // Create attachment record with storage URI and hash
-      const attachmentRequest: CreateAttachmentRequest & { storageUri: string; fileHash: string } =
-        {
-          ...request,
-          tenantId: targetTenant,
-          storageUri: uploadResult.storageUri,
-          fileHash,
-        };
+      const attachmentRequest: CreateAttachmentRequest & { storageUri: string; fileHash: string } = {
+        ...request,
+        tenantId: targetTenant,
+        storageUri: uploadResult.storageUri,
+        fileHash,
+      };
 
       attachment = await this.attachmentRepository.create(attachmentRequest);
     }
@@ -79,12 +70,7 @@ export class AttachmentService implements IAttachmentService {
     // Create entity link if requested
     let link: AttachmentLink | undefined;
     if (request.entityType != null && request.entityId != null) {
-      await this.enforceAttachmentLinkCreate(
-        principal,
-        request.entityType,
-        request.entityId,
-        targetTenant,
-      );
+      await this.enforceAttachmentLinkCreate(principal, request.entityType, request.entityId, targetTenant);
 
       link = await this.attachmentLinkRepository.create({
         tenantId: targetTenant,
@@ -124,14 +110,11 @@ export class AttachmentService implements IAttachmentService {
       throw new NotFoundError(`Attachment with id ${id.attributes.value} not found`);
     }
 
-    const downloadUrl = await this.storageClient.generateDownloadUrl(
-      attachment.attributes.storageUri,
-      {
-        expiresInSeconds,
-        contentDisposition: `${contentDisposition}; filename="${attachment.attributes.fileName}"`,
-        contentType: attachment.attributes.contentType,
-      },
-    );
+    const downloadUrl = await this.storageClient.generateDownloadUrl(attachment.attributes.storageUri, {
+      expiresInSeconds,
+      contentDisposition: `${contentDisposition}; filename="${attachment.attributes.fileName}"`,
+      contentType: attachment.attributes.contentType,
+    });
 
     const expiresAt = new Date();
     expiresAt.setSeconds(expiresAt.getSeconds() + expiresInSeconds);
@@ -201,11 +184,7 @@ export class AttachmentService implements IAttachmentService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment:read', resource);
   }
 
-  private async enforceAttachmentDelete(
-    principal: Principal,
-    attachmentId: UUID,
-    tenantId: UUID,
-  ): Promise<void> {
+  private async enforceAttachmentDelete(principal: Principal, attachmentId: UUID, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment',
       id: attachmentId.attributes.value,

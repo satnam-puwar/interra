@@ -1,8 +1,4 @@
-import type {
-  IRoleService,
-  RoleListQuery,
-  RoleListResponse,
-} from '@domain/interfaces/role-service';
+import type { IRoleService, RoleListQuery, RoleListResponse } from '@domain/interfaces/role-service';
 import type { IRoleRepository, PermissionAttributes } from '@domain/interfaces/role-repo';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Role } from '@domain/entities';
@@ -37,8 +33,7 @@ export class RoleService implements IRoleService {
     if (!roleResult) return null;
 
     // Handle include array to determine if permissions should be fetched
-    const permissions: PermissionAttributes[] =
-      await this._permissionService.getPermissionsByRoleId(roleId);
+    const permissions: PermissionAttributes[] = await this._permissionService.getPermissionsByRoleId(roleId);
 
     return { role: roleResult.role, permissions };
   }
@@ -56,8 +51,7 @@ export class RoleService implements IRoleService {
     const page = Number.isFinite(pageInput) && pageInput > 0 ? Math.floor(pageInput) : 1;
     const limitInput = Number(query.limit);
     // Clamp limit to a reasonable max (align with route schema 100 if applicable)
-    const coercedLimit =
-      Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
+    const coercedLimit = Number.isFinite(limitInput) && limitInput > 0 ? Math.floor(limitInput) : 10;
     const limit = Math.min(coercedLimit, 100);
 
     const normalizedSearch = typeof query.search === 'string' ? query.search.trim() : undefined;

@@ -19,13 +19,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.from('test content');
       const contentType = 'application/pdf';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result).toHaveProperty('storageUri');
       expect(result).toHaveProperty('contentMd5');
@@ -45,13 +39,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.from('test content');
       const contentType = 'application/pdf';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result.storageUri).toContain('test_file_(2023).pdf');
     });
@@ -64,13 +52,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.from('test content');
       const contentType = 'application/pdf';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       // Should replace invalid characters with underscores
       const uriWithoutProtocol = result.storageUri.replace(/^https?:\/\//, '');
@@ -89,21 +71,9 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.from('test content');
       const contentType = 'application/pdf';
 
-      const result1 = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result1 = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
-      const result2 = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result2 = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result1.contentMd5).toBe(result2.contentMd5);
     });
@@ -116,13 +86,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.alloc(0);
       const contentType = 'text/plain';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result).toHaveProperty('storageUri');
       expect(result).toHaveProperty('contentMd5');
@@ -136,13 +100,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.alloc(10 * 1024 * 1024); // 10MB
       const contentType = 'application/octet-stream';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result).toHaveProperty('storageUri');
       expect(result).toHaveProperty('contentMd5');
@@ -156,13 +114,7 @@ describe('MockStorageClient', () => {
       const fileBuffer = Buffer.from('test');
       const contentType = 'application/pdf';
 
-      const result = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(result.storageUri).toContain('f47ac10b-58cc-4372-a567-0e02b2c3d480');
       expect(result.storageUri).toContain('a47ac10b-58cc-4372-a567-0e02b2c3d481');
