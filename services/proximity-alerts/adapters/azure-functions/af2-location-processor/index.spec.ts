@@ -98,5 +98,3 @@ describe('af2 processLocationEventsHandler (integration)', () => {
     expect(true).toBe(true);
   });
 });
-
-
