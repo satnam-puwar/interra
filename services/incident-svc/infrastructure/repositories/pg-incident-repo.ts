@@ -111,7 +111,7 @@ export class PgIncidentRepo implements IIncidentRepository {
         'updatedAt',
         'createdBy',
         'updatedBy',
-        sql<Point | null>`ST_AsGeoJSON(geom)::json`.as('geom'),
+        sql<Point | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
       ])
       .where('id', '=', incidentId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
