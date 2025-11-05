@@ -85,9 +85,7 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
-        'https://storage/attachment.pdf?sig=abc',
-      );
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe('https://storage/attachment.pdf?sig=abc');
       expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
@@ -117,9 +115,7 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
-        'https://storage/attachment.pdf?sig=abc',
-      );
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe('https://storage/attachment.pdf?sig=abc');
       expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(urlGenerator.generateAttachmentDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
@@ -246,9 +242,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
-        'Detailed incident report',
-      );
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe('Detailed incident report');
       expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.attributes.version).toBe(1);
@@ -329,9 +323,7 @@ describe('entity routes', () => {
         metadata: { category: 'report' },
       });
 
-      useCases['entity.attachments.get'].handle.mockResolvedValue([
-        { attachment, links: [link1, link2] },
-      ]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link1, link2] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -433,9 +425,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
-        'Detailed incident report',
-      );
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe('Detailed incident report');
       expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.attributes.version).toBe(1);
@@ -522,9 +512,7 @@ describe('entity routes', () => {
         attachmentId: attachment.id,
         metadata: { category: 'report' },
       });
-      useCases['entity.attachments.get'].handle.mockResolvedValue([
-        { attachment, links: [link1, link2] },
-      ]);
+      useCases['entity.attachments.get'].handle.mockResolvedValue([{ attachment, links: [link1, link2] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/IncidentReport/${entityId.attributes.value}/attachments`,

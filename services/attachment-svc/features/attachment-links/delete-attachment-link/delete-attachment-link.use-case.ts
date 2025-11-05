@@ -66,5 +66,4 @@ export class DeleteAttachmentLink implements KeyedUseCase<Ctx, typeof key, Reque
   }
 }
 
-export const makeDeleteAttachmentLink = (deps: Deps): DeleteAttachmentLink =>
-  new DeleteAttachmentLink(deps);
+export const makeDeleteAttachmentLink = (deps: Deps): DeleteAttachmentLink => new DeleteAttachmentLink(deps);

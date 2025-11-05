@@ -123,9 +123,7 @@ export interface ServiceConfig {
   // JWT Configuration
   jwt: JwtConfiguration;
 
-  storage:
-    | { azure: AzureStorageConfiguration; mock?: never }
-    | { azure?: never; mock: MockStorageConfiguration };
+  storage: { azure: AzureStorageConfiguration; mock?: never } | { azure?: never; mock: MockStorageConfiguration };
 
   // Authorization Configuration
   auth: AuthorizationConfiguration;
@@ -204,14 +202,7 @@ export function loadEnvironment(): ServiceConfig {
           .split(',')
           .map(t => t.trim())
           .filter(Boolean)
-      : [
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-          'image/gif',
-          'text/plain',
-          'application/json',
-        ];
+      : ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'text/plain', 'application/json'];
 
   // Parse allowed file extensions
   const allowedFileExtensionsRaw = env.ALLOWED_FILE_EXTENSIONS?.trim();
@@ -221,30 +212,12 @@ export function loadEnvironment(): ServiceConfig {
           .split(',')
           .map(e => e.trim().toLowerCase())
           .filter(Boolean)
-      : [
-          'pdf',
-          'jpeg',
-          'jpg',
-          'png',
-          'gif',
-          'webp',
-          'txt',
-          'csv',
-          'json',
-          'xml',
-          'doc',
-          'docx',
-          'xls',
-          'xlsx',
-          'zip',
-        ];
+      : ['pdf', 'jpeg', 'jpg', 'png', 'gif', 'webp', 'txt', 'csv', 'json', 'xml', 'doc', 'docx', 'xls', 'xlsx', 'zip'];
 
   // Parse download URL expiry settings
   const defaultDownloadUrlExpiry = parseInt(env.DEFAULT_DOWNLOAD_URL_EXPIRY ?? '3600', 10);
   if (isNaN(defaultDownloadUrlExpiry) || defaultDownloadUrlExpiry < 60) {
-    throw new ConfigurationError(
-      `Invalid DEFAULT_DOWNLOAD_URL_EXPIRY: ${env.DEFAULT_DOWNLOAD_URL_EXPIRY}`,
-    );
+    throw new ConfigurationError(`Invalid DEFAULT_DOWNLOAD_URL_EXPIRY: ${env.DEFAULT_DOWNLOAD_URL_EXPIRY}`);
   }
 
   const maxDownloadUrlExpiry = parseInt(env.MAX_DOWNLOAD_URL_EXPIRY ?? '86400', 10);

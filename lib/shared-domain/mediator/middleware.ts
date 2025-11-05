@@ -10,8 +10,4 @@ export type Middleware<
   K extends string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   M extends { [P in K]: KeyedUseCase<TContext, P, any, any> },
-> = <Key extends K>(
-  ctx: TContext,
-  req: ReqOf<M[Key]>,
-  next: () => Promise<ResOf<M[Key]>>,
-) => Promise<ResOf<M[Key]>>;
+> = <Key extends K>(ctx: TContext, req: ReqOf<M[Key]>, next: () => Promise<ResOf<M[Key]>>) => Promise<ResOf<M[Key]>>;

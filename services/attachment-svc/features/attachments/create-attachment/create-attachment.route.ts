@@ -12,10 +12,7 @@ import {
 } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import {
-  attachmentLinkResponseSchema,
-  attachmentResponseSchema,
-} from '@src/features/schemas/shared.schema';
+import { attachmentLinkResponseSchema, attachmentResponseSchema } from '@src/features/schemas/shared.schema';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 
@@ -23,9 +20,7 @@ import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 const attachmentUploadFormSchema = Type.Object({
   file: Type.String({ format: 'binary', description: 'The file to upload' }),
   fileName: Type.String({ minLength: 1, maxLength: 255, description: 'Name for the attachment' }),
-  fileDescription: Type.Optional(
-    Type.String({ maxLength: 1000, description: 'Optional description of the file' }),
-  ),
+  fileDescription: Type.Optional(Type.String({ maxLength: 1000, description: 'Optional description of the file' })),
   entityType: Type.Optional(
     Type.String({
       minLength: 1,
@@ -33,12 +28,8 @@ const attachmentUploadFormSchema = Type.Object({
       description: 'Optional entity type to link to (e.g., "incident")',
     }),
   ),
-  entityId: Type.Optional(
-    Type.String({ format: 'uuid', description: 'Optional entity UUID to link to' }),
-  ),
-  linkMetadata: Type.Optional(
-    Type.String({ description: 'Optional JSON string containing link metadata' }),
-  ), // JSON string, validate after parsing
+  entityId: Type.Optional(Type.String({ format: 'uuid', description: 'Optional entity UUID to link to' })),
+  linkMetadata: Type.Optional(Type.String({ description: 'Optional JSON string containing link metadata' })), // JSON string, validate after parsing
 });
 
 // Response schemas
@@ -83,11 +74,7 @@ export interface CreateAttachmentRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route({

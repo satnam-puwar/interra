@@ -7,11 +7,7 @@ export interface HealthRoutesOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (
-  fastify,
-  options,
-  done,
-) => {
+export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (fastify, options, done) => {
   // Register routes
   fastify.register(livenessRoute);
   fastify.register(readyRoute, options);

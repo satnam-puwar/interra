@@ -10,10 +10,7 @@ export class Mediator<
   private readonly registry = new Map<K, M[K]>();
   private readonly middleware: Array<Middleware<TContext, K, M>> = [];
 
-  constructor(opts?: {
-    useCases?: ReadonlyArray<M[K]>;
-    middleware?: ReadonlyArray<Middleware<TContext, K, M>>;
-  }) {
+  constructor(opts?: { useCases?: ReadonlyArray<M[K]>; middleware?: ReadonlyArray<Middleware<TContext, K, M>> }) {
     opts?.useCases?.forEach(uc => this.register(uc));
     opts?.middleware?.forEach(mw => this.use(mw));
   }

@@ -1,8 +1,5 @@
 import type { IUrlGenerator } from '@domain/interfaces/url-generator.interface';
-import {
-  attachmentLinkResponseSchema,
-  mapAttachmentLinkToAttachmentLinkResponseDTO,
-} from '@features/schemas';
+import { attachmentLinkResponseSchema, mapAttachmentLinkToAttachmentLinkResponseDTO } from '@features/schemas';
 import type { Resource } from '@intterra/authz';
 import {
   createEntitySchema,

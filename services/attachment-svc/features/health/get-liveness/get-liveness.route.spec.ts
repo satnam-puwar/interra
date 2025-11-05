@@ -44,13 +44,7 @@ describe('health routes', () => {
       const res = await fastify.inject({ method: 'GET', url: '/live' });
 
       const body = JSON.parse(res.body);
-      expect(Object.keys(body).sort()).toEqual([
-        'service',
-        'status',
-        'timestamp',
-        'uptime_seconds',
-        'version',
-      ]);
+      expect(Object.keys(body).sort()).toEqual(['service', 'status', 'timestamp', 'uptime_seconds', 'version']);
     });
 
     it('uptime is a valid number', async () => {

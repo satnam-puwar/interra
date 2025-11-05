@@ -1,8 +1,4 @@
-import {
-  attachmentIdParamsSchema,
-  attachmentResponseSchema,
-  mapAttachmentToDTO,
-} from '@features/schemas/';
+import { attachmentIdParamsSchema, attachmentResponseSchema, mapAttachmentToDTO } from '@features/schemas/';
 import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import {
@@ -21,11 +17,7 @@ export interface GetAttachmentRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({

@@ -50,11 +50,7 @@ describe('DeleteAttachment', () => {
 
       await useCase.handle(ctx, { id: attachmentId });
 
-      expect(attachmentRepository.delete).toHaveBeenCalledWith(
-        attachmentId,
-        principal,
-        principal.tenantId,
-      );
+      expect(attachmentRepository.delete).toHaveBeenCalledWith(attachmentId, principal, principal.tenantId);
     });
 
     it('should throw BadValueError when active links exist', async () => {

@@ -26,11 +26,7 @@ describe('AzureStorageUrlGenerator', () => {
     authorizationService = createMockAuthorizationService();
     storageClient = createMockStorageClient();
 
-    urlGenerator = new AzureStorageUrlGenerator(
-      attachmentRepository,
-      storageClient,
-      authorizationService,
-    );
+    urlGenerator = new AzureStorageUrlGenerator(attachmentRepository, storageClient, authorizationService);
 
     principal = createMockPrincipal();
   });
@@ -70,13 +66,7 @@ describe('AzureStorageUrlGenerator', () => {
       attachmentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        urlGenerator.generateAttachmentDownloadUrl(
-          attachmentId,
-          3600,
-          'attachment',
-          principal,
-          principal.tenantId,
-        ),
+        urlGenerator.generateAttachmentDownloadUrl(attachmentId, 3600, 'attachment', principal, principal.tenantId),
       ).rejects.toThrow(NotFoundError);
     });
   });

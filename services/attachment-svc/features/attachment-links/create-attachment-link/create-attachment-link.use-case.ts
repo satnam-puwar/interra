@@ -68,5 +68,4 @@ export class CreateAttachmentLink implements KeyedUseCase<Ctx, typeof key, Reque
   }
 }
 
-export const makeCreateAttachmentLink = (deps: Deps): CreateAttachmentLink =>
-  new CreateAttachmentLink(deps);
+export const makeCreateAttachmentLink = (deps: Deps): CreateAttachmentLink => new CreateAttachmentLink(deps);

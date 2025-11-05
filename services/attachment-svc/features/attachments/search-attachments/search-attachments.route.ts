@@ -20,9 +20,7 @@ const searchQuerySchema = Type.Object({
   includeDeleted: Type.Optional(Type.Boolean({ default: false })),
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: 100 })),
   cursor: Type.Optional(Type.String()),
-  sortOrder: Type.Optional(
-    Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' }),
-  ),
+  sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')], { default: 'desc' })),
 });
 
 // Response schemas
@@ -39,11 +37,7 @@ export interface SearchAttachmentsRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
   fastify.route<{ Querystring: typeof searchQuerySchema.static }>({
     method: 'GET',

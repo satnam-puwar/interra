@@ -27,12 +27,7 @@ export class GetAttachment implements KeyedUseCase<Ctx, typeof key, Request, Res
     const { id } = request;
     const { attachmentRepository, authorizationService } = this.deps;
 
-    await GetAttachment.enforceAttachmentRead(
-      principal,
-      id,
-      resolvedTenantId,
-      authorizationService,
-    );
+    await GetAttachment.enforceAttachmentRead(principal, id, resolvedTenantId, authorizationService);
 
     return await attachmentRepository.findById(id, resolvedTenantId);
   };

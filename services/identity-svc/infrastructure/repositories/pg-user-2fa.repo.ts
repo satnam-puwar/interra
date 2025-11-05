@@ -76,18 +76,15 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         code: body.code,
       };
 
-      const response = await fetch(
-        `${this.config.baseUrl}/api/user/two-factor/${userData.authId}`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-FusionAuth-TenantId': body.tenantId,
-            Authorization: this.config.apiKey ?? '',
-          },
-          body: JSON.stringify(payload),
+      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': body.tenantId,
+          Authorization: this.config.apiKey ?? '',
         },
-      );
+        body: JSON.stringify(payload),
+      });
       if (response.status !== 200) {
         const error = await response.text();
         throw new Error(`Failed to activate 2FA: ${response.status} ${error}`);
@@ -109,9 +106,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .where('authId', '=', userData.authId)
           .execute();
       }
-      throw new Error(
-        `Failed to activate 2FA: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      throw new Error(`Failed to activate 2FA: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
@@ -160,21 +155,18 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         throw new Error(`Requested 2FA method "${body.method}" is not enabled for this user`);
       }
 
-      const response = await fetch(
-        `${this.config.baseUrl}/api/user/two-factor/${userData.authId}`,
-        {
-          method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-FusionAuth-TenantId': body.tenantId,
-            Authorization: this.config.apiKey ?? '',
-          },
-          body: JSON.stringify({
-            code: body.code,
-            methodId: methodId,
-          }),
+      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': body.tenantId,
+          Authorization: this.config.apiKey ?? '',
         },
-      );
+        body: JSON.stringify({
+          code: body.code,
+          methodId: methodId,
+        }),
+      });
 
       if (response.status !== 200) {
         const error = await response.text();
@@ -199,9 +191,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .where('authId', '=', userData.authId)
           .execute();
       }
-      throw new Error(
-        `Failed to deactivate 2FA: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      throw new Error(`Failed to deactivate 2FA: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }

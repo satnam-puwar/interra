@@ -46,9 +46,7 @@ export class UserService implements IUserService {
 
   // registerUser: Registers a new user by validating the email, checking for existing users,
   // and creating the user using domain entity factory with proper validation.
-  async registerUser(
-    payload: CreateUserPayload,
-  ): Promise<{ user: User; requiresVerification: boolean }> {
+  async registerUser(payload: CreateUserPayload): Promise<{ user: User; requiresVerification: boolean }> {
     // Validate the email format using a utility method.
     if (!UserService.isValidEmail(payload.email)) {
       throw new BadValueError('Invalid email format');
@@ -192,9 +190,7 @@ export class UserService implements IUserService {
     // Generate and send an OTP to the new email so the user can verify via OTP
     await this.otpService.generateAndSendOtp({ email: normalizedNewEmail, requestedBy: userId });
 
-    const verifyUrl = `${
-      process.env.APP_URL ?? 'http://localhost:3000'
-    }/user/profile/email/verify?token=${token}`;
+    const verifyUrl = `${process.env.APP_URL ?? 'http://localhost:3000'}/user/profile/email/verify?token=${token}`;
     const subject = 'Confirm your new email address';
     const html = renderTemplate('confirm-email', {
       intro: 'Please confirm your new email by clicking the link below:',
@@ -264,11 +260,7 @@ export class UserService implements IUserService {
     return saved;
   }
 
-  async deleteUserAccount(
-    userId: UUID,
-    accessToken?: string,
-    refreshToken?: string,
-  ): Promise<void> {
+  async deleteUserAccount(userId: UUID, accessToken?: string, refreshToken?: string): Promise<void> {
     const user = await this.userRepo.getById(userId);
     if (!user) {
       // Idempotent: silently return if already deleted
@@ -316,11 +308,7 @@ export class UserService implements IUserService {
 
     // Calculate TTL from refresh token expiration
     const refreshTokenTTL = UserService.calculateTokenTTL(refreshToken);
-    await this.tokenStore.storeRefreshToken(
-      refreshToken,
-      user.id.attributes.value,
-      refreshTokenTTL,
-    );
+    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, refreshTokenTTL);
 
     return {
       accessToken,

@@ -18,10 +18,7 @@ export class RedisCacheService implements CacheService {
 
     // Handle Redis errors properly
     this.client.on('error', (err: AggregateError | Error) => {
-      console.error(
-        'Redis Cache Service Error:',
-        err instanceof AggregateError ? err.errors[0].message : err.message,
-      );
+      console.error('Redis Cache Service Error:', err instanceof AggregateError ? err.errors[0].message : err.message);
       // Reset connection state on error
       this.isConnecting = false;
       this.connectionPromise = null;

@@ -87,9 +87,7 @@ describe('delete-attachment route', () => {
     });
 
     it('returns 404 when attachment not found', async () => {
-      useCases['attachment.delete'].handle.mockRejectedValue(
-        new NotFoundError('Attachment not found'),
-      );
+      useCases['attachment.delete'].handle.mockRejectedValue(new NotFoundError('Attachment not found'));
 
       const attachmentId = new UUID();
       const res = await fastify.inject({

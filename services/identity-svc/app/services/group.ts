@@ -1,17 +1,8 @@
 import { Group } from '@domain/entities';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type {
-  GroupPayload,
-  GroupUpdatePayload,
-  IGroupService,
-} from '@domain/interfaces/group-service';
+import type { GroupPayload, GroupUpdatePayload, IGroupService } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import {
-  BadValueError,
-  NotFoundError,
-  UnauthorizedError,
-  UniqueConstraintViolationError,
-} from '@intterra/errors';
+import { BadValueError, NotFoundError, UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
@@ -151,9 +142,7 @@ export class GroupService implements IGroupService {
 
     if (userRoles.roles === undefined || userRoles.roles.length === 0) return false;
 
-    const checkUserManagerRole = userRoles.roles.filter(
-      role => role.attributes.name === 'User Manager',
-    );
+    const checkUserManagerRole = userRoles.roles.filter(role => role.attributes.name === 'User Manager');
     if (checkUserManagerRole.length === 0) return false;
 
     return true;
@@ -168,8 +157,7 @@ export class GroupService implements IGroupService {
     pageSize = 20,
   ): Promise<GroupMembersDTO> {
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
@@ -177,27 +165,16 @@ export class GroupService implements IGroupService {
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
       );
     }
-    const { members, total } = await this.groupRepo.getGroupMembers(
-      groupId,
-      search,
-      page,
-      pageSize,
-    );
+    const { members, total } = await this.groupRepo.getGroupMembers(groupId, search, page, pageSize);
 
     return { members, total, page, pageSize };
   }
 
-  async addUsersToGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userIds: string[],
-  ): Promise<void> {
+  async addUsersToGroup(principal: Principal, tenantId: UUID, groupId: UUID, userIds: string[]): Promise<void> {
     if (userIds.length === 0) throw new BadValueError('userIds required');
 
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
@@ -214,24 +191,16 @@ export class GroupService implements IGroupService {
     );
 
     if (typeof validUserIds === 'boolean') {
-      throw new NotFoundError(
-        'One or more users do not exist or do not belong to the specified tenant',
-      );
+      throw new NotFoundError('One or more users do not exist or do not belong to the specified tenant');
     }
 
     const validUUIDs = validUserIds.map(id => new UUID(id));
     await this.groupRepo.addUsersToGroup(principal, group, validUUIDs);
   }
 
-  async removeUserFromGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userId: UUID,
-  ): Promise<void> {
+  async removeUserFromGroup(principal: Principal, tenantId: UUID, groupId: UUID, userId: UUID): Promise<void> {
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {

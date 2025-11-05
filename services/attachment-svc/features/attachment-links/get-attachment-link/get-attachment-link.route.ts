@@ -21,11 +21,7 @@ export interface GetAttachmentLinkRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRouteOptions> = (fastify, opts, done) => {
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
     url: '/:attachmentId/links',

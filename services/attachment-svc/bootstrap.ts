@@ -9,24 +9,14 @@ import {
   buildEnforcer,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import {
-  Mediator,
-  createLoggingMiddleware,
-  createTimingMiddleware,
-} from '@intterra/shared-domain/mediator';
+import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/shared-domain/mediator';
 import type { ServiceConfig } from '@src/config';
 import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
 import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
 import { FileValidationService } from '@src/infrastructure/services/validation/file-validator';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import {
-  runtimeUseCases,
-  type Ctx,
-  type Deps,
-  type UseCaseKey,
-  type UseCaseMap,
-} from './features/use-cases';
+import { runtimeUseCases, type Ctx, type Deps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
 
 /** Concrete mediator type for this service. */
@@ -102,11 +92,7 @@ export async function createAttachmentServiceContainer({
     authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
 
-  const urlGenerator = new AzureStorageUrlGenerator(
-    attachmentRepository,
-    storageClient,
-    authorizationService,
-  );
+  const urlGenerator = new AzureStorageUrlGenerator(attachmentRepository, storageClient, authorizationService);
 
   // Return configured container
   return {

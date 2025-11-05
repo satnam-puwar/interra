@@ -83,9 +83,11 @@ export interface GetAttachmentDownloadRouteOptions {
   urlGenerator: IUrlGenerator;
 }
 
-export const getAttachmentDownloadRoute: FastifyPluginCallback<
-  GetAttachmentDownloadRouteOptions
-> = (fastify, opts, done) => {
+export const getAttachmentDownloadRoute: FastifyPluginCallback<GetAttachmentDownloadRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { urlGenerator } = opts;
   fastify.route<{
     Params: typeof attachmentIdParamsSchema.static;

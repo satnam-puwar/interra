@@ -63,9 +63,7 @@ describe('incident status routes', () => {
     }),
   ];
 
-  const expectedSerializedResponse = sampleIncidentStatusListResponse.map(
-    transformIncidentStatusToDTO,
-  );
+  const expectedSerializedResponse = sampleIncidentStatusListResponse.map(transformIncidentStatusToDTO);
 
   beforeEach(async () => {
     // Set JWT_SECRET for tests
@@ -114,9 +112,7 @@ describe('incident status routes', () => {
 
   describe('GET /incident-statuses', () => {
     it('should return list of incident statuses successfully', async () => {
-      mockIncidentStatusService.getIncidentStatuses.mockResolvedValue(
-        sampleIncidentStatusListResponse,
-      );
+      mockIncidentStatusService.getIncidentStatuses.mockResolvedValue(sampleIncidentStatusListResponse);
       const token = generateAuthToken(user1Id, tenant1Id);
 
       const response = await fastify.inject({
@@ -133,8 +129,7 @@ describe('incident status routes', () => {
       expect(responseBody).toEqual(expectedSerializedResponse);
       expect(responseBody).toHaveLength(3);
 
-      const [[tenantIdArg, principalArg]] =
-        mockIncidentStatusService.getIncidentStatuses.mock.calls;
+      const [[tenantIdArg, principalArg]] = mockIncidentStatusService.getIncidentStatuses.mock.calls;
       expect(tenantIdArg).toEqual(tenant1Id);
       expect(principalArg).toEqual(
         expect.objectContaining({
@@ -163,10 +158,7 @@ describe('incident status routes', () => {
       expect(responseBody).toEqual([]);
       expect(responseBody).toHaveLength(0);
 
-      expect(mockIncidentStatusService.getIncidentStatuses).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.any(Object),
-      );
+      expect(mockIncidentStatusService.getIncidentStatuses).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should return 401 when no authorization header provided', async () => {
@@ -193,9 +185,7 @@ describe('incident status routes', () => {
     });
 
     it('should return error when user lacks required permissions', async () => {
-      mockIncidentStatusService.getIncidentStatuses.mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
+      mockIncidentStatusService.getIncidentStatuses.mockRejectedValue(new Error('Insufficient permissions'));
 
       const response = await fastify.inject({
         method: 'GET',

@@ -52,11 +52,7 @@ export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, 
     } = this.deps;
 
     // Enforce authorization
-    await CreateAttachment.enforceAttachmentCreate(
-      principal,
-      resolvedTenantId,
-      authorizationService,
-    );
+    await CreateAttachment.enforceAttachmentCreate(principal, resolvedTenantId, authorizationService);
 
     // Validate file
     await fileValidationService.validateFile({
