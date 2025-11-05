@@ -21,7 +21,7 @@ describe('CauseOfFire Entity', () => {
       expect(causeOfFire).toBeInstanceOf(CauseOfFire);
       expect(causeOfFire.attributes.tenantId).toBe(tenantId);
       expect(causeOfFire.attributes.value).toBe('Lightning');
-      expect(causeOfFire.attributes.description).toBeNull();
+      expect(causeOfFire.attributes.description).toBeUndefined();
       expect(causeOfFire.attributes.active).toBe(true);
       expect(causeOfFire.createdBy).toBe(userId);
       expect(causeOfFire.updatedBy).toBe(userId);
@@ -88,13 +88,13 @@ describe('CauseOfFire Entity', () => {
         {
           tenantId,
           value: 'Lightning',
-          description: null,
+          description: undefined,
         },
         userId,
         userId,
       );
 
-      expect(causeOfFire.attributes.description).toBeNull();
+      expect(causeOfFire.attributes.description).toBeUndefined();
     });
 
     it('should throw error when value is empty', () => {
@@ -224,8 +224,8 @@ describe('CauseOfFire Entity', () => {
         userId,
       );
 
-      causeOfFire.updateDescription(null, userId);
-      expect(causeOfFire.attributes.description).toBeNull();
+      causeOfFire.updateDescription(undefined, userId);
+      expect(causeOfFire.attributes.description).toBeUndefined();
     });
 
     it('should update updatedAt timestamp', () => {

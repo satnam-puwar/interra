@@ -207,8 +207,14 @@ runs:
         labels: ${{ steps.meta-main.outputs.labels }}
         build-args: |
           NODE_ENV=${{ inputs.node-env-value }}
-        cache-from: type=gha,scope=${{ inputs.service-key }}-main
-        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-main
+        cache-from: |
+          type=gha,scope=${{ inputs.service-key }}-main-${{ github.ref_name }}
+          type=gha,scope=${{ inputs.service-key }}-main
+          type=gha,scope=shared-lib-cache
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}:buildcache
+        cache-to: |
+          type=gha,mode=max,scope=${{ inputs.service-key }}-main-${{ github.ref_name }}
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}:buildcache,mode=max
 
     - name: Build and push migrations image
       id: build-migrations
@@ -221,8 +227,14 @@ runs:
         push: true
         tags: ${{ steps.meta-migrations.outputs.tags }}
         labels: ${{ steps.meta-migrations.outputs.labels }}
-        cache-from: type=gha,scope=${{ inputs.service-key }}-migrations
-        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-migrations
+        cache-from: |
+          type=gha,scope=${{ inputs.service-key }}-migrations-${{ github.ref_name }}
+          type=gha,scope=${{ inputs.service-key }}-migrations
+          type=gha,scope=shared-lib-cache
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations:buildcache
+        cache-to: |
+          type=gha,mode=max,scope=${{ inputs.service-key }}-migrations-${{ github.ref_name }}
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations:buildcache,mode=max
 
     - name: Output build results
       shell: bash
@@ -249,6 +261,26 @@ runs:
           echo "⚠️ Migrations image skipped (Dockerfile not found)"
           echo ""
         fi
+
+    - name: Report cache statistics
+      shell: bash
+      run: |
+        echo "📊 Build Cache Statistics"
+        echo "=================================================="
+        echo "Service: ${{ inputs.service-key }}"
+        echo "Branch: ${{ github.ref_name }}"
+        echo ""
+        echo "Cache Configuration:"
+        echo "  Main image cache scope: ${{ inputs.service-key }}-main-${{ github.ref_name }}"
+        echo "  Migrations cache scope: ${{ inputs.service-key }}-migrations-${{ github.ref_name }}"
+        echo "  Shared lib cache scope: shared-lib-cache"
+        echo ""
+        echo "Cache Sources (in priority order):"
+        echo "  1. Branch-specific GHA cache"
+        echo "  2. Service-wide GHA cache"
+        echo "  3. Shared library GHA cache"
+        echo "  4. Registry cache (fallback)"
+        echo ""
 
     - name: Collect image names for artifact
       id: collect-images

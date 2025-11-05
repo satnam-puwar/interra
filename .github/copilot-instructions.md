@@ -68,7 +68,7 @@ horizon-platform/
 
 **Adapters Layer** (`adapters/`)
 
-- HTTP controllers and routes
+- HTTP controllers, routes, and schema definitions
 - External API integrations
 - Event handlers
 - Own transport-specific schemas/DTOs for inbound adapters
@@ -89,6 +89,7 @@ When creating or looking for files, use these patterns:
 | File Type                            | Location                                                                         |
 | ------------------------------------ | -------------------------------------------------------------------------------- |
 | HTTP Routes/Controllers              | `services/{service}/adapters/http/`                                              |
+| HTTP Schemas                         | `services/{service}/adapters/http/schemas/`                                      |
 | Business Logic                       | `services/{service}/domain/`                                                     |
 | Use Cases                            | `services/{service}/app/`                                                        |
 | Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
@@ -223,6 +224,8 @@ Look for existing patterns in `db-testcontainer.ts` files within services.
 - **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
 - **Service DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`); adapter-specific schemas stay with their adapters
 - **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
+- **Schema Definitions**: `{entity}.schema.ts` (e.g., `user.schema.ts`)
+- **Never use**: camelCase or snake_case for files
 
 ### Export Style
 
@@ -311,27 +314,64 @@ export class UserRepository implements IUserRepository {
 
 ### Fastify Routes with TypeBox
 
-```typescript
-import { Type } from '@sinclair/typebox';
-import { FastifyInstance } from 'fastify';
+```typescript adapters/schemas/user.schema.ts
+const UserRequestSchema = Type.Object({ id: Type.String() });
 
 const UserSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   email: Type.String({ format: 'email' }),
   name: Type.String(),
 });
+```
+
+```typescript
+import { Type } from '@sinclair/typebox';
+import { FastifyInstance } from 'fastify';
+import { SERVICE_NAME } from '@src/service-name';
+import {
+  describeResource,
+  errorResponseSchemas,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { UserRequestSchema, UserSchema } from '@../schemas/user.schema';
 
 export const registerRoutes = (fastify: FastifyInstance) => {
-  fastify.get(
+  fastify.get<{ Params: typeof UserRequestSchema.static }>(
     '/users/:id',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        params: Type.Object({ id: Type.String() }),
-        response: { 200: UserSchema },
+        tags: ['Users'],
+        summary: 'Get user by ID',
+        description: 'Retrieves a user by their unique identifier.',
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        params: UserRequestSchema,
+        response: {
+          200: UserSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'user', SERVICE_NAME);
+              },
+            },
+          ],
+        },
       },
     },
     async (request, reply) => {
       // Handler logic
+      const { id } = request.params;
+      const { principal, resolvedTenantId } = request;
     },
   );
 };
@@ -355,6 +395,40 @@ export const CreateUserRequestSchema = Type.Object({
 
 export type CreateUserRequest = Static<typeof CreateUserRequestSchema>;
 ```
+
+## Entity Pattern with Entity<T>
+
+### Domain Entities
+
+- Always extend `Entity<T>` from `@intterra/shared-domain/entities` for all domain entities.
+- Entity classes should encapsulate business logic, validation, and metadata.
+- Example:
+
+```typescript
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface AttachmentAttributes {
+  tenantId: UUID;
+  storageUri: string;
+  fileName: string;
+  fileDescription?: string | null;
+  fileSize: number;
+  fileHash: string;
+  contentType: string;
+  version: number;
+}
+
+export class Attachment extends Entity<AttachmentAttributes> {
+  static create(attributes: AttachmentAttributes, entityMetadata: EntityMetadata): Attachment {
+    // ...business logic...
+    return new Attachment(attributes, entityMetadata);
+  }
+}
+```
+
+- Use static `create` methods for construction and validation.
+- Never put framework or infrastructure code in domain entities.
 
 ## Common Mistakes to Avoid
 

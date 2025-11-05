@@ -47,7 +47,6 @@ describe('PgCommandTeamRepo', () => {
       {
         tenantId: tenantId,
         name: 'Test Command Team',
-        description: 'Test command team description',
         ...overrides,
       },
       new UUID(systemUserId),
@@ -166,7 +165,6 @@ describe('PgCommandTeamRepo', () => {
 
       const teamWithoutDescription = createMockCommandTeam({
         name: 'Team Without Description',
-        description: null,
       });
 
       await db
@@ -203,7 +201,7 @@ describe('PgCommandTeamRepo', () => {
       const withoutDesc = result.find(ct => ct.attributes.name === 'Team Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return command teams from other tenants', async () => {
@@ -488,6 +486,241 @@ describe('PgCommandTeamRepo', () => {
       expect(foundTeam.attributes.description).toBe('Testing entity reconstruction');
       expect(foundTeam.createdAt).toBeInstanceOf(Date);
       expect(foundTeam.updatedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('getById', () => {
+    it('should return command team details when found', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'Alpha Team',
+        description: 'Primary response team',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.id).toBeInstanceOf(UUID);
+      expect(result?.id.attributes.value).toBe(commandTeam.id.attributes.value);
+      expect(result?.attributes.name).toBe('Alpha Team');
+      expect(result?.attributes.description).toBe('Primary response team');
+      expect(result?.attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result?.attributes.tenantId.attributes.value).toBe(testTenantId);
+    });
+
+    it('should return null when command team not found', async () => {
+      const nonExistentId = new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d999');
+      const result = await commandTeamRepo.getById(nonExistentId, new UUID(testTenantId));
+
+      expect(result).toBeNull();
+    });
+
+    it('should filter by tenant ID', async () => {
+      const otherTenantId = 'd47ac10b-58cc-4372-a567-0e02b2c3d492';
+      const commandTeam = createMockCommandTeam({
+        name: 'Test Team',
+        description: 'Test description',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(otherTenantId));
+
+      expect(result).toBeNull();
+    });
+
+    it('should exclude soft-deleted command teams', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'Deleted Team',
+        description: 'This team is soft-deleted',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+          deletedAt: new Date(),
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+
+      expect(result).toBeNull();
+    });
+
+    it('should handle command teams with null description', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'No Description Team',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.attributes.name).toBe('No Description Team');
+      expect(result?.attributes.description).toBeUndefined();
+    });
+
+    it('should return null when tenant ID does not match', async () => {
+      const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d482';
+      const commandTeam = createMockCommandTeam({
+        name: 'Tenant 1 Team',
+        tenantId: new UUID(testTenantId),
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(secondTenantId));
+
+      expect(result).toBeNull();
+    });
+
+    it('should handle command teams with special characters', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'Team with "quotes" & <tags>',
+        description: 'Special chars: @#$%^&*()_+{}|:"<>?',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+
+      expect(result).not.toBeNull();
+      expect(result?.attributes.name).toBe('Team with "quotes" & <tags>');
+      expect(result?.attributes.description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
+    });
+
+    it('should return consistent results for repeated calls', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'Consistency Test Team',
+        description: 'Testing consistency',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const result1 = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+      const result2 = await commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId));
+
+      expect(result1).not.toBeNull();
+      expect(result2).not.toBeNull();
+      expect(result1?.id.attributes.value).toBe(result2?.id.attributes.value);
+      expect(result1?.attributes.name).toBe(result2?.attributes.name);
+      expect(result1?.attributes.description).toBe(result2?.attributes.description);
+    });
+
+    it('should handle concurrent calls for same command team', async () => {
+      const commandTeam = createMockCommandTeam({
+        name: 'Concurrent Test Team',
+        description: 'Testing concurrency',
+      });
+
+      await db
+        .insertInto('core.command_teams')
+        .values({
+          id: commandTeam.id.attributes.value,
+          tenantId: testTenantId,
+          name: commandTeam.attributes.name,
+          description: commandTeam.attributes.description,
+          createdBy: systemUserId,
+          createdAt: commandTeam.createdAt,
+          updatedBy: systemUserId,
+          updatedAt: commandTeam.updatedAt,
+        })
+        .execute();
+
+      const [result1, result2, result3] = await Promise.all([
+        commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId)),
+        commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId)),
+        commandTeamRepo.getById(commandTeam.id, new UUID(testTenantId)),
+      ]);
+
+      expect(result1).not.toBeNull();
+      expect(result2).not.toBeNull();
+      expect(result3).not.toBeNull();
+
+      expect(result1?.id.attributes.value).toBe(result2?.id.attributes.value);
+      expect(result2?.id.attributes.value).toBe(result3?.id.attributes.value);
     });
   });
 });

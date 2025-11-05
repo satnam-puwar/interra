@@ -3,8 +3,8 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { causeOfFireListResponseSchema } from '../schemas/cause-of-fire.schema';
-import { serializeCauseOfFireListResponseDTO } from '@app/dtos/cause-of-fire.dto';
 import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { transformCauseOfFireToDTO } from '@app/dtos';
 
 const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { causeOfFireService } = fastify.diContainer;
@@ -44,7 +44,7 @@ const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const result = await causeOfFireService.getCauseOfFires(resolvedTenantId, principal);
 
-      return reply.code(200).send(serializeCauseOfFireListResponseDTO(result));
+      return reply.code(200).send(result.map(transformCauseOfFireToDTO));
     },
   );
 };

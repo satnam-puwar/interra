@@ -29,7 +29,6 @@ describe('group routes', () => {
   let fastify: FastifyInstance;
   let mockGroupService: MockedObject<IGroupService>;
   let mockGroup: any;
-  let mockGetAuthenticatedUser: any;
 
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
   const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
@@ -122,10 +121,6 @@ describe('group routes', () => {
       staffTenantRepo: {} as any,
     };
 
-    // Mock getAuthenticatedUser function
-    const { getAuthenticatedUser } = await import('@intterra/http');
-    mockGetAuthenticatedUser = getAuthenticatedUser as any;
-    mockGetAuthenticatedUser.mockReturnValue(mockUserPayload);
     fastify = buildFastifyTestServer();
 
     // Mock the DI container
