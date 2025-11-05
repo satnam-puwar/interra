@@ -116,7 +116,7 @@ export const processLocationEventsHandler = async (
     }
 
     // Process only valid events
-    await locationProcessorService.processLocationEvents(validEvents, {
+    await locationProcessorService.processEvents(validEvents, {
       sourcePartitionId: partitionId ?? 'unknown',
     });
 
