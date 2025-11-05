@@ -9,7 +9,7 @@ import type {
   INotificationJobRepository,
   INotificationHistoryRepository,
 } from '@domain/interfaces';
-import type { CosmosService } from '@app/services/cosmos.service';
+import type { CosmosService } from '@infrastructure/services/cosmos.service';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,

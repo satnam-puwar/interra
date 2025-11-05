@@ -1,5 +1,5 @@
 import type { EnvironmentConfig } from '@infrastructure/config/environment';
-import { CosmosService } from '@app/services/cosmos.service';
+import { CosmosService } from '@infrastructure/services/cosmos.service';
 
 export function buildCosmos(env: EnvironmentConfig): CosmosService {
   const svc = new CosmosService(

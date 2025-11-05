@@ -1,6 +1,6 @@
 import type { INotificationHistoryRepository } from '@domain/interfaces';
 import type { NotificationHistory } from '@domain/types/jobs';
-import type { CosmosService } from '@app/services/cosmos.service';
+import type { CosmosService } from '@infrastructure/services/cosmos.service';
 
 export class CosmosNotificationHistoryRepository implements INotificationHistoryRepository {
   constructor(private readonly cosmos: CosmosService) {}
