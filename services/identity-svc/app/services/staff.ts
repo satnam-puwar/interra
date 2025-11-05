@@ -4,11 +4,7 @@ import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type {
-  CreateStaffRequest,
-  CreateTenantStaffPayload,
-  IStaffService,
-} from '@domain/interfaces/staff-service';
+import type { CreateStaffRequest, CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
 import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
@@ -37,9 +33,7 @@ export class StaffService implements IStaffService {
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const roleResults = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)),
-      );
+      const roleResults = await Promise.all(payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)));
 
       // Check for missing roles
       const missingRoleIds: string[] = [];
@@ -137,10 +131,7 @@ export class StaffService implements IStaffService {
     }
   }
 
-  async assignTenantsToStaff(
-    payload: CreateTenantStaffPayload,
-    principal: Principal,
-  ): Promise<StaffTenantData[]> {
+  async assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]> {
     const { userId, tenantIds = [], selectAll: assignAll } = payload;
     await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
       kind: 'user',
@@ -162,12 +153,8 @@ export class StaffService implements IStaffService {
       desiredTenantIds = [];
     } else {
       // Normalize UUID value objects to string ids
-      desiredTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(
-        id => id !== defaultTenantId,
-      );
-      const tenants = await Promise.all(
-        desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
-      );
+      desiredTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(id => id !== defaultTenantId);
+      const tenants = await Promise.all(desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))));
       const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
       if (tenantsNotFound.length > 0) {
         throw new NotFoundError('Tenants not found');

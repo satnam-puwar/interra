@@ -1,7 +1,4 @@
-import {
-  AttachmentLink,
-  type AttachmentLinkAttributes,
-} from '@domain/entities/attachment-link.entity';
+import { AttachmentLink, type AttachmentLinkAttributes } from '@domain/entities/attachment-link.entity';
 import { Attachment, type AttachmentAttributes } from '@domain/entities/attachment.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';

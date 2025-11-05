@@ -3,7 +3,7 @@
   "singleQuote": true,
   "tabWidth": 2,
   "trailingComma": "all",
-  "printWidth": 100,
+  "printWidth": 120,
   "plugins": [],
   "endOfLine": "lf",
   "bracketSpacing": true,

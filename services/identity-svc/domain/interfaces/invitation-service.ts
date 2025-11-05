@@ -9,10 +9,7 @@ export interface CreateGuestUserPayload {
   temporaryPassword?: string;
 }
 
-export type InvitationTargetAudience =
-  | 'MY_AGENCY_USERS'
-  | 'EXTERNAL_INTERRA_USERS'
-  | 'ANY_AUTHENTICATED_USER';
+export type InvitationTargetAudience = 'MY_AGENCY_USERS' | 'EXTERNAL_INTERRA_USERS' | 'ANY_AUTHENTICATED_USER';
 
 export interface CreateInvitationLinkPayload {
   tenantId: string;
@@ -185,37 +182,14 @@ export interface IInvitationService {
   createGuestInvitations(payload: CreateGuestInvitationPayload): Promise<GuestInvitationResponse>;
   getGuestInvitations(query: GuestInvitationServiceQuery): Promise<GuestInvitationServiceResponse>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationServiceResponse>;
-  extendGuestInvitationExpiry(
-    ids: UUID[],
-    newExpiry: Date,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<void>;
+  extendGuestInvitationExpiry(ids: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void>;
   deleteGuestInvitation(id: UUID, principal: Principal, tenantId: UUID): Promise<void>;
   revokeInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
   deleteInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
-  extendInvitationExpiration(
-    newExpiresAt: Date,
-    invitationIds: UUID[],
-    principal: Principal,
-  ): Promise<void>;
-  getInvitationById(
-    id: UUID,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<UserInvitationDetails | null>;
-  getGuestInvitationById(
-    id: UUID,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<GuestInvitation | null>;
-  revokeGuestInvitation(
-    invitationIds: UUID[],
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<GuestInvitation[]>;
-  getGuestInvitationByToken(
-    token: string,
-  ): Promise<{ token: string; email: string; agency: string } | null>;
+  extendInvitationExpiration(newExpiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
+  getInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<UserInvitationDetails | null>;
+  getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitation | null>;
+  revokeGuestInvitation(invitationIds: UUID[], principal: Principal, tenantId: UUID): Promise<GuestInvitation[]>;
+  getGuestInvitationByToken(token: string): Promise<{ token: string; email: string; agency: string } | null>;
   acceptGuestInvitation(token: string, payload: CreateGuestUserPayload): Promise<void>;
 }

@@ -4,12 +4,7 @@ import {
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
 } from '@app/dtos/invitation';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateGuestUserDTO } from '@app/dtos';
@@ -94,12 +89,7 @@ const guestInvitationApiQuerySchema = Type.Object({
   // Filters
   status: Type.Optional(
     Type.Array(
-      Type.Union([
-        Type.Literal('pending'),
-        Type.Literal('accepted'),
-        Type.Literal('revoked'),
-        Type.Literal('expired'),
-      ]),
+      Type.Union([Type.Literal('pending'), Type.Literal('accepted'), Type.Literal('revoked'), Type.Literal('expired')]),
     ),
   ),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -277,9 +267,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         groupIds: payload.groupIds.map((id: string) => new UUID(id)),
       };
 
-      const guestInvitationResponse = await invitationService.createGuestInvitations(
-        guestInvitationPayload,
-      );
+      const guestInvitationResponse = await invitationService.createGuestInvitations(guestInvitationPayload);
 
       const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
 
@@ -325,22 +313,14 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: [
-          'email',
-          'createdAt',
-          'linkExpiresAt',
-          'accountExpiresAt',
-          'acceptedAt',
-        ],
+        allowedSortFields: ['email', 'createdAt', 'linkExpiresAt', 'accountExpiresAt', 'acceptedAt'],
         allowedFilterFields: ['status', 'roleIds', 'groupIds', 'email'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', tenantId.attributes.value)
-        .build(queryParams);
+      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId.attributes.value).build(queryParams);
 
       const serviceQuery: GuestInvitationServiceQuery = {
         tenantId: tenantId.attributes.value,
@@ -402,9 +382,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const invitation = await invitationService.getGuestInvitationByToken(token);
 
       if (invitation === null) {
-        throw new NotFoundError(
-          'The invitation link you clicked is not valid or has been corrupted.',
-        );
+        throw new NotFoundError('The invitation link you clicked is not valid or has been corrupted.');
       }
 
       return reply.status(200).send(invitation);
@@ -495,11 +473,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { id } = req.params;
       const { principal } = req;
       const { resolvedTenantId } = req;
-      const invitation = await invitationService.getGuestInvitationById(
-        new UUID(id),
-        principal,
-        resolvedTenantId,
-      );
+      const invitation = await invitationService.getGuestInvitationById(new UUID(id), principal, resolvedTenantId);
       if (invitation === null) {
         throw new NotFoundError('Guest Invitation not found');
       }

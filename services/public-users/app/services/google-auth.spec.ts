@@ -36,30 +36,22 @@ describe('GoogleAuthService', () => {
 
   it('should throw error if GOOGLE_CLIENT_IDS is missing', () => {
     vi.stubEnv('GOOGLE_CLIENT_IDS', '');
-    expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE_CLIENT_IDS environment variable is not set.',
-    );
+    expect(() => new GoogleAuthService()).toThrowError('GOOGLE_CLIENT_IDS environment variable is not set.');
   });
 
   it('should throw error if GOOGLE_CLIENT_IDS is an empty string', () => {
     vi.stubEnv('GOOGLE_CLIENT_IDS', '');
-    expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE_CLIENT_IDS environment variable is not set.',
-    );
+    expect(() => new GoogleAuthService()).toThrowError('GOOGLE_CLIENT_IDS environment variable is not set.');
   });
 
   it('should throw error if GOOGLE_CLIENT_IDS contains only whitespace/commas', () => {
     vi.stubEnv('GOOGLE_CLIENT_IDS', ' ,  ,  ');
-    expect(() => new GoogleAuthService()).toThrowError(
-      'GOOGLE_CLIENT_IDS environment variable is not set.',
-    );
+    expect(() => new GoogleAuthService()).toThrowError('GOOGLE_CLIENT_IDS environment variable is not set.');
   });
 
   it('should throw UnauthorizedError for empty token', async () => {
     const service = createService();
-    await expect(service.verifyToken('')).rejects.toThrowError(
-      'Invalid Google provider token: token is missing.',
-    );
+    await expect(service.verifyToken('')).rejects.toThrowError('Invalid Google provider token: token is missing.');
   });
 
   it('should throw UnauthorizedError when payload is missing', async () => {
@@ -95,8 +87,6 @@ describe('GoogleAuthService', () => {
   it('should throw UnauthorizedError for token verification failure', async () => {
     const service = createService();
     verifyIdTokenMock.mockRejectedValue(new Error('Google API error'));
-    await expect(service.verifyToken('bad-token')).rejects.toThrowError(
-      'Invalid Google provider token.',
-    );
+    await expect(service.verifyToken('bad-token')).rejects.toThrowError('Invalid Google provider token.');
   });
 });

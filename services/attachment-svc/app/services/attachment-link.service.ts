@@ -46,11 +46,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     });
   }
 
-  async getAttachmentLinks(
-    attachmentId: UUID,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<AttachmentLink[]> {
+  async getAttachmentLinks(attachmentId: UUID, principal: Principal, tenantId?: UUID): Promise<AttachmentLink[]> {
     const targetTenant = tenantId ?? principal.tenantId;
 
     // Verify attachment exists and is accessible
@@ -74,11 +70,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
 
     await this.enforceEntityAttachmentsRead(principal, entityType, entityId, targetTenant);
 
-    const links = await this.attachmentLinkRepository.findByEntity(
-      entityType,
-      entityId,
-      targetTenant,
-    );
+    const links = await this.attachmentLinkRepository.findByEntity(entityType, entityId, targetTenant);
 
     // Group links by attachment ID
     const attachmentMap = new Map<string, { attachment: Attachment; links: AttachmentLink[] }>();
@@ -87,10 +79,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
       const attachmentIdStr = link.attributes.attachmentId.attributes.value;
 
       if (!attachmentMap.has(attachmentIdStr)) {
-        const attachment = await this.attachmentRepository.findById(
-          link.attributes.attachmentId,
-          targetTenant,
-        );
+        const attachment = await this.attachmentRepository.findById(link.attributes.attachmentId, targetTenant);
         if (attachment) {
           attachmentMap.set(attachmentIdStr, {
             attachment,
@@ -108,12 +97,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     return Array.from(attachmentMap.values());
   }
 
-  async removeAttachmentLink(
-    attachmentId: UUID,
-    linkId: UUID,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<void> {
+  async removeAttachmentLink(attachmentId: UUID, linkId: UUID, principal: Principal, tenantId?: UUID): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
 
     const link = await this.attachmentLinkRepository.findById(linkId, targetTenant);
@@ -161,11 +145,7 @@ export class AttachmentLinkService implements IAttachmentLinkService {
     await this.authorizationService.enforceOrThrow(principal, 'attachment-link:read', resource);
   }
 
-  private async enforceAttachmentLinksRead(
-    principal: Principal,
-    attachmentId: UUID,
-    tenantId: UUID,
-  ): Promise<void> {
+  private async enforceAttachmentLinksRead(principal: Principal, attachmentId: UUID, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
       id: attachmentId.attributes.value,

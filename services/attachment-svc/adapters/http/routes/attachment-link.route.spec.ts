@@ -502,9 +502,7 @@ describe('attachment-link routes', () => {
   describe('Error handling', () => {
     it('should handle service errors gracefully', async () => {
       const attachmentId = new UUID();
-      attachmentLinkService.getAttachmentLinks.mockRejectedValue(
-        new Error('Database connection failed'),
-      );
+      attachmentLinkService.getAttachmentLinks.mockRejectedValue(new Error('Database connection failed'));
 
       const response = await fastify.inject({
         method: 'GET',

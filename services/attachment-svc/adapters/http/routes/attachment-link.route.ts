@@ -7,21 +7,13 @@ import {
 } from '@adapters/http/schemas/';
 import type { IAttachmentLinkService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantHeaderSchema,
-  tenantResolutionMiddleware,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantHeaderSchema, tenantResolutionMiddleware } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 
-export function attachmentLinkRoutes(
-  fastify: FastifyInstance,
-  attachmentLinkService: IAttachmentLinkService,
-): void {
+export function attachmentLinkRoutes(fastify: FastifyInstance, attachmentLinkService: IAttachmentLinkService): void {
   // GET /attachments/:attachmentId/links - Get all links for an attachment
   fastify.route<{ Params: typeof attachmentIdParamsSchema.static }>({
     method: 'GET',
@@ -57,11 +49,7 @@ export function attachmentLinkRoutes(
       const { principal, resolvedTenantId } = req;
       const { attachmentId } = req.params;
 
-      const links = await attachmentLinkService.getAttachmentLinks(
-        new UUID(attachmentId),
-        principal,
-        resolvedTenantId,
-      );
+      const links = await attachmentLinkService.getAttachmentLinks(new UUID(attachmentId), principal, resolvedTenantId);
 
       return {
         links: links.map(link => mapAttachmentLinkToAttachmentLinkResponseDTO(link)),

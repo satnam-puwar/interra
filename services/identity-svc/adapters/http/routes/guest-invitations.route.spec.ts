@@ -96,10 +96,7 @@ describe('guest invitations routes', () => {
     } as unknown as MockedObject<IInvitationService>;
 
     context.userPayload = createMockUserPayload();
-    context.token = generateAuthToken(
-      context.userPayload.userId,
-      context.userPayload.externalAuthUserId,
-    );
+    context.token = generateAuthToken(context.userPayload.userId, context.userPayload.externalAuthUserId);
 
     fastify = buildFastifyWithGuestInvitations(invitationService, context.userPayload);
     await fastify.ready();
@@ -474,9 +471,7 @@ describe('guest invitations routes', () => {
       // The route forwards the ids, date and principal; depending on wiring there may
       // be an extra tenant arg. Inspect the actual call to make robust assertions.
       expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalled();
-      const [[idsArg, dateArg, principalArg]] = (
-        invitationService.extendGuestInvitationExpiry as any
-      ).mock.calls;
+      const [[idsArg, dateArg, principalArg]] = (invitationService.extendGuestInvitationExpiry as any).mock.calls;
       // first arg should be an array containing UUID(s)
       expect(Array.isArray(idsArg)).toBe(true);
       expect(idsArg).toEqual(expect.arrayContaining([expect.any(UUID)]));

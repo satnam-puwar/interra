@@ -16,9 +16,7 @@ export class AzureBlobStorageClient implements IStorageClient {
     try {
       //   support connection string for non-production environments
       if (this.azureStorageConnectionString != null && this.azureStorageConnectionString !== '') {
-        this.blobServiceClient = BlobServiceClient.fromConnectionString(
-          this.azureStorageConnectionString,
-        );
+        this.blobServiceClient = BlobServiceClient.fromConnectionString(this.azureStorageConnectionString);
       } else {
         if (this.azureStorageAccountName != null && this.azureStorageAccountName.trim() == '') {
           throw new ConfigurationError('Azure Storage Account Name is required');

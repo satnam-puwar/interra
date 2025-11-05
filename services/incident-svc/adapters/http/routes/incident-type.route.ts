@@ -32,8 +32,7 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
           requires: [
             {
               action: 'incident-type:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident-type', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident-type', SERVICE_NAME),
             },
           ],
         },

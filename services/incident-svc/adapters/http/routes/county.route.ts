@@ -29,8 +29,7 @@ const countyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'county:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'county', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'county', SERVICE_NAME),
             },
           ],
         },

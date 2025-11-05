@@ -32,8 +32,7 @@ const incidentStatusRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
           requires: [
             {
               action: 'incident-status:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident-status', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident-status', SERVICE_NAME),
             },
           ],
         },

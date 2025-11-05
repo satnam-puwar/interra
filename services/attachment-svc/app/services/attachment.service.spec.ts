@@ -7,11 +7,7 @@ import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { IFileValidationService, IStorageClient } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, BadValueError } from '@intterra/errors';
-import {
-  createMockAttachment,
-  createMockAttachmentLink,
-  createMockPrincipal,
-} from '@src/tests/fixtures';
+import { createMockAttachment, createMockAttachmentLink, createMockPrincipal } from '@src/tests/fixtures';
 import type { CreateAttachmentRequest } from '@src/domain/entities/attachment.entity';
 
 describe('AttachmentService', () => {
@@ -205,12 +201,7 @@ describe('AttachmentService', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       storageClient.generateDownloadUrl.mockResolvedValue('https://download.url/test.pdf');
 
-      const result = await service.generateDownloadUrl(
-        attachmentId,
-        expiresInSeconds,
-        'attachment',
-        principal,
-      );
+      const result = await service.generateDownloadUrl(attachmentId, expiresInSeconds, 'attachment', principal);
 
       expect(result.downloadUrl).toBe('https://download.url/test.pdf');
       expect(result.attachment).toEqual(mockAttachment);
@@ -229,9 +220,9 @@ describe('AttachmentService', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(
-        service.generateDownloadUrl(attachmentId, 3600, 'attachment', principal),
-      ).rejects.toThrow(NotFoundError);
+      await expect(service.generateDownloadUrl(attachmentId, 3600, 'attachment', principal)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -245,11 +236,7 @@ describe('AttachmentService', () => {
 
       await service.deleteAttachment(attachmentId, principal);
 
-      expect(attachmentRepository.delete).toHaveBeenCalledWith(
-        attachmentId,
-        principal,
-        principal.tenantId,
-      );
+      expect(attachmentRepository.delete).toHaveBeenCalledWith(attachmentId, principal, principal.tenantId);
     });
 
     it('should throw BadValueError when active links exist', async () => {
@@ -260,9 +247,7 @@ describe('AttachmentService', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.findByAttachment.mockResolvedValue([mockLink]);
 
-      await expect(service.deleteAttachment(attachmentId, principal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.deleteAttachment(attachmentId, principal)).rejects.toThrow(BadValueError);
       expect(attachmentRepository.delete).not.toHaveBeenCalled();
     });
 
@@ -271,9 +256,7 @@ describe('AttachmentService', () => {
 
       attachmentRepository.findById.mockResolvedValue(null);
 
-      await expect(service.deleteAttachment(attachmentId, principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(service.deleteAttachment(attachmentId, principal)).rejects.toThrow(NotFoundError);
     });
   });
 

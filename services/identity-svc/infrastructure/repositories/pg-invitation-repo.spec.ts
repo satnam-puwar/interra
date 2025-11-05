@@ -209,16 +209,9 @@ describe('PgInvitationRepo', async () => {
 
     // Mark as accepted
     const idUUID = created[0].id as UUID;
-    await invitationRepo.markGuestInvitationAsAccepted(
-      idUUID,
-      new UUID(systemUserId),
-      new Date(),
-      'verif-token',
-    );
+    await invitationRepo.markGuestInvitationAsAccepted(idUUID, new UUID(systemUserId), new Date(), 'verif-token');
 
-    await expect(invitationRepo.getGuestInvitationByToken(token)).rejects.toBeInstanceOf(
-      UnprocessableEntityError,
-    );
+    await expect(invitationRepo.getGuestInvitationByToken(token)).rejects.toBeInstanceOf(UnprocessableEntityError);
 
     // Create another and revoke it to test revoked behavior
     const created2 = await invitationRepo.saveMany([
@@ -244,9 +237,7 @@ describe('PgInvitationRepo', async () => {
       new UUID(systemUserId),
     );
     expect(revoked).toHaveLength(1);
-    await expect(invitationRepo.getGuestInvitationByToken('token-4')).rejects.toBeInstanceOf(
-      ForbiddenError,
-    );
+    await expect(invitationRepo.getGuestInvitationByToken('token-4')).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it('revokeGuestInvitation: returns enriched items and logs REVOKED events', async () => {
@@ -300,11 +291,7 @@ describe('PgInvitationRepo', async () => {
     ] as any);
 
     // Delete it
-    await invitationRepo.deleteGuestInvitation(
-      created[0].id as UUID,
-      new UUID(systemUserId),
-      new UUID(systemUserId),
-    );
+    await invitationRepo.deleteGuestInvitation(created[0].id as UUID, new UUID(systemUserId), new UUID(systemUserId));
 
     const inv = await db
       .selectFrom('identity.guest_invitations')
@@ -323,11 +310,7 @@ describe('PgInvitationRepo', async () => {
 
     // Deleting a non-existent or already deleted invitation should throw NotFoundError
     await expect(
-      invitationRepo.deleteGuestInvitation(
-        new UUID(),
-        new UUID(systemUserId),
-        new UUID(systemUserId),
-      ),
+      invitationRepo.deleteGuestInvitation(new UUID(), new UUID(systemUserId), new UUID(systemUserId)),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
@@ -390,10 +373,7 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    const actives = await invitationRepo.getActiveGuestInvitationsByEmail(
-      new UUID(systemUserId),
-      'active@example.com',
-    );
+    const actives = await invitationRepo.getActiveGuestInvitationsByEmail(new UUID(systemUserId), 'active@example.com');
     expect(actives.every(a => a.email === 'active@example.com')).toBe(true);
     expect(actives.length).toBeGreaterThanOrEqual(1);
   });
@@ -457,10 +437,7 @@ describe('PgInvitationRepo', async () => {
     await invitationRepo.updateLastUsed(new UUID((byToken as any).id));
 
     // revoke
-    const revoked = await invitationRepo.revokeInvitation(
-      new UUID((byToken as any).id),
-      new UUID(systemUserId),
-    );
+    const revoked = await invitationRepo.revokeInvitation(new UUID((byToken as any).id), new UUID(systemUserId));
     expect(revoked.revokedAt).not.toBeNull();
   });
 
@@ -594,10 +571,7 @@ describe('PgInvitationRepo', async () => {
       })
       .execute();
 
-    const usageRes = await invitationRepo.getInvitationWithUsages(
-      new UUID((uinv as any).id),
-      new UUID(systemUserId),
-    );
+    const usageRes = await invitationRepo.getInvitationWithUsages(new UUID((uinv as any).id), new UUID(systemUserId));
     expect(usageRes).not.toBeNull();
     expect(usageRes?.analytics.totalUsage).toBeGreaterThanOrEqual(1);
   });
@@ -845,29 +819,19 @@ describe('PgInvitationRepo', async () => {
 
   it('deleteInvitations throws when missing invitation and revokeGuestInvitation handles empty list', async () => {
     const fakeId = new UUID();
-    await expect(
-      invitationRepo.deleteInvitations([fakeId], new UUID(systemUserId)),
-    ).rejects.toThrow('One or more invitations not found');
-
-    const revokedEmpty = await invitationRepo.revokeGuestInvitation(
-      [],
-      new UUID(systemUserId),
-      new UUID(systemUserId),
+    await expect(invitationRepo.deleteInvitations([fakeId], new UUID(systemUserId))).rejects.toThrow(
+      'One or more invitations not found',
     );
+
+    const revokedEmpty = await invitationRepo.revokeGuestInvitation([], new UUID(systemUserId), new UUID(systemUserId));
     expect(revokedEmpty).toHaveLength(0);
   });
 
   it('getGuestInvitationsById returns empty when ids do not exist and getInvitationWithUsages returns null for missing', async () => {
-    const empty = await invitationRepo.getGuestInvitationsById(
-      [new UUID()],
-      new UUID(systemUserId),
-    );
+    const empty = await invitationRepo.getGuestInvitationsById([new UUID()], new UUID(systemUserId));
     expect(empty).toHaveLength(0);
 
-    const missingUsage = await invitationRepo.getInvitationWithUsages(
-      new UUID(),
-      new UUID(systemUserId),
-    );
+    const missingUsage = await invitationRepo.getInvitationWithUsages(new UUID(), new UUID(systemUserId));
     expect(missingUsage).toBeNull();
   });
 });

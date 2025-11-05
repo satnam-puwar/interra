@@ -190,9 +190,7 @@ export interface IInvitationRepository {
       | { type: 'update'; id: UUID; patch: Partial<CreateGuestInvitationData> }
     >,
   ): Promise<GuestInvitationData[]>;
-  getGuestInvitationByToken(
-    token: string,
-  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
+  getGuestInvitationByToken(token: string): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
   getGuestInvitationById(id: UUID, tenantId: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
@@ -200,11 +198,7 @@ export interface IInvitationRepository {
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
   deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
-  extendInvitationExpiration(
-    expiresAt: Date,
-    invitationIds: UUID[],
-    principal: Principal,
-  ): Promise<void>;
+  extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
   markGuestInvitationAsAccepted(
     id: UUID,
     userId: UUID,
@@ -213,10 +207,6 @@ export interface IInvitationRepository {
   ): Promise<GuestInvitationData>;
   verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null>;
   getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
-  revokeGuestInvitation(
-    invitationIds: UUID[],
-    revokedBy: UUID,
-    tenantId: UUID,
-  ): Promise<GuestInvitationData[]>;
+  revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID, tenantId: UUID): Promise<GuestInvitationData[]>;
   getGuestInvitationsById(ids: UUID[], tenantId: UUID): Promise<GetGuestInvitationById[] | []>;
 }

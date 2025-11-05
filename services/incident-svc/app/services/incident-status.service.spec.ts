@@ -8,9 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockIncidentStatus(
-  overrides: Partial<
-    IncidentStatusAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }
-  > = {},
+  overrides: Partial<IncidentStatusAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): IncidentStatus {
   const {
     id: overrideId,
@@ -136,9 +134,7 @@ describe('IncidentStatusService', () => {
     it('should handle repository failure', async () => {
       incidentStatusRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -146,9 +142,7 @@ describe('IncidentStatusService', () => {
     it('should handle authorization failure', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();
@@ -195,16 +189,10 @@ describe('IncidentStatusService', () => {
       const tenant1Id = new UUID('550e8400-e29b-41d4-a716-446655440001');
       const tenant2Id = new UUID('550e8400-e29b-41d4-a716-446655440002');
 
-      const tenant1Statuses = [
-        createMockIncidentStatus({ tenantId: tenant1Id, value: 'Tenant 1 Status' }),
-      ];
-      const tenant2Statuses = [
-        createMockIncidentStatus({ tenantId: tenant2Id, value: 'Tenant 2 Status' }),
-      ];
+      const tenant1Statuses = [createMockIncidentStatus({ tenantId: tenant1Id, value: 'Tenant 1 Status' })];
+      const tenant2Statuses = [createMockIncidentStatus({ tenantId: tenant2Id, value: 'Tenant 2 Status' })];
 
-      incidentStatusRepo.getByTenantId
-        .mockResolvedValueOnce(tenant1Statuses)
-        .mockResolvedValueOnce(tenant2Statuses);
+      incidentStatusRepo.getByTenantId.mockResolvedValueOnce(tenant1Statuses).mockResolvedValueOnce(tenant2Statuses);
 
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
@@ -252,9 +240,7 @@ describe('IncidentStatusService', () => {
       await service.getIncidentStatuses(validTenantId, principal);
 
       // Authorization should be called before repository
-      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(
-        incidentStatusRepo.getByTenantId as any,
-      );
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(incidentStatusRepo.getByTenantId as any);
     });
 
     it('should extract tenantId from principal correctly', async () => {
@@ -310,9 +296,7 @@ describe('IncidentStatusService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       incidentStatusRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Unexpected error',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Unexpected error');
 
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -320,9 +304,7 @@ describe('IncidentStatusService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Auth service error',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Auth service error');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();

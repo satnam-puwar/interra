@@ -16,11 +16,7 @@ export interface GuestInvitationAttributes {
 }
 
 export class GuestInvitation extends Entity<GuestInvitationAttributes> {
-  static create(
-    attributes: GuestInvitationAttributes,
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): GuestInvitation {
+  static create(attributes: GuestInvitationAttributes, createdBy: UUID, updatedBy: UUID): GuestInvitation {
     return new GuestInvitation(
       {
         tenantId: attributes.tenantId,

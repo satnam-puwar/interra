@@ -1,9 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  mapAppTokenPayloadToPrincipal,
-  DEFAULT_PRINCIPAL,
-  DEFAULT_UUID,
-} from './map-app-token-payload-to-principal';
+import { mapAppTokenPayloadToPrincipal, DEFAULT_PRINCIPAL, DEFAULT_UUID } from './map-app-token-payload-to-principal';
 import { UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
