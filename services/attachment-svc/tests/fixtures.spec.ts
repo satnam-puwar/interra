@@ -1,15 +1,13 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import {
-  buildMockedRuntimeUseCases,
-  buildMockMediator,
-  createMockPrincipal,
-  createMockAttachmentLink,
-  tenant1Id,
-  user1Id,
-} from './fixtures';
+import { NotFoundError } from '@intterra/errors';
 import type { Ctx } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildMockedContext,
+  buildMockedRuntimeUseCases,
+  buildMockMediator,
+  createMockAttachmentLink,
+} from './fixtures';
 
 describe('buildMockedRuntimeUseCases', () => {
   it('should return mocked use cases with handle as vi.fn()', () => {
@@ -31,16 +29,7 @@ describe('buildMockedRuntimeUseCases', () => {
     // Mock the delete use case to return successfully
     mockedUseCases['attachment-link.delete'].handle.mockResolvedValue(undefined);
 
-    const ctx: Ctx = {
-      principal: createMockPrincipal(),
-      resolvedTenantId: tenant1Id,
-      logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        trace: vi.fn(),
-      },
-    };
+    const ctx: Ctx = buildMockedContext();
 
     const result = await mockedUseCases['attachment-link.delete'].handle(ctx, {
       attachmentId: new UUID(),
@@ -77,17 +66,7 @@ describe('buildMockedRuntimeUseCases', () => {
     const attachmentId = new UUID('550e8400-e29b-41d4-a716-446655440000');
     const linkId = new UUID('660e8400-e29b-41d4-a716-446655440000');
 
-    const ctx: Ctx = {
-      principal: createMockPrincipal({ userId: user1Id }),
-      resolvedTenantId: tenant1Id,
-      logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        trace: vi.fn(),
-      },
-    };
-
+    const ctx: Ctx = buildMockedContext();
     mockedUseCases['attachment-link.delete'].handle.mockResolvedValue(undefined);
 
     await mockedUseCases['attachment-link.delete'].handle(ctx, {
@@ -120,16 +99,7 @@ describe('buildMockMediator', () => {
 
     const mediator = buildMockMediator(useCases);
 
-    const ctx: Ctx = {
-      principal: createMockPrincipal(),
-      resolvedTenantId: tenant1Id,
-      logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        trace: vi.fn(),
-      },
-    };
+    const ctx: Ctx = buildMockedContext();
 
     const result = await mediator.execute('attachment-link.create', ctx, {
       attachmentId: new UUID(),
@@ -150,16 +120,7 @@ describe('buildMockMediator', () => {
 
     const mediator = buildMockMediator(useCases);
 
-    const ctx: Ctx = {
-      principal: createMockPrincipal(),
-      resolvedTenantId: tenant1Id,
-      logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        trace: vi.fn(),
-      },
-    };
+    const ctx: Ctx = buildMockedContext();
 
     await expect(
       mediator.execute('attachment-link.delete', ctx, {
@@ -176,16 +137,7 @@ describe('Integration example: Testing routes with mocked mediator', () => {
 
   beforeEach(() => {
     useCases = buildMockedRuntimeUseCases();
-    ctx = {
-      principal: createMockPrincipal(),
-      resolvedTenantId: tenant1Id,
-      logger: {
-        info: vi.fn(),
-        warn: vi.fn(),
-        error: vi.fn(),
-        trace: vi.fn(),
-      },
-    };
+    ctx = buildMockedContext();
   });
 
   afterEach(() => {

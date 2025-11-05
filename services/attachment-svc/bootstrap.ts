@@ -13,6 +13,7 @@ import {
   Mediator,
   createLoggingMiddleware,
   createTimingMiddleware,
+  createEventPublisherMiddleware,
 } from '@intterra/shared-domain/mediator';
 import type { ServiceConfig } from '@src/config';
 import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
@@ -23,21 +24,37 @@ import pg from 'pg';
 import {
   runtimeUseCases,
   type Ctx,
-  type Deps,
+  type Deps as UseCaseDeps,
   type UseCaseKey,
   type UseCaseMap,
 } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
+import {
+  createEventLogPublisher,
+  getEventLogClientConfig,
+  type IEventLogPublisher,
+} from '@intterra/event-log';
 
 /** Concrete mediator type for this service. */
 export type AttachmentServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
+export type Deps = UseCaseDeps & { eventLogPublisher: IEventLogPublisher };
+
 /** Build and return the mediator instance for this service. */
 export function buildMediator(deps: Deps): AttachmentServiceMediator {
   const useCases = runtimeUseCases(deps);
+  const { eventLogPublisher } = deps;
   return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
     useCases,
-    middleware: [createLoggingMiddleware(), createTimingMiddleware()],
+    middleware: [
+      createLoggingMiddleware(),
+      createTimingMiddleware(),
+      createEventPublisherMiddleware({
+        publisher: eventLogPublisher,
+        logPublishErrors: true,
+        throwOnPublishError: false,
+      }),
+    ],
   });
 }
 
@@ -71,6 +88,10 @@ export async function createAttachmentServiceContainer({
     console.error('❌ Database connection failed:', error);
     throw error;
   }
+
+  // Create event publisher
+  const eventPublisherConfig = getEventLogClientConfig();
+  const eventLogPublisher = createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
   const attachmentRepository = new PgAttachmentRepository(db);
@@ -117,5 +138,6 @@ export async function createAttachmentServiceContainer({
     attachmentLinkRepository,
     dbService,
     urlGenerator,
+    eventLogPublisher,
   };
 }

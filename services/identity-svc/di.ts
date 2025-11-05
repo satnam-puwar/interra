@@ -72,6 +72,12 @@ import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import {
+  createEventLogPublisher,
+  getEventLogClientConfig,
+  type IEventLogPublisher,
+} from '@intterra/event-log';
+
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -94,6 +100,7 @@ export interface IdentityServiceDIContainer {
   notificationService: INotificationService;
   staffTenantRepo: PgStaffTenantRepo;
   user2FaService: IUser2FaService;
+  eventPublisher: IEventLogPublisher;
 }
 
 // Create and configure the DI container
@@ -128,6 +135,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     console.error('❌ Database connection failed:', error);
     throw error;
   }
+
+  const eventPublisherConfig = getEventLogClientConfig();
+  const eventPublisher = createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
   // Initialize the user repository using the database connection.
@@ -173,7 +183,11 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+  const externalUserService = new ExternalAuthUserService(
+    externalAuthRepository,
+    userRepo,
+    eventPublisher,
+  );
 
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
@@ -187,7 +201,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepository,
     tenantRepo,
   );
-  const groupService = new GroupService(authorizationService, groupRepo, userRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo, eventPublisher);
   const tenantService = new TenantService(
     authorizationService,
     tenantRepo,
@@ -249,6 +263,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userRepo,
     tenantRepo,
   );
+
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -271,5 +286,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     notificationService,
     staffTenantRepo,
     user2FaService,
+    eventPublisher,
   };
 }

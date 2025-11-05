@@ -1,4 +1,9 @@
-import type { Ctx, LoggingContext, IdentityContext } from '@intterra/shared-domain/mediator';
+import {
+  createEventLoggingContext,
+  type Ctx,
+  type IdentityContext,
+  type LoggingContext,
+} from '@intterra/shared-domain/mediator';
 import type { FastifyRequest } from 'fastify';
 
 /**
@@ -41,9 +46,14 @@ export function extractCtxFromRequest(request: FastifyRequest): Ctx {
     resolvedTenantId: request.resolvedTenantId,
   };
 
+  const { eventPublishContext } = request;
+
+  const eventLoggingContext = createEventLoggingContext(eventPublishContext);
+
   return {
     ...identityContext,
     ...loggingContext,
     ...resolvedTenantContext,
+    ...eventLoggingContext,
   };
 }

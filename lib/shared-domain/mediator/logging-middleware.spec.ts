@@ -1,26 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Mediator } from './mediator';
-import { createLoggingMiddleware, createTimingMiddleware } from './logging-middleware';
-import type { Ctx } from './context';
-import type { KeyedUseCase } from './use-case';
+import { type EventContext } from '../../event-log';
 import { UUID } from '../value-objects';
+import { createEventLoggingContext, type Ctx } from './context';
+import { createLoggingMiddleware, createTimingMiddleware } from './logging-middleware';
+import { Mediator } from './mediator';
+import type { KeyedUseCase } from './use-case';
 
 describe('Logging Middleware', () => {
+  const userId = new UUID();
   const tenantId = new UUID();
-  const createMockCtx = (): Ctx => ({
-    principal: {
-      authenticated: true,
-      userId: new UUID(), // Generate valid UUID
+  const createMockCtx = (): Ctx => {
+    const eventCtx: EventContext = {
+      service: 'attachment-svc',
+      userId: userId,
       tenantId: tenantId,
-    },
-    logger: {
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      trace: vi.fn(),
-    },
-    resolvedTenantId: tenantId,
-  });
+      occurredAt: new Date().toISOString(),
+    };
+
+    return {
+      principal: {
+        authenticated: true,
+        userId: userId,
+        tenantId: tenantId,
+      },
+      logger: {
+        info: vi.fn(),
+        warn: vi.fn(),
+        error: vi.fn(),
+        trace: vi.fn(),
+      },
+      resolvedTenantId: tenantId,
+      ...createEventLoggingContext(eventCtx),
+    };
+  };
 
   const testUseCaseKey = 'test.execute' as const;
   type TestUseCaseKey = typeof testUseCaseKey;
@@ -47,7 +59,7 @@ describe('Logging Middleware', () => {
 
     const mediator = new Mediator<Ctx, TestUseCaseKey, TestUseCaseMap>({
       useCases: [useCase],
-      middleware: [createLoggingMiddleware('test.execute')],
+      middleware: [createLoggingMiddleware()],
     });
 
     const result = await mediator.execute(testUseCaseKey, ctx, { value: 5 });
@@ -89,7 +101,7 @@ describe('Logging Middleware', () => {
 
     const mediator = new Mediator<Ctx, TestUseCaseKey, TestUseCaseMap>({
       useCases: [useCase],
-      middleware: [createLoggingMiddleware('test.execute')],
+      middleware: [createLoggingMiddleware()],
     });
 
     await expect(mediator.execute(testUseCaseKey, ctx, { value: 5 })).rejects.toThrow(

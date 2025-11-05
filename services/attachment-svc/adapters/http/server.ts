@@ -142,6 +142,7 @@ export async function buildServer(opts: {
 
   fastify.addHook('onClose', async () => {
     await diContainer.dbService?.close();
+    await diContainer.eventLogPublisher?.close();
   });
 
   // Ensure the server is fully ready before returning

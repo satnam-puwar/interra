@@ -7,9 +7,15 @@ import {
 import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { EventContext, IEventLogPublisher } from '@intterra/event-log';
 import type { AppTokenPayload } from '@intterra/http';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
-import { createPinoLoggingContext, Mediator, type Ctx } from '@intterra/shared-domain/mediator';
+import {
+  createEventLoggingContext,
+  createPinoLoggingContext,
+  Mediator,
+  type Ctx,
+} from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
 import type { IDatabaseService } from '@src/domain/interfaces/database-service';
@@ -152,6 +158,14 @@ export function createMockDatabaseService(): MockedObject<IDatabaseService> {
   } as unknown as MockedObject<IDatabaseService>;
 }
 
+export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {
+  return {
+    publish: vi.fn(),
+    publishBatch: vi.fn(),
+    close: vi.fn(),
+  };
+}
+
 /**
  * Builds mocked use case objects with the handle method as a vi.fn() mock.
  * This allows you to mock the behavior of individual use cases in tests.
@@ -216,9 +230,17 @@ export function buildMockedContext(
   const principal = overrides.principal ?? createMockPrincipal();
   const resolvedTenantId = overrides.resolvedTenantId ?? principal.tenantId;
   const logger = createPinoLoggingContext();
+  const eventCtx: EventContext = {
+    service: 'attachment-svc',
+    userId: principal.userId,
+    tenantId: resolvedTenantId,
+    occurredAt: new Date().toISOString(),
+  };
+  const events = createEventLoggingContext(eventCtx);
   return {
     principal,
     resolvedTenantId,
     ...logger,
+    ...events,
   };
 }

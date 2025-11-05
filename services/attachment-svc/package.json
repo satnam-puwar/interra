@@ -18,6 +18,7 @@
     "@fastify/multipart": "^9.1.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
+    "@intterra/event-log": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",

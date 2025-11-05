@@ -16,12 +16,24 @@ import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type { IUserRepository } from '@domain/interfaces';
+import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+
+type GroupCreatedEvent = {
+  groupId: string;
+  name: string;
+  tenantId: string;
+  description?: string | null;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+};
 
 export class GroupService implements IGroupService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
     private readonly userRepo: IUserRepository,
+    private readonly eventLogPublisher: IEventLogPublisher,
   ) {}
 
   async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
@@ -51,7 +63,32 @@ export class GroupService implements IGroupService {
       userId,
       userId,
     );
-    return this.groupRepo.save(group);
+
+    // save group
+    const savedGroup = await this.groupRepo.save(group);
+
+    // publish event
+    await logEvent({
+      publisher: this.eventLogPublisher,
+      ctx: {
+        service: SERVICE_NAME,
+        userId: principal.userId,
+        tenantId: group.attributes.tenantId,
+        occurredAt: savedGroup.createdAt.toISOString(),
+      },
+      eventType: 'group.created',
+      eventData: <GroupCreatedEvent>{
+        groupId: savedGroup.id.attributes.value,
+        name: savedGroup.attributes.name,
+        tenantId: savedGroup.attributes.tenantId.attributes.value,
+        description: savedGroup.attributes.description ?? null,
+        isActive: savedGroup.attributes.isActive,
+        createdBy: savedGroup.createdBy.attributes.value,
+        createdAt: savedGroup.createdAt.toISOString(),
+      },
+    });
+
+    return savedGroup;
   }
 
   async deleteGroup(id: UUID, principal: Principal): Promise<Group> {

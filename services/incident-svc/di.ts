@@ -53,6 +53,11 @@ import {
   buildNoOptAuthorizationManagementService,
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
+import {
+  createEventLogPublisher,
+  getEventLogClientConfig,
+  type IEventLogPublisher,
+} from '@intterra/event-log';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -75,6 +80,7 @@ export interface IncidentServiceDIContainer {
   incidentService: IIncidentService;
   perimeterRepository: IPerimeterRepository;
   wildfireMetadataRepository: IWildfireMetadataRepository;
+  eventPublisher: IEventLogPublisher;
 }
 
 // Create and configure the DI container
@@ -174,6 +180,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     wildfireMetadataRepository,
   );
 
+  const eventPublisherConfig = getEventLogClientConfig();
+  const eventPublisher = createEventLogPublisher(eventPublisherConfig);
+
   return {
     authorizationService,
     authorizationManagementService,
@@ -193,5 +202,6 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     incidentService,
     perimeterRepository,
     wildfireMetadataRepository,
+    eventPublisher,
   };
 }

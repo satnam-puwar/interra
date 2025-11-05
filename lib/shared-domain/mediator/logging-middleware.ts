@@ -10,7 +10,7 @@ import type { KeyedUseCase } from './use-case';
  * ```typescript
  * const mediator = new Mediator({
  *   useCases: [myUseCase],
- *   middleware: [createLoggingMiddleware('my-use-case')],
+ *   middleware: [createLoggingMiddleware()],
  * });
  * ```
  */
@@ -18,10 +18,9 @@ export function createLoggingMiddleware<
   K extends string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   M extends { [P in K]: KeyedUseCase<Ctx, P, any, any> },
->(useCaseKey?: string): Middleware<Ctx, K, M> {
-  return async (ctx, _req, next) => {
+>(): Middleware<Ctx, K, M> {
+  return async (ctx, key, _req, next) => {
     const started = Date.now();
-    const key = useCaseKey ?? 'use-case';
     const { principal, logger } = ctx;
 
     const userId =
@@ -90,7 +89,7 @@ export function createTimingMiddleware<
 >(
   opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 },
 ): Middleware<Ctx, K, M> {
-  return async (ctx, _req, next) => {
+  return async (ctx, key, _req, next) => {
     const started = Date.now();
     const result = await next();
     const elapsedMs = Date.now() - started;
@@ -105,13 +104,14 @@ export function createTimingMiddleware<
 
     if (elapsedMs > slowRequestThresholdMs) {
       logger.warn('[mediator] Slow request detected', {
+        key,
         userId,
         tenantId,
         elapsedMs,
         threshold: slowRequestThresholdMs,
       });
     } else {
-      logger.info('[mediator] Timing', { userId, tenantId, elapsedMs });
+      logger.info('[mediator] Timing', { userId, tenantId, elapsedMs, key });
     }
 
     return result;

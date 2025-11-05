@@ -12,6 +12,7 @@ export type Middleware<
   M extends { [P in K]: KeyedUseCase<TContext, P, any, any> },
 > = <Key extends K>(
   ctx: TContext,
+  key: Key,
   req: ReqOf<M[Key]>,
   next: () => Promise<ResOf<M[Key]>>,
 ) => Promise<ResOf<M[Key]>>;

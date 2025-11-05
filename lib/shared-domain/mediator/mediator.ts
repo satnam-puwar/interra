@@ -47,7 +47,7 @@ export class Mediator<
     const run = async (i: number): Promise<ResOf<M[Key]>> => {
       if (i < this.middleware.length) {
         const mw = this.middleware[i];
-        return mw<Key>(ctx, req, async () => run(i + 1));
+        return mw<Key>(ctx, key, req, async () => run(i + 1));
       }
       const out = uc.handle(ctx, req);
       return Promise.resolve(out as ResOf<M[Key]>);

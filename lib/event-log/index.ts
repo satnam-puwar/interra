@@ -41,3 +41,6 @@ export type {
   EventDataCallback,
   EventStage,
 } from './src/fastify/fastify-events.types';
+
+// Utils
+export { publishLogEvent as logEvent } from './src/utils/publish-event';
