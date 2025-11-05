@@ -10,8 +10,10 @@ export interface PIIClassificationRulesTable extends EntityTable {
   sensitivityLevel: number;
   detectionMethod: string;
   maskingStrategy: string;
-  appliesToServices: string[] | null; // JSONB array
-  appliesToEventTypes: string[] | null; // JSONB array
+  // JSONB stored as string, parsed as string[]
+  appliesToServices: string | null;
+  // JSONB stored as string, parsed as string[]
+  appliesToEventTypes: string | null;
   confidenceThreshold: number | null;
   isActive: boolean;
   priority: number;

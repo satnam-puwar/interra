@@ -13,7 +13,7 @@ export interface IPIIAccessLogRepository {
     criteria: PIIAccessLogSearchCriteria,
     tenantId: UUID,
   ): Promise<PaginatedPIIAccessLogResult>;
-  findByEventId(eventId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
+  findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
   findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
   findHighRiskAccesses(
     minRiskScore: number,

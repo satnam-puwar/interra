@@ -1,0 +1,116 @@
+{
+  "ssnRule": {
+    "ruleName": "US Social Security Number",
+    "description": "Detects US Social Security Numbers in format XXX-XX-XXXX",
+    "fieldPattern": "ssn",
+    "valuePattern": "^\\d{3}-\\d{2}-\\d{4}$",
+    "piiType": "ssn",
+    "sensitivityLevel": 5,
+    "detectionMethod": "regex",
+    "maskingStrategy": "hash",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration", "user.profile.update"],
+    "confidenceThreshold": 0.95,
+    "priority": 90
+  },
+
+  "emailRule": {
+    "ruleName": "Email Address",
+    "description": "Detects email addresses in any field",
+    "fieldPattern": "email",
+    "valuePattern": "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$",
+    "piiType": "email",
+    "sensitivityLevel": 3,
+    "detectionMethod": "regex",
+    "maskingStrategy": "hash",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration", "user.login"],
+    "confidenceThreshold": 0.9,
+    "priority": 70
+  },
+
+  "phoneRule": {
+    "ruleName": "US Phone Number",
+    "description": "Detects US phone numbers in format +1-XXX-XXXX or similar",
+    "fieldPattern": "phone",
+    "valuePattern": "^\\+?1?-?\\(?\\d{3}\\)?-?\\d{3}-?\\d{4}$",
+    "piiType": "phone",
+    "sensitivityLevel": 3,
+    "detectionMethod": "regex",
+    "maskingStrategy": "hash",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration"],
+    "confidenceThreshold": 0.85,
+    "priority": 65
+  },
+
+  "addressRule": {
+    "ruleName": "Street Address",
+    "description": "Detects physical street addresses",
+    "fieldPattern": "address",
+    "piiType": "address",
+    "sensitivityLevel": 4,
+    "detectionMethod": "keyword",
+    "maskingStrategy": "anonymize",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration", "user.profile.update"],
+    "confidenceThreshold": 0.8,
+    "priority": 60
+  },
+
+  "nameRule": {
+    "ruleName": "Personal Name",
+    "description": "Detects first and last name fields",
+    "fieldPattern": "(firstName|lastName|fullName)",
+    "piiType": "name",
+    "sensitivityLevel": 2,
+    "detectionMethod": "keyword",
+    "maskingStrategy": "hash",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration"],
+    "confidenceThreshold": 0.75,
+    "priority": 50
+  },
+
+  "ipAddressRule": {
+    "ruleName": "IP Address",
+    "description": "Detects IPv4 addresses",
+    "fieldPattern": "ipAddress",
+    "valuePattern": "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$",
+    "piiType": "ip_address",
+    "sensitivityLevel": 2,
+    "detectionMethod": "regex",
+    "maskingStrategy": "anonymize",
+    "appliesToServices": ["identity-svc"],
+    "confidenceThreshold": 0.95,
+    "priority": 40
+  },
+
+  "nestedAddressStreetRule": {
+    "ruleName": "Nested Address Street",
+    "description": "Detects street field within address objects",
+    "fieldPattern": "address.street",
+    "piiType": "address",
+    "sensitivityLevel": 4,
+    "detectionMethod": "keyword",
+    "maskingStrategy": "anonymize",
+    "appliesToServices": ["identity-svc"],
+    "appliesToEventTypes": ["user.registration"],
+    "confidenceThreshold": 0.9,
+    "priority": 60
+  },
+
+  "zipCodeRule": {
+    "ruleName": "US ZIP Code",
+    "description": "Detects US ZIP codes (5 or 9 digit)",
+    "fieldPattern": "(zipCode|postalCode|zip)",
+    "valuePattern": "^\\d{5}(-\\d{4})?$",
+    "piiType": "location",
+    "sensitivityLevel": 2,
+    "detectionMethod": "regex",
+    "maskingStrategy": "redact",
+    "appliesToServices": ["identity-svc"],
+    "confidenceThreshold": 0.9,
+    "priority": 45
+  }
+}

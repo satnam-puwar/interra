@@ -19,7 +19,7 @@ describe('PIIAccessLogService', () => {
 
   const mockAccessLog: PIIAccessLog = {
     id: 'access-log-123',
-    eventId: 'event-456',
+    eventLogId: 'event-456',
     principalId: 'user-789',
     tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     accessType: 'view',
@@ -55,7 +55,7 @@ describe('PIIAccessLogService', () => {
         hasNextPage: false,
         nextCursor: '',
       }),
-      findByEventId: vi.fn().mockResolvedValue([mockAccessLog]),
+      findByEventLogId: vi.fn().mockResolvedValue([mockAccessLog]),
       findHighRiskAccesses: vi.fn().mockResolvedValue([mockAccessLog]),
       getAccessStats: vi.fn().mockResolvedValue({
         totalAccesses: 10,
@@ -76,7 +76,7 @@ describe('PIIAccessLogService', () => {
   describe('logAccess', () => {
     it('should log PII access with proper risk calculation', async () => {
       const request: CreatePIIAccessLogRequest = {
-        eventId: 'event-456',
+        eventLogId: 'event-456',
         principalId: 'user-789',
         tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
         accessType: 'view',
@@ -116,7 +116,7 @@ describe('PIIAccessLogService', () => {
 
     it('should calculate risk scores based on PII sensitivity', async () => {
       const request: CreatePIIAccessLogRequest = {
-        eventId: 'event-456',
+        eventLogId: 'event-456',
         principalId: 'user-789',
         tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
         accessType: 'view',
@@ -144,7 +144,7 @@ describe('PIIAccessLogService', () => {
 
     it('should generate appropriate compliance flags', async () => {
       const request: CreatePIIAccessLogRequest = {
-        eventId: 'event-456',
+        eventLogId: 'event-456',
         principalId: 'user-789',
         tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
         accessType: 'view',
@@ -186,7 +186,7 @@ describe('PIIAccessLogService', () => {
   describe('Access Log Retrieval', () => {
     it('should retrieve access logs with proper authorization', async () => {
       const criteria = {
-        eventId: 'event-456',
+        eventLogId: 'event-456',
         dateFrom: new Date('2024-01-01'),
         dateTo: new Date('2024-01-31'),
       };
@@ -206,16 +206,16 @@ describe('PIIAccessLogService', () => {
     });
 
     it('should retrieve access logs by event ID', async () => {
-      const eventId = 'event-456';
+      const eventLogId = 'event-456';
 
-      const result = await service.getAccessLogsByEvent(eventId, mockPrincipal);
+      const result = await service.getAccessLogsByEvent(eventLogId, mockPrincipal);
 
       expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
         mockPrincipal,
         undefined,
         mockTenantId,
       );
-      expect(mockRepository.findByEventId).toHaveBeenCalledWith(eventId, mockTenantId);
+      expect(mockRepository.findByEventLogId).toHaveBeenCalledWith(eventLogId, mockTenantId);
       expect(result).toEqual([mockAccessLog]);
     });
 
@@ -397,11 +397,11 @@ describe('PIIAccessLogService', () => {
         accessReason: 'user_request',
       };
 
-      mockRepository.findByEventId = vi.fn().mockResolvedValue([systemAccessLog, userAccessLog]);
+      mockRepository.findByEventLogId = vi.fn().mockResolvedValue([systemAccessLog, userAccessLog]);
 
       const result = await service.getAuditTrail(eventLogId, options, mockPrincipal);
 
-      expect(mockRepository.findByEventId).toHaveBeenCalledWith(eventLogId, mockTenantId);
+      expect(mockRepository.findByEventLogId).toHaveBeenCalledWith(eventLogId, mockTenantId);
       expect(result).toHaveLength(2); // Both system and user access
       expect(mockAuthClient.enforcePIIAuditRead).toHaveBeenCalledWith(
         mockPrincipal,
@@ -429,7 +429,7 @@ describe('PIIAccessLogService', () => {
         accessReason: 'user_request',
       };
 
-      mockRepository.findByEventId = vi.fn().mockResolvedValue([systemAccessLog, userAccessLog]);
+      mockRepository.findByEventLogId = vi.fn().mockResolvedValue([systemAccessLog, userAccessLog]);
 
       const result = await service.getAuditTrail(eventLogId, options, mockPrincipal);
 
@@ -453,7 +453,7 @@ describe('PIIAccessLogService', () => {
         accessedAt: new Date('2024-01-01T11:00:00Z'),
       };
 
-      mockRepository.findByEventId = vi.fn().mockResolvedValue([earlierAccess, laterAccess]);
+      mockRepository.findByEventLogId = vi.fn().mockResolvedValue([earlierAccess, laterAccess]);
 
       const result = await service.getAuditTrail(eventLogId, options, mockPrincipal);
 
@@ -467,7 +467,7 @@ describe('PIIAccessLogService', () => {
     it('should calculate risk scores based on field sensitivity', async () => {
       // Test private risk calculation logic through public interface
       const lowSensitivityRequest: CreatePIIAccessLogRequest = {
-        eventId: 'event-1',
+        eventLogId: 'event-1',
         principalId: 'user-1',
         tenantId: 'tenant-1',
         accessType: 'view',
@@ -477,7 +477,7 @@ describe('PIIAccessLogService', () => {
       };
 
       const highSensitivityRequest: CreatePIIAccessLogRequest = {
-        eventId: 'event-2',
+        eventLogId: 'event-2',
         principalId: 'user-2',
         tenantId: 'tenant-1',
         accessType: 'view',

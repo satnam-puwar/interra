@@ -7,8 +7,10 @@ export interface RetentionPoliciesTable extends EntityTable {
   retentionPeriodDays: number;
   piiRetentionPeriodDays: number | null;
   legalBasis: string | null;
-  appliesToServices: string[] | null; // JSONB array of service names
-  appliesToEventTypes: string[] | null; // JSONB array of event types
+  // JSONB stored as string, parsed as string[]
+  appliesToServices: string | null;
+  // JSONB stored as string, parsed as string[]
+  appliesToEventTypes: string | null;
   autoDeleteEnabled: boolean;
   isDefault: boolean;
   isActive: boolean;

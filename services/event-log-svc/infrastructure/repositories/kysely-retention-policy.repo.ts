@@ -20,8 +20,10 @@ type RetentionPolicyRow = {
   retentionPeriodDays: number;
   piiRetentionPeriodDays: number | null;
   legalBasis: string | null;
-  appliesToServices: string[] | null;
-  appliesToEventTypes: string[] | null;
+  // JSONB stored as string
+  appliesToServices: string | null;
+  // JSONB stored as string
+  appliesToEventTypes: string | null;
   autoDeleteEnabled: boolean;
   isDefault: boolean;
   isActive: boolean;
@@ -413,11 +415,19 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
     }
 
     if (row.appliesToServices !== null) {
-      entity.appliesToServices = row.appliesToServices;
+      if (Array.isArray(row.appliesToServices)) {
+        entity.appliesToServices = row.appliesToServices as string[];
+      } else {
+        entity.appliesToServices = JSON.parse(row.appliesToServices as string) as string[];
+      }
     }
 
     if (row.appliesToEventTypes !== null) {
-      entity.appliesToEventTypes = row.appliesToEventTypes;
+      if (Array.isArray(row.appliesToEventTypes)) {
+        entity.appliesToEventTypes = row.appliesToEventTypes as string[];
+      } else {
+        entity.appliesToEventTypes = JSON.parse(row.appliesToEventTypes as string) as string[];
+      }
     }
 
     return entity;

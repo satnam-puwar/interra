@@ -15,6 +15,7 @@ import type { CreatePIIAccessLogRequest } from '@domain/entities/pii-access-log.
 export class CreateLogMessageHandler {
   constructor(
     private readonly eventService: IEventService,
+    private readonly config: { systemUserId: UUID; systemTenantId: UUID },
     private readonly piiClassificationService?: IPIIClassificationService,
     private readonly piiAccessLogService?: IPIIAccessLogService,
   ) {
@@ -29,11 +30,13 @@ export class CreateLogMessageHandler {
       // Validate message format
       const message = CreateLogMessageHandler.validateMessage(messageBody);
 
+      const { systemUserId, systemTenantId } = this.config;
+
       // Create a system principal for message processing
       const systemPrincipal: Principal = {
         authenticated: true,
-        userId: new UUID(),
-        tenantId: new UUID(message.tenantId),
+        userId: systemUserId,
+        tenantId: systemTenantId,
       };
 
       // Classify PII in event data before storing (if classification service is available)
@@ -97,7 +100,7 @@ export class CreateLogMessageHandler {
       ) {
         try {
           const accessLogRequest: CreatePIIAccessLogRequest = {
-            eventId: eventLog.id,
+            eventLogId: eventLog.id,
             principalId: systemPrincipal.userId.attributes.value,
             tenantId: message.tenantId,
             accessType: 'view', // System processing is considered a "view" access

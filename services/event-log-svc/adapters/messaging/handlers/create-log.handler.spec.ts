@@ -18,7 +18,10 @@ describe('CreateLogMessageHandler', () => {
       createEventLog: vi.fn(),
     };
 
-    handler = new CreateLogMessageHandler(mockEventService);
+    handler = new CreateLogMessageHandler(mockEventService, {
+      systemUserId: new UUID(),
+      systemTenantId: new UUID(),
+    });
   });
 
   describe('handle', () => {

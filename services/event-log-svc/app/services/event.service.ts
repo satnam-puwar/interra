@@ -88,15 +88,7 @@ export class EventService implements IEventService {
 
   async createEventLog(request: CreateEventLogRequest, principal: Principal): Promise<EventLog> {
     await this.authorizationClient.enforceEventCreate(principal, new UUID(request.tenantId));
-
-    // For event creation, always use the principal's tenant unless explicitly authorized
-    // for cross-tenant operations
-    const eventLogRequest = {
-      ...request,
-      tenantId: principal.tenantId.attributes.value,
-    };
-
-    return await this.eventLogRepository.create(eventLogRequest);
+    return await this.eventLogRepository.create(request);
   }
 
   private static applyPIIHandling(event: EventLog, piiLevel: string): EventLog {

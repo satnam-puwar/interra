@@ -209,8 +209,15 @@ export class ServiceBusConsumer {
     });
 
     try {
-      // Assume message body has the required structure (will be validated by handler)
-      const messageBody = message.body as CreateLogMessage;
+      // Parse message body - it may be a Buffer or already parsed object
+      let messageBody: CreateLogMessage;
+      if (Buffer.isBuffer(message.body)) {
+        messageBody = JSON.parse(message.body.toString('utf-8')) as CreateLogMessage;
+      } else if (typeof message.body === 'string') {
+        messageBody = JSON.parse(message.body) as CreateLogMessage;
+      } else {
+        messageBody = message.body as CreateLogMessage;
+      }
 
       // Create system principal for processing repository operations
       const tenantId = new UUID(messageBody.tenantId);
@@ -241,6 +248,10 @@ export class ServiceBusConsumer {
       }
 
       // Create processing record
+      const messageSize = Buffer.isBuffer(message.body)
+        ? message.body.length
+        : JSON.stringify(message.body).length;
+
       const processingRecord = await this.processingRepository.create(
         {
           messageId,
@@ -249,7 +260,7 @@ export class ServiceBusConsumer {
           service: messageBody.service,
           eventType: messageBody.eventType,
           maxRetries: 3,
-          messageSize: JSON.stringify(message.body).length,
+          messageSize,
         },
         systemPrincipal,
         tenantId,

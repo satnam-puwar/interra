@@ -2,7 +2,7 @@ import type { Generated } from 'kysely';
 
 export interface PIIAccessLogTable {
   id: Generated<string>;
-  eventId: string;
+  eventLogId: string;
   principalId: string;
   tenantId: string;
   accessType: string;

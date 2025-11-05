@@ -78,7 +78,7 @@ export interface PaginatedPIIClassificationRuleResult {
 
 // PII Classification Result
 export interface PIIClassificationResult {
-  eventId: string;
+  eventLogId: string;
   classifications: PIIFieldClassification[];
   totalPIIFields: number;
   highestSensitivityLevel: number;

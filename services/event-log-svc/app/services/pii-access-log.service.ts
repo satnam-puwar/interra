@@ -66,7 +66,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
   }
 
   async getAccessLogsByEvent(
-    eventId: string,
+    eventLogId: string,
     principal: Principal,
     tenantId?: UUID,
   ): Promise<PIIAccessLog[]> {
@@ -74,7 +74,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
 
     await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
-    return this.repository.findByEventId(eventId, resolvedTenantId);
+    return this.repository.findByEventLogId(eventLogId, resolvedTenantId);
   }
 
   async getHighRiskAccesses(
@@ -222,7 +222,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
         ...report,
         details: accessLogs.items.map(log => ({
           accessLogId: log.id,
-          eventLogId: log.eventId,
+          eventLogId: log.eventLogId,
           accessorId: log.principalId,
           accessType: log.accessType,
           riskScore: log.riskScore ?? 0,
@@ -248,7 +248,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
 
     await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
 
-    const accessLogs = await this.repository.findByEventId(eventLogId, resolvedTenantId);
+    const accessLogs = await this.repository.findByEventLogId(eventLogId, resolvedTenantId);
 
     let filteredLogs = accessLogs;
 

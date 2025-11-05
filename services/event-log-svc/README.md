@@ -347,7 +347,7 @@ Structured JSON logging with correlation IDs:
 {
   "level": "info",
   "event": "event_log_created",
-  "eventId": "uuid",
+  "eventLogId": "uuid",
   "tenantId": "uuid",
   "service": "identity-svc",
   "correlationId": "uuid",

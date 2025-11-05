@@ -250,6 +250,11 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/event-log-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
+        condition: service_completed_successfully
 
   event-log-svc-api:
     container_name: horizon-platform-event-log-svc-api

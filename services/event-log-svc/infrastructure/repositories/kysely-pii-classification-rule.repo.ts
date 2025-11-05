@@ -15,7 +15,10 @@ import { sql } from 'kysely';
 import type { EventLogDatabase } from '../database/database';
 
 export class KyselyPIIClassificationRuleRepository implements IPIIClassificationRuleRepository {
-  constructor(private readonly db: Kysely<EventLogDatabase>) {}
+  constructor(
+    private readonly db: Kysely<EventLogDatabase>,
+    private readonly systemTenantId: UUID,
+  ) {}
 
   async create(request: CreatePIIClassificationRuleRequest): Promise<PIIClassificationRule> {
     const now = new Date();
@@ -204,7 +207,12 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
     const results = await this.db
       .selectFrom('event_log.pii_classification_rules')
       .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
+      .where(eb =>
+        eb.or([
+          eb('tenantId', '=', tenantId.attributes.value),
+          eb('tenantId', '=', this.systemTenantId.attributes.value),
+        ]),
+      )
       .where('isActive', '=', true)
       .where('isDeleted', '=', false)
       .where(eb =>

@@ -5,16 +5,20 @@ import { SERVICE_NAME } from '../../service-name';
 export class EventLogAuthorizationClient {
   constructor(private readonly authService: IAuthorizationService) {}
 
-  async enforceEventRead(principal: Principal, eventId?: string, tenantId?: UUID): Promise<void> {
+  async enforceEventRead(
+    principal: Principal,
+    eventLogId?: string,
+    tenantId?: UUID,
+  ): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
     const tenantString = targetTenant.attributes.value;
 
     const resource: Resource = {
       kind: 'event-log',
-      id: eventId,
+      id: eventLogId,
       uri:
-        eventId !== undefined
-          ? `tenant/${tenantString}/event/${eventId}`
+        eventLogId !== undefined
+          ? `tenant/${tenantString}/event/${eventLogId}`
           : `tenant/${tenantString}/event/*`,
       tenant: targetTenant,
       service: SERVICE_NAME,

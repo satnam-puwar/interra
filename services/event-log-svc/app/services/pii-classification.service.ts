@@ -120,7 +120,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     );
 
     return {
-      eventId: '', // Will be set by caller
+      eventLogId: '', // Will be set by caller
       classifications,
       totalPIIFields: classifications.length,
       highestSensitivityLevel,
@@ -205,7 +205,10 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): boolean {
     try {
       // Check field pattern
-      const fieldRegex = new RegExp(rule.fieldPattern, 'i');
+      // Remove (?i) inline flag if present, since 'i' flag is set in RegExp constructor
+      let { fieldPattern } = rule;
+      fieldPattern = PIIClassificationService.normalizeRegexPattern(fieldPattern);
+      const fieldRegex = new RegExp(fieldPattern, 'i');
       if (!fieldRegex.test(fieldPath)) {
         return false;
       }
@@ -216,7 +219,8 @@ export class PIIClassificationService implements IPIIClassificationService {
         rule.valuePattern !== undefined &&
         rule.valuePattern !== ''
       ) {
-        const valueRegex = new RegExp(rule.valuePattern);
+        const regexPattern = PIIClassificationService.normalizeRegexPattern(rule.valuePattern);
+        const valueRegex = new RegExp(regexPattern, 'i');
         if (!valueRegex.test(fieldValue)) {
           return false;
         }
@@ -227,6 +231,27 @@ export class PIIClassificationService implements IPIIClassificationService {
       console.warn(`Invalid regex in PII classification rule ${rule.id}:`, error);
       return false;
     }
+  }
+
+  /**
+   * Removes leading '(?i)' and trailing '/i' from a regex pattern string.
+   * Used to normalize patterns from the database for RegExp construction.
+   */
+  private static normalizeRegexPattern(pattern: string): string {
+    let normalized = pattern;
+    // Remove leading (?i)
+    if (normalized.startsWith('(?i)')) {
+      normalized = normalized.slice(4);
+    }
+    // Remove trailing /i (with or without leading /)
+    if (normalized.endsWith('/i')) {
+      normalized = normalized.replace(/\/i$/, '');
+    }
+    // Remove leading and trailing slashes if present (e.g., /pattern/i)
+    if (normalized.startsWith('/') && normalized.endsWith('/')) {
+      normalized = normalized.slice(1, -1);
+    }
+    return normalized;
   }
 
   private static applyMasking(value: string, strategy: string): string {

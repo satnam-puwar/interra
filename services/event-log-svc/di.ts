@@ -45,6 +45,7 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Define the DI container interface
 export interface EventLogServiceDIContainer {
@@ -119,6 +120,7 @@ export async function createEventLogServiceContainer(
     authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
 
+  const systemUserConfig = getSystemUserConfig();
   const authorizationClient = new AuthClient(authorizationService);
 
   // Create repositories
@@ -126,7 +128,10 @@ export async function createEventLogServiceContainer(
   const eventTypeRepository = new KyselyEventTypeRepository(db);
   const retentionPolicyRepository = new KyselyRetentionPolicyRepository(db);
   const piiAccessLogRepository = new KyselyPIIAccessLogRepository(db);
-  const piiClassificationRuleRepository = new KyselyPIIClassificationRuleRepository(db);
+  const piiClassificationRuleRepository = new KyselyPIIClassificationRuleRepository(
+    db,
+    new UUID(systemUserConfig.tenantId),
+  );
   const eventLogProcessingRepository = new KyselyEventLogProcessingRepository(db);
 
   // Create services
@@ -159,10 +164,14 @@ export async function createEventLogServiceContainer(
 
       const messageHandler = new CreateLogMessageHandler(
         eventService,
+        {
+          systemUserId: new UUID(systemUserConfig.userId),
+          systemTenantId: new UUID(systemUserConfig.tenantId),
+        },
         piiClassificationService,
         piiAccessLogService,
       );
-      const systemUserConfig = getSystemUserConfig();
+
       serviceBusConsumer = new ServiceBusConsumer(
         config,
         messageHandler,

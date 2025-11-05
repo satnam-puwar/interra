@@ -184,7 +184,7 @@ describe('PIIClassificationService Integration Tests', () => {
       const result = await service.classifyEventData(request);
 
       expect(result).toMatchObject({
-        eventId: '',
+        eventLogId: '',
         classifications: expect.any(Array),
         totalPIIFields: expect.any(Number),
         highestSensitivityLevel: expect.any(Number),
@@ -216,7 +216,7 @@ describe('PIIClassificationService Integration Tests', () => {
       const result = await service.classifyEventData(request);
 
       expect(result).toMatchObject({
-        eventId: '',
+        eventLogId: '',
         classifications: [],
         totalPIIFields: 0,
         highestSensitivityLevel: 0,

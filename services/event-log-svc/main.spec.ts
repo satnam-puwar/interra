@@ -38,6 +38,8 @@ describe('Event Log Service Integration', () => {
     vi.stubEnv('DB_PASSWORD', 'test');
     vi.stubEnv('DB_NAME', 'test');
     vi.stubEnv('AUTHZ_IGNORE_AUTHORIZATION', 'true');
+    vi.stubEnv('SYSTEM_USER_ID', new UUID().attributes.value);
+    vi.stubEnv('SYSTEM_TENANT_ID', new UUID().attributes.value);
   });
 
   it('should create container without ServiceBusConsumer when no connection string is provided', async () => {

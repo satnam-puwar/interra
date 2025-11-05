@@ -85,15 +85,15 @@ describe('EventService', () => {
 
   describe('getEventById', () => {
     it('should enforce fine-grained authorization for specific event', async () => {
-      const eventId = 'test-event-id';
+      const eventLogId = 'test-event-id';
 
       mockRepository.findById.mockResolvedValue(null);
 
-      await service.getEventById(eventId, mockPrincipal);
+      await service.getEventById(eventLogId, mockPrincipal);
 
       expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
         mockPrincipal,
-        eventId,
+        eventLogId,
         mockPrincipal.tenantId,
       );
     });

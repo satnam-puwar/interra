@@ -13,7 +13,7 @@ import type { EventLogDatabase } from '../database/database';
 
 type PIIAccessLogRow = {
   id: string;
-  eventId: string;
+  eventLogId: string;
   principalId: string;
   tenantId: string;
   accessType: string;
@@ -40,7 +40,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .insertInto('event_log.pii_access_log')
       .values({
         id,
-        eventId: request.eventId,
+        eventLogId: request.eventLogId,
         principalId: request.principalId,
         tenantId: request.tenantId,
         accessType: request.accessType,
@@ -57,7 +57,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       })
       .returning([
         'id',
-        'eventId',
+        'eventLogId',
         'principalId',
         'tenantId',
         'accessType',
@@ -99,8 +99,8 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .orderBy('accessedAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
 
     // Apply filters
-    if (criteria.eventId !== undefined && criteria.eventId !== null) {
-      query = query.where('eventId', '=', criteria.eventId);
+    if (criteria.eventLogId !== undefined && criteria.eventLogId !== null) {
+      query = query.where('eventLogId', '=', criteria.eventLogId);
     }
 
     if (criteria.principalId !== undefined && criteria.principalId !== null) {
@@ -184,11 +184,11 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
     return result;
   }
 
-  async findByEventId(eventId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
+  async findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('eventId', '=', eventId)
+      .where('eventLogId', '=', eventLogId)
       .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('accessedAt', 'desc')
       .execute();
@@ -243,7 +243,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .selectFrom('event_log.pii_access_log')
       .select(eb => [
         eb.fn.count<number>('id').as('totalAccesses'),
-        eb.fn.count<number>('eventId').distinct().as('uniqueEvents'),
+        eb.fn.count<number>('eventLogId').distinct().as('uniqueEvents'),
         eb.fn.avg<number>('riskScore').as('averageRiskScore'),
         eb.fn.count<number>('id').filterWhere('riskScore', '>=', 70).as('highRiskAccesses'),
       ])
@@ -263,7 +263,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
   private static mapRowToEntity(row: PIIAccessLogRow): PIIAccessLog {
     const entity: PIIAccessLog = {
       id: row.id,
-      eventId: row.eventId,
+      eventLogId: row.eventLogId,
       principalId: row.principalId,
       tenantId: row.tenantId,
       accessType: row.accessType as PIIAccessType,

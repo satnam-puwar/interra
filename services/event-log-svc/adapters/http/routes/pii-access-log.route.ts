@@ -10,7 +10,7 @@ import { NotFoundError } from '@intterra/errors';
 
 // Request/Response schemas
 const logPIIAccessSchema = Type.Object({
-  eventId: Type.String({ format: 'uuid' }),
+  eventLogId: Type.String({ format: 'uuid' }),
   accessType: Type.Union([
     Type.Literal('view'),
     Type.Literal('decrypt'),
@@ -31,7 +31,7 @@ const logPIIAccessSchema = Type.Object({
 });
 
 const getPIIAccessLogsSchema = Type.Object({
-  eventId: Type.Optional(Type.String({ format: 'uuid' })),
+  eventLogId: Type.Optional(Type.String({ format: 'uuid' })),
   principalId: Type.Optional(Type.String({ format: 'uuid' })),
   accessType: Type.Optional(
     Type.Union([
@@ -147,17 +147,35 @@ export function piiAccessLogRoutes(
               id: Type.String(),
               tenantId: Type.String(),
               eventLogId: Type.String(),
-              accessorId: Type.String(),
+              principalId: Type.String(),
               accessType: Type.String(),
               accessReason: Type.String(),
               piiFields: Type.Array(Type.String()),
               riskScore: Type.Number(),
-              complianceFlags: Type.Object({
-                gdprApplicable: Type.Boolean(),
-                ccpaApplicable: Type.Boolean(),
-                requiresConsent: Type.Boolean(),
-                hasValidConsent: Type.Boolean(),
-              }),
+              complianceFlags: Type.Optional(
+                Type.Object({
+                  gdpr: Type.Optional(
+                    Type.Object({
+                      articleApplies: Type.Array(Type.String()),
+                      requiresNotification: Type.Boolean(),
+                      retentionRequired: Type.Boolean(),
+                    }),
+                  ),
+                  ccpa: Type.Optional(
+                    Type.Object({
+                      accessLogged: Type.Boolean(),
+                      consumerRightsMayApply: Type.Boolean(),
+                    }),
+                  ),
+                  riskAssessment: Type.Optional(
+                    Type.Object({
+                      score: Type.Number(),
+                      level: Type.String(),
+                      alertRequired: Type.Boolean(),
+                    }),
+                  ),
+                }),
+              ),
               accessedAt: Type.String({ format: 'date-time' }),
             }),
           ),
@@ -185,7 +203,7 @@ export function piiAccessLogRoutes(
       // Convert date strings to Date objects if present
       const searchCriteria: Record<string, unknown> = {};
 
-      if (queryParams.eventId != null) searchCriteria.eventId = queryParams.eventId;
+      if (queryParams.eventLogId != null) searchCriteria.eventLogId = queryParams.eventLogId;
       if (queryParams.principalId != null) searchCriteria.principalId = queryParams.principalId;
       if (queryParams.accessType != null) searchCriteria.accessType = queryParams.accessType;
       if (queryParams.piiField != null) searchCriteria.piiField = queryParams.piiField;

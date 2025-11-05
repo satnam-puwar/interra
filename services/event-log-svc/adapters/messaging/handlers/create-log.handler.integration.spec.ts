@@ -4,6 +4,7 @@ import type { IEventService } from '@domain/interfaces/event-service';
 import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
 import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
 import type { CreateLogMessage } from '../schemas/create-log-message.schema';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('CreateLogMessageHandler Integration', () => {
   let handler: CreateLogMessageHandler;
@@ -39,7 +40,7 @@ describe('CreateLogMessageHandler Integration', () => {
 
     mockPIIClassificationService = {
       classifyEventData: vi.fn().mockResolvedValue({
-        eventId: '',
+        eventLogId: '',
         classifications: [
           {
             fieldPath: 'email',
@@ -79,7 +80,7 @@ describe('CreateLogMessageHandler Integration', () => {
     mockPIIAccessLogService = {
       logAccess: vi.fn().mockResolvedValue({
         id: 'access-log-123',
-        eventId: 'event-log-123',
+        eventLogId: 'event-log-123',
       }),
     } as any;
   });
@@ -88,6 +89,10 @@ describe('CreateLogMessageHandler Integration', () => {
     it('should successfully process message with PII classification and access logging', async () => {
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -122,7 +127,7 @@ describe('CreateLogMessageHandler Integration', () => {
       // Verify PII access logging
       expect(mockPIIAccessLogService.logAccess).toHaveBeenCalledWith(
         expect.objectContaining({
-          eventId: 'event-log-123',
+          eventLogId: 'event-log-123',
           accessType: 'view',
           piiFields: ['email', 'session_token'],
           accessReason: 'system_event_processing',
@@ -143,6 +148,10 @@ describe('CreateLogMessageHandler Integration', () => {
 
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -169,6 +178,10 @@ describe('CreateLogMessageHandler Integration', () => {
 
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -186,7 +199,10 @@ describe('CreateLogMessageHandler Integration', () => {
     });
 
     it('should work without optional PII services', async () => {
-      handler = new CreateLogMessageHandler(mockEventService); // No PII services
+      handler = new CreateLogMessageHandler(mockEventService, {
+        systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+        systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+      }); // No PII services
 
       await handler.handle(mockMessage);
 
@@ -201,7 +217,7 @@ describe('CreateLogMessageHandler Integration', () => {
 
     it('should skip PII access logging when no PII is detected', async () => {
       mockPIIClassificationService.classifyEventData = vi.fn().mockResolvedValue({
-        eventId: '',
+        eventLogId: '',
         classifications: [], // No PII detected
         totalPIIFields: 0,
         highestSensitivityLevel: 0,
@@ -211,6 +227,10 @@ describe('CreateLogMessageHandler Integration', () => {
 
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -224,6 +244,10 @@ describe('CreateLogMessageHandler Integration', () => {
     it('should calculate appropriate risk scores for system processing', async () => {
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -245,6 +269,10 @@ describe('CreateLogMessageHandler Integration', () => {
 
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -267,6 +295,10 @@ describe('CreateLogMessageHandler Integration', () => {
 
       handler = new CreateLogMessageHandler(
         mockEventService,
+        {
+          systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+          systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+        },
         mockPIIClassificationService,
         mockPIIAccessLogService,
       );
@@ -295,7 +327,10 @@ describe('CreateLogMessageHandler Integration', () => {
         /* empty */
       });
 
-      handler = new CreateLogMessageHandler(mockEventService);
+      handler = new CreateLogMessageHandler(mockEventService, {
+        systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+        systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+      });
 
       await expect(handler.handle(mockMessage)).rejects.toThrow('Database error');
 
@@ -314,7 +349,10 @@ describe('CreateLogMessageHandler Integration', () => {
     it('should validate message format', async () => {
       const invalidMessage = { invalid: 'message' };
 
-      handler = new CreateLogMessageHandler(mockEventService);
+      handler = new CreateLogMessageHandler(mockEventService, {
+        systemTenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+        systemUserId: new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11'),
+      });
 
       await expect(handler.handle(invalidMessage)).rejects.toThrow(/Invalid message format/);
     });

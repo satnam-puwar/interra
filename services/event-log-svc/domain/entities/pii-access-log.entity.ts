@@ -1,6 +1,6 @@
 export interface PIIAccessLog {
   id: string;
-  eventId: string;
+  eventLogId: string;
   principalId: string;
   tenantId: string;
   accessType: PIIAccessType;
@@ -17,7 +17,7 @@ export interface PIIAccessLog {
 }
 
 export interface CreatePIIAccessLogRequest {
-  eventId: string;
+  eventLogId: string;
   principalId: string;
   tenantId: string;
   accessType: PIIAccessType;
@@ -32,7 +32,7 @@ export interface CreatePIIAccessLogRequest {
 }
 
 export interface PIIAccessLogSearchCriteria {
-  eventId?: string;
+  eventLogId?: string;
   principalId?: string;
   accessType?: PIIAccessType;
   piiField?: string;
