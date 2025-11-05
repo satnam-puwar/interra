@@ -14,6 +14,7 @@ import type {
   IRGIIndexService,
 } from '@domain/interfaces';
 import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
+import type { EventDataValue } from '@app/utils/event-helpers';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -427,7 +428,8 @@ function isValidLocationEvent(payload: unknown): payload is LocationEvent {
   const { lon } = e;
   const { proximityKm } = e;
 
-  if (typeof userId !== 'string') return false;
+  const userIdValue = extractEventDataValue(userId as EventDataValue);
+  if (typeof userIdValue !== 'string' || userIdValue.length === 0) return false;
   if (typeof lat !== 'number' || lat < -90 || lat > 90) return false;
   if (typeof lon !== 'number' || lon < -180 || lon > 180) return false;
   if (proximityKm !== undefined && (typeof proximityKm !== 'number' || proximityKm <= 0)) {
@@ -446,8 +448,10 @@ function isValidLoiUpdateEvent(payload: unknown): payload is LoiUpdateEvent {
   const { radiusMeters } = e;
   const { enabled } = e;
 
-  if (typeof loiId !== 'string') return false;
-  if (typeof userId !== 'string') return false;
+  const loiIdValue = extractEventDataValue(loiId as EventDataValue);
+  if (typeof loiIdValue !== 'string' || loiIdValue.length === 0) return false;
+  const userIdValue = extractEventDataValue(userId as EventDataValue);
+  if (typeof userIdValue !== 'string' || userIdValue.length === 0) return false;
   if (typeof lat !== 'number' || lat < -90 || lat > 90) return false;
   if (typeof lon !== 'number' || lon < -180 || lon > 180) return false;
   if (typeof radiusMeters !== 'number' || radiusMeters <= 0) return false;
