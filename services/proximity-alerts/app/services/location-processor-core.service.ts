@@ -184,16 +184,32 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
         ? ((): number => {
             const lastLat = parseFloat(last.lat);
             const lastLon = parseFloat(last.lon);
-            const latDiff = lat - lastLat;
-            const lonDiff = lon - lastLon;
-            const avgLat = (lat + lastLat) / 2;
-            const x = lonDiff * Math.cos((avgLat * Math.PI) / 180);
-            const y = latDiff;
-            return Math.sqrt(x * x + y * y) * 111_320;
+            // More accurate Haversine formula for distance calculation
+            const R = 6371e3; // Earth's mean radius in meters
+            const phi1 = (lastLat * Math.PI) / 180;
+            const phi2 = (lat * Math.PI) / 180;
+            const deltaPhi = ((lat - lastLat) * Math.PI) / 180;
+            const deltaLambda = ((lon - lastLon) * Math.PI) / 180;
+            const a =
+              Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
+              Math.cos(phi1) *
+                Math.cos(phi2) *
+                Math.sin(deltaLambda / 2) *
+                Math.sin(deltaLambda / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c; // in meters
           })()
         : Number.POSITIVE_INFINITY;
 
-      const elapsedMs = hasLast ? nowMs - Number(last.timestamp) : Number.POSITIVE_INFINITY;
+      const elapsedMs = hasLast
+        ? ((): number => {
+            // Handle invalid timestamp by treating it as old
+            const lastTimestamp = Number(last.timestamp);
+            return Number.isFinite(lastTimestamp)
+              ? nowMs - lastTimestamp
+              : Number.POSITIVE_INFINITY;
+          })()
+        : Number.POSITIVE_INFINITY;
 
       if (distanceMoved >= minDistance || elapsedMs >= minIntervalMs) {
         if (userUUID == null) {
