@@ -36,10 +36,7 @@ describe('cause-of-fire routes', () => {
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
   const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
-  const createMockCauseOfFire = (
-    causeOfFireAttributes: CauseOfFireAttributes,
-    id: UUID,
-  ): CauseOfFire => {
+  const createMockCauseOfFire = (causeOfFireAttributes: CauseOfFireAttributes, id: UUID): CauseOfFire => {
     return new CauseOfFire(causeOfFireAttributes, {
       id,
       createdBy: user1Id,
@@ -162,10 +159,7 @@ describe('cause-of-fire routes', () => {
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual([]);
 
-      expect(mockCauseOfFireService.getCauseOfFires).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.any(Object),
-      );
+      expect(mockCauseOfFireService.getCauseOfFires).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should return only active cause of fires', async () => {
@@ -261,9 +255,7 @@ describe('cause-of-fire routes', () => {
     });
 
     it('should return error when user lacks required permissions', async () => {
-      mockCauseOfFireService.getCauseOfFires.mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
+      mockCauseOfFireService.getCauseOfFires.mockRejectedValue(new Error('Insufficient permissions'));
 
       const response = await fastify.inject({
         method: 'GET',

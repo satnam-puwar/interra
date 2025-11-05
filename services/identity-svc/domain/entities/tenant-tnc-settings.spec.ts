@@ -22,11 +22,7 @@ describe('TenantTncSettings Entity', () => {
       const createdBy = new UUID();
       const updatedBy = new UUID();
 
-      const settings = TenantTncSettings.create(
-        { tenantId, isEnabled: false },
-        createdBy,
-        updatedBy,
-      );
+      const settings = TenantTncSettings.create({ tenantId, isEnabled: false }, createdBy, updatedBy);
 
       expect(settings).toBeInstanceOf(TenantTncSettings);
       expect(settings.tenantId).toBe(tenantId);
@@ -41,11 +37,7 @@ describe('TenantTncSettings Entity', () => {
     it('should set lastUpdatedBy when provided', () => {
       const tenantId = 'tenant-123';
       const actor = new UUID();
-      const settings = TenantTncSettings.create(
-        { tenantId, isEnabled: true, lastUpdatedBy: actor },
-        actor,
-        actor,
-      );
+      const settings = TenantTncSettings.create({ tenantId, isEnabled: true, lastUpdatedBy: actor }, actor, actor);
 
       expect(settings.lastUpdatedBy).toEqual(actor);
     });
@@ -58,11 +50,7 @@ describe('TenantTncSettings Entity', () => {
       const initialUpdater = new UUID();
       const laterActor = new UUID();
 
-      const settings = TenantTncSettings.create(
-        { tenantId, isEnabled: false },
-        createdBy,
-        initialUpdater,
-      );
+      const settings = TenantTncSettings.create({ tenantId, isEnabled: false }, createdBy, initialUpdater);
 
       // Advance mock time
       vi.setSystemTime(new Date('2024-08-06T13:00:00.000Z'));
@@ -82,11 +70,7 @@ describe('TenantTncSettings Entity', () => {
       const initialUpdater = new UUID();
       const laterActor = new UUID();
 
-      const settings = TenantTncSettings.create(
-        { tenantId, isEnabled: true },
-        createdBy,
-        initialUpdater,
-      );
+      const settings = TenantTncSettings.create({ tenantId, isEnabled: true }, createdBy, initialUpdater);
 
       // Advance mock time
       vi.setSystemTime(new Date('2024-08-06T14:00:00.000Z'));

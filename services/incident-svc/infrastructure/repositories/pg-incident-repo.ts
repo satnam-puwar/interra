@@ -1,9 +1,5 @@
 import { type Kysely, sql } from 'kysely';
-import type {
-  IIncidentRepository,
-  IncidentListRepoQuery,
-  IncidentListRepoResponse,
-} from '@domain/interfaces';
+import type { IIncidentRepository, IncidentListRepoQuery, IncidentListRepoResponse } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -63,16 +59,13 @@ export class PgIncidentRepo implements IIncidentRepository {
       attributes.incidentSubTypeId = new UUID(savedIncident.incidentSubTypeId);
     if (savedIncident.counties != null) attributes.counties = savedIncident.counties;
     if (savedIncident.endedAt != null) attributes.endedAt = savedIncident.endedAt;
-    if (savedIncident.workspaceId != null)
-      attributes.workspaceId = new UUID(savedIncident.workspaceId);
+    if (savedIncident.workspaceId != null) attributes.workspaceId = new UUID(savedIncident.workspaceId);
     if (savedIncident.incidentCommandTeam != null)
       attributes.incidentCommandTeam = new UUID(savedIncident.incidentCommandTeam);
     if (savedIncident.adminUnits != null) attributes.adminUnits = savedIncident.adminUnits;
-    if (savedIncident.locationDescription != null)
-      attributes.locationDescription = savedIncident.locationDescription;
+    if (savedIncident.locationDescription != null) attributes.locationDescription = savedIncident.locationDescription;
     if (savedIncident.geom != null) attributes.geom = savedIncident.geom;
-    if (savedIncident.parentIncidentId != null)
-      attributes.parentIncidentId = new UUID(savedIncident.parentIncidentId);
+    if (savedIncident.parentIncidentId != null) attributes.parentIncidentId = new UUID(savedIncident.parentIncidentId);
     if (savedIncident.hyperlinks != null) attributes.hyperlinks = savedIncident.hyperlinks;
 
     return new Incident(attributes, {
@@ -137,8 +130,7 @@ export class PgIncidentRepo implements IIncidentRepository {
       incidentAttributes.incidentSubTypeId = new UUID(incidentRow.incidentSubTypeId);
     if (incidentRow.counties != null) incidentAttributes.counties = incidentRow.counties;
     if (incidentRow.endedAt != null) incidentAttributes.endedAt = incidentRow.endedAt;
-    if (incidentRow.workspaceId != null)
-      incidentAttributes.workspaceId = new UUID(incidentRow.workspaceId);
+    if (incidentRow.workspaceId != null) incidentAttributes.workspaceId = new UUID(incidentRow.workspaceId);
     if (incidentRow.incidentCommandTeam != null)
       incidentAttributes.incidentCommandTeam = new UUID(incidentRow.incidentCommandTeam);
     if (incidentRow.adminUnits != null) incidentAttributes.adminUnits = incidentRow.adminUnits;
@@ -214,9 +206,7 @@ export class PgIncidentRepo implements IIncidentRepository {
     }
 
     // Get total count before pagination
-    const totalResult = await baseQuery
-      .select(({ fn }) => [fn.countAll().as('total')])
-      .executeTakeFirst();
+    const totalResult = await baseQuery.select(({ fn }) => [fn.countAll().as('total')]).executeTakeFirst();
 
     const total = Number(totalResult?.total ?? 0);
 

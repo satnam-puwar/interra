@@ -436,9 +436,7 @@ describe('Incident Routes', () => {
         startedAt: '2025-10-13T10:30:00Z',
       };
 
-      vi.mocked(mockIncidentService.createIncident).mockRejectedValue(
-        new Error('Internal server error'),
-      );
+      vi.mocked(mockIncidentService.createIncident).mockRejectedValue(new Error('Internal server error'));
 
       const response = await fastify.inject({
         method: 'POST',
@@ -628,9 +626,7 @@ describe('Incident Routes', () => {
     });
 
     it('should return 404 when incident is not found', async () => {
-      vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(
-        new NotFoundError('Incident not found'),
-      );
+      vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(new NotFoundError('Incident not found'));
 
       const response = await fastify.inject({
         method: 'GET',

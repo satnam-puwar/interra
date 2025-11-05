@@ -7,9 +7,7 @@ import { PgOtpRepository } from './pg-otp-repo';
 import { Otp } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function buildOtp(
-  overrides: Partial<ConstructorParameters<typeof Otp>[0]> & { expiresInMs?: number } = {},
-): Otp {
+function buildOtp(overrides: Partial<ConstructorParameters<typeof Otp>[0]> & { expiresInMs?: number } = {}): Otp {
   const expiresInMs = overrides.expiresInMs ?? 5 * 60 * 1000; // 5 minutes default
   const otp = Otp.create({
     email: (overrides as any)?.email ?? `otp-user-${new UUID().attributes.value}@example.com`,

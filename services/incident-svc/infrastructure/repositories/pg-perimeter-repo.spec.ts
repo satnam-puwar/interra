@@ -145,10 +145,7 @@ describe('PgPerimeterRepo', () => {
         ])
         .execute();
 
-      const perimeters = await perimeterRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const perimeters = await perimeterRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(perimeters).toHaveLength(2);
       expect(perimeters[0].tenantId.attributes.value).toBe(testTenantId);
@@ -161,10 +158,7 @@ describe('PgPerimeterRepo', () => {
     });
 
     it('should return empty array when no perimeters exist', async () => {
-      const perimeters = await perimeterRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const perimeters = await perimeterRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(perimeters).toHaveLength(0);
     });
@@ -188,10 +182,7 @@ describe('PgPerimeterRepo', () => {
         })
         .execute();
 
-      const perimeters = await perimeterRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const perimeters = await perimeterRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(perimeters).toHaveLength(0);
     });

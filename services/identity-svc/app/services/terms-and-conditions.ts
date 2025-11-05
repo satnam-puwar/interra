@@ -1,7 +1,4 @@
-import type {
-  ITermsAndConditionsService,
-  UpsertTermsPayload,
-} from '@domain/interfaces/terms-and-conditions-service';
+import type { ITermsAndConditionsService, UpsertTermsPayload } from '@domain/interfaces/terms-and-conditions-service';
 import type { ITermsAndConditionsRepository } from '@domain/interfaces/terms-and-conditions-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TermsAndConditions } from '@domain/entities/terms-and-conditions';
@@ -22,20 +19,12 @@ export class TermsAndConditionsService implements ITermsAndConditionsService {
       // Attempt to load existing terms
       const existing = await this.termsRepo.getById(payload.id);
       if (!existing) {
-        throw new NotFoundError(
-          `Terms & Conditions with ID ${payload.id.attributes.value} not found`,
-        );
+        throw new NotFoundError(`Terms & Conditions with ID ${payload.id.attributes.value} not found`);
       }
 
       // Check if this is an update to the same locale or a new locale
       if (existing.locale === payload.locale) {
-        existing.updateDetails(
-          payload.title,
-          payload.bodyHtml,
-          payload.effectiveAt,
-          payload.isActive,
-          actor,
-        );
+        existing.updateDetails(payload.title, payload.bodyHtml, payload.effectiveAt, payload.isActive, actor);
         return await this.termsRepo.save(existing);
       } else {
         const newTranslation = new TermsEntity(

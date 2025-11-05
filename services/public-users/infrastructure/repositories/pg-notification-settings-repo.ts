@@ -48,11 +48,7 @@ export function reconstructNotificationSetting(data: NotificationSettingData): N
 export class PgNotificationSettingsRepository implements INotificationSettingsRepository {
   constructor(private readonly _client: Kysely<PublicUsersDB>) {}
 
-  async getByUserId(
-    userId: UUID,
-    page: number = 1,
-    perPage: number = 10,
-  ): Promise<NotificationSetting[]> {
+  async getByUserId(userId: UUID, page: number = 1, perPage: number = 10): Promise<NotificationSetting[]> {
     const userIdStr = userId.attributes.value; // unwrap here
     const dbSettings = this._client
       .selectFrom('public_users.user_notification_settings as s')
@@ -81,8 +77,7 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         reconstructNotificationSetting({
           ...row,
           method: row.methodName != null ? { id: row.methodId, name: row.methodName } : undefined,
-          trigger:
-            row.triggerName != null ? { id: row.triggerId, name: row.triggerName } : undefined,
+          trigger: row.triggerName != null ? { id: row.triggerId, name: row.triggerName } : undefined,
         }),
       );
     }
@@ -204,9 +199,7 @@ export class PgNotificationSettingsRepository implements INotificationSettingsRe
         .selectAll()
         .executeTakeFirst();
 
-      return Boolean(setting)
-        ? reconstructNotificationSetting(setting as NotificationSettingData)
-        : null;
+      return Boolean(setting) ? reconstructNotificationSetting(setting as NotificationSettingData) : null;
     } catch {
       return null;
     }

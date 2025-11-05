@@ -53,11 +53,7 @@ export interface FastifyAuthnPluginOptions<TPayload = AppTokenPayloadDTO | unkno
   /**
    * Optional function to validate the decoded JWT token payload.
    */
-  validateToken?: (
-    request: FastifyRequest,
-    token: string,
-    payload: TPayload,
-  ) => boolean | Promise<boolean>;
+  validateToken?: (request: FastifyRequest, token: string, payload: TPayload) => boolean | Promise<boolean>;
 
   /**
    * Optional list of allowed JWT algorithms. If not provided, defaults to ['HS256'].

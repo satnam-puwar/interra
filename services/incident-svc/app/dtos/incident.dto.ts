@@ -162,9 +162,7 @@ export function transformIncidentListToDTO(data: IncidentListServiceData): Incid
   };
 }
 
-export function transformIncidentDetailsToDTO(
-  data: IncidentDetailsServiceData,
-): IncidentDetailsDTO {
+export function transformIncidentDetailsToDTO(data: IncidentDetailsServiceData): IncidentDetailsDTO {
   return {
     id: data.incident.id.attributes.value,
     createdAt: data.incident.createdAt.toISOString(),
@@ -193,9 +191,7 @@ export function transformIncidentDetailsToDTO(
       hyperlinks: data.incident.attributes.hyperlinks,
       countyDetails: data.countyDetails.map(transformCountyToDTO),
       agencyDetails: data.agencyDetails.map(transformAgencyToDTO),
-      commandTeamDetails: data.commandTeamDetails
-        ? transformCommandTeamToDTO(data.commandTeamDetails)
-        : undefined,
+      commandTeamDetails: data.commandTeamDetails ? transformCommandTeamToDTO(data.commandTeamDetails) : undefined,
       wildfireMetadata: data.wildfireMetadata
         ? {
             id: data.wildfireMetadata.id.attributes.value,
@@ -209,8 +205,7 @@ export function transformIncidentDetailsToDTO(
               acresBurned: data.wildfireMetadata.acresBurned,
               fuelType: data.wildfireMetadata.fuelType,
               containmentPercentage: data.wildfireMetadata.containmentPercentage,
-              expectedFullContainmentDate:
-                data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
+              expectedFullContainmentDate: data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
             },
           }
         : undefined,

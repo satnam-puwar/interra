@@ -32,11 +32,7 @@ export class IncidentService implements IIncidentService {
     private readonly wildfireMetadataRepo: IWildfireMetadataRepository,
   ) {}
 
-  async createIncident(
-    payload: CreateIncidentPayload,
-    tenantId: UUID,
-    principal: Principal,
-  ): Promise<Incident> {
+  async createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident> {
     const { userId } = principal;
 
     await this.authz.enforceOrThrow(principal, 'incident:create', {
@@ -81,16 +77,15 @@ export class IncidentService implements IIncidentService {
     }
 
     // Fetch all related entities in parallel
-    const [countyDetails, agencyDetails, commandTeamDetails, wildfireMetadata, perimeters] =
-      await Promise.all([
-        this.countyRepo.getByIncidentId(incidentId, tenantId),
-        this.agencyRepo.getByIncidentId(incidentId, tenantId),
-        incident.attributes.incidentCommandTeam
-          ? this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
-          : Promise.resolve(undefined),
-        this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
-        this.perimeterRepo.getByIncidentId(incidentId, tenantId),
-      ]);
+    const [countyDetails, agencyDetails, commandTeamDetails, wildfireMetadata, perimeters] = await Promise.all([
+      this.countyRepo.getByIncidentId(incidentId, tenantId),
+      this.agencyRepo.getByIncidentId(incidentId, tenantId),
+      incident.attributes.incidentCommandTeam
+        ? this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
+        : Promise.resolve(undefined),
+      this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
+      this.perimeterRepo.getByIncidentId(incidentId, tenantId),
+    ]);
 
     return {
       incident,
@@ -102,10 +97,7 @@ export class IncidentService implements IIncidentService {
     };
   }
 
-  async getIncidentList(
-    query: IncidentListQuery,
-    principal: Principal,
-  ): Promise<IncidentListServiceData> {
+  async getIncidentList(query: IncidentListQuery, principal: Principal): Promise<IncidentListServiceData> {
     await this.authz.enforceOrThrow(principal, 'incident:read', {
       kind: 'incident',
       tenant: query.tenantId,
@@ -180,15 +172,11 @@ export class IncidentService implements IIncidentService {
         ]);
 
         if (!incidentStatusDetails) {
-          throw new NotFoundError(
-            `Incident status with id ${incident.incidentStatusId.attributes.value} not found`,
-          );
+          throw new NotFoundError(`Incident status with id ${incident.incidentStatusId.attributes.value} not found`);
         }
 
         if (!incidentTypeDetails) {
-          throw new NotFoundError(
-            `Incident type with id ${incident.incidentTypeId.attributes.value} not found`,
-          );
+          throw new NotFoundError(`Incident type with id ${incident.incidentTypeId.attributes.value} not found`);
         }
 
         return {

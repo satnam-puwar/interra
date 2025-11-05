@@ -1,16 +1,12 @@
 import type { Generated } from 'kysely';
+import type { EntityTable } from './entity-table';
 
-export interface AttachmentLinksTable {
-  id: Generated<string>;
+export interface AttachmentLinksTable extends EntityTable {
   tenantId: string;
   attachmentId: string;
   entityType: string;
   entityId: string;
-  metadata: string | null; // Stored as JSON string in database
-  createdAt: Generated<Date>;
-  createdBy: string;
-  updatedAt: Generated<Date>;
-  updatedBy: string;
+  // Stored as JSON string in database
+  metadata: string | null;
   version: Generated<number>;
-  isDeleted: Generated<boolean>;
 }

@@ -465,9 +465,7 @@ describe('PgIncidentStatusRepo', () => {
 
   describe('getById', () => {
     it('should return null for non-existent id', async () => {
-      const notFound = await incidentStatusRepo.getById(
-        new UUID('00000000-0000-0000-0000-000000000000'),
-      );
+      const notFound = await incidentStatusRepo.getById(new UUID('00000000-0000-0000-0000-000000000000'));
       expect(notFound).toBeNull();
     });
   });

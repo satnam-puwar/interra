@@ -256,9 +256,7 @@ describe('ModuleService', () => {
 
       mockModuleRepo.getModuleById.mockRejectedValue(error);
 
-      await expect(moduleService.getModuleById(moduleId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(moduleService.getModuleById(moduleId)).rejects.toThrow('Database connection failed');
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledTimes(1);
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
     });
@@ -329,10 +327,7 @@ describe('ModuleService', () => {
   describe('integration behavior', () => {
     it('should work correctly when both methods are called in sequence', async () => {
       const moduleId = new UUID().attributes.value;
-      const mockModules = [
-        createMockModule({ name: 'Module 1' }),
-        createMockModule({ name: 'Module 2' }),
-      ];
+      const mockModules = [createMockModule({ name: 'Module 1' }), createMockModule({ name: 'Module 2' })];
       const specificModule = createMockModule({ name: 'Specific Module' });
 
       mockModuleRepo.getAllModules.mockResolvedValue(mockModules);
