@@ -254,8 +254,6 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
                 typeof transition.notificationType === 'string' &&
                 transition.notificationType.length > 0;
               if (transition.shouldNotify === true && hasType) {
-                // Ensure dedupe key uses the incident UUID string, not an object
-                createUUIDFromEventData(transition.incidentId);
                 // Deduplication is handled inside NotificationQueueService via repositories
 
                 const resolvedIncident = createUUIDFromEventData(transition.incidentId);
