@@ -57,8 +57,7 @@ export function loadEnvironment(): EnvironmentConfig {
     .filter(Boolean);
 
   // Parse authorization settings
-  const casbinIgnoreAuthorization =
-    (process.env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
+  const casbinIgnoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
 
   let nodeEnv = process.env.NODE_ENV?.trim() ?? '';
   if (nodeEnv === '') {

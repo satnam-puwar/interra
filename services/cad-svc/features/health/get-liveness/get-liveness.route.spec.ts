@@ -45,13 +45,7 @@ describe('health routes', () => {
 
       const body = JSON.parse(res.body);
       // Ensure keys match the route's schema order: status, service, uptime_seconds, version, timestamp
-      expect(Object.keys(body)).toEqual([
-        'status',
-        'service',
-        'uptime_seconds',
-        'version',
-        'timestamp',
-      ]);
+      expect(Object.keys(body)).toEqual(['status', 'service', 'uptime_seconds', 'version', 'timestamp']);
     });
 
     it('uptime is a valid number', async () => {
