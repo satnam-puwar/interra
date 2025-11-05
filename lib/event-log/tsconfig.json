@@ -1,0 +1,29 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": "./",
+    "outDir": "./dist",
+    "declaration": true,
+    "paths": {
+      "@intterra/errors": [
+        "../../lib/errors"
+      ]
+    }
+  },
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+  ],
+  "references": [
+    {
+      "path": "../errors",
+    },
+    {
+      "path": "../shared-domain"
+    }
+  ]
+}

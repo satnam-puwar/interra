@@ -6,7 +6,7 @@ export interface EventLogsTable {
   tenantId: string;
   service: string;
   eventType: string;
-  eventData: Record<string, unknown>;
+  eventData: Record<string, unknown> | null;
   correlationId: string | null;
   sessionId: string | null;
   ipAddress: string | null;

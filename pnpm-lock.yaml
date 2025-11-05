@@ -131,6 +131,15 @@ importers:
 
   lib/errors: {}
 
+  lib/event-log:
+    dependencies:
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../errors
+
   lib/http:
     dependencies:
       '@intterra/authz':

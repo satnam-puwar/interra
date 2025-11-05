@@ -21,7 +21,7 @@ export interface EventLog {
   tenantId: string;
   service: string;
   eventType: string;
-  eventData: Record<string, unknown>;
+  eventData?: Record<string, unknown> | undefined;
   correlationId?: string | undefined;
   sessionId?: string | undefined;
   ipAddress?: string | undefined;
@@ -40,7 +40,7 @@ export interface CreateEventLogRequest {
   tenantId: string;
   service: string;
   eventType: string;
-  eventData: Record<string, unknown>;
+  eventData?: Record<string, unknown> | undefined;
   correlationId?: string | undefined;
   sessionId?: string | undefined;
   ipAddress?: string | undefined;

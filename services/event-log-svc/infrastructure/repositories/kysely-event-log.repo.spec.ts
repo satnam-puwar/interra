@@ -92,6 +92,25 @@ describe('KyselyEventLogRepository', () => {
       expect(result.ipAddress).toBe(request.ipAddress);
       expect(result.userAgent).toBe(request.userAgent);
     });
+
+    it('should create event without eventData', async () => {
+      const request = {
+        userId: new UUID().attributes.value,
+        tenantId: mockPrincipal.tenantId.attributes.value,
+        service: 'identity-svc',
+        eventType: 'user.logout',
+        // No eventData
+        occurredAt: new Date(),
+        createdBy: 'test-service',
+      };
+
+      const result = await repository.create(request);
+
+      expect(result).toBeDefined();
+      expect(result.id).toBeDefined();
+      expect(result.eventData).toBeUndefined();
+      expect(result.eventType).toBe('user.logout');
+    });
   });
 
   describe('findById', () => {

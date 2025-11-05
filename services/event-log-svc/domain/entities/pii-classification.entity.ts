@@ -166,7 +166,7 @@ export const PII_SENSITIVITY_LEVELS = {
 
 // Classification request for processing
 export interface PIIClassificationRequest {
-  eventData: Record<string, unknown>;
+  eventData?: Record<string, unknown> | undefined;
   service: string;
   eventType: string;
   tenantId: string;
