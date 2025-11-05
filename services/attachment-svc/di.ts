@@ -98,11 +98,7 @@ export async function createAttachmentServiceContainer(): Promise<AttachmentServ
     fileValidationService,
   );
 
-  const attachmentLinkService = new AttachmentLinkService(
-    attachmentRepo,
-    attachmentLinkRepo,
-    authorizationService,
-  );
+  const attachmentLinkService = new AttachmentLinkService(attachmentRepo, attachmentLinkRepo, authorizationService);
 
   // Return configured container
   return {

@@ -3,13 +3,7 @@ import { describe, it, beforeEach, expect, vi, afterEach } from 'vitest';
 import * as bcrypt from 'bcryptjs';
 import { UserService } from './user';
 import type { User } from '@domain/entities';
-import type {
-  IUserRepository,
-  CreateUserPayload,
-  LoginPayload,
-  Tokens,
-  TokenStore,
-} from '@domain/interfaces';
+import type { IUserRepository, CreateUserPayload, LoginPayload, Tokens, TokenStore } from '@domain/interfaces';
 import {
   NotFoundError,
   ValidationError,
@@ -255,11 +249,7 @@ describe('UserService', () => {
 
       expect(result).toEqual(mockTokens);
       expect(tokenStore.getRefreshTokenUserId).toHaveBeenCalledWith(refreshToken);
-      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(
-        mockTokens.accessToken,
-        userIdString,
-        60 * 15,
-      );
+      expect(tokenStore.storeAccessToken).toHaveBeenCalledWith(mockTokens.accessToken, userIdString, 60 * 15);
       expect(tokenStore.revokeRefreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
@@ -355,9 +345,7 @@ describe('UserService', () => {
 
       const userId = { attributes: { value: '550e8400-e29b-41d4-a716-446655440000' } } as any;
 
-      await expect(svc.confirmEmailChange(userId, 'new@example.com', '000000')).rejects.toThrow(
-        ValidationError,
-      );
+      await expect(svc.confirmEmailChange(userId, 'new@example.com', '000000')).rejects.toThrow(ValidationError);
     });
 
     it('confirmEmailChangeWithToken should verify token and update email', async () => {
@@ -376,10 +364,7 @@ describe('UserService', () => {
         (jwt as any).verify = vi.fn(() => payload);
       }
       // Use explicit typeof checks to avoid using a possibly-`any` value in a boolean context
-      if (
-        typeof (jwt as any).default !== 'undefined' &&
-        typeof (jwt as any).default.verify === 'function'
-      ) {
+      if (typeof (jwt as any).default !== 'undefined' && typeof (jwt as any).default.verify === 'function') {
         (jwt as any).default.verify = vi.fn(() => payload);
       }
 
@@ -430,9 +415,7 @@ describe('UserService', () => {
       } as any);
       userRepo.getById.mockResolvedValue(domainUser);
 
-      await expect(svc.initiateEmailChange(userId, 'same@example.com')).rejects.toThrow(
-        UnprocessableEntityError,
-      );
+      await expect(svc.initiateEmailChange(userId, 'same@example.com')).rejects.toThrow(UnprocessableEntityError);
     });
 
     // Removed test for missing email/otp services because these are required and injected by DI
@@ -449,10 +432,7 @@ describe('UserService', () => {
           throw new Error('invalid token');
         });
       }
-      if (
-        typeof (jwt as any).default !== 'undefined' &&
-        typeof (jwt as any).default.verify === 'function'
-      ) {
+      if (typeof (jwt as any).default !== 'undefined' && typeof (jwt as any).default.verify === 'function') {
         (jwt as any).default.verify = vi.fn(() => {
           throw new Error('invalid token');
         });

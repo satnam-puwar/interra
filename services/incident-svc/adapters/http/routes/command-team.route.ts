@@ -32,8 +32,7 @@ const commandTeamRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'command-team:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'command-team', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'command-team', SERVICE_NAME),
             },
           ],
         },

@@ -36,10 +36,7 @@ export interface NotificationPrefsRequestData {
   }[];
 }
 export interface INotificationService {
-  getNotificationPreferences(
-    userId: UUID,
-    principal: Principal,
-  ): Promise<NotificationPrefsResponseData | null>;
+  getNotificationPreferences(userId: UUID, principal: Principal): Promise<NotificationPrefsResponseData | null>;
   updateNotificationPreferences(
     data: NotificationPrefsRequestData,
     principal: Principal,

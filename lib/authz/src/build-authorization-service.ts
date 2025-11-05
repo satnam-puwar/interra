@@ -1,13 +1,8 @@
 import type { Enforcer } from 'casbin';
-import type {
-  IAuthorizationManagementService,
-  IAuthorizationService,
-} from './authorization-service.types';
+import type { IAuthorizationManagementService, IAuthorizationService } from './authorization-service.types';
 import { CasbinAuthorizationService } from './casbin-authorization-service';
 
-export async function buildCasbinAuthorizationService(
-  enforcer: Enforcer,
-): Promise<IAuthorizationService> {
+export async function buildCasbinAuthorizationService(enforcer: Enforcer): Promise<IAuthorizationService> {
   return Promise.resolve(new CasbinAuthorizationService(enforcer));
 }
 

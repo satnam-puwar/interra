@@ -47,9 +47,7 @@ describe('FirebaseAuthService', () => {
   });
 
   it('should throw error for invalid idToken', async () => {
-    await expect(service.verifyFirebaseToken('')).rejects.toThrowError(
-      'Invalid Firebase ID token provided',
-    );
+    await expect(service.verifyFirebaseToken('')).rejects.toThrowError('Invalid Firebase ID token provided');
     await expect(service.verifyFirebaseToken(null as unknown as string)).rejects.toThrowError(
       'Invalid Firebase ID token provided',
     );
@@ -89,8 +87,6 @@ describe('FirebaseAuthService', () => {
 
   it('should handle unexpected error and throw as ValidationError', async () => {
     verifyIdTokenMock.mockRejectedValue(new Error('Firebase failure'));
-    await expect(service.verifyFirebaseToken('bad-token')).rejects.toThrowError(
-      'Invalid or expired Firebase ID token',
-    );
+    await expect(service.verifyFirebaseToken('bad-token')).rejects.toThrowError('Invalid or expired Firebase ID token');
   });
 });

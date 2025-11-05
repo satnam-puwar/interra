@@ -12,9 +12,7 @@ export interface PushNotificationDeviceDTO {
   updatedAt: string;
 }
 
-export function transformPushNotificationDeviceToDTO(
-  device: PushNotificationDevice,
-): PushNotificationDeviceDTO {
+export function transformPushNotificationDeviceToDTO(device: PushNotificationDevice): PushNotificationDeviceDTO {
   return {
     id: device.id.attributes.value,
     userId: device.userId.attributes.value,

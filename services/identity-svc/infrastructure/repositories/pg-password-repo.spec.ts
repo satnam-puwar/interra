@@ -184,9 +184,7 @@ describe('PgPasswordRepo', () => {
     it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
       const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /do not match/i,
-      );
+      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(/do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')

@@ -32,18 +32,8 @@ export interface IGroupService {
     page?: number,
     pageSize?: number,
   ): Promise<GroupMembersResult>;
-  addUsersToGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userIds: string[],
-  ): Promise<void>;
-  removeUserFromGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userId: UUID,
-  ): Promise<void>;
+  addUsersToGroup(principal: Principal, tenantId: UUID, groupId: UUID, userIds: string[]): Promise<void>;
+  removeUserFromGroup(principal: Principal, tenantId: UUID, groupId: UUID, userId: UUID): Promise<void>;
   createGroup(payload: GroupPayload, principal: Principal): Promise<Group>;
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;

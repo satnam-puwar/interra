@@ -4,11 +4,7 @@ import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/a
 import type { AppTokenPayload } from '@intterra/http';
 import { fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  createMockAttachment,
-  createMockAttachmentLink,
-  createMockPrincipal,
-} from '@src/tests/fixtures';
+import { createMockAttachment, createMockAttachmentLink, createMockPrincipal } from '@src/tests/fixtures';
 import type { FastifyInstance } from 'fastify';
 import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -590,9 +586,7 @@ describe('attachment routes', () => {
 
       const res = await fastify.inject({
         method: 'GET',
-        url: `/attachments?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(
-          toDate,
-        )}`,
+        url: `/attachments?fromDate=${encodeURIComponent(fromDate)}&toDate=${encodeURIComponent(toDate)}`,
         headers: {
           'x-tenant-id': mockPrincipal.tenantId.attributes.value,
         },

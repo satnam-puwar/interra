@@ -7,11 +7,7 @@ export class FileValidationService implements IFileValidationService {
   private readonly allowedFileTypes: string[];
   private readonly allowedFileExtensions: string[];
 
-  constructor(options?: {
-    maxFileSize?: number;
-    allowedFileTypes?: string[];
-    allowedFileExtensions?: string[];
-  }) {
+  constructor(options?: { maxFileSize?: number; allowedFileTypes?: string[]; allowedFileExtensions?: string[] }) {
     this.maxFileSize = options?.maxFileSize ?? 104857600;
     this.allowedFileTypes = options?.allowedFileTypes ?? [
       'application/pdf',
@@ -71,9 +67,7 @@ export class FileValidationService implements IFileValidationService {
   }): Promise<void> {
     const maxSize = await this.getMaxFileSize(request.mimetype, request.tenantId);
     if (request.size > maxSize) {
-      throw new BadValueError(
-        `File size ${request.size} bytes exceeds maximum allowed size of ${maxSize} bytes`,
-      );
+      throw new BadValueError(`File size ${request.size} bytes exceeds maximum allowed size of ${maxSize} bytes`);
     }
     if (request.size === 0) {
       throw new BadValueError('File is empty');
@@ -131,11 +125,7 @@ export class FileValidationService implements IFileValidationService {
         return request.buffer.subarray(0, sig.length).equals(sig);
       });
 
-      if (
-        !matchesSignature &&
-        request.mimetype !== 'text/plain' &&
-        request.mimetype !== 'application/json'
-      ) {
+      if (!matchesSignature && request.mimetype !== 'text/plain' && request.mimetype !== 'application/json') {
         throw new BadValueError(`File content does not match declared type '${request.mimetype}'`);
       }
     }

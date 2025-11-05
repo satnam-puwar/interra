@@ -260,12 +260,7 @@ describe('PgAttachmentRepository ', () => {
       const updated = created;
       updated.attributes.fileDescription = 'Updated description';
 
-      const result = await attachmentRepo.update(
-        created.id,
-        updated,
-        principal,
-        principal.tenantId,
-      );
+      const result = await attachmentRepo.update(created.id, updated, principal, principal.tenantId);
 
       expect(result.attributes.fileDescription).toBe('Updated description');
       expect(result.attributes.version).toBe(2);
@@ -278,12 +273,7 @@ describe('PgAttachmentRepository ', () => {
       const request = createMockAttachmentRequest();
       const created = await attachmentRepo.create(request);
 
-      const updated = await attachmentRepo.update(
-        created.id,
-        { isDeleted: true },
-        principal,
-        principal.tenantId,
-      );
+      const updated = await attachmentRepo.update(created.id, { isDeleted: true }, principal, principal.tenantId);
 
       expect(updated.isDeleted).toBe(true);
       expect(updated.attributes.version).toBe(2);
@@ -298,22 +288,12 @@ describe('PgAttachmentRepository ', () => {
 
       const updated1 = created;
       updated1.updateFileDescription('First update');
-      const results1 = await attachmentRepo.update(
-        updated1.id,
-        updated1,
-        principal,
-        principal.tenantId,
-      );
+      const results1 = await attachmentRepo.update(updated1.id, updated1, principal, principal.tenantId);
       expect(results1.attributes.version).toBe(2);
 
       const updated2 = updated1;
       updated2.updateFileDescription('Second update');
-      const results2 = await attachmentRepo.update(
-        updated2.id,
-        updated2,
-        principal,
-        principal.tenantId,
-      );
+      const results2 = await attachmentRepo.update(updated2.id, updated2, principal, principal.tenantId);
       expect(results2.attributes.version).toBe(3);
     });
 
@@ -325,12 +305,7 @@ describe('PgAttachmentRepository ', () => {
       const updated = created;
       updated.updateFileDescription('New description');
 
-      const result = await attachmentRepo.update(
-        created.id,
-        updated,
-        principal,
-        principal.tenantId,
-      );
+      const result = await attachmentRepo.update(created.id, updated, principal, principal.tenantId);
 
       expect(result.attributes.fileName).toBe(created.attributes.fileName);
       expect(result.attributes.fileHash).toBe(created.attributes.fileHash);
@@ -351,12 +326,7 @@ describe('PgAttachmentRepository ', () => {
       const updated = created;
       updated.updateFileDescription('Updated');
 
-      const result = await attachmentRepo.update(
-        created.id,
-        updated,
-        principal,
-        principal.tenantId,
-      );
+      const result = await attachmentRepo.update(created.id, updated, principal, principal.tenantId);
       expect(result.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
     });
 
@@ -380,9 +350,7 @@ describe('PgAttachmentRepository ', () => {
         },
       );
 
-      await expect(
-        attachmentRepo.update(nonExistentId, attachment, principal, principal.tenantId),
-      ).rejects.toThrow();
+      await expect(attachmentRepo.update(nonExistentId, attachment, principal, principal.tenantId)).rejects.toThrow();
     });
   });
 
@@ -519,9 +487,7 @@ describe('PgAttachmentRepository ', () => {
       expect(result.data.length).toBe(3);
       // Verify ascending order
       for (let i = 1; i < result.data.length; i++) {
-        expect(result.data[i].createdAt.getTime()).toBeGreaterThanOrEqual(
-          result.data[i - 1].createdAt.getTime(),
-        );
+        expect(result.data[i].createdAt.getTime()).toBeGreaterThanOrEqual(result.data[i - 1].createdAt.getTime());
       }
     });
 
@@ -535,9 +501,7 @@ describe('PgAttachmentRepository ', () => {
       expect(result.data.length).toBe(3);
       // Verify descending order
       for (let i = 1; i < result.data.length; i++) {
-        expect(result.data[i].createdAt.getTime()).toBeLessThanOrEqual(
-          result.data[i - 1].createdAt.getTime(),
-        );
+        expect(result.data[i].createdAt.getTime()).toBeLessThanOrEqual(result.data[i - 1].createdAt.getTime());
       }
     });
 
@@ -555,9 +519,7 @@ describe('PgAttachmentRepository ', () => {
       });
 
       expect(result.data.length).toBe(3);
-      expect(result.data.every(a => a.createdAt >= yesterday && a.createdAt <= tomorrow)).toBe(
-        true,
-      );
+      expect(result.data.every(a => a.createdAt >= yesterday && a.createdAt <= tomorrow)).toBe(true);
     });
 
     it('should exclude deleted attachments by default', async () => {
@@ -666,9 +628,7 @@ describe('PgAttachmentRepository ', () => {
       });
 
       expect(secondPage.data.length).toBe(1);
-      expect(secondPage.data[0].createdAt.getTime()).toBeGreaterThanOrEqual(
-        firstPage.data[0].createdAt.getTime(),
-      );
+      expect(secondPage.data[0].createdAt.getTime()).toBeGreaterThanOrEqual(firstPage.data[0].createdAt.getTime());
     });
 
     it('should use cursor with descending sort order', async () => {
@@ -690,9 +650,7 @@ describe('PgAttachmentRepository ', () => {
       });
 
       expect(secondPage.data.length).toBe(1);
-      expect(secondPage.data[0].createdAt.getTime()).toBeLessThanOrEqual(
-        firstPage.data[0].createdAt.getTime(),
-      );
+      expect(secondPage.data[0].createdAt.getTime()).toBeLessThanOrEqual(firstPage.data[0].createdAt.getTime());
     });
 
     it('should respect limit constraint', async () => {

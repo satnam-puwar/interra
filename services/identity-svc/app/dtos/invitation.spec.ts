@@ -182,8 +182,6 @@ describe('invitation DTO transformers', () => {
 
     expect(dto.id).toBe(ui.invitationDetails.id.attributes.value);
     expect(dto.attributes.analytics.totalUsage).toBe(1);
-    expect(dto.attributes.recentUsages[0].usedAt).toBe(
-      new Date(ui.recentUsages[0].usedAt).toISOString(),
-    );
+    expect(dto.attributes.recentUsages[0].usedAt).toBe(new Date(ui.recentUsages[0].usedAt).toISOString());
   });
 });

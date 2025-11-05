@@ -218,12 +218,7 @@ describe('PgTenantRepo', async () => {
       // Update the tenant using domain methods
       const actorId = new UUID();
       loadedTenant!.renameTenant('Updated Tenant', actorId);
-      loadedTenant!.updateContactDetails(
-        'updated@test.com',
-        '+9876543210',
-        'Updated Address',
-        actorId,
-      );
+      loadedTenant!.updateContactDetails('updated@test.com', '+9876543210', 'Updated Address', actorId);
 
       // Save the updated tenant
       const updatedTenant = await tenantRepo.save(loadedTenant!);
@@ -366,11 +361,7 @@ describe('PgTenantRepo', async () => {
         externalAuthId: new UUID(),
         createdBy: systemUserId,
       };
-      const tenant1Entity = Tenant.create(
-        tenantData1,
-        new UUID(systemUserId),
-        new UUID(systemUserId),
-      );
+      const tenant1Entity = Tenant.create(tenantData1, new UUID(systemUserId), new UUID(systemUserId));
       const tenant1 = await tenantRepo.save(tenant1Entity);
 
       const tenantData2 = {
@@ -379,11 +370,7 @@ describe('PgTenantRepo', async () => {
         externalAuthId: new UUID(),
         createdBy: systemUserId,
       };
-      const tenant2Entity = Tenant.create(
-        tenantData2,
-        new UUID(systemUserId),
-        new UUID(systemUserId),
-      );
+      const tenant2Entity = Tenant.create(tenantData2, new UUID(systemUserId), new UUID(systemUserId));
       const tenant2 = await tenantRepo.save(tenant2Entity);
 
       // Enable existing modules for tenants
