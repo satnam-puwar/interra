@@ -58,8 +58,7 @@ export function loadEnvironment(): EnvironmentConfig {
     throw new ConfigurationError('PG_CONNECTION_STRING must be set');
   }
 
-  const azureStorageContainerName =
-    process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() ?? 'attachments';
+  const azureStorageContainerName = process.env.AZURE_STORAGE_CONTAINER_NAME?.trim() ?? 'attachments';
   if (azureStorageContainerName === '') {
     throw new ConfigurationError('AZURE_STORAGE_CONTAINER_NAME must be set');
   }
@@ -92,14 +91,7 @@ export function loadEnvironment(): EnvironmentConfig {
           .split(',')
           .map(t => t.trim())
           .filter(Boolean)
-      : [
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-          'image/gif',
-          'text/plain',
-          'application/json',
-        ];
+      : ['application/pdf', 'image/jpeg', 'image/png', 'image/gif', 'text/plain', 'application/json'];
 
   // Parse allowed file extensions
   const allowedFileExtensionsRaw = process.env.ALLOWED_FILE_EXTENSIONS?.trim();
@@ -109,37 +101,17 @@ export function loadEnvironment(): EnvironmentConfig {
           .split(',')
           .map(e => e.trim().toLowerCase())
           .filter(Boolean)
-      : [
-          'pdf',
-          'jpeg',
-          'jpg',
-          'png',
-          'gif',
-          'webp',
-          'txt',
-          'csv',
-          'json',
-          'xml',
-          'doc',
-          'docx',
-          'xls',
-          'xlsx',
-          'zip',
-        ];
+      : ['pdf', 'jpeg', 'jpg', 'png', 'gif', 'webp', 'txt', 'csv', 'json', 'xml', 'doc', 'docx', 'xls', 'xlsx', 'zip'];
 
   // Parse download URL expiry settings
   const defaultDownloadUrlExpiry = parseInt(process.env.DEFAULT_DOWNLOAD_URL_EXPIRY ?? '3600', 10);
   if (isNaN(defaultDownloadUrlExpiry) || defaultDownloadUrlExpiry < 60) {
-    throw new ConfigurationError(
-      `Invalid DEFAULT_DOWNLOAD_URL_EXPIRY: ${process.env.DEFAULT_DOWNLOAD_URL_EXPIRY}`,
-    );
+    throw new ConfigurationError(`Invalid DEFAULT_DOWNLOAD_URL_EXPIRY: ${process.env.DEFAULT_DOWNLOAD_URL_EXPIRY}`);
   }
 
   const maxDownloadUrlExpiry = parseInt(process.env.MAX_DOWNLOAD_URL_EXPIRY ?? '86400', 10);
   if (isNaN(maxDownloadUrlExpiry) || maxDownloadUrlExpiry < defaultDownloadUrlExpiry) {
-    throw new ConfigurationError(
-      `Invalid MAX_DOWNLOAD_URL_EXPIRY: ${process.env.MAX_DOWNLOAD_URL_EXPIRY}`,
-    );
+    throw new ConfigurationError(`Invalid MAX_DOWNLOAD_URL_EXPIRY: ${process.env.MAX_DOWNLOAD_URL_EXPIRY}`);
   }
 
   // Parse CORS origins
@@ -150,8 +122,7 @@ export function loadEnvironment(): EnvironmentConfig {
     .filter(Boolean);
 
   // Parse authorization settings
-  const casbinIgnoreAuthorization =
-    (process.env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
+  const casbinIgnoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
 
   let nodeEnv = process.env.NODE_ENV?.trim() ?? '';
   if (nodeEnv === '') {

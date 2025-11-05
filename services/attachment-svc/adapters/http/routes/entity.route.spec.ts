@@ -2,11 +2,7 @@ import type { IAttachmentLinkService, IAttachmentService } from '@domain/interfa
 import { buildAlwaysTrueAuthorizationService, type Principal } from '@intterra/authz';
 import { fastifyAuthz, type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  createMockAttachment,
-  createMockAttachmentLink,
-  createMockPrincipal,
-} from '@src/tests/fixtures';
+import { createMockAttachment, createMockAttachmentLink, createMockPrincipal } from '@src/tests/fixtures';
 import { type FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
@@ -106,9 +102,7 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
-        'https://storage/attachment.pdf?sig=abc',
-      );
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe('https://storage/attachment.pdf?sig=abc');
       expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
@@ -138,9 +132,7 @@ describe('entity routes', () => {
 
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
-      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe(
-        'https://storage/attachment.pdf?sig=abc',
-      );
+      expect(body.attachments[0].attachment.attributes.downloadUrl).toBe('https://storage/attachment.pdf?sig=abc');
       expect(body.attachments[0].attachment.attributes.expiresAt).toBe('2025-10-27T11:30:00.000Z');
       expect(attachmentService.generateDownloadUrl).toHaveBeenCalledWith(
         attachment.id,
@@ -265,9 +257,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
-        'Detailed incident report',
-      );
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe('Detailed incident report');
       expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.attributes.version).toBe(1);
@@ -347,9 +337,7 @@ describe('entity routes', () => {
         metadata: { category: 'report' },
       });
 
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([
-        { attachment, links: [link1, link2] },
-      ]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link1, link2] }]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -493,9 +481,7 @@ describe('entity routes', () => {
       expect(response.statusCode).toBe(200);
       const body = JSON.parse(response.body);
       expect(body.attachments[0].attachment.attributes.fileName).toBe('report.pdf');
-      expect(body.attachments[0].attachment.attributes.fileDescription).toBe(
-        'Detailed incident report',
-      );
+      expect(body.attachments[0].attachment.attributes.fileDescription).toBe('Detailed incident report');
       expect(body.attachments[0].attachment.attributes.fileSize).toBe(2048);
       expect(body.attachments[0].attachment.attributes.contentType).toBe('application/pdf');
       expect(body.attachments[0].attachment.attributes.version).toBe(1);
@@ -581,9 +567,7 @@ describe('entity routes', () => {
         attachmentId: attachment.id,
         metadata: { category: 'report' },
       });
-      attachmentLinkService.getEntityAttachments.mockResolvedValue([
-        { attachment, links: [link1, link2] },
-      ]);
+      attachmentLinkService.getEntityAttachments.mockResolvedValue([{ attachment, links: [link1, link2] }]);
       const response = await fastify.inject({
         method: 'GET',
         url: `/entities/IncidentReport/${entityId.attributes.value}/attachments`,

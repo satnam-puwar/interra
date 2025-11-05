@@ -165,13 +165,9 @@ describe('PgAttachmentLinkRepository ', () => {
       const attachmentRequest = createMockAttachmentRequest();
       const attachment = await attachmentRepo.create(attachmentRequest);
 
-      const link1 = await linkRepo.create(
-        createMockLinkRequest(attachment.id, { entityType: 'incident' }),
-      );
+      const link1 = await linkRepo.create(createMockLinkRequest(attachment.id, { entityType: 'incident' }));
 
-      const link2 = await linkRepo.create(
-        createMockLinkRequest(attachment.id, { entityType: 'report' }),
-      );
+      const link2 = await linkRepo.create(createMockLinkRequest(attachment.id, { entityType: 'report' }));
 
       expect(link1.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
       expect(link2.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
@@ -261,19 +257,13 @@ describe('PgAttachmentLinkRepository ', () => {
 
       expect(links.length).toBe(3);
       expect(links.every(l => l.attributes.entityType === 'incident')).toBe(true);
-      expect(
-        links.every(l => l.attributes.entityId.attributes.value === entityId.attributes.value),
-      ).toBe(true);
+      expect(links.every(l => l.attributes.entityId.attributes.value === entityId.attributes.value)).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {
       const nonExistentEntityId = new UUID();
 
-      const links = await linkRepo.findByEntity(
-        'incident',
-        nonExistentEntityId,
-        new UUID(testTenantId),
-      );
+      const links = await linkRepo.findByEntity('incident', nonExistentEntityId, new UUID(testTenantId));
 
       expect(links).toEqual([]);
     });
@@ -284,15 +274,9 @@ describe('PgAttachmentLinkRepository ', () => {
       const attachmentRequest = createMockAttachmentRequest();
       const attachment = await attachmentRepo.create(attachmentRequest);
 
-      await linkRepo.create(
-        createMockLinkRequest(attachment.id, { entityType: 'incident', entityId }),
-      );
+      await linkRepo.create(createMockLinkRequest(attachment.id, { entityType: 'incident', entityId }));
 
-      const incidentLinks = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-      );
+      const incidentLinks = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
 
       expect(incidentLinks.length).toBe(1);
 
@@ -377,11 +361,9 @@ describe('PgAttachmentLinkRepository ', () => {
       const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links.length).toBe(3);
-      expect(
-        links.every(
-          l => l.attributes.attachmentId.attributes.value === attachment.id.attributes.value,
-        ),
-      ).toBe(true);
+      expect(links.every(l => l.attributes.attachmentId.attributes.value === attachment.id.attributes.value)).toBe(
+        true,
+      );
     });
 
     it('should return empty array when no links exist', async () => {
@@ -537,9 +519,7 @@ describe('PgAttachmentLinkRepository ', () => {
 
       // Verify the link references the correct attachment
       const foundLink = await linkRepo.findById(link.id, principal.tenantId);
-      expect(foundLink?.attributes.attachmentId.attributes.value).toBe(
-        attachment.id.attributes.value,
-      );
+      expect(foundLink?.attributes.attachmentId.attributes.value).toBe(attachment.id.attributes.value);
 
       // Verify the attachment can be found
       const foundAttachment = await attachmentRepo.findById(attachment.id, principal.tenantId);
@@ -703,11 +683,7 @@ describe('PgAttachmentLinkRepository ', () => {
       await linkRepo.create(linkRequest);
 
       // Query with correct tenant
-      const correctTenantLinks = await linkRepo.findByEntity(
-        'incident',
-        entityId,
-        new UUID(testTenantId),
-      );
+      const correctTenantLinks = await linkRepo.findByEntity('incident', entityId, new UUID(testTenantId));
       expect(correctTenantLinks.length).toBe(1);
 
       // Query with different tenant

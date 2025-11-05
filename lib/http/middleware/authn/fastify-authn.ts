@@ -3,11 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import jwt, { type Algorithm } from 'jsonwebtoken';
-import type {
-  AppTokenPayload,
-  AppTokenPayloadDTO,
-  FastifyAuthnPluginOptions,
-} from './fastify-authn.types';
+import type { AppTokenPayload, AppTokenPayloadDTO, FastifyAuthnPluginOptions } from './fastify-authn.types';
 
 /**
  * Retrieves the authenticated user's token payload from the Fastify request.
@@ -107,9 +103,7 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async 
   const jwtSecret: string | undefined = opts?.jwtSecret ?? process.env.JWT_SECRET;
   if (jwtSecret === undefined || jwtSecret === '') {
     // Log error and stop registration
-    fastify.log.error(
-      'JWT_SECRET must be set in environment variables or provided as plugin option',
-    );
+    fastify.log.error('JWT_SECRET must be set in environment variables or provided as plugin option');
     throw new ConfigurationError('JWT_SECRET must be set');
   }
 
@@ -133,8 +127,7 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async 
         p.tenantId.trim() !== ''
       );
     },
-    mapPayload = (raw: unknown): AppTokenPayload =>
-      createAppTokenFromDTO(raw as AppTokenPayloadDTO),
+    mapPayload = (raw: unknown): AppTokenPayload => createAppTokenFromDTO(raw as AppTokenPayloadDTO),
   } = opts;
 
   async function checkAuthentication(request: FastifyRequest, _reply: FastifyReply): Promise<void> {
@@ -164,9 +157,7 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async 
     // Robust Bearer token parsing (case-insensitive, whitespace-tolerant)
     const bearerMatch = authHeader?.trim().match(/^Bearer\s+(.+)$/i);
     if (!skipAuth && (!bearerMatch || bearerMatch[1]?.trim() === '')) {
-      throw new UnauthorizedError(
-        'Authorization header must start with Bearer and include a token',
-      );
+      throw new UnauthorizedError('Authorization header must start with Bearer and include a token');
     }
 
     // if the bearer token is present, try to parse it even if the skipAuth is enabled
@@ -198,10 +189,7 @@ const plugin: FastifyPluginAsync<FastifyAuthnPluginOptions<RawPayload>> = async 
       }
 
       // If any of these values are missing, we can't proceed unless skipAuth is true
-      if (
-        !skipAuth &&
-        (payload === undefined || payload === null || token === undefined || token === null)
-      ) {
+      if (!skipAuth && (payload === undefined || payload === null || token === undefined || token === null)) {
         throw new UnauthorizedError('Missing token or payload');
       }
 

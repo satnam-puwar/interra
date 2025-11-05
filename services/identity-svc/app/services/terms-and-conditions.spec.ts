@@ -284,9 +284,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.getById.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database connection failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -303,9 +301,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.save.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database save failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
@@ -377,9 +373,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.getById.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database connection failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -396,9 +390,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.save.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database save failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);

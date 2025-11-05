@@ -220,9 +220,7 @@ describe('IncidentStatus Entity', () => {
       );
 
       expect(() => incidentStatus.updateValue('', userId)).toThrow(BadValueError);
-      expect(() => incidentStatus.updateValue('', userId)).toThrow(
-        'Incident status value cannot be empty',
-      );
+      expect(() => incidentStatus.updateValue('', userId)).toThrow('Incident status value cannot be empty');
     });
 
     it('should throw error when new value is only whitespace', () => {

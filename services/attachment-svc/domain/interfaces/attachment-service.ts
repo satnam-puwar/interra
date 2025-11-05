@@ -1,9 +1,5 @@
 import type { AttachmentLink } from '@domain/entities/attachment-link.entity';
-import type {
-  Attachment,
-  AttachmentSearchCriteria,
-  CreateAttachmentRequest,
-} from '@domain/entities/attachment.entity';
+import type { Attachment, AttachmentSearchCriteria, CreateAttachmentRequest } from '@domain/entities/attachment.entity';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';

@@ -71,11 +71,7 @@ const unregisterPushDeviceParamsSchema = Type.Object({
 // ----------------------------
 // Routes
 // ----------------------------
-const notificationSettingsRoutes: FastifyPluginCallback = (
-  fastify: FastifyInstance,
-  _opts,
-  done,
-) => {
+const notificationSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInstance, _opts, done) => {
   const { notificationSettingsService, pushNotificationDeviceService } = fastify.diContainer;
 
   /**

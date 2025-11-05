@@ -3,11 +3,7 @@ import type { IAttachmentRepository } from '@domain/repositories/attachment.repo
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  createMockAttachment,
-  createMockAttachmentLink,
-  createMockPrincipal,
-} from '@src/tests/fixtures';
+import { createMockAttachment, createMockAttachmentLink, createMockPrincipal } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AttachmentLinkService } from './attachment-link.service';
@@ -36,11 +32,7 @@ describe('AttachmentLinkService', () => {
       enforceOrThrow: vi.fn(),
     } as unknown as MockedObject<IAuthorizationService>;
 
-    service = new AttachmentLinkService(
-      attachmentRepository,
-      attachmentLinkRepository,
-      authorizationService,
-    );
+    service = new AttachmentLinkService(attachmentRepository, attachmentLinkRepository, authorizationService);
 
     principal = createMockPrincipal();
   });
@@ -63,13 +55,7 @@ describe('AttachmentLinkService', () => {
       attachmentRepository.findById.mockResolvedValue(mockAttachment);
       attachmentLinkRepository.create.mockResolvedValue(mockLink);
 
-      const result = await service.createAttachmentLink(
-        attachmentId,
-        entityType,
-        entityId,
-        metadata,
-        principal,
-      );
+      const result = await service.createAttachmentLink(attachmentId, entityType, entityId, metadata, principal);
 
       expect(result).toEqual(mockLink);
       expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
@@ -91,13 +77,7 @@ describe('AttachmentLinkService', () => {
       attachmentRepository.findById.mockResolvedValue(null);
 
       await expect(
-        service.createAttachmentLink(
-          attachmentId,
-          'IncidentReport',
-          entityId,
-          undefined,
-          principal,
-        ),
+        service.createAttachmentLink(attachmentId, 'IncidentReport', entityId, undefined, principal),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -108,13 +88,7 @@ describe('AttachmentLinkService', () => {
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(
-        service.createAttachmentLink(
-          attachmentId,
-          'IncidentReport',
-          entityId,
-          undefined,
-          principal,
-        ),
+        service.createAttachmentLink(attachmentId, 'IncidentReport', entityId, undefined, principal),
       ).rejects.toThrow('Unauthorized');
     });
   });
@@ -138,9 +112,7 @@ describe('AttachmentLinkService', () => {
       });
 
       attachmentLinkRepository.findByEntity.mockResolvedValue([link1, link2]);
-      attachmentRepository.findById
-        .mockResolvedValueOnce(attachment1)
-        .mockResolvedValueOnce(attachment2);
+      attachmentRepository.findById.mockResolvedValueOnce(attachment1).mockResolvedValueOnce(attachment2);
 
       const result = await service.getEntityAttachments(entityType, entityId, principal);
 
@@ -223,11 +195,7 @@ describe('AttachmentLinkService', () => {
 
       await service.removeAttachmentLink(attachmentId, linkId, principal);
 
-      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(
-        linkId,
-        principal,
-        principal.tenantId,
-      );
+      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal, principal.tenantId);
     });
 
     it('should throw NotFoundError when link does not exist', async () => {
@@ -236,9 +204,7 @@ describe('AttachmentLinkService', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(null);
 
-      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow(NotFoundError);
     });
 
     it('should throw NotFoundError when link belongs to different attachment', async () => {
@@ -256,9 +222,7 @@ describe('AttachmentLinkService', () => {
 
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
 
-      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow(NotFoundError);
     });
 
     it('should enforce authorization for link delete', async () => {
@@ -269,9 +233,7 @@ describe('AttachmentLinkService', () => {
       attachmentLinkRepository.findById.mockResolvedValue(mockLink);
       authorizationService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.removeAttachmentLink(attachmentId, linkId, principal)).rejects.toThrow('Unauthorized');
     });
   });
 });

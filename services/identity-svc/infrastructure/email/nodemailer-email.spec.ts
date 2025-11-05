@@ -17,9 +17,7 @@ const originalEnv = { ...process.env };
 beforeEach(() => {
   vi.restoreAllMocks();
   sendMailMock = vi.fn();
-  createTransportSpy = vi
-    .spyOn(nodemailer, 'createTransport')
-    .mockReturnValue({ sendMail: sendMailMock } as any);
+  createTransportSpy = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: sendMailMock } as any);
 });
 
 afterEach(() => {
@@ -29,9 +27,7 @@ afterEach(() => {
 
 describe('NodemailerEmailService', () => {
   it('should throw if required configuration parameters are missing', () => {
-    expect(() => new NodemailerEmailService('', '', '')).toThrow(
-      'Nodemailer configuration parameters are required.',
-    );
+    expect(() => new NodemailerEmailService('', '', '')).toThrow('Nodemailer configuration parameters are required.');
   });
 
   it('should throw when service is set but email missing', () => {
@@ -128,14 +124,8 @@ describe('NodemailerEmailService', () => {
     await service.sendEmail({ to: 't@t.t', subject: 'One', html: '<p>1</p>' });
     await service.sendEmail({ to: 't@t.t', subject: 'Two', html: '<p>2</p>' });
 
-    expect(sendMailMock).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ from: 'first@example.com' }),
-    );
-    expect(sendMailMock).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ from: 'first@example.com' }),
-    );
+    expect(sendMailMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ from: 'first@example.com' }));
+    expect(sendMailMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ from: 'first@example.com' }));
   });
 
   it('should wrap errors thrown by transporter.sendMail', async () => {
