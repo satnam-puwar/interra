@@ -30,6 +30,8 @@
     "build:attachment-svc": "tsx esbuild.config.ts --service=attachment-svc"
   },
   "keywords": [],
+  "author": "",
+  "license": "ISC",
   "engines": {
     "node": ">=22.0.0"
   },
