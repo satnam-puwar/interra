@@ -396,7 +396,7 @@ export function buildMediator(deps: Deps): EventLogServiceMediator {
 export interface EventLogServiceDIContainer extends Deps {
   database: Kysely<EventLogDatabase>;
   mediator: EventLogServiceMediator;
-  serviceBusConsumer?: ServiceBusConsumer;
+  serviceBusConsumer?: IServiceBusConsumer;
 }
 
 /** Dependencies required by all use cases */
@@ -485,7 +485,7 @@ export async function createEventLogServiceContainer(
   const mediator = buildMediator(deps);
 
   // Optional: Create Service Bus Consumer if configured
-  let serviceBusConsumer: ServiceBusConsumer | undefined;
+  let serviceBusConsumer: IServiceBusConsumer | undefined;
   const serviceBusConfig = getServiceBusConfig();
   if (serviceBusConfig) {
     // ... service bus setup (existing logic)

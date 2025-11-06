@@ -1,38 +1,27 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { type FastifyInstance } from 'fastify';
+import { createMockDIContainer } from 'tests/fixtures';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildServer } from './server';
-import type { EventLogServiceDIContainer } from 'di';
+import { getConfigFromEnvironment, resetEnvironment } from 'config/environment';
 
 describe('Event Log Server', () => {
   let server: FastifyInstance | undefined;
 
+  const setRequiredEnvVars = (): void => {
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret');
+    vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@localhost:5432/testdb');
+    vi.stubEnv('SYSTEM_USER_ID', '550e8400-e29b-41d4-a716-446655440000');
+    vi.stubEnv('SYSTEM_TENANT_ID', '550e8400-e29b-41d4-a716-446655440001');
+  };
+
   beforeEach(async () => {
     // Set required environment variable for JWT
-    vi.stubEnv('JWT_SECRET', 'test-jwt-secret-for-testing-only');
-
-    const container: EventLogServiceDIContainer = {
-      database: {
-        selectNoFrom: vi.fn().mockReturnValue({
-          executeTakeFirst: vi.fn().mockResolvedValue({ test: 1 }),
-        }),
-      } as any,
-      authorizationService: {} as any,
-      authorizationClient: {} as any,
-      eventLogRepository: {} as any,
-      eventTypeRepository: {} as any,
-      retentionPolicyRepository: {} as any,
-      piiAccessLogRepository: {} as any,
-      piiClassificationRuleRepository: {} as any,
-      eventService: {} as any,
-      eventTypeService: {} as any,
-      retentionPolicyService: {} as any,
-      piiAccessLogService: {} as any,
-      piiClassificationService: {} as any,
-      serviceBusConsumer: undefined,
-    };
+    setRequiredEnvVars();
 
     try {
-      server = await buildServer(container);
+      const config = getConfigFromEnvironment();
+      const container = createMockDIContainer();
+      server = await buildServer({ config, container });
     } catch (error) {
       console.error('Failed to build server:', error);
       server = undefined;
@@ -44,6 +33,7 @@ describe('Event Log Server', () => {
       await server.close();
     }
     vi.unstubAllEnvs();
+    resetEnvironment();
   });
 
   describe('Health endpoints', () => {

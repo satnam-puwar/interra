@@ -1,372 +1,424 @@
 import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import { ConfigurationError } from '@intterra/errors';
-import {
-  getServiceBusConfig,
-  getDatabaseConfig,
-  getSystemUserConfig,
-  type ServiceBusEnvironmentConfig,
-  type DatabaseEnvironmentConfig,
-  type SystemUserConfig,
-} from './environment';
+import { loadEnvironment, getConfigFromEnvironment, resetEnvironment } from './environment';
 
 describe('environment configuration', () => {
+  const setRequiredEnvVars = (): void => {
+    vi.stubEnv('JWT_SECRET', 'test-jwt-secret');
+    vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@localhost:5432/testdb');
+    vi.stubEnv('SYSTEM_USER_ID', '550e8400-e29b-41d4-a716-446655440000');
+    vi.stubEnv('SYSTEM_TENANT_ID', '550e8400-e29b-41d4-a716-446655440001');
+  };
+
   beforeEach(() => {
-    // Clear all environment variables before each test
-    delete process.env.AZURE_SERVICE_BUS_CONNECTION_STRING;
-    delete process.env.AZURE_SERVICE_BUS_TOPIC_NAME;
-    delete process.env.AZURE_SERVICE_BUS_SUBSCRIPTION_NAME;
-    delete process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS;
-    delete process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS;
-    delete process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES;
-    delete process.env.DB_HOST;
-    delete process.env.DB_PORT;
-    delete process.env.DB_NAME;
-    delete process.env.DB_USER;
-    delete process.env.DB_PASSWORD;
-    delete process.env.DB_POOL_MAX;
-    delete process.env.SYSTEM_USER_ID;
-    delete process.env.SYSTEM_TENANT_ID;
+    vi.unstubAllEnvs();
+    resetEnvironment();
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    resetEnvironment();
   });
 
-  describe('getServiceBusConfig', () => {
-    it('should return null when no connection string is provided', () => {
-      const config = getServiceBusConfig();
-      expect(config).toBeNull();
-    });
+  describe('loadEnvironment', () => {
+    describe('required variables', () => {
+      it('should throw ConfigurationError when JWT_SECRET is missing', () => {
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@localhost:5432/testdb');
+        vi.stubEnv('SYSTEM_USER_ID', '550e8400-e29b-41d4-a716-446655440000');
+        vi.stubEnv('SYSTEM_TENANT_ID', '550e8400-e29b-41d4-a716-446655440001');
 
-    it('should return configuration when all environment variables are set', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING =
-        'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test';
-      process.env.AZURE_SERVICE_BUS_TOPIC_NAME = 'test-topic';
-      process.env.AZURE_SERVICE_BUS_SUBSCRIPTION_NAME = 'test-subscription';
-      process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS = '10';
-      process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS = '60000';
-      process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES = 'true';
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('JWT_SECRET must be set');
+      });
 
-      const config = getServiceBusConfig();
+      it('should throw ConfigurationError when PG_CONNECTION_STRING is missing', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('SYSTEM_USER_ID', '550e8400-e29b-41d4-a716-446655440000');
+        vi.stubEnv('SYSTEM_TENANT_ID', '550e8400-e29b-41d4-a716-446655440001');
 
-      expect(config).toEqual({
-        connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
-        topicName: 'test-topic',
-        subscriptionName: 'test-subscription',
-        maxConcurrentCalls: 10,
-        maxAutoLockRenewalDurationMs: 60000,
-        autoCreateEntities: true,
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('PG_CONNECTION_STRING must be set');
+      });
+
+      it('should throw ConfigurationError when SYSTEM_USER_ID is missing', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@localhost:5432/testdb');
+        vi.stubEnv('SYSTEM_TENANT_ID', '550e8400-e29b-41d4-a716-446655440001');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_USER_ID environment variable is required');
+      });
+
+      it('should throw ConfigurationError when SYSTEM_TENANT_ID is missing', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://user:pass@localhost:5432/testdb');
+        vi.stubEnv('SYSTEM_USER_ID', '550e8400-e29b-41d4-a716-446655440000');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_TENANT_ID environment variable is required');
       });
     });
 
-    it('should use default values when only connection string is provided', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING =
-        'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test';
+    describe('server configuration', () => {
+      it('should use default port 3004 when PORT is not set', () => {
+        setRequiredEnvVars();
 
-      const config = getServiceBusConfig();
+        const config = loadEnvironment();
 
-      expect(config).toEqual({
-        connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
-        topicName: 'eventlog.createLogRequest',
-        subscriptionName: 'event-log-svc',
-        maxConcurrentCalls: 5,
-        maxAutoLockRenewalDurationMs: 30000,
-        autoCreateEntities: false,
+        expect(config.server.port).toBe(3004);
+      });
+
+      it('should use PORT environment variable when provided', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('PORT', '8080');
+
+        const config = loadEnvironment();
+
+        expect(config.server.port).toBe(8080);
+      });
+
+      it('should throw ConfigurationError for invalid PORT', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('PORT', 'invalid');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('Invalid PORT');
+      });
+
+      it('should throw ConfigurationError for PORT out of range', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('PORT', '70000');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('Invalid PORT');
+      });
+
+      it('should use default NODE_ENV as development', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('NODE_ENV', ''); // Clear NODE_ENV to test default
+
+        const config = loadEnvironment();
+
+        expect(config.server.nodeEnv).toBe('development');
+      });
+
+      it('should use NODE_ENV when provided', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('NODE_ENV', 'production');
+
+        const config = loadEnvironment();
+
+        expect(config.server.nodeEnv).toBe('production');
       });
     });
 
-    it('should handle empty string connection string as missing', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING = '';
+    describe('database configuration', () => {
+      it('should set pgConnectionString from environment', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://custom:pass@dbhost:5433/customdb');
 
-      const config = getServiceBusConfig();
+        const config = loadEnvironment();
 
-      expect(config).toBeNull();
+        expect(config.db.pgConnectionString).toBe('postgresql://custom:pass@dbhost:5433/customdb');
+      });
     });
 
-    it('should handle null connection string as missing', () => {
-      const config = getServiceBusConfig();
+    describe('JWT configuration', () => {
+      it('should set jwtSecret from environment', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('JWT_SECRET', 'my-super-secret-key');
 
-      expect(config).toBeNull();
+        const config = loadEnvironment();
+
+        expect(config.jwt.jwtSecret).toBe('my-super-secret-key');
+      });
     });
 
-    it('should parse integer values correctly', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING = 'test-connection';
-      process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS = '15';
-      process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS = '45000';
+    describe('authorization configuration', () => {
+      it('should default casbinIgnoreAuthorization to true', () => {
+        setRequiredEnvVars();
 
-      const config = getServiceBusConfig();
+        const config = loadEnvironment();
 
-      expect(config?.maxConcurrentCalls).toBe(15);
-      expect(config?.maxAutoLockRenewalDurationMs).toBe(45000);
+        expect(config.auth.casbinIgnoreAuthorization).toBe(true);
+      });
+
+      it('should set casbinIgnoreAuthorization to false when explicitly set', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('CASBIN_IGNORE_AUTHORIZATION', 'false');
+
+        const config = loadEnvironment();
+
+        expect(config.auth.casbinIgnoreAuthorization).toBe(false);
+      });
+
+      it('should set casbinRedis when provided', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('CASBIN_REDIS', 'redis://localhost:6379');
+
+        const config = loadEnvironment();
+
+        expect(config.auth.casbinRedis).toBe('redis://localhost:6379');
+      });
+
+      it('should have undefined casbinRedis when not provided', () => {
+        setRequiredEnvVars();
+
+        const config = loadEnvironment();
+
+        expect(config.auth.casbinRedis).toBeUndefined();
+      });
     });
 
-    it('should handle boolean environment variables correctly', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING = 'test-connection';
-      process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES = 'true';
+    describe('CORS configuration', () => {
+      it('should have empty allowedOrigins array when not set', () => {
+        setRequiredEnvVars();
 
-      const config = getServiceBusConfig();
+        const config = loadEnvironment();
 
-      expect(config?.autoCreateEntities).toBe(true);
+        expect(config.cors.allowedOrigins).toEqual([]);
+      });
 
-      process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES = 'false';
-      const config2 = getServiceBusConfig();
-      expect(config2?.autoCreateEntities).toBe(false);
+      it('should parse comma-separated origins', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
 
-      delete process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES;
-      const config3 = getServiceBusConfig();
-      expect(config3?.autoCreateEntities).toBe(false);
+        const config = loadEnvironment();
+
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+      });
+
+      it('should trim whitespace from origins', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('ALLOWED_ORIGINS', ' http://localhost:3000 , https://example.com ');
+
+        const config = loadEnvironment();
+
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+      });
+
+      it('should filter empty origins', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,,https://example.com');
+
+        const config = loadEnvironment();
+
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
+      });
+    });
+
+    describe('logging configuration', () => {
+      it('should default to info log level', () => {
+        setRequiredEnvVars();
+
+        const config = loadEnvironment();
+
+        expect(config.logging.logLevel).toBe('info');
+      });
+
+      it('should use LOG_LEVEL when provided', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('LOG_LEVEL', 'debug');
+
+        const config = loadEnvironment();
+
+        expect(config.logging.logLevel).toBe('debug');
+      });
+    });
+
+    describe('system user configuration', () => {
+      it('should set systemUser from environment', () => {
+        setRequiredEnvVars();
+
+        const config = loadEnvironment();
+
+        expect(config.systemUser.userId).toBe('550e8400-e29b-41d4-a716-446655440000');
+        expect(config.systemUser.tenantId).toBe('550e8400-e29b-41d4-a716-446655440001');
+      });
+
+      it('should trim whitespace from system user values', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('SYSTEM_USER_ID', '  550e8400-e29b-41d4-a716-446655440000  ');
+        vi.stubEnv('SYSTEM_TENANT_ID', '  550e8400-e29b-41d4-a716-446655440001  ');
+
+        const config = loadEnvironment();
+
+        expect(config.systemUser.userId).toBe('550e8400-e29b-41d4-a716-446655440000');
+        expect(config.systemUser.tenantId).toBe('550e8400-e29b-41d4-a716-446655440001');
+      });
+
+      it('should throw ConfigurationError for empty SYSTEM_USER_ID', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('SYSTEM_USER_ID', '');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_USER_ID environment variable is required');
+      });
+
+      it('should throw ConfigurationError for whitespace-only SYSTEM_USER_ID', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('SYSTEM_USER_ID', '   ');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_USER_ID environment variable is required');
+      });
+
+      it('should throw ConfigurationError for empty SYSTEM_TENANT_ID', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('SYSTEM_TENANT_ID', '');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_TENANT_ID environment variable is required');
+      });
+
+      it('should throw ConfigurationError for whitespace-only SYSTEM_TENANT_ID', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('SYSTEM_TENANT_ID', '   ');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('SYSTEM_TENANT_ID environment variable is required');
+      });
+    });
+
+    describe('service bus configuration', () => {
+      it('should return null when no connection string is provided', () => {
+        setRequiredEnvVars();
+
+        const config = loadEnvironment();
+
+        expect(config.serviceBus).toBeNull();
+      });
+
+      it('should return configuration when connection string is set', () => {
+        setRequiredEnvVars();
+        vi.stubEnv(
+          'AZURE_SERVICE_BUS_CONNECTION_STRING',
+          'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+        );
+
+        const config = loadEnvironment();
+
+        expect(config.serviceBus).toEqual({
+          connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+          topicName: 'eventlog.createLogRequest',
+          subscriptionName: 'event-log-svc',
+          maxConcurrentCalls: 5,
+          maxAutoLockRenewalDurationMs: 30000,
+          autoCreateEntities: false,
+        });
+      });
+
+      it('should use custom service bus values when provided', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'test-connection');
+        vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'custom-topic');
+        vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'custom-subscription');
+        vi.stubEnv('AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS', '10');
+        vi.stubEnv('AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS', '60000');
+        vi.stubEnv('AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES', 'true');
+
+        const config = loadEnvironment();
+
+        expect(config.serviceBus).toEqual({
+          connectionString: 'test-connection',
+          topicName: 'custom-topic',
+          subscriptionName: 'custom-subscription',
+          maxConcurrentCalls: 10,
+          maxAutoLockRenewalDurationMs: 60000,
+          autoCreateEntities: true,
+        });
+      });
+
+      it('should return null for empty connection string', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', '');
+
+        const config = loadEnvironment();
+
+        expect(config.serviceBus).toBeNull();
+      });
+
+      it('should parse autoCreateEntities as false for non-true values', () => {
+        setRequiredEnvVars();
+        vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'test-connection');
+        vi.stubEnv('AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES', 'false');
+
+        const config = loadEnvironment();
+
+        expect(config.serviceBus?.autoCreateEntities).toBe(false);
+      });
     });
   });
 
-  describe('getDatabaseConfig', () => {
-    it('should return configuration with default values when no environment variables are set', () => {
-      const config = getDatabaseConfig();
+  describe('getConfigFromEnvironment', () => {
+    it('should cache configuration on first call', () => {
+      setRequiredEnvVars();
 
-      expect(config).toEqual({
-        host: 'localhost',
-        port: 5432,
-        user: 'postgres',
-        password: 'password',
-        database: 'event_log',
-        maxConnections: 10,
-      });
+      const config1 = getConfigFromEnvironment();
+      const config2 = getConfigFromEnvironment();
+
+      expect(config1).toBe(config2); // Same reference
     });
 
-    it('should use environment variables when provided', () => {
-      process.env.DB_HOST = 'db.example.com';
-      process.env.DB_PORT = '5433';
-      process.env.DB_NAME = 'custom_db';
-      process.env.DB_USER = 'custom_user';
-      process.env.DB_PASSWORD = 'custom_password';
-      process.env.DB_POOL_MAX = '20';
+    it('should return fresh configuration after reset', () => {
+      setRequiredEnvVars();
 
-      const config = getDatabaseConfig();
+      const config1 = getConfigFromEnvironment();
 
-      expect(config).toEqual({
-        host: 'db.example.com',
-        port: 5433,
-        user: 'custom_user',
-        password: 'custom_password',
-        database: 'custom_db',
-        maxConnections: 20,
-      });
-    });
+      resetEnvironment();
+      vi.stubEnv('PORT', '9000');
+      setRequiredEnvVars();
 
-    it('should parse port as integer', () => {
-      process.env.DB_PORT = '3306';
+      const config2 = getConfigFromEnvironment();
 
-      const config = getDatabaseConfig();
-
-      expect(config.port).toBe(3306);
-      expect(typeof config.port).toBe('number');
-    });
-
-    it('should handle invalid port as NaN', () => {
-      process.env.DB_PORT = 'invalid';
-
-      const config = getDatabaseConfig();
-
-      expect(config.port).toBeNaN();
-    });
-
-    it('should handle empty port as NaN', () => {
-      process.env.DB_PORT = '';
-
-      const config = getDatabaseConfig();
-
-      expect(config.port).toBeNaN();
-    });
-
-    it('should parse maxConnections as integer', () => {
-      process.env.DB_POOL_MAX = '50';
-
-      const config = getDatabaseConfig();
-
-      expect(config.maxConnections).toBe(50);
-      expect(typeof config.maxConnections).toBe('number');
-    });
-
-    it('should handle partial environment variable overrides', () => {
-      process.env.DB_HOST = 'custom-host';
-      process.env.DB_PORT = '1234';
-      // Leave other variables unset to test defaults
-
-      const config = getDatabaseConfig();
-
-      expect(config).toEqual({
-        host: 'custom-host',
-        port: 1234,
-        user: 'postgres',
-        password: 'password',
-        database: 'event_log',
-        maxConnections: 10,
-      });
-    });
-  });
-
-  describe('getSystemUserConfig', () => {
-    it('should return configuration when both environment variables are set', () => {
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      const config = getSystemUserConfig();
-
-      expect(config).toEqual({
-        userId: '550e8400-e29b-41d4-a716-446655440000',
-        tenantId: '550e8400-e29b-41d4-a716-446655440001',
-      });
-    });
-
-    it('should throw ConfigurationError when SYSTEM_USER_ID is missing', () => {
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when SYSTEM_TENANT_ID is missing', () => {
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when both environment variables are missing', () => {
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when SYSTEM_USER_ID is empty string', () => {
-      process.env.SYSTEM_USER_ID = '';
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when SYSTEM_TENANT_ID is empty string', () => {
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when SYSTEM_USER_ID is whitespace only', () => {
-      process.env.SYSTEM_USER_ID = '   ';
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
-    });
-
-    it('should throw ConfigurationError when SYSTEM_TENANT_ID is whitespace only', () => {
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '   ';
-
-      expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
-    });
-
-    it('should trim whitespace from configuration values', () => {
-      process.env.SYSTEM_USER_ID = '  550e8400-e29b-41d4-a716-446655440000  ';
-      process.env.SYSTEM_TENANT_ID = '  550e8400-e29b-41d4-a716-446655440001  ';
-
-      const config = getSystemUserConfig();
-
-      expect(config).toEqual({
-        userId: '550e8400-e29b-41d4-a716-446655440000',
-        tenantId: '550e8400-e29b-41d4-a716-446655440001',
-      });
-    });
-
-    it('should handle various UUID formats', () => {
-      // Test lowercase UUID
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      let config = getSystemUserConfig();
-      expect(config.userId).toBe('550e8400-e29b-41d4-a716-446655440000');
-      expect(config.tenantId).toBe('550e8400-e29b-41d4-a716-446655440001');
-
-      // Test uppercase UUID
-      process.env.SYSTEM_USER_ID = '550E8400-E29B-41D4-A716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '550E8400-E29B-41D4-A716-446655440001';
-
-      config = getSystemUserConfig();
-      expect(config.userId).toBe('550E8400-E29B-41D4-A716-446655440000');
-      expect(config.tenantId).toBe('550E8400-E29B-41D4-A716-446655440001');
-
-      // Test mixed case UUID
-      process.env.SYSTEM_USER_ID = '550e8400-E29B-41d4-A716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '550e8400-E29B-41d4-A716-446655440001';
-
-      config = getSystemUserConfig();
-      expect(config.userId).toBe('550e8400-E29B-41d4-A716-446655440000');
-      expect(config.tenantId).toBe('550e8400-E29B-41d4-A716-446655440001');
-    });
-  });
-
-  describe('type safety', () => {
-    it('should return correct types for ServiceBusEnvironmentConfig', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING = 'test-connection';
-
-      const config = getServiceBusConfig() as ServiceBusEnvironmentConfig;
-
-      expect(typeof config.connectionString).toBe('string');
-      expect(typeof config.topicName).toBe('string');
-      expect(typeof config.subscriptionName).toBe('string');
-      expect(typeof config.maxConcurrentCalls).toBe('number');
-      expect(typeof config.maxAutoLockRenewalDurationMs).toBe('number');
-      expect(typeof config.autoCreateEntities).toBe('boolean');
-    });
-
-    it('should return correct types for DatabaseEnvironmentConfig', () => {
-      const config: DatabaseEnvironmentConfig = getDatabaseConfig();
-
-      expect(typeof config.host).toBe('string');
-      expect(typeof config.port).toBe('number');
-      expect(typeof config.user).toBe('string');
-      expect(typeof config.password).toBe('string');
-      expect(typeof config.database).toBe('string');
-      expect(typeof config.maxConnections).toBe('number');
-    });
-
-    it('should return correct types for SystemUserConfig', () => {
-      process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
-      process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
-
-      const config: SystemUserConfig = getSystemUserConfig();
-
-      expect(typeof config.userId).toBe('string');
-      expect(typeof config.tenantId).toBe('string');
+      expect(config1).not.toBe(config2); // Different reference
+      expect(config2.server.port).toBe(9000);
     });
   });
 
   describe('integration scenarios', () => {
-    it('should handle production-like environment variables', () => {
-      // Set all environment variables as they might appear in production
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING =
-        'Endpoint=sb://prod-horizon.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=ABC123';
-      process.env.AZURE_SERVICE_BUS_TOPIC_NAME = 'horizon-events';
-      process.env.AZURE_SERVICE_BUS_SUBSCRIPTION_NAME = 'event-log-processor';
-      process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS = '20';
-      process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS = '60000';
-      process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES = 'false';
-      process.env.DB_HOST = 'prod-postgres.example.com';
-      process.env.DB_PORT = '5432';
-      process.env.DB_NAME = 'horizon_production';
-      process.env.DB_USER = 'horizon_app';
-      process.env.DB_PASSWORD = 'secure_password_123';
-      process.env.DB_POOL_MAX = '50';
-      process.env.SYSTEM_USER_ID = '11111111-2222-3333-4444-555555555555';
-      process.env.SYSTEM_TENANT_ID = '66666666-7777-8888-9999-aaaaaaaaaaaa';
+    it('should handle production-like environment configuration', () => {
+      vi.stubEnv('PORT', '3004');
+      vi.stubEnv('NODE_ENV', 'production');
+      vi.stubEnv('LOG_LEVEL', 'warn');
+      vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://prod_user:secure_pass@prod-db.example.com:5432/horizon_prod');
+      vi.stubEnv('JWT_SECRET', 'super-secret-production-key');
+      vi.stubEnv('CASBIN_IGNORE_AUTHORIZATION', 'false');
+      vi.stubEnv('CASBIN_REDIS', 'redis://prod-redis:6379');
+      vi.stubEnv('ALLOWED_ORIGINS', 'https://app.example.com,https://admin.example.com');
+      vi.stubEnv('SYSTEM_USER_ID', '11111111-2222-3333-4444-555555555555');
+      vi.stubEnv('SYSTEM_TENANT_ID', '66666666-7777-8888-9999-aaaaaaaaaaaa');
+      vi.stubEnv(
+        'AZURE_SERVICE_BUS_CONNECTION_STRING',
+        'Endpoint=sb://prod-horizon.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=ABC123',
+      );
+      vi.stubEnv('AZURE_SERVICE_BUS_TOPIC_NAME', 'horizon-events');
+      vi.stubEnv('AZURE_SERVICE_BUS_SUBSCRIPTION_NAME', 'event-log-processor');
+      vi.stubEnv('AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS', '20');
+      vi.stubEnv('AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS', '60000');
+      vi.stubEnv('AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES', 'false');
 
-      const serviceBusConfig = getServiceBusConfig();
-      const databaseConfig = getDatabaseConfig();
-      const systemUserConfig = getSystemUserConfig();
+      const config = loadEnvironment();
 
-      expect(serviceBusConfig).toEqual({
+      expect(config.server).toEqual({
+        port: 3004,
+        nodeEnv: 'production',
+      });
+      expect(config.db.pgConnectionString).toBe(
+        'postgresql://prod_user:secure_pass@prod-db.example.com:5432/horizon_prod',
+      );
+      expect(config.jwt.jwtSecret).toBe('super-secret-production-key');
+      expect(config.auth).toEqual({
+        casbinIgnoreAuthorization: false,
+        casbinRedis: 'redis://prod-redis:6379',
+      });
+      expect(config.cors.allowedOrigins).toEqual(['https://app.example.com', 'https://admin.example.com']);
+      expect(config.logging.logLevel).toBe('warn');
+      expect(config.systemUser).toEqual({
+        userId: '11111111-2222-3333-4444-555555555555',
+        tenantId: '66666666-7777-8888-9999-aaaaaaaaaaaa',
+      });
+      expect(config.serviceBus).toEqual({
         connectionString:
           'Endpoint=sb://prod-horizon.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=ABC123',
         topicName: 'horizon-events',
@@ -375,56 +427,23 @@ describe('environment configuration', () => {
         maxAutoLockRenewalDurationMs: 60000,
         autoCreateEntities: false,
       });
-
-      expect(databaseConfig).toEqual({
-        host: 'prod-postgres.example.com',
-        port: 5432,
-        user: 'horizon_app',
-        password: 'secure_password_123',
-        database: 'horizon_production',
-        maxConnections: 50,
-      });
-
-      expect(systemUserConfig).toEqual({
-        userId: '11111111-2222-3333-4444-555555555555',
-        tenantId: '66666666-7777-8888-9999-aaaaaaaaaaaa',
-      });
     });
 
-    it('should handle development environment with minimal configuration', () => {
-      // Only set required system user config for development
-      process.env.SYSTEM_USER_ID = 'dev-user-id';
-      process.env.SYSTEM_TENANT_ID = 'dev-tenant-id';
+    it('should handle minimal development configuration', () => {
+      vi.stubEnv('JWT_SECRET', 'dev-secret');
+      vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://postgres:password@localhost:5432/event_log_dev');
+      vi.stubEnv('SYSTEM_USER_ID', 'dev-user-id');
+      vi.stubEnv('SYSTEM_TENANT_ID', 'dev-tenant-id');
+      vi.stubEnv('NODE_ENV', ''); // Clear NODE_ENV to test default
 
-      const serviceBusConfig = getServiceBusConfig();
-      const databaseConfig = getDatabaseConfig();
-      const systemUserConfig = getSystemUserConfig();
+      const config = loadEnvironment();
 
-      expect(serviceBusConfig).toBeNull();
-      expect(databaseConfig).toEqual({
-        host: 'localhost',
-        port: 5432,
-        user: 'postgres',
-        password: 'password',
-        database: 'event_log',
-        maxConnections: 10,
-      });
-      expect(systemUserConfig).toEqual({
-        userId: 'dev-user-id',
-        tenantId: 'dev-tenant-id',
-      });
-    });
-
-    it('should handle edge cases for numeric parsing', () => {
-      process.env.AZURE_SERVICE_BUS_CONNECTION_STRING = 'test';
-      process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS = 'not-a-number';
-      process.env.DB_PORT = 'also-not-a-number';
-
-      const serviceBusConfig = getServiceBusConfig();
-      const databaseConfig = getDatabaseConfig();
-
-      expect(serviceBusConfig?.maxConcurrentCalls).toBeNaN();
-      expect(databaseConfig.port).toBeNaN();
+      expect(config.server.port).toBe(3004);
+      expect(config.server.nodeEnv).toBe('development');
+      expect(config.logging.logLevel).toBe('info');
+      expect(config.auth.casbinIgnoreAuthorization).toBe(true);
+      expect(config.cors.allowedOrigins).toEqual([]);
+      expect(config.serviceBus).toBeNull();
     });
   });
 });

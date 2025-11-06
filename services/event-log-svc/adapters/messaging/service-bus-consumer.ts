@@ -11,6 +11,7 @@ import type { SystemUserConfig } from '../../config/environment';
 import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
 import type { CreateLogMessageHandler } from './handlers/create-log.handler';
 import type { CreateLogMessage } from './schemas/create-log-message.schema';
+import type { IServiceBusConsumer, ServiceBusHealthStatus } from './service-bus-consumer.interface';
 
 export interface ServiceBusConsumerConfig {
   connectionString: string;
@@ -26,11 +27,15 @@ export interface ServiceBusConsumerConfig {
   };
 }
 
-export class ServiceBusConsumer {
+export class ServiceBusConsumer implements IServiceBusConsumer {
   private client: ServiceBusClient | null = null;
   private adminClient: ServiceBusAdministrationClient | null = null;
   private receiver: ServiceBusReceiver | null = null;
   private isStarted = false;
+  private lastSuccessfulProcessing: Date | null = null;
+  private reconnectionAttempts = 0;
+  private reconnectTimer: NodeJS.Timeout | null = null;
+  private isStopping = false;
 
   constructor(
     private readonly config: ServiceBusConsumerConfig,
@@ -183,6 +188,18 @@ export class ServiceBusConsumer {
             fullyQualifiedNamespace: args.fullyQualifiedNamespace,
             event: 'service_bus_error',
           });
+
+          // Check if this is a connection-related error that requires reconnection
+          const isConnectionError = ServiceBusConsumer.isConnectionError(args.error);
+          if (isConnectionError && !this.isStopping) {
+            this.logger.warn({
+              error: args.error.message,
+              event: 'service_bus_connection_error_detected',
+            });
+            // Attempt reconnection
+            this.scheduleReconnection();
+          }
+
           return Promise.resolve();
         },
       },
@@ -190,6 +207,92 @@ export class ServiceBusConsumer {
         maxConcurrentCalls: this.config.maxConcurrentCalls ?? 1,
       },
     );
+  }
+
+  /**
+   * Check if an error indicates a connection problem that requires reconnection
+   */
+  private static isConnectionError(error: Error): boolean {
+    const connectionErrorPatterns = [
+      'ECONNRESET',
+      'ECONNREFUSED',
+      'ETIMEDOUT',
+      'socket hang up',
+      'Connection lost',
+      'AMQP connection',
+      'network error',
+      'ServiceUnavailable',
+      'ServerBusy',
+    ];
+
+    const errorMessage = error.message.toLowerCase();
+    return connectionErrorPatterns.some(pattern => errorMessage.includes(pattern.toLowerCase()));
+  }
+
+  /**
+   * Schedule a reconnection attempt with exponential backoff
+   */
+  private scheduleReconnection(): void {
+    if (this.isStopping || this.reconnectTimer != null) {
+      return; // Already stopping or reconnection already scheduled
+    }
+
+    this.reconnectionAttempts++;
+    const maxReconnectDelay = 60000; // 1 minute max
+    const baseDelay = 1000; // 1 second base
+
+    // Exponential backoff: min(baseDelay * 2^attempts, maxDelay)
+    const delay = Math.min(baseDelay * Math.pow(2, this.reconnectionAttempts - 1), maxReconnectDelay);
+
+    this.logger.info({
+      reconnectionAttempts: this.reconnectionAttempts,
+      delayMs: delay,
+      event: 'scheduling_reconnection',
+    });
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      void this.attemptReconnection();
+    }, delay);
+  }
+
+  /**
+   * Attempt to reconnect to the Service Bus
+   */
+  private async attemptReconnection(): Promise<void> {
+    if (this.isStopping) {
+      return;
+    }
+
+    this.logger.info({
+      attempt: this.reconnectionAttempts,
+      event: 'attempting_reconnection',
+    });
+
+    try {
+      // Clean up existing connections
+      await this.cleanup();
+
+      // Reset started flag temporarily
+      this.isStarted = false;
+
+      // Attempt to restart
+      await this.start();
+
+      this.logger.info({
+        attempts: this.reconnectionAttempts,
+        event: 'reconnection_successful',
+      });
+    } catch (error) {
+      this.logger.error({
+        error: error instanceof Error ? error.message : 'Unknown error',
+        attempts: this.reconnectionAttempts,
+        event: 'reconnection_failed',
+      });
+
+      // Schedule another reconnection attempt
+      this.scheduleReconnection();
+    }
   }
 
   private async processMessageWithDeduplication(message: ServiceBusReceivedMessage): Promise<void> {
@@ -286,6 +389,10 @@ export class ServiceBusConsumer {
         // Complete the message (remove from queue)
         await this.receiver!.completeMessage(message);
 
+        // Track successful processing for health check
+        this.lastSuccessfulProcessing = new Date();
+        this.reconnectionAttempts = 0;
+
         this.logger.info({
           messageId,
           correlationId,
@@ -354,13 +461,22 @@ export class ServiceBusConsumer {
       return;
     }
 
+    this.isStopping = true;
     this.logger.info('Stopping ServiceBusConsumer...');
+
+    // Clear any pending reconnection timer
+    if (this.reconnectTimer != null) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
 
     try {
       await this.cleanup();
       this.isStarted = false;
+      this.isStopping = false;
       this.logger.info('ServiceBusConsumer stopped successfully');
     } catch (error) {
+      this.isStopping = false;
       this.logger.error({
         error: error instanceof Error ? error.message : 'Unknown error',
         event: 'service_bus_consumer_stop_failed',
@@ -476,6 +592,43 @@ export class ServiceBusConsumer {
 
   private static async delay(ms: number): Promise<void> {
     return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Check the health status of the Service Bus consumer.
+   * Returns health information including connection state and processing status.
+   */
+  healthCheck(): ServiceBusHealthStatus {
+    const connected = this.client != null;
+    const receiverActive = this.receiver != null;
+    const healthy = this.isStarted && connected && receiverActive && !this.isStopping;
+
+    const status: ServiceBusHealthStatus = {
+      healthy,
+      started: this.isStarted,
+      connected,
+      receiverActive,
+    };
+
+    if (this.lastSuccessfulProcessing != null) {
+      status.lastSuccessfulProcessing = this.lastSuccessfulProcessing;
+    }
+
+    if (this.reconnectionAttempts > 0) {
+      status.reconnectionAttempts = this.reconnectionAttempts;
+    }
+
+    if (!healthy) {
+      const reasons: string[] = [];
+      if (!this.isStarted) reasons.push('not started');
+      if (!connected) reasons.push('client not connected');
+      if (!receiverActive) reasons.push('receiver not active');
+      if (this.isStopping) reasons.push('stopping');
+
+      status.error = `Consumer unhealthy: ${reasons.join(', ')}`;
+    }
+
+    return status;
   }
 
   get started(): boolean {

@@ -22,6 +22,7 @@ import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/ky
 import type { IAuthorizationService } from '@intterra/authz';
 import type { BaseLogger } from 'pino';
 import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
+import type { IServiceBusConsumer } from './adapters/messaging/service-bus-consumer.interface';
 import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
 import { EventTypeService } from './app/services/event-type.service';
 import { EventService } from './app/services/event.service';
@@ -59,7 +60,7 @@ export interface EventLogServiceDIContainer {
   retentionPolicyService: IRetentionPolicyService;
   piiAccessLogService: IPIIAccessLogService;
   piiClassificationService: IPIIClassificationService;
-  serviceBusConsumer?: ServiceBusConsumer | undefined;
+  serviceBusConsumer?: IServiceBusConsumer | undefined;
 }
 
 // Create and configure the DI container
@@ -138,12 +139,12 @@ export async function createEventLogServiceContainer({
   const piiClassificationService = new PIIClassificationService(piiClassificationRuleRepository, authorizationClient);
 
   // Create Service Bus Consumer if configuration is provided
-  let serviceBusConsumer: ServiceBusConsumer | undefined;
+  let serviceBusConsumer: IServiceBusConsumer | undefined;
 
-  if (serviceBusConfig) {
+  if (serviceBusConfig?.connectionString != null && serviceBusConfig.connectionString.length > 0) {
     try {
       const config: ServiceBusConsumerConfig = {
-        connectionString: serviceBusConfig.connectionString!,
+        connectionString: serviceBusConfig.connectionString,
         topicName: serviceBusConfig.topicName,
         subscriptionName: serviceBusConfig.subscriptionName,
         maxConcurrentCalls: serviceBusConfig.maxConcurrentCalls,
@@ -175,9 +176,7 @@ export async function createEventLogServiceContainer({
       throw error;
     }
   } else {
-    if (serviceBusConfig === undefined || serviceBusConfig === null) {
-      logger.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided');
-    }
+    logger.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided or empty');
   }
 
   return {

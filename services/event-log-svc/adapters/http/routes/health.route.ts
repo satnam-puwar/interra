@@ -2,8 +2,13 @@ import type { EventLogDatabase } from '@infrastructure/database/database';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, RouteOptions } from 'fastify';
 import type { Kysely } from 'kysely';
+import type { IServiceBusConsumer } from '../../messaging/service-bus-consumer.interface';
 
-export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLogDatabase>): void {
+export function healthRoutes(
+  fastify: FastifyInstance,
+  database?: Kysely<EventLogDatabase>,
+  serviceBusConsumer?: IServiceBusConsumer,
+): void {
   // Basic health check
   const healthCheck: RouteOptions = {
     url: '/health',
@@ -44,6 +49,7 @@ export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLo
           status: Type.String(),
           checks: Type.Object({
             database: Type.String(),
+            serviceBus: Type.Optional(Type.String()),
           }),
           timestamp: Type.String({ format: 'date-time' }),
         }),
@@ -51,6 +57,7 @@ export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLo
           status: Type.String(),
           checks: Type.Object({
             database: Type.String(),
+            serviceBus: Type.Optional(Type.String()),
           }),
           timestamp: Type.String({ format: 'date-time' }),
         }),
@@ -59,27 +66,49 @@ export function healthRoutes(fastify: FastifyInstance, database?: Kysely<EventLo
     config: { auth: { allowAnonymous: true } },
     handler: async (request, reply) => {
       let isReady = true;
+      let databaseStatus = 'healthy';
+      let serviceBusStatus: string | undefined;
 
+      // Test database connection
       try {
-        // Test database connection
         await database?.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
         request.log.info('✅ Database connection successful');
       } catch (error) {
         request.log.error('❌ Database connection failed:', error);
+        databaseStatus = 'unhealthy';
         isReady = false;
+      }
+
+      // Check Service Bus consumer health if it exists
+      if (serviceBusConsumer != null) {
+        const serviceBusHealth = serviceBusConsumer.healthCheck();
+        serviceBusStatus = serviceBusHealth.healthy ? 'healthy' : 'unhealthy';
+
+        // If Service Bus is configured, it has to be healthy for readiness
+        if (!serviceBusHealth.healthy) {
+          request.log.warn('⚠️ Service Bus consumer unhealthy:', serviceBusHealth.error);
+          isReady = false;
+        }
       }
 
       const status = isReady ? 'ready' : 'not ready';
       const statusCode = isReady ? 200 : 503;
 
       reply.code(statusCode);
-      return {
+      const response: Record<string, unknown> = {
         status,
         checks: {
-          database: isReady ? 'healthy' : 'unhealthy',
+          database: databaseStatus,
+          serviceBus: serviceBusStatus,
         },
         timestamp: new Date().toISOString(),
       };
+
+      if (serviceBusStatus != null) {
+        (response.checks as Record<string, string>).serviceBus = serviceBusStatus;
+      }
+
+      return response;
     },
   };
 

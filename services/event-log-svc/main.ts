@@ -32,7 +32,7 @@ async function startServer(): Promise<void> {
     fastify = await buildServer({ config, container });
 
     // Start Service Bus Consumer if available
-    if (container.serviceBusConsumer !== undefined && container.serviceBusConsumer !== null) {
+    if (container.serviceBusConsumer != null) {
       try {
         await container.serviceBusConsumer.start();
         fastify.log.info('✅ ServiceBusConsumer started successfully');
