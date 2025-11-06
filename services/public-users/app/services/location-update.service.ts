@@ -1,4 +1,4 @@
-import { BadValueError, ForbiddenError } from '@intterra/errors';
+import { BadValueError } from '@intterra/errors';
 import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -6,7 +6,6 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
  * Request for location update
  */
 export interface LocationUpdateRequest {
-  userId: string; // UUID string
   lat: number;
   lon: number;
   timestamp?: number;
@@ -49,18 +48,13 @@ export class LocationUpdateService {
    * @throws {BadValueError} If validation fails
    */
   async processLocationUpdate(request: LocationUpdateRequest, principal: Principal): Promise<void> {
-    // Authorization: User can ONLY submit their own location
-    if (principal.userId.attributes.value !== request.userId) {
-      throw new ForbiddenError('Users can only submit their own location');
-    }
-
     // Validate all inputs and determine timestamp
     const { timestamp: finalTimestamp, timestampSource } =
       LocationUpdateService.validateAndPrepareRequest(request);
 
     // Build event for publishing
     const event: LocationEvent = {
-      userId: request.userId,
+      userId: principal.userId.attributes.value,
       lat: request.lat,
       lon: request.lon,
       timestamp: finalTimestamp,

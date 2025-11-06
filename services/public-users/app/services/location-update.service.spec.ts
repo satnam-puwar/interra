@@ -3,7 +3,7 @@ import { LocationUpdateService, type Principal } from './location-update.service
 import type { IEventPublisher } from '@domain/interfaces/location-event-publisher.interface';
 import type { LocationEvent } from '@domain/interfaces/location-event-publisher.interface';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { ForbiddenError, BadValueError } from '@intterra/errors';
+import { BadValueError } from '@intterra/errors';
 
 describe('LocationUpdateService', () => {
   let service: LocationUpdateService;
@@ -19,12 +19,10 @@ describe('LocationUpdateService', () => {
 
   describe('processLocationUpdate', () => {
     const getValidRequest = (): {
-      userId: string;
       lat: number;
       lon: number;
       timestamp: number;
     } => ({
-      userId: '550e8400-e29b-41d4-a716-446655440000',
       lat: 45.5231,
       lon: -122.6765,
       timestamp: Date.now(),
@@ -35,28 +33,6 @@ describe('LocationUpdateService', () => {
       userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
       tenantId: new UUID('00000000-0000-0000-0000-000000000000'),
     };
-
-    describe('authorization', () => {
-      it('should allow when userId matches principal', async () => {
-        await service.processLocationUpdate(getValidRequest(), validPrincipal);
-
-        expect(mockPublisher.publish).toHaveBeenCalledOnce();
-      });
-
-      it('should throw ForbiddenError when userId does not match principal', async () => {
-        const differentPrincipal: Principal = {
-          authenticated: true,
-          userId: new UUID('450e8400-e29b-41d4-a716-446655440000'),
-          tenantId: new UUID('00000000-0000-0000-0000-000000000000'),
-        };
-
-        await expect(
-          service.processLocationUpdate(getValidRequest(), differentPrincipal),
-        ).rejects.toThrow(ForbiddenError);
-
-        expect(mockPublisher.publish).not.toHaveBeenCalled();
-      });
-    });
 
     describe('latitude validation', () => {
       it('should accept valid latitude at minimum boundary', async () => {
@@ -287,7 +263,7 @@ describe('LocationUpdateService', () => {
         const [[publishedEvent]] = (mockPublisher.publish as any).mock.calls;
 
         expect(publishedEvent).toMatchObject({
-          userId: validRequest.userId,
+          userId: validPrincipal.userId.attributes.value,
           lat: validRequest.lat,
           lon: validRequest.lon,
           timestamp: validRequest.timestamp,

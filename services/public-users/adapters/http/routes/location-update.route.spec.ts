@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import locationUpdateRoute from './location-update.route';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { errorHandlerPlugin, DEFAULT_UUID } from '@intterra/http';
-import { ForbiddenError, BadValueError } from '@intterra/errors';
+import { BadValueError } from '@intterra/errors';
 
 describe('POST /location-update', () => {
   let fastify: FastifyInstance;
@@ -49,7 +49,6 @@ describe('POST /location-update', () => {
   describe('successful requests', () => {
     it('should accept valid location update with all fields', async () => {
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: 45.5231,
         lon: -122.6765,
         timestamp: Date.now(),
@@ -79,7 +78,6 @@ describe('POST /location-update', () => {
 
     it('should accept location update without timestamp (server generates)', async () => {
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: 45.5231,
         lon: -122.6765,
       };
@@ -103,7 +101,6 @@ describe('POST /location-update', () => {
 
     it('should accept location update without metadata', async () => {
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: 45.5231,
         lon: -122.6765,
         timestamp: Date.now(),
@@ -121,7 +118,6 @@ describe('POST /location-update', () => {
 
     it('should accept location at boundary coordinates', async () => {
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: -90,
         lon: 180,
       };
@@ -137,55 +133,12 @@ describe('POST /location-update', () => {
     });
   });
 
-  describe('authorization', () => {
-    it('should reject when userId does not match authenticated user (invalid format)', async () => {
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/user/location-update',
-        payload: {
-          userId: 'different-user-id-123',
-          lat: 45.5231,
-          lon: -122.6765,
-        },
-      });
-
-      // TypeBox validation fails first (invalid UUID format) before reaching service
-      expect(response.statusCode).toBe(400);
-      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
-    });
-
-    it('should reject when userId does not match authenticated user (valid format)', async () => {
-      mockService.processLocationUpdate.mockRejectedValueOnce(
-        new ForbiddenError('Users can only submit their own location'),
-      );
-
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/user/location-update',
-        payload: {
-          userId: '450e8400-e29b-41d4-a716-446655440000', // Different valid UUID
-          lat: 45.5231,
-          lon: -122.6765,
-        },
-      });
-
-      // ForbiddenError thrown by service, converted to 403 by error handler
-      expect(response.statusCode).toBe(403);
-      expect(response.json()).toMatchObject({
-        error: 'Forbidden',
-        message: 'Users can only submit their own location',
-      });
-      expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
-    });
-  });
-
   describe('validation errors', () => {
     it('should reject invalid latitude (too low)', async () => {
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: -90.0001,
           lon: -122.6765,
         },
@@ -201,7 +154,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 90.0001,
           lon: -122.6765,
         },
@@ -217,7 +169,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -180.0001,
         },
@@ -233,7 +184,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: 180.0001,
         },
@@ -253,7 +203,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -122.6765,
           timestamp: Date.now() + 1000 * 60 * 10, // 10 minutes in future
@@ -274,7 +223,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -122.6765,
           timestamp: Date.now() - 1000 * 60 * 60 * 25, // 25 hours ago
@@ -286,26 +234,11 @@ describe('POST /location-update', () => {
       expect(mockService.processLocationUpdate).toHaveBeenCalledOnce();
     });
 
-    it('should reject missing userId', async () => {
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/user/location-update',
-        payload: {
-          lat: 45.5231,
-          lon: -122.6765,
-        },
-      });
-
-      expect(response.statusCode).toBe(400);
-      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
-    });
-
     it('should reject missing lat', async () => {
       const response = await fastify.inject({
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lon: -122.6765,
         },
       });
@@ -319,23 +252,7 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
-        },
-      });
-
-      expect(response.statusCode).toBe(400);
-      expect(mockService.processLocationUpdate).not.toHaveBeenCalled();
-    });
-
-    it('should reject invalid userId format', async () => {
-      const response = await fastify.inject({
-        method: 'POST',
-        url: '/user/location-update',
-        payload: {
-          userId: 'invalid-uuid',
-          lat: 45.5231,
-          lon: -122.6765,
         },
       });
 
@@ -352,7 +269,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -122.6765,
           timestamp: null,
@@ -375,7 +291,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -122.6765,
         },
@@ -392,7 +307,6 @@ describe('POST /location-update', () => {
         method: 'POST',
         url: '/user/location-update',
         payload: {
-          userId: '550e8400-e29b-41d4-a716-446655440000',
           lat: 45.5231,
           lon: -122.6765,
         },
@@ -412,7 +326,6 @@ describe('POST /location-update', () => {
       };
 
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: 45.5231,
         lon: -122.6765,
         timestamp: Date.now(),
@@ -442,7 +355,6 @@ describe('POST /location-update', () => {
       };
 
       const payload = {
-        userId: '550e8400-e29b-41d4-a716-446655440000',
         lat: 45.5231,
         lon: -122.6765,
         metadata,

@@ -9,7 +9,6 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
  */
 const locationUpdateRequestSchema = Type.Object(
   {
-    userId: Type.String({ format: 'uuid', description: 'User ID (must match authenticated user)' }),
     lat: Type.Number({
       minimum: -90,
       maximum: 90,
