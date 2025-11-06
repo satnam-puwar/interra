@@ -261,9 +261,7 @@ describe('POST /location-update', () => {
     });
 
     it('should reject null timestamp', async () => {
-      mockService.processLocationUpdate.mockRejectedValueOnce(
-        new BadValueError('Timestamp must be a valid number'),
-      );
+      mockService.processLocationUpdate.mockRejectedValueOnce(new BadValueError('Timestamp must be a valid number'));
 
       const response = await fastify.inject({
         method: 'POST',
@@ -283,9 +281,7 @@ describe('POST /location-update', () => {
 
   describe('publisher failures', () => {
     it('should return 500 when service throws unexpected error', async () => {
-      mockService.processLocationUpdate.mockRejectedValueOnce(
-        new Error('Event Hub connection failed'),
-      );
+      mockService.processLocationUpdate.mockRejectedValueOnce(new Error('Event Hub connection failed'));
 
       const response = await fastify.inject({
         method: 'POST',

@@ -133,9 +133,7 @@ export class AzureEventHubLocationPublisher implements IEventPublisher<LocationE
         );
 
         if (!retryable || isLastAttempt) {
-          throw new Error(
-            `Failed to publish location update to Event Hub: ${err?.message ?? 'Unknown error'}`,
-          );
+          throw new Error(`Failed to publish location update to Event Hub: ${err?.message ?? 'Unknown error'}`);
         }
 
         // Wait before retry with exponential backoff

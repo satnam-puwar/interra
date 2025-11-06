@@ -32,11 +32,7 @@ const RETRY_DELAYS = [500, 1000]; // Exponential backoff: 500ms, 1000ms
  * @throws {Error} If connection check fails after all retry attempts
  */
 
-async function checkConnection(
-  producer: EventHubProducerClient,
-  eventHubName: string,
-  logger?: Logger,
-): Promise<void> {
+async function checkConnection(producer: EventHubProducerClient, eventHubName: string, logger?: Logger): Promise<void> {
   for (let attempt = 0; attempt < RETRY_DELAYS.length + 1; attempt++) {
     try {
       const properties = await producer.getEventHubProperties();
@@ -123,10 +119,7 @@ async function warmupConnection(
 
   let timeoutHandle: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    timeoutHandle = setTimeout(
-      () => reject(new Error('Event Hub warmup timed out')),
-      warmupTimeout,
-    );
+    timeoutHandle = setTimeout(() => reject(new Error('Event Hub warmup timed out')), warmupTimeout);
   });
 
   try {
@@ -155,11 +148,7 @@ async function warmupConnection(
 /**
  * Internal method to perform the actual warmup with retry logic
  */
-async function performWarmup(
-  producer: EventHubProducerClient,
-  eventHubName: string,
-  logger?: Logger,
-): Promise<void> {
+async function performWarmup(producer: EventHubProducerClient, eventHubName: string, logger?: Logger): Promise<void> {
   for (let attempt = 0; attempt < RETRY_DELAYS.length + 1; attempt++) {
     try {
       await producer.createBatch();
@@ -187,16 +176,12 @@ async function performWarmup(
           code: err?.code,
           message: err?.message,
         },
-        !retryable || isLastAttempt
-          ? 'Event Hub warmup failed (giving up)'
-          : 'Event Hub warmup failed, retrying...',
+        !retryable || isLastAttempt ? 'Event Hub warmup failed (giving up)' : 'Event Hub warmup failed, retrying...',
       );
 
       if (!retryable || isLastAttempt) {
         throw new Error(
-          `Failed to warm up Event Hub connection after ${attempt + 1} attempts: ${
-            err?.message ?? 'Unknown error'
-          }`,
+          `Failed to warm up Event Hub connection after ${attempt + 1} attempts: ${err?.message ?? 'Unknown error'}`,
         );
       }
 
@@ -216,9 +201,7 @@ async function performWarmup(
  * @throws {ConfigurationError} If EH_CONN environment variable is not set
  * @throws {Error} If connection verification or warmup fails
  */
-export async function createEventHubPublisher(
-  logger?: Logger,
-): Promise<IEventPublisher<LocationEvent>> {
+export async function createEventHubPublisher(logger?: Logger): Promise<IEventPublisher<LocationEvent>> {
   const eventHubConnectionString = process.env.EH_CONN;
   if (eventHubConnectionString == null) {
     throw new ConfigurationError('EH_CONN must be set');

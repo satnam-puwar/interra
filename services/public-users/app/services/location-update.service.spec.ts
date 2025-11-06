@@ -54,9 +54,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for latitude below minimum', async () => {
         const request = { ...getValidRequest(), lat: -90.0001 };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Latitude must be between -90 and 90',
         );
@@ -67,9 +65,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for latitude above maximum', async () => {
         const request = { ...getValidRequest(), lat: 90.0001 };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Latitude must be between -90 and 90',
         );
@@ -98,9 +94,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for longitude below minimum', async () => {
         const request = { ...getValidRequest(), lon: -180.0001 };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Longitude must be between -180 and 180',
         );
@@ -111,9 +105,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for longitude above maximum', async () => {
         const request = { ...getValidRequest(), lon: 180.0001 };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Longitude must be between -180 and 180',
         );
@@ -151,9 +143,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for timestamp too far in future', async () => {
         const request = { ...getValidRequest(), timestamp: Date.now() + 1000 * 60 * 10 }; // 10 minutes
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'cannot be more than 5 minutes in the future',
         );
@@ -164,9 +154,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for timestamp too far in past', async () => {
         const request = { ...getValidRequest(), timestamp: Date.now() - 1000 * 60 * 60 * 25 }; // 25 hours
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Timestamp cannot be older than',
         );
@@ -230,9 +218,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for invalid metadata (array)', async () => {
         const request = { ...getValidRequest(), metadata: [] as any };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Metadata must be an object',
         );
@@ -243,9 +229,7 @@ describe('LocationUpdateService', () => {
       it('should throw BadValueError for invalid metadata (string)', async () => {
         const request = { ...getValidRequest(), metadata: 'invalid' as any };
 
-        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
-          BadValueError,
-        );
+        await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(BadValueError);
         await expect(service.processLocationUpdate(request, validPrincipal)).rejects.toThrow(
           'Metadata must be an object',
         );
@@ -276,18 +260,14 @@ describe('LocationUpdateService', () => {
         const publishError = new Error('Event Hub connection failed');
         (mockPublisher.publish as any).mockRejectedValueOnce(publishError);
 
-        await expect(
-          service.processLocationUpdate(getValidRequest(), validPrincipal),
-        ).rejects.toThrow(publishError);
+        await expect(service.processLocationUpdate(getValidRequest(), validPrincipal)).rejects.toThrow(publishError);
       });
 
       it('should handle network timeout errors', async () => {
         const timeoutError = new Error('Request timeout');
         (mockPublisher.publish as any).mockRejectedValueOnce(timeoutError);
 
-        await expect(
-          service.processLocationUpdate(getValidRequest(), validPrincipal),
-        ).rejects.toThrow(timeoutError);
+        await expect(service.processLocationUpdate(getValidRequest(), validPrincipal)).rejects.toThrow(timeoutError);
       });
     });
   });

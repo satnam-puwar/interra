@@ -61,15 +61,11 @@ describe('AzureEventHubLocationPublisher', () => {
     });
 
     it('should throw error for empty connection string', () => {
-      expect(() => new AzureEventHubLocationPublisher('')).toThrow(
-        'Event Hub connection string is required',
-      );
+      expect(() => new AzureEventHubLocationPublisher('')).toThrow('Event Hub connection string is required');
     });
 
     it('should throw error for whitespace-only connection string', () => {
-      expect(() => new AzureEventHubLocationPublisher('   ')).toThrow(
-        'Event Hub connection string is required',
-      );
+      expect(() => new AzureEventHubLocationPublisher('   ')).toThrow('Event Hub connection string is required');
     });
   });
 
@@ -171,9 +167,7 @@ describe('AzureEventHubLocationPublisher', () => {
       };
       publisher.setLogger(mockLogger);
 
-      mockSendBatch
-        .mockRejectedValueOnce(new Error('Network error'))
-        .mockResolvedValueOnce(undefined);
+      mockSendBatch.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce(undefined);
 
       await publisher.publish(validEvent);
 
@@ -249,9 +243,7 @@ describe('AzureEventHubLocationPublisher', () => {
       error.code = 'MessageTooLargeError';
       mockSendBatch.mockRejectedValue(error);
 
-      await expect(publisher.publish(validEvent)).rejects.toThrow(
-        'Failed to publish location update to Event Hub',
-      );
+      await expect(publisher.publish(validEvent)).rejects.toThrow('Failed to publish location update to Event Hub');
     }, 10000);
 
     it('should preserve existing metadata when enriching with timestampSource', async () => {

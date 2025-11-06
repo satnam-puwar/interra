@@ -103,8 +103,7 @@ describe('createEventHubPublisher', () => {
 
   describe('successful initialization', () => {
     beforeEach(() => {
-      process.env.EH_CONN =
-        'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test';
+      process.env.EH_CONN = 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test';
       process.env.EH_LOCATIONS = 'test-locations-eh';
     });
 
@@ -120,12 +119,9 @@ describe('createEventHubPublisher', () => {
       await createEventHubPublisher(mockLogger);
 
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
       const lastCallIndex = (AzureEventHubLocationPublisher as any).mock.results.length - 1;
-      const publisherInstance = (AzureEventHubLocationPublisher as any).mock.results[lastCallIndex]
-        .value;
+      const publisherInstance = (AzureEventHubLocationPublisher as any).mock.results[lastCallIndex].value;
       expect(publisherInstance.setLogger).toHaveBeenCalledWith(mockLogger);
     });
 
@@ -133,20 +129,15 @@ describe('createEventHubPublisher', () => {
       await createEventHubPublisher();
 
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
       const lastCallIndex = (AzureEventHubLocationPublisher as any).mock.results.length - 1;
-      const publisherInstance = (AzureEventHubLocationPublisher as any).mock.results[lastCallIndex]
-        .value;
+      const publisherInstance = (AzureEventHubLocationPublisher as any).mock.results[lastCallIndex].value;
       expect(publisherInstance.setLogger).not.toHaveBeenCalled();
     });
 
     it('should verify connection during initialization', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       await createEventHubPublisher(mockLogger);
 
@@ -166,9 +157,7 @@ describe('createEventHubPublisher', () => {
 
     it('should warm up connection during initialization', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       await createEventHubPublisher(mockLogger);
 
@@ -207,9 +196,7 @@ describe('createEventHubPublisher', () => {
 
     it('should retry connection check on retryable errors', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const retryableError = Object.assign(new Error('Network error'), { retryable: true });
       const mockInstance = new AzureEventHubLocationPublisher('mock', 'mock');
@@ -232,9 +219,7 @@ describe('createEventHubPublisher', () => {
 
     it('should throw after all connection check attempts fail', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const retryableError = Object.assign(new Error('Persistent network error'), {
         retryable: true,
@@ -253,9 +238,7 @@ describe('createEventHubPublisher', () => {
 
     it('should close publisher if connection check fails', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const nonRetryableError = Object.assign(new Error('Unauthorized'), {
         code: 'EAUTH',
@@ -278,9 +261,8 @@ describe('createEventHubPublisher', () => {
       expect(constructorCalls.length).toBeGreaterThan(0);
 
       // Get the last created instance (the one from createEventHubPublisher)
-      const lastCreatedInstance = (AzureEventHubLocationPublisher as any).mock.results[
-        constructorCalls.length - 1
-      ].value;
+      const lastCreatedInstance = (AzureEventHubLocationPublisher as any).mock.results[constructorCalls.length - 1]
+        .value;
       expect(lastCreatedInstance.close).toHaveBeenCalledOnce();
 
       expect(mockLogger.error).toHaveBeenCalledWith(
@@ -291,9 +273,7 @@ describe('createEventHubPublisher', () => {
 
     it('should not retry on non-retryable errors', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const nonRetryableError = Object.assign(new Error('Unauthorized'), {
         code: 'EAUTH',
@@ -320,9 +300,7 @@ describe('createEventHubPublisher', () => {
 
     it('should retry warmup on retryable errors', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const retryableError = Object.assign(new Error('Timeout'), { retryable: true });
       const mockInstance = new AzureEventHubLocationPublisher('mock', 'mock');
@@ -350,9 +328,7 @@ describe('createEventHubPublisher', () => {
 
     it('should throw after all warmup attempts fail', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const retryableError = Object.assign(new Error('Persistent timeout'), { retryable: true });
       const mockInstance = new AzureEventHubLocationPublisher('mock', 'mock');
@@ -374,9 +350,7 @@ describe('createEventHubPublisher', () => {
 
     it('should handle warmup timeout gracefully', async () => {
       // eslint-disable-next-line @typescript-eslint/naming-convention
-      const { AzureEventHubLocationPublisher } = await import(
-        './azure-eventhub-location-publisher'
-      );
+      const { AzureEventHubLocationPublisher } = await import('./azure-eventhub-location-publisher');
 
       const mockInstance = new AzureEventHubLocationPublisher('mock', 'mock');
       const producer = mockInstance.getProducer();

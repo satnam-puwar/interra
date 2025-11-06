@@ -28,8 +28,7 @@ const locationUpdateRequestSchema = Type.Object(
     ),
     metadata: Type.Optional(
       Type.Record(Type.String(), Type.Unknown(), {
-        description:
-          'Optional metadata about the location reading (e.g., GPS accuracy, device type, source)',
+        description: 'Optional metadata about the location reading (e.g., GPS accuracy, device type, source)',
         examples: [{ accuracy: 10.5, source: 'gps', deviceType: 'iOS' }],
       }),
     ),

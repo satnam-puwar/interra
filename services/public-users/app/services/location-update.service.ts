@@ -49,8 +49,7 @@ export class LocationUpdateService {
    */
   async processLocationUpdate(request: LocationUpdateRequest, principal: Principal): Promise<void> {
     // Validate all inputs and determine timestamp
-    const { timestamp: finalTimestamp, timestampSource } =
-      LocationUpdateService.validateAndPrepareRequest(request);
+    const { timestamp: finalTimestamp, timestampSource } = LocationUpdateService.validateAndPrepareRequest(request);
 
     // Build event for publishing
     const event: LocationEvent = {
@@ -152,9 +151,7 @@ export class LocationUpdateService {
 
     // Check if timestamp is too old
     if (diff < -MAX_PAST_OFFSET_MS) {
-      throw new BadValueError(
-        `Timestamp cannot be older than ${MAX_PAST_OFFSET_MS / 1000 / 60 / 60} hours`,
-      );
+      throw new BadValueError(`Timestamp cannot be older than ${MAX_PAST_OFFSET_MS / 1000 / 60 / 60} hours`);
     }
   }
 
