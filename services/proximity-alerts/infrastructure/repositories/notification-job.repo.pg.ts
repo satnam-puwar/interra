@@ -8,7 +8,8 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
 
   async create(job: NotificationJob): Promise<void> {
     const db = this.cosmos.getDatabase();
-    await db.container<NotificationJob>('notification_jobs').create(job);
+    const ensured = CosmosNotificationJobRepository.ensureShard(job);
+    await db.container<NotificationJob>('notification_jobs').create(ensured);
   }
 
   async createIdempotent(job: NotificationJob): Promise<NotificationJob | null> {

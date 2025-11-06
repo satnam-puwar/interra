@@ -50,19 +50,19 @@ describe('IncidentPerimeterService', () => {
       update: vi.fn(),
       delete: vi.fn(),
       findActiveWithinPerimeter: vi.fn(),
-      findRecentActiveWithinPerimeter: vi.fn((point: string, radius: number, s: Date) => {
+      findRecentActiveWithinPerimeter: vi.fn(async (point: string, radius: number, s: Date) => {
         expect(point).toBe('POINT(2 1)');
         expect(radius).toBe(100);
         expect(s).toBe(since);
-        return [
+        return Promise.resolve([
           {
             incidentId: new UUID('22222222-2222-4222-8222-222222222222'),
             distanceMeters: 199.4,
             incidentCreationTimestamp: new Date(),
           },
-        ];
+        ]);
       }),
-    } as unknown as IIncidentRepository;
+    };
 
     const svc = new IncidentPerimeterService(mockIncidentRepo);
     const res = await svc.findRecentIncidentsWithinPerimeter(1, 2, 100, since);

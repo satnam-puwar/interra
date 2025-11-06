@@ -25,6 +25,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       description: loi.description ?? null,
       radiusMeters: loi.radiusMeters,
       enabled: loi.enabled,
+      incidentCreationTimestamp: loi.incidentCreationTimestamp ?? null,
       location: locationValue,
       notificationMethods: ['push'],
     };

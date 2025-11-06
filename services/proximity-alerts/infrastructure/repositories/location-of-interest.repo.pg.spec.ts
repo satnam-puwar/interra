@@ -215,7 +215,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       radiusMeters: 900,
       enabled: true,
     } as CreateLocationOfInterestPayload);
-    await repo.create({
+    const far = await repo.create({
       userId,
       name: 'Far',
       location: 'POINT(-0.1278 51.5074)',
@@ -226,6 +226,8 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     const results = await repo.findEnabledWithinDistanceOfPoint('POINT(-73.9852 40.7590)', 2000);
     const ids = results.map(r => r.loiId.attributes.value);
     expect(ids).toContain(near.loiId.attributes.value);
+    expect(ids).not.toContain(far.loiId.attributes.value);
+    expect(results).toHaveLength(1);
     const first = results.find(r => r.loiId.attributes.value === near.loiId.attributes.value);
     expect(typeof first?.distanceMeters).toBe('number');
   });

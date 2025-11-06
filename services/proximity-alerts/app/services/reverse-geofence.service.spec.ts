@@ -3,6 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReverseGeofenceService } from './reverse-geofence.service';
 import type { IReverseGeofenceIndexRepository } from '@domain/repositories';
 
+const buildRepoMock = (overrides: Partial<IReverseGeofenceIndexRepository>): IReverseGeofenceIndexRepository =>
+  ({
+    create: vi.fn(),
+    getByUserId: vi.fn(),
+    getByIncidentId: vi.fn(),
+    getByLoiId: vi.fn(),
+    deleteByIncidentId: vi.fn(async () => Promise.resolve(0)),
+    deleteByLoiId: vi.fn(async () => Promise.resolve(0)),
+    deleteByUserId: vi.fn(async () => Promise.resolve(0)),
+    deleteByLoiAndUser: vi.fn(async () => Promise.resolve(0)),
+    getActiveIncidentsForUser: vi.fn(),
+    getIncidentsForLoi: vi.fn(),
+    replaceForLoiUser: vi.fn(async () => Promise.resolve()),
+    replaceForIncident: vi.fn(async () => Promise.resolve()),
+    ...overrides,
+  }) satisfies IReverseGeofenceIndexRepository;
+
 describe('ReverseGeofenceService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -18,11 +35,7 @@ describe('ReverseGeofenceService', () => {
         },
       ]),
     );
-    const mockRgiRepo = {
-      getActiveIncidentsForUser,
-      getIncidentsForLoi: vi.fn(),
-      deleteByIncidentId: vi.fn(),
-    } as unknown as IReverseGeofenceIndexRepository;
+    const mockRgiRepo = buildRepoMock({ getActiveIncidentsForUser });
 
     const svc = new ReverseGeofenceService(mockRgiRepo);
     const userId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -41,11 +54,7 @@ describe('ReverseGeofenceService', () => {
     const getIncidentsForLoi = vi.fn(async (_loiId: UUID, _userId: UUID) =>
       Promise.resolve([{ incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 }]),
     );
-    const mockRgiRepo = {
-      getActiveIncidentsForUser: vi.fn(),
-      getIncidentsForLoi,
-      deleteByIncidentId: vi.fn(async () => Promise.resolve()),
-    } as unknown as IReverseGeofenceIndexRepository;
+    const mockRgiRepo = buildRepoMock({ getIncidentsForLoi });
 
     const svc = new ReverseGeofenceService(mockRgiRepo);
     const loiId = new UUID('00000000-0000-4000-8000-000000000005');
