@@ -23,7 +23,7 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
       ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
       isActive: userData.isActive,
       emailVerified: userData.isEmailVerified,
-      // isDeleted: userData.isDeleted,
+      ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
     },
     {
       id: new UUID(userData.id),
@@ -61,6 +61,7 @@ export class PgUserRepo implements IUserRepository {
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           isEmailVerified: user.attributes.emailVerified,
+          accountExpiry: user.attributes.accountExpiry ?? null,
           isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
@@ -75,6 +76,8 @@ export class PgUserRepo implements IUserRepository {
             phoneNumber: user.attributes.phoneNumber,
             isActive: user.attributes.isActive,
             isDeleted: user.isDeleted,
+            accountExpiry: user.attributes.accountExpiry,
+            isEmailVerified: user.attributes.emailVerified,
             // preserve original createdBy, only update updatedBy/updatedAt on conflict
             updatedBy: user.updatedBy.attributes.value,
             updatedAt: new Date(),
@@ -604,5 +607,18 @@ export class PgUserRepo implements IUserRepository {
       )
       .onConflict(oc => oc.columns(['userId', 'categoryId']).doNothing())
       .execute();
+  }
+
+  async getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]> {
+    const ids = userIds.map(id => id.attributes.value);
+    const users = await this._client
+      .selectFrom('identity.users')
+      .where('identity.users.tenantId', '=', tenantId.attributes.value)
+      .where('identity.users.id', 'in', ids)
+      .where('identity.users.isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    return Promise.all(users.map(async userData => this.reconstructUserData(userData)));
   }
 }

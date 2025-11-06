@@ -82,6 +82,7 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 
@@ -246,6 +247,7 @@ export function createMockUserService(): MockedObject<IUserService> {
     deleteUser: vi.fn(),
     getUserByEmail: vi.fn(),
     setUserStatus: vi.fn(),
+    extendAccountExpiry: vi.fn(),
   };
 }
 
