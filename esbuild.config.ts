@@ -41,12 +41,12 @@ const serviceConfig = {
   },
   'proximity-alerts-af2-di': {
     entryPoint: 'services/proximity-alerts/di.ts',
-    outfile: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js',
+    outfile: 'dist/proximity-alerts-af2-di.cjs',
     tsconfig: 'services/proximity-alerts/tsconfig.json',
   },
   'proximity-alerts-af2-func': {
     entryPoint: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts',
-    outfile: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/index.js',
+    outfile: 'dist/proximity-alerts-af2-func.cjs',
     tsconfig: 'services/proximity-alerts/tsconfig.json',
   },
 } as const;
