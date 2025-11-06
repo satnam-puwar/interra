@@ -74,23 +74,17 @@ export class IncidentService implements IIncidentService {
     }
 
     // Fetch all related entities in parallel
-    const [
-      countyDetails,
-      agencyDetails,
-      commandTeamDetails,
-      wildfireMetadata,
-      perimeters,
-      resourceUrls,
-    ] = await Promise.all([
-      this.countyRepo.getByIncidentId(incidentId, tenantId),
-      this.agencyRepo.getByIncidentId(incidentId, tenantId),
-      incident.attributes.incidentCommandTeam
-        ? this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
-        : Promise.resolve(undefined),
-      this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
-      this.perimeterRepo.getByIncidentId(incidentId, tenantId),
-      this.resourceUrlRepo.getByIncidentId(incidentId),
-    ]);
+    const [countyDetails, agencyDetails, commandTeamDetails, wildfireMetadata, perimeters, resourceUrls] =
+      await Promise.all([
+        this.countyRepo.getByIncidentId(incidentId, tenantId),
+        this.agencyRepo.getByIncidentId(incidentId, tenantId),
+        incident.attributes.incidentCommandTeam
+          ? this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
+          : Promise.resolve(undefined),
+        this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
+        this.perimeterRepo.getByIncidentId(incidentId, tenantId),
+        this.resourceUrlRepo.getByIncidentId(incidentId),
+      ]);
 
     return {
       incident,
@@ -209,24 +203,17 @@ export class IncidentService implements IIncidentService {
 
     // Update counties if provided
     if (payload.countyIds !== undefined) {
-      updatePromises.push(
-        this.countyRepo.replaceIncidentCounties(incidentId, payload.countyIds, tenantId, userId),
-      );
+      updatePromises.push(this.countyRepo.replaceIncidentCounties(incidentId, payload.countyIds, tenantId, userId));
     }
 
     // Update agencies if provided
     if (payload.agencyIds !== undefined) {
-      updatePromises.push(
-        this.agencyRepo.replaceIncidentAgencies(incidentId, payload.agencyIds, tenantId, userId),
-      );
+      updatePromises.push(this.agencyRepo.replaceIncidentAgencies(incidentId, payload.agencyIds, tenantId, userId));
     }
 
     // Update wildfire metadata if provided
     if (payload.wildfireMetadata) {
-      const existingWildfireMetadata = await this.wildfireMetadataRepo.getByIncidentId(
-        incidentId,
-        tenantId,
-      );
+      const existingWildfireMetadata = await this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId);
 
       if (existingWildfireMetadata) {
         // Update existing wildfire metadata
@@ -240,8 +227,7 @@ export class IncidentService implements IIncidentService {
           existingWildfireMetadata.attributes.fuelType = payload.wildfireMetadata.fuelType;
         }
         if (payload.wildfireMetadata.containmentPercentage !== undefined) {
-          existingWildfireMetadata.attributes.containmentPercentage =
-            payload.wildfireMetadata.containmentPercentage;
+          existingWildfireMetadata.attributes.containmentPercentage = payload.wildfireMetadata.containmentPercentage;
         }
         if (payload.wildfireMetadata.expectedFullContainmentDate !== undefined) {
           existingWildfireMetadata.attributes.expectedFullContainmentDate =
@@ -292,8 +278,7 @@ export class IncidentService implements IIncidentService {
           activePerimeter.attributes.affectedArea = payload.perimeter.affectedArea;
         }
         if (payload.perimeter.affectedAreaUnitOfMeasure !== undefined) {
-          activePerimeter.attributes.affectedAreaUnitOfMeasure =
-            payload.perimeter.affectedAreaUnitOfMeasure;
+          activePerimeter.attributes.affectedAreaUnitOfMeasure = payload.perimeter.affectedAreaUnitOfMeasure;
         }
         if (payload.perimeter.geom !== undefined) {
           activePerimeter.attributes.geom = payload.perimeter.geom;
@@ -322,9 +307,7 @@ export class IncidentService implements IIncidentService {
 
     // Replace resource URLs if provided
     if (payload.resourceUrls !== undefined) {
-      updatePromises.push(
-        this.resourceUrlRepo.replaceIncidentResourceUrls(incidentId, payload.resourceUrls, userId),
-      );
+      updatePromises.push(this.resourceUrlRepo.replaceIncidentResourceUrls(incidentId, payload.resourceUrls, userId));
     }
 
     // Wait for all updates to complete

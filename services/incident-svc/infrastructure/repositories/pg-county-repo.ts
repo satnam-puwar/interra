@@ -39,12 +39,7 @@ export class PgCountyRepo implements ICountyRepository {
     return countyDetails.map(reconstructCounty);
   }
 
-  async addCountiesToIncident(
-    incidentId: UUID,
-    countyIds: UUID[],
-    tenantId: UUID,
-    createdBy: UUID,
-  ): Promise<void> {
+  async addCountiesToIncident(incidentId: UUID, countyIds: UUID[], tenantId: UUID, createdBy: UUID): Promise<void> {
     if (countyIds.length === 0) return;
 
     await this._client
@@ -69,12 +64,7 @@ export class PgCountyRepo implements ICountyRepository {
       .execute();
   }
 
-  async replaceIncidentCounties(
-    incidentId: UUID,
-    countyIds: UUID[],
-    tenantId: UUID,
-    userId: UUID,
-  ): Promise<void> {
+  async replaceIncidentCounties(incidentId: UUID, countyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void> {
     // Remove existing counties
     await this.removeAllCountiesFromIncident(incidentId, tenantId);
 

@@ -65,10 +65,7 @@ export class PgResourceUrlRepo implements IResourceUrlRepository {
   }
 
   async deleteByIncidentId(incidentId: UUID, _tenantId?: UUID): Promise<void> {
-    await this._client
-      .deleteFrom('core.resource_url')
-      .where('incidentId', '=', incidentId.attributes.value)
-      .execute();
+    await this._client.deleteFrom('core.resource_url').where('incidentId', '=', incidentId.attributes.value).execute();
   }
 
   async replaceIncidentResourceUrls(

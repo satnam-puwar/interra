@@ -611,9 +611,7 @@ describe('PgIncidentRepo', () => {
 
       const updatedIncident = await incidentRepo.update(savedIncident);
 
-      expect(updatedIncident.attributes.startedAt.toISOString()).toBe(
-        originalStartDate.toISOString(),
-      );
+      expect(updatedIncident.attributes.startedAt.toISOString()).toBe(originalStartDate.toISOString());
       expect(updatedIncident.attributes.endedAt?.toISOString()).toBe(newEndDate.toISOString());
     });
 
@@ -656,9 +654,7 @@ describe('PgIncidentRepo', () => {
 
       expect(updatedIncident.id.attributes.value).toBe(originalId.attributes.value);
       expect(updatedIncident.createdAt).toEqual(originalCreatedAt);
-      expect(updatedIncident.updatedAt.getTime()).toBeGreaterThanOrEqual(
-        originalCreatedAt.getTime(),
-      );
+      expect(updatedIncident.updatedAt.getTime()).toBeGreaterThanOrEqual(originalCreatedAt.getTime());
     });
 
     it('should filter update by tenantId', async () => {

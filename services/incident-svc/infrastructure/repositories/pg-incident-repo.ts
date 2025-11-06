@@ -153,8 +153,7 @@ export class PgIncidentRepo implements IIncidentRepository {
       attributes.incidentSubTypeId = new UUID(updatedIncident.incidentSubTypeId);
     if (updatedIncident.counties != null) attributes.counties = updatedIncident.counties;
     if (updatedIncident.endedAt != null) attributes.endedAt = updatedIncident.endedAt;
-    if (updatedIncident.workspaceId != null)
-      attributes.workspaceId = new UUID(updatedIncident.workspaceId);
+    if (updatedIncident.workspaceId != null) attributes.workspaceId = new UUID(updatedIncident.workspaceId);
     if (updatedIncident.incidentCommandTeam != null)
       attributes.incidentCommandTeam = new UUID(updatedIncident.incidentCommandTeam);
     if (updatedIncident.adminUnits != null) attributes.adminUnits = updatedIncident.adminUnits;

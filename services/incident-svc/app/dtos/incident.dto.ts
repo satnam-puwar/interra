@@ -146,8 +146,7 @@ export function transformIncidentDetailsToDTO(data: IncidentDetailsServiceData):
               acresBurned: data.wildfireMetadata.acresBurned,
               fuelType: data.wildfireMetadata.fuelType,
               containmentPercentage: data.wildfireMetadata.containmentPercentage,
-              expectedFullContainmentDate:
-                data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
+              expectedFullContainmentDate: data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
               controlDate: data.wildfireMetadata.controlDate?.toISOString(),
             },
           }

@@ -193,9 +193,7 @@ describe('PgResourceUrlRepo', () => {
 
       expect(result.id).toBeInstanceOf(UUID);
       expect(result.id.attributes.value).toBeTruthy();
-      expect(result.id.attributes.value).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(result.id.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
     it('should handle special characters in name and URL', async () => {
@@ -367,18 +365,14 @@ describe('PgResourceUrlRepo', () => {
 
     it('should handle deleting when no resources exist', async () => {
       // Should not throw
-      await expect(
-        resourceUrlRepo.deleteByIncidentId(new UUID(testIncidentId)),
-      ).resolves.not.toThrow();
+      await expect(resourceUrlRepo.deleteByIncidentId(new UUID(testIncidentId))).resolves.not.toThrow();
     });
 
     it('should handle non-existent incident ID', async () => {
       const nonExistentIncidentId = 'f47ac10b-58cc-4372-a567-0e02b2c3d999';
 
       // Should not throw
-      await expect(
-        resourceUrlRepo.deleteByIncidentId(new UUID(nonExistentIncidentId)),
-      ).resolves.not.toThrow();
+      await expect(resourceUrlRepo.deleteByIncidentId(new UUID(nonExistentIncidentId))).resolves.not.toThrow();
     });
 
     it('should only delete resources for specified incident', async () => {
@@ -487,11 +481,7 @@ describe('PgResourceUrlRepo', () => {
       expect(initialResults).toHaveLength(2);
 
       // Replace with empty array
-      await resourceUrlRepo.replaceIncidentResourceUrls(
-        new UUID(testIncidentId),
-        [],
-        new UUID(systemUserId),
-      );
+      await resourceUrlRepo.replaceIncidentResourceUrls(new UUID(testIncidentId), [], new UUID(systemUserId));
 
       // Verify all resources are deleted
       const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
@@ -526,11 +516,7 @@ describe('PgResourceUrlRepo', () => {
       const userId = new UUID();
       const newResourceUrls = [{ name: 'Test Resource', link: 'https://example.com/test' }];
 
-      await resourceUrlRepo.replaceIncidentResourceUrls(
-        new UUID(testIncidentId),
-        newResourceUrls,
-        userId,
-      );
+      await resourceUrlRepo.replaceIncidentResourceUrls(new UUID(testIncidentId), newResourceUrls, userId);
 
       const results = await resourceUrlRepo.getByIncidentId(new UUID(testIncidentId));
       expect(results).toHaveLength(1);

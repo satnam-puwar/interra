@@ -53,12 +53,7 @@ export class PgAgencyRepo implements IAgencyRepository {
     return agencyDetails.map(reconstructAgency);
   }
 
-  async addAgenciesToIncident(
-    incidentId: UUID,
-    agencyIds: UUID[],
-    tenantId: UUID,
-    createdBy: UUID,
-  ): Promise<void> {
+  async addAgenciesToIncident(incidentId: UUID, agencyIds: UUID[], tenantId: UUID, createdBy: UUID): Promise<void> {
     if (agencyIds.length === 0) return;
 
     await this._client
@@ -83,12 +78,7 @@ export class PgAgencyRepo implements IAgencyRepository {
       .execute();
   }
 
-  async replaceIncidentAgencies(
-    incidentId: UUID,
-    agencyIds: UUID[],
-    tenantId: UUID,
-    createdBy: UUID,
-  ): Promise<void> {
+  async replaceIncidentAgencies(incidentId: UUID, agencyIds: UUID[], tenantId: UUID, createdBy: UUID): Promise<void> {
     // Remove existing agencies
     await this._client.transaction().execute(async trx => {
       await trx

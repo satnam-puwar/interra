@@ -146,15 +146,13 @@ function transformUpdateIncidentDTOToPayload(dto: UpdateIncidentRequestDTO): Upd
   if (dto.name !== undefined) payload.name = dto.name;
   if (dto.description !== undefined) payload.description = dto.description;
   if (dto.incidentTypeId !== undefined) payload.incidentTypeId = new UUID(dto.incidentTypeId);
-  if (dto.incidentSubTypeId !== undefined)
-    payload.incidentSubTypeId = new UUID(dto.incidentSubTypeId);
+  if (dto.incidentSubTypeId !== undefined) payload.incidentSubTypeId = new UUID(dto.incidentSubTypeId);
   if (dto.incidentStatus !== undefined) payload.incidentStatus = new UUID(dto.incidentStatus);
   if (dto.state !== undefined) payload.state = dto.state;
   if (dto.startedAt !== undefined) payload.startedAt = new Date(dto.startedAt);
   if (dto.endedAt !== undefined) payload.endedAt = new Date(dto.endedAt);
   if (dto.workspaceId !== undefined) payload.workspaceId = new UUID(dto.workspaceId);
-  if (dto.incidentCommandTeam !== undefined)
-    payload.incidentCommandTeam = new UUID(dto.incidentCommandTeam);
+  if (dto.incidentCommandTeam !== undefined) payload.incidentCommandTeam = new UUID(dto.incidentCommandTeam);
   if (dto.locationDescription !== undefined) payload.locationDescription = dto.locationDescription;
   if (dto.geom !== undefined) payload.geom = dto.geom;
   if (dto.isPublic !== undefined) payload.isPublic = dto.isPublic;
@@ -187,9 +185,7 @@ function transformUpdateIncidentDTOToPayload(dto: UpdateIncidentRequestDTO): Upd
       payload.wildfireMetadata.containmentPercentage = dto.wildfireMetadata.containmentPercentage;
     }
     if (dto.wildfireMetadata.expectedFullContainmentDate !== undefined) {
-      payload.wildfireMetadata.expectedFullContainmentDate = new Date(
-        dto.wildfireMetadata.expectedFullContainmentDate,
-      );
+      payload.wildfireMetadata.expectedFullContainmentDate = new Date(dto.wildfireMetadata.expectedFullContainmentDate);
     }
     if (dto.wildfireMetadata.controlDate !== undefined) {
       payload.wildfireMetadata.controlDate = new Date(dto.wildfireMetadata.controlDate);
@@ -285,8 +281,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'incident:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
             },
           ],
         },
@@ -298,12 +293,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const incidentId = new UUID(id);
       const payload = transformUpdateIncidentDTOToPayload(request.body);
-      const result = await incidentService.updateIncident(
-        incidentId,
-        payload,
-        resolvedTenantId,
-        principal,
-      );
+      const result = await incidentService.updateIncident(incidentId, payload, resolvedTenantId, principal);
 
       return reply.code(200).send(transformIncidentToDTO(result));
     },

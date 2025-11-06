@@ -761,12 +761,7 @@ describe('IncidentService', () => {
         description: 'Updated description',
       };
 
-      const result = await service.updateIncident(
-        testIncidentId,
-        payload,
-        validTenantId,
-        principal,
-      );
+      const result = await service.updateIncident(testIncidentId, payload, validTenantId, principal);
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident:update', {
         kind: 'incident',
@@ -785,9 +780,9 @@ describe('IncidentService', () => {
 
       const payload = { name: 'Updated Name' };
 
-      await expect(
-        service.updateIncident(testIncidentId, payload, validTenantId, principal),
-      ).rejects.toThrow(NotFoundError);
+      await expect(service.updateIncident(testIncidentId, payload, validTenantId, principal)).rejects.toThrow(
+        NotFoundError,
+      );
     });
 
     it('should update incident status', async () => {
@@ -953,10 +948,7 @@ describe('IncidentService', () => {
 
       await service.updateIncident(testIncidentId, payload, validTenantId, principal);
 
-      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(
-        testIncidentId,
-        validTenantId,
-      );
+      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(wildfireMetadataRepo.save).toHaveBeenCalled();
     });
 
@@ -1095,9 +1087,9 @@ describe('IncidentService', () => {
 
       const payload = { name: 'Updated Name' };
 
-      await expect(
-        service.updateIncident(testIncidentId, payload, validTenantId, principal),
-      ).rejects.toThrow('Unauthorized');
+      await expect(service.updateIncident(testIncidentId, payload, validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
     });
   });
 });
