@@ -66,11 +66,29 @@ export class PgCountyRepo implements ICountyRepository {
 
   async replaceIncidentCounties(incidentId: UUID, countyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void> {
     // Remove existing counties
-    await this.removeAllCountiesFromIncident(incidentId, tenantId);
+    await this._client.transaction().execute(async trx => {
+      // Remove existing counties
+      await trx
+        .deleteFrom('core.incident_counties')
+        .where('incidentId', '=', incidentId.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
 
-    // Add new counties
-    if (countyIds.length > 0) {
-      await this.addCountiesToIncident(incidentId, countyIds, tenantId, userId);
-    }
+      // Add new counties
+      if (countyIds.length > 0) {
+        await trx
+          .insertInto('core.incident_counties')
+          .values(
+            countyIds.map(countyId => ({
+              tenantId: tenantId.attributes.value,
+              incidentId: incidentId.attributes.value,
+              countyId: countyId.attributes.value,
+              createdBy: userId.attributes.value,
+              updatedBy: userId.attributes.value,
+            })),
+          )
+          .execute();
+      }
+    });
   }
 }

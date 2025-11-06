@@ -74,22 +74,25 @@ export class PgResourceUrlRepo implements IResourceUrlRepository {
     userId: UUID,
   ): Promise<void> {
     // Delete existing resource URLs
-    await this.deleteByIncidentId(incidentId);
+    await this._client.transaction().execute(async trx => {
+      // Delete existing resource URLs
+      await trx.deleteFrom('core.resource_url').where('incidentId', '=', incidentId.attributes.value).execute();
 
-    // Add new resource URLs
-    if (resourceUrls.length > 0) {
-      await this._client
-        .insertInto('core.resource_url')
-        .values(
-          resourceUrls.map(url => ({
-            incidentId: incidentId.attributes.value,
-            name: url.name,
-            link: url.link,
-            createdBy: userId.attributes.value,
-            updatedBy: userId.attributes.value,
-          })),
-        )
-        .execute();
-    }
+      // Add new resource URLs
+      if (resourceUrls.length > 0) {
+        await trx
+          .insertInto('core.resource_url')
+          .values(
+            resourceUrls.map(url => ({
+              incidentId: incidentId.attributes.value,
+              name: url.name,
+              link: url.link,
+              createdBy: userId.attributes.value,
+              updatedBy: userId.attributes.value,
+            })),
+          )
+          .execute();
+      }
+    });
   }
 }
