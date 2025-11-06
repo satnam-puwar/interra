@@ -55,9 +55,7 @@ export class User extends Entity<UserAttributes> {
     for (const role of roles) {
       const roleIdStr = role.id.attributes.value; // Use the UUID's value property
       if (roleIds.has(roleIdStr)) {
-        throw new UniqueConstraintViolationError(
-          `Duplicate role detected: ${role.attributes.name}`,
-        );
+        throw new UniqueConstraintViolationError(`Duplicate role detected: ${role.attributes.name}`);
       }
       roleIds.add(roleIdStr);
 
@@ -74,9 +72,7 @@ export class User extends Entity<UserAttributes> {
     for (const group of groups) {
       const groupIdStr = group.id.attributes.value;
       if (groupIds.has(groupIdStr)) {
-        throw new UniqueConstraintViolationError(
-          `Duplicate group detected: ${group.attributes.name}`,
-        );
+        throw new UniqueConstraintViolationError(`Duplicate group detected: ${group.attributes.name}`);
       }
       // Check if group is active
       if (!group.attributes.isActive) {

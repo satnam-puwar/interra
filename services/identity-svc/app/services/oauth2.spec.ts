@@ -168,9 +168,7 @@ describe('ExternalAuthUserService', () => {
 
       for (const stateType of testCases) {
         const mockAuthResponse: AuthUrlResponse = {
-          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(
-            stateType,
-          )}`,
+          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(stateType)}`,
         };
 
         oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -250,9 +248,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'User profile not found',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
@@ -267,9 +263,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(inactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'Account is deactivated',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
     });
 
     it('propagates oauth2 repository errors', async () => {

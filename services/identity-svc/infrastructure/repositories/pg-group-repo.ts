@@ -6,9 +6,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { GroupMemberRecord } from '@domain/interfaces/group-repo';
 import type { Principal } from '@intterra/authz';
 
-function reconstructGroup(
-  groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] },
-): Group {
+function reconstructGroup(groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] }): Group {
   return new Group(
     {
       name: groupData.name,
@@ -76,10 +74,7 @@ export class PgGroupRepo implements IGroupRepository {
       // Handle roles
       const roleIds = group.getRoleIds();
 
-      await tx
-        .deleteFrom('identity.group_roles')
-        .where('groupId', '=', group.id.attributes.value)
-        .execute();
+      await tx.deleteFrom('identity.group_roles').where('groupId', '=', group.id.attributes.value).execute();
 
       const uniqueRoleIds = Array.from(new Set(roleIds.map(r => r.attributes.value)));
       if (uniqueRoleIds.length > 0) {
@@ -156,11 +151,7 @@ export class PgGroupRepo implements IGroupRepository {
       .where('isActive', '=', true)
       .selectAll('identity.groups')
       // coalesce to an empty UUID array when there are no roles
-      .select(
-        sql<string[]>`coalesce(array_agg("identity"."group_roles"."role_id"), ARRAY[]::uuid[])`.as(
-          'roleIds',
-        ),
-      )
+      .select(sql<string[]>`coalesce(array_agg("identity"."group_roles"."role_id"), ARRAY[]::uuid[])`.as('roleIds'))
       .groupBy('identity.groups.id')
       .execute();
 
@@ -193,8 +184,7 @@ export class PgGroupRepo implements IGroupRepository {
     pageSize?: number,
   ): Promise<{ members: GroupMemberRecord[]; total: number }> {
     const safePage = Number.isFinite(page) && (page as number) > 0 ? Math.floor(page as number) : 1;
-    const limit =
-      Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
+    const limit = Number.isFinite(pageSize) && (pageSize as number) > 0 ? Math.floor(pageSize as number) : 10;
     const offset = (safePage - 1) * limit;
 
     // Build base query
@@ -218,9 +208,7 @@ export class PgGroupRepo implements IGroupRepository {
     }
 
     // Get total count
-    const totalCountResult = await baseQuery
-      .select(({ fn }) => [fn.countAll().as('total')])
-      .executeTakeFirst();
+    const totalCountResult = await baseQuery.select(({ fn }) => [fn.countAll().as('total')]).executeTakeFirst();
     const total = Number(totalCountResult?.total) || 0;
 
     // Get paginated results
@@ -245,10 +233,7 @@ export class PgGroupRepo implements IGroupRepository {
     return { members, total };
   }
 
-  async validateUsersExistAndBelongToTenant(
-    userIds: UUID[],
-    tenantId: UUID,
-  ): Promise<string[] | boolean> {
+  async validateUsersExistAndBelongToTenant(userIds: UUID[], tenantId: UUID): Promise<string[] | boolean> {
     const users = await this._client
       .selectFrom('identity.users')
       .where(

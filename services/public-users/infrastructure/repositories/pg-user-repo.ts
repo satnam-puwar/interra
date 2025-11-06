@@ -84,8 +84,7 @@ export class PgUserRepo implements IUserRepository {
         .returningAll()
         .executeTakeFirstOrThrow()
         .catch((error: unknown) => {
-          if (!(error instanceof Error))
-            throw new Error('Failed to create user for unknown reason');
+          if (!(error instanceof Error)) throw new Error('Failed to create user for unknown reason');
           throw new Error(`Failed to create user: ${error.message}`, { cause: error });
         });
 
@@ -117,9 +116,6 @@ export class PgUserRepo implements IUserRepository {
 
   // delete: Removes a user from the database by their UUID.
   async deleteById(id: UUID): Promise<void> {
-    await this._client
-      .deleteFrom('public_users.users')
-      .where('id', '=', id.attributes.value)
-      .execute();
+    await this._client.deleteFrom('public_users.users').where('id', '=', id.attributes.value).execute();
   }
 }

@@ -25,7 +25,9 @@ describe('PgGroupRepo', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer !== undefined) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
@@ -241,9 +243,7 @@ describe('PgGroupRepo', () => {
       const foundGroup = await groupRepo.getById(sameIdDifferentInstance);
 
       expect(foundGroup).not.toBeNull();
-      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(
-        savedGroup.id.attributes.value.toLowerCase(),
-      );
+      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(savedGroup.id.attributes.value.toLowerCase());
     });
   });
 
@@ -680,12 +680,8 @@ describe('PgGroupRepo', () => {
       const [returnedGroup] = allGroups;
 
       // Timestamps should match exactly what was saved
-      const createdDelta = Math.abs(
-        returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime(),
-      );
-      const updatedDelta = Math.abs(
-        returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime(),
-      );
+      const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
+      const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
       expect(createdDelta).toBeLessThan(5);
       expect(updatedDelta).toBeLessThan(5);
     });
@@ -773,19 +769,14 @@ describe('PgGroupRepo', () => {
 
       // Verify the UUID was correctly converted to string for the query
       expect(typeof tenantId.attributes.value).toBe('string');
-      expect(tenantId.attributes.value).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(tenantId.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
   });
 
   describe('roleIds functionality', () => {
     beforeEach(async () => {
       // Clean up any existing test module first
-      await db
-        .deleteFrom('identity.modules')
-        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
+      await db.deleteFrom('identity.modules').where('id', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
 
       // Create a test module for roles to reference
       await db
@@ -803,14 +794,8 @@ describe('PgGroupRepo', () => {
 
     afterEach(async () => {
       // Clean up roles and module after each test
-      await db
-        .deleteFrom('identity.roles')
-        .where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
-      await db
-        .deleteFrom('identity.modules')
-        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
+      await db.deleteFrom('identity.roles').where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
+      await db.deleteFrom('identity.modules').where('id', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
     });
 
     it('should save and retrieve group with roleIds', async () => {
@@ -1113,9 +1098,7 @@ describe('PgGroupRepo', () => {
     });
 
     it('removes a user from a group', async () => {
-      await expect(
-        groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
-      ).resolves.not.toThrow();
+      await expect(groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1))).resolves.not.toThrow();
     });
   });
 });

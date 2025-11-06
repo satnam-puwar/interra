@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  getTenantIdFromRequest,
-  describeResource,
-  TENANT_ID_REGEX,
-  defaultAuth,
-  allowAnonymous,
-} from './authz-config';
+import { getTenantIdFromRequest, describeResource, TENANT_ID_REGEX, defaultAuth, allowAnonymous } from './authz-config';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 

@@ -1,0 +1,75 @@
+import { extractCtxFromRequest } from '@intterra/http';
+import { Type } from '@sinclair/typebox';
+import type { AttachmentServiceMediator } from '@src/bootstrap';
+import type { FastifyPluginCallback } from 'fastify';
+
+// Define the readiness check response schema
+const readinessSchema = Type.Object({
+  status: Type.Literal('ready'),
+  checks: Type.Object({
+    database: Type.String(),
+    storage: Type.String(),
+  }),
+  timestamp: Type.String({ format: 'date-time' }),
+});
+
+// Define the not ready response schema
+const notReadySchema = Type.Object({
+  status: Type.Literal('not_ready'),
+  checks: Type.Object({
+    database: Type.String(),
+    storage: Type.String(),
+  }),
+  timestamp: Type.String({ format: 'date-time' }),
+});
+
+export interface ReadyRouteOptions {
+  mediator: AttachmentServiceMediator;
+}
+
+export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, opts, done) => {
+  const { mediator } = opts;
+
+  fastify.get(
+    '/ready',
+    {
+      schema: {
+        summary: 'Readiness probe endpoint',
+        description: 'Checks database connectivity and Azure Blob Storage',
+        tags: ['Health'],
+        security: [],
+        response: {
+          200: readinessSchema,
+          503: notReadySchema,
+        },
+      },
+      config: {
+        auth: {
+          allowAnonymous: true,
+        },
+      },
+    },
+    async (req, reply) => {
+      const ctx = extractCtxFromRequest(req);
+      const result = await mediator.execute('health.getReady', ctx);
+
+      const { ready, checks } = result;
+
+      if (ready === false) {
+        return reply.code(503).send({
+          status: 'not_ready' as const,
+          checks,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      return {
+        status: 'ready' as const,
+        checks,
+        timestamp: new Date().toISOString(),
+      };
+    },
+  );
+
+  done();
+};

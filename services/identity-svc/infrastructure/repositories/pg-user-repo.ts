@@ -1,21 +1,13 @@
 import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
-import type {
-  IUserRepository,
-  UserListData,
-  UserListQueryData,
-  UserListItems,
-} from '@domain/interfaces/user-repo';
+import type { IUserRepository, UserListData, UserListQueryData, UserListItems } from '@domain/interfaces/user-repo';
 import { User } from '@domain/entities/user';
 import type { IdentityDatabase } from '../database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Role, Group } from '@domain/entities';
 import type { Status, UserSortColumn } from '@domain/interfaces/user-repo';
 
-type PrefixedUserColumn = `identity.users.${Extract<
-  keyof IdentityDatabase['identity.users'],
-  string
->}`;
+type PrefixedUserColumn = `identity.users.${Extract<keyof IdentityDatabase['identity.users'], string>}`;
 
 // Helper function for reconstructing entities (INFRASTRUCTURE LAYER)
 function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']>): User {
@@ -251,9 +243,7 @@ export class PgUserRepo implements IUserRepository {
     await this._client.deleteFrom('identity.users').where('id', '=', id.attributes.value).execute();
   }
 
-  private async reconstructUserData(
-    userData: Selectable<IdentityDatabase['identity.users']>,
-  ): Promise<User> {
+  private async reconstructUserData(userData: Selectable<IdentityDatabase['identity.users']>): Promise<User> {
     const userRoles = await this._client
       .selectFrom('identity.user_roles')
       .innerJoin('identity.roles', 'identity.user_roles.roleId', 'identity.roles.id')
@@ -381,11 +371,7 @@ export class PgUserRepo implements IUserRepository {
       });
 
       if (statusConditions.length === 1) {
-        baseQuery = baseQuery.where(
-          statusConditions[0][0],
-          statusConditions[0][1],
-          statusConditions[0][2],
-        );
+        baseQuery = baseQuery.where(statusConditions[0][0], statusConditions[0][1], statusConditions[0][2]);
       } else {
         baseQuery = baseQuery.where(eb => {
           const condition = eb.or(statusConditions.map(([col, op, val]) => eb(col, op, val)));
@@ -454,9 +440,7 @@ export class PgUserRepo implements IUserRepository {
     baseQuery = baseQuery.where('isDeleted', '=', false);
 
     // Get total count
-    const totalResult = await baseQuery
-      .select(({ fn }) => [fn.countAll().as('total')])
-      .executeTakeFirst();
+    const totalResult = await baseQuery.select(({ fn }) => [fn.countAll().as('total')]).executeTakeFirst();
 
     const total = Number(totalResult?.total ?? 0);
 
@@ -489,10 +473,7 @@ export class PgUserRepo implements IUserRepository {
     // Fetch roles and groups for each user
     const userListItems: UserListItems[] = await Promise.all(
       users.map(async user => {
-        const [roles, groups] = await Promise.all([
-          this.getUserRolesWithSource(user.id),
-          this.getUserGroups(user.id),
-        ]);
+        const [roles, groups] = await Promise.all([this.getUserRolesWithSource(user.id), this.getUserGroups(user.id)]);
 
         return {
           id: user.id,
@@ -596,15 +577,7 @@ export class PgUserRepo implements IUserRepository {
     const now = new Date();
     await this._client
       .insertInto('identity.user_notification_category_prefs')
-      .columns([
-        'userId',
-        'categoryId',
-        'emailOverride',
-        'smsOverride',
-        'inAppOverride',
-        'createdAt',
-        'updatedAt',
-      ])
+      .columns(['userId', 'categoryId', 'emailOverride', 'smsOverride', 'inAppOverride', 'createdAt', 'updatedAt'])
       .expression(eb =>
         eb
           .selectFrom('identity.notification_categories as c')

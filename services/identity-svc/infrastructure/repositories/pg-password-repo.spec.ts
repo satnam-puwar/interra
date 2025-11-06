@@ -23,7 +23,9 @@ describe('PgPasswordRepo', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer !== undefined) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
@@ -182,9 +184,7 @@ describe('PgPasswordRepo', () => {
     it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
       const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /do not match/i,
-      );
+      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(/do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')

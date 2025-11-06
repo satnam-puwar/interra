@@ -121,9 +121,7 @@ describe('PgStaffTenantRepo.save', () => {
   it('throws when upsert returns no row (unexpected)', async () => {
     mockDb._fns.executeTakeFirst.mockResolvedValueOnce(undefined);
     const input = buildInput(userId, tenantId);
-    await expect(repo.save(input, new UUID(actorId))).rejects.toThrow(
-      'Failed to save staff tenant',
-    );
+    await expect(repo.save(input, new UUID(actorId))).rejects.toThrow('Failed to save staff tenant');
   });
 });
 
@@ -145,12 +143,7 @@ describe('PgStaffTenantRepo.getAllTenantsAndUpdateStaffTenantTable', () => {
     const keep1 = new UUID().attributes.value;
     const keep2 = new UUID().attributes.value;
     mockDb._sel.setRows([{ id: keep1 }, { id: keep2 }]);
-    const result = await repo.getAllTenantsAndUpdateStaffTenantTable(
-      userId,
-      [],
-      defaultTenantId,
-      true,
-    );
+    const result = await repo.getAllTenantsAndUpdateStaffTenantTable(userId, [], defaultTenantId, true);
 
     expect(mockDb.deleteFrom).toHaveBeenCalledWith('identity.staff_tenants');
     expect(mockDb._del.delWhere).toHaveBeenCalledTimes(3);
@@ -165,12 +158,7 @@ describe('PgStaffTenantRepo.getAllTenantsAndUpdateStaffTenantTable', () => {
     const keep1 = new UUID();
     const keep2 = new UUID();
 
-    await repo.getAllTenantsAndUpdateStaffTenantTable(
-      userId,
-      [keep1, keep2],
-      defaultTenantId,
-      false,
-    );
+    await repo.getAllTenantsAndUpdateStaffTenantTable(userId, [keep1, keep2], defaultTenantId, false);
 
     expect(mockDb.deleteFrom).toHaveBeenCalledWith('identity.staff_tenants');
     expect(mockDb._del.delWhere).toHaveBeenCalledTimes(3);

@@ -1,11 +1,7 @@
 // application/services/location-service.ts
 
 import { Location } from '@domain/entities/location';
-import type {
-  ILocationService,
-  LocationPayload,
-  UpdateLocationPayload,
-} from '@domain/interfaces/location-service';
+import type { ILocationService, LocationPayload, UpdateLocationPayload } from '@domain/interfaces/location-service';
 import type { ILocationRepository } from '@domain/interfaces/location-repo';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError, NotFoundError } from '@intterra/errors';

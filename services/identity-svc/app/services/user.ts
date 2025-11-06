@@ -44,17 +44,13 @@ export class UserService implements IUserService {
     // Check if user already exists by username
     const existingUsername = await this.userRepo.getByUsername(payload.username);
     if (existingUsername) {
-      throw new UniqueConstraintViolationError(
-        `User with username ${payload.username} already exists`,
-      );
+      throw new UniqueConstraintViolationError(`User with username ${payload.username} already exists`);
     }
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -75,9 +71,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -172,9 +166,7 @@ export class UserService implements IUserService {
 
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -195,9 +187,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -266,10 +256,7 @@ export class UserService implements IUserService {
     const persisted = await this.userRepo.save(existingUser);
     // Send email notification if the account was re-enabled or disabled
     try {
-      await this.externalAuthRepository.sendAccountStatusEmail(
-        existingUser.attributes.authId,
-        status,
-      );
+      await this.externalAuthRepository.sendAccountStatusEmail(existingUser.attributes.authId, status);
     } catch (err) {
       console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
     }
