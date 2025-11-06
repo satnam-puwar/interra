@@ -9,8 +9,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC"
-  ,
+  "license": "ISC",
   "dependencies": {
     "uuid": "^11.1.0",
     "pino": "9.7.0"
