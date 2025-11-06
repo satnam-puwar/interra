@@ -68,7 +68,7 @@ describe('Logging Middleware', () => {
     expect(ctx.logger.info).toHaveBeenCalledWith(
       '[mediator] Starting',
       expect.objectContaining({
-        key: 'test.execute',
+        useCase: 'test.execute',
         userId: expect.any(String),
         tenantId: expect.any(String),
       }),
@@ -76,7 +76,7 @@ describe('Logging Middleware', () => {
     expect(ctx.logger.info).toHaveBeenCalledWith(
       '[mediator] Completed',
       expect.objectContaining({
-        key: 'test.execute',
+        useCase: 'test.execute',
         success: true,
         elapsedMs: expect.any(Number),
         userId: expect.any(String),
@@ -109,7 +109,7 @@ describe('Logging Middleware', () => {
     expect(ctx.logger.error).toHaveBeenCalledWith(
       '[mediator] Failed',
       expect.objectContaining({
-        key: 'test.execute',
+        useCase: 'test.execute',
         success: false,
         error: 'Test failure',
         elapsedMs: expect.any(Number),
