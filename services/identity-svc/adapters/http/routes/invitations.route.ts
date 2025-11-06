@@ -3,12 +3,7 @@ import {
   transformUserInvitationListToDTO,
   transformIntoInvitationDetailsDTO,
 } from '@app/dtos/invitation';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
 import { NotFoundError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
@@ -47,16 +42,12 @@ const userInvitationApiQuerySchema = Type.Object({
   limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
 
   // Sorting
-  sortBy: Type.Optional(
-    Type.Union([Type.Literal('expiresAt'), Type.Literal('createdAt'), Type.Literal('lastUsedAt')]),
-  ),
+  sortBy: Type.Optional(Type.Union([Type.Literal('expiresAt'), Type.Literal('createdAt'), Type.Literal('lastUsedAt')])),
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 
   // Filters
   status: Type.Optional(
-    Type.Array(
-      Type.Union([Type.Literal('pending'), Type.Literal('revoked'), Type.Literal('expired')]),
-    ),
+    Type.Array(Type.Union([Type.Literal('pending'), Type.Literal('revoked'), Type.Literal('expired')])),
   ),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -281,9 +272,7 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', tenantId.attributes.value)
-        .build(queryParams);
+      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId.attributes.value).build(queryParams);
 
       const serviceQuery: UserInvitationRepoQuery = {
         tenantId: tenantId.attributes.value,
@@ -357,11 +346,7 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const convertedInvitationIds = invitationIds.map(id => new UUID(id));
 
       // If all the invitation ids are valid and belong to the tenant, extend their expiration
-      await invitationService.extendInvitationExpiration(
-        new Date(newExpiresAt),
-        convertedInvitationIds,
-        principal,
-      );
+      await invitationService.extendInvitationExpiration(new Date(newExpiresAt), convertedInvitationIds, principal);
 
       // Returning success so that FE can refetch the list to get updated data along with applied filters if any
       return reply.status(200).send({ message: 'Invitation expiration extended successfully' });
@@ -526,11 +511,7 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = req.params;
       const { principal } = req;
       const { resolvedTenantId } = req;
-      const invitation = await invitationService.getInvitationById(
-        new UUID(id),
-        principal,
-        resolvedTenantId,
-      );
+      const invitation = await invitationService.getInvitationById(new UUID(id), principal, resolvedTenantId);
       if (invitation === null) {
         throw new NotFoundError('Invitation not found');
       }
@@ -603,9 +584,9 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'invitation:read',
+              action: 'invitations:read',
               resource: (req: FastifyRequest): Resource => {
-                return describeResource(req, 'invitation', SERVICE_NAME);
+                return describeResource(req, 'invitations', SERVICE_NAME);
               },
             },
           ],

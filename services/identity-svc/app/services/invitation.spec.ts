@@ -606,11 +606,7 @@ describe('InvitationService', () => {
       (invitationRepo.getInvitationById as any).mockResolvedValue({ id: 'x' });
       await service.revokeInvitations([new UUID()], tenantId, principal);
       expect(authz.enforceOrThrow).toHaveBeenCalled();
-      expect(invitationRepo.revokeInvitations).toHaveBeenCalledWith(
-        expect.any(Array),
-        tenantId,
-        principal.userId,
-      );
+      expect(invitationRepo.revokeInvitations).toHaveBeenCalledWith(expect.any(Array), tenantId, principal.userId);
     });
 
     it('deleteInvitations authorizes, validates, and calls repo', async () => {
@@ -622,16 +618,12 @@ describe('InvitationService', () => {
 
     it('revokeInvitations throws NotFoundError when any id is invalid', async () => {
       (invitationRepo.getInvitationById as any).mockResolvedValueOnce(null);
-      await expect(
-        service.revokeInvitations([new UUID()], tenantId, principal),
-      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.revokeInvitations([new UUID()], tenantId, principal)).rejects.toBeInstanceOf(NotFoundError);
     });
 
     it('deleteInvitations throws NotFoundError when any id is invalid', async () => {
       (invitationRepo.getInvitationById as any).mockResolvedValueOnce(null);
-      await expect(
-        service.deleteInvitations([new UUID()], tenantId, principal),
-      ).rejects.toBeInstanceOf(NotFoundError);
+      await expect(service.deleteInvitations([new UUID()], tenantId, principal)).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -850,9 +842,7 @@ describe('InvitationService', () => {
       } as any;
       vi.spyOn(User, 'create').mockReturnValue(fakeUser);
 
-      (invitationRepo.markGuestInvitationAsAccepted as any).mockRejectedValue(
-        new Error('mark failed'),
-      );
+      (invitationRepo.markGuestInvitationAsAccepted as any).mockRejectedValue(new Error('mark failed'));
 
       await expect(
         service.acceptGuestInvitation('tok', {
@@ -948,9 +938,9 @@ describe('InvitationService', () => {
       expect(Array.isArray(ok)).toBe(true);
 
       (invitationRepo.revokeGuestInvitation as any).mockResolvedValueOnce([]);
-      await expect(
-        service.revokeGuestInvitation([new UUID()], principal, tenantId),
-      ).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.revokeGuestInvitation([new UUID()], principal, tenantId)).rejects.toBeInstanceOf(
+        BadValueError,
+      );
     });
   });
 
@@ -1030,11 +1020,7 @@ describe('InvitationService', () => {
       // Mock repo lookup so the service thinks the invitation exists and is not deleted
       (invitationRepo.getGuestInvitationById as any).mockResolvedValue({ id, isDeleted: false });
       await service.deleteGuestInvitation(id, principal, principal.tenantId);
-      expect(invitationRepo.deleteGuestInvitation).toHaveBeenCalledWith(
-        id,
-        principal.userId,
-        principal.tenantId,
-      );
+      expect(invitationRepo.deleteGuestInvitation).toHaveBeenCalledWith(id, principal.userId, principal.tenantId);
     });
   });
 
@@ -1058,21 +1044,13 @@ describe('InvitationService', () => {
       expect(invitationRepo.getUserInvitationByToken).toHaveBeenCalledWith(token);
       expect(invitationRepo.updateLastUsed).toHaveBeenCalled();
       expect(invitationRepo.createInvitationUsageRecord).toHaveBeenCalled();
-      expect(invitationRepo.assignRolesToUser).toHaveBeenCalledWith(
-        principal.userId,
-        expect.any(Array),
-      );
-      expect(invitationRepo.assignGroupsToUser).toHaveBeenCalledWith(
-        principal.userId,
-        expect.any(Array),
-      );
+      expect(invitationRepo.assignRolesToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
+      expect(invitationRepo.assignGroupsToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
     });
 
     it('throws BadValueError when invitation is not found', async () => {
       (invitationRepo.getUserInvitationByToken as any).mockResolvedValue(null);
-      await expect(
-        service.acceptInvitation('bad-token', principal, tenantId),
-      ).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.acceptInvitation('bad-token', principal, tenantId)).rejects.toBeInstanceOf(BadValueError);
     });
   });
 
@@ -1110,9 +1088,7 @@ describe('InvitationService', () => {
 
     it('throws BadValueError when no user invitations found', async () => {
       (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(service.exportInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(
-        BadValueError,
-      );
+      await expect(service.exportInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
     });
 
     it('exports guest invitations to excel and returns buffer', async () => {
@@ -1132,12 +1108,8 @@ describe('InvitationService', () => {
           revokedAt: null,
           createdAt: inviteDate,
           updatedAt: inviteDate,
-          roles: [
-            { id: { attributes: { value: roleId.attributes.value } }, attributes: { name: 'R' } },
-          ],
-          groups: [
-            { id: { attributes: { value: groupId.attributes.value } }, attributes: { name: 'G' } },
-          ],
+          roles: [{ id: { attributes: { value: roleId.attributes.value } }, attributes: { name: 'R' } }],
+          groups: [{ id: { attributes: { value: groupId.attributes.value } }, attributes: { name: 'G' } }],
         },
       ]);
       (roleRepo.getRolesByTenant as any).mockResolvedValue([
@@ -1154,9 +1126,7 @@ describe('InvitationService', () => {
 
     it('throws BadValueError when no guest invitations found', async () => {
       (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(
-        service.exportGuestInvitationsToExcel(tenantId, principal),
-      ).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.exportGuestInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
     });
   });
 });
