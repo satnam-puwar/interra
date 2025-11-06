@@ -56,11 +56,7 @@ describe('NotificationSettingsService', () => {
       dependencies.repo.getById.mockResolvedValue(disabledSetting);
       dependencies.repo.save.mockImplementation(async s => Promise.resolve(s));
 
-      const result = await service.updateNotificationSetting(
-        disabledSetting.id,
-        true,
-        mockSetting.userId,
-      );
+      const result = await service.updateNotificationSetting(disabledSetting.id, true, mockSetting.userId);
 
       expect(result.enabled).toBe(true);
       expect(dependencies.repo.save).toHaveBeenCalledWith(disabledSetting);
@@ -84,11 +80,7 @@ describe('NotificationSettingsService', () => {
       dependencies.repo.getById.mockResolvedValue(null);
 
       await expect(
-        service.updateNotificationSetting(
-          new UUID(),
-          true,
-          new UUID('550e8400-e29b-41d4-a716-446655440000'),
-        ),
+        service.updateNotificationSetting(new UUID(), true, new UUID('550e8400-e29b-41d4-a716-446655440000')),
       ).rejects.toThrow(NotFoundError);
     });
   });
@@ -117,10 +109,7 @@ describe('NotificationSettingsService', () => {
 
       await service.deleteNotificationSetting(id, new UUID('550e8400-e29b-41d4-a716-446655440000'));
 
-      expect(dependencies.repo.delete).toHaveBeenCalledWith(
-        id,
-        new UUID('550e8400-e29b-41d4-a716-446655440000'),
-      );
+      expect(dependencies.repo.delete).toHaveBeenCalledWith(id, new UUID('550e8400-e29b-41d4-a716-446655440000'));
     });
   });
 });

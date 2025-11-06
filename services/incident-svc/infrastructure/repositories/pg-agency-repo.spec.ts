@@ -606,10 +606,7 @@ describe('PgAgencyRepo', () => {
         ])
         .execute();
 
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBeInstanceOf(UUID);
@@ -619,10 +616,7 @@ describe('PgAgencyRepo', () => {
     });
 
     it('should return empty array when incident has no agencies', async () => {
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
@@ -660,10 +654,7 @@ describe('PgAgencyRepo', () => {
         })
         .execute();
 
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(otherTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(otherTenantId));
 
       expect(result).toHaveLength(0);
     });
@@ -699,10 +690,7 @@ describe('PgAgencyRepo', () => {
         })
         .execute();
 
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.tenantId.attributes.value).toBe(testTenantId);
@@ -745,10 +733,7 @@ describe('PgAgencyRepo', () => {
           .execute();
       }
 
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(5);
       result.forEach(agency => {
@@ -758,10 +743,7 @@ describe('PgAgencyRepo', () => {
 
     it('should handle non-existent incident ID', async () => {
       const nonExistentIncidentId = 'f47ac10b-58cc-4372-a567-0e02b2c3d999';
-      const result = await agencyRepo.getByIncidentId(
-        new UUID(nonExistentIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await agencyRepo.getByIncidentId(new UUID(nonExistentIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);

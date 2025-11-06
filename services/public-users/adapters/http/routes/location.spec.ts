@@ -23,10 +23,7 @@ function createTokenPayload(overrides: Partial<AppTokenPayload> = {}): AppTokenP
 }
 
 // Helper to build a Location entity with correct domain invariants
-function buildLocation(
-  userId: UUID,
-  overrides: Partial<Parameters<typeof Location.create>[0]> = {},
-): Location {
+function buildLocation(userId: UUID, overrides: Partial<Parameters<typeof Location.create>[0]> = {}): Location {
   return Location.create({
     userId,
     name: overrides.name ?? 'Home',

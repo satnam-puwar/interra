@@ -105,12 +105,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userService = new UserService(userRepo, tokenStore, emailService, otpService);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
-  const externalAuthService = new ExternalAuthService(
-    userRepo,
-    googleAuthService,
-    firebaseAuthService,
-    tokenStore,
-  );
+  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService, tokenStore);
   const policiesService = new PoliciesService(policiesRepo);
 
   // Initialize the authentication service and user service.
@@ -235,9 +230,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 }
 
 // Graceful shutdown function
-export async function closePublicUsersAPIContainer(
-  container: PublicUsersAPIDIContainer,
-): Promise<void> {
+export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
   await container.cacheService.disconnect();
   await container.locationEventPublisher.close();
 }

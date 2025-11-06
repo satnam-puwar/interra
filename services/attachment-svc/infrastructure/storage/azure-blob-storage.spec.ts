@@ -45,12 +45,12 @@ describe('Storage Clients', () => {
         (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
           throw new Error('Connection string initialization failed');
         });
-        expect(
-          () => new AzureBlobStorageClient('test-container', 'test-account', 'test-connection'),
-        ).toThrow(ConfigurationError);
-        expect(
-          () => new AzureBlobStorageClient('test-container', 'test-account', 'test-connection'),
-        ).toThrow('Failed to initialize Azure Blob Storage client');
+        expect(() => new AzureBlobStorageClient('test-container', 'test-account', 'test-connection')).toThrow(
+          ConfigurationError,
+        );
+        expect(() => new AzureBlobStorageClient('test-container', 'test-account', 'test-connection')).toThrow(
+          'Failed to initialize Azure Blob Storage client',
+        );
       });
 
       it('should initialize with connection string', () => {
@@ -59,11 +59,7 @@ describe('Storage Clients', () => {
         (BlobServiceClient as any).fromConnectionString = fromConnectionStringSpy;
         const connectionString =
           'DefaultEndpointsProtocol=https;AccountName=test;AccountKey=test;EndpointSuffix=core.windows.net';
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          connectionString,
-        );
+        const client = new AzureBlobStorageClient('test-container', 'test-account', connectionString);
         expect(client).toBeDefined();
         expect(fromConnectionStringSpy).toHaveBeenCalledWith(connectionString);
       });
@@ -76,10 +72,7 @@ describe('Storage Clients', () => {
         const client = new AzureBlobStorageClient('test-container', 'test-account', '');
         expect(client).toBeDefined();
         expect(DefaultAzureCredential).toHaveBeenCalled();
-        expect(BlobServiceClient).toHaveBeenCalledWith(
-          'https://test-account.blob.core.windows.net',
-          mockCredential,
-        );
+        expect(BlobServiceClient).toHaveBeenCalledWith('https://test-account.blob.core.windows.net', mockCredential);
       });
 
       it('should initialize with DefaultAzureCredential when connection string is empty', () => {
@@ -90,10 +83,7 @@ describe('Storage Clients', () => {
         const client = new AzureBlobStorageClient('test-container', 'test-account', '');
         expect(client).toBeDefined();
         expect(DefaultAzureCredential).toHaveBeenCalled();
-        expect(BlobServiceClient).toHaveBeenCalledWith(
-          'https://test-account.blob.core.windows.net',
-          mockCredential,
-        );
+        expect(BlobServiceClient).toHaveBeenCalledWith('https://test-account.blob.core.windows.net', mockCredential);
       });
     });
 
@@ -108,11 +98,7 @@ describe('Storage Clients', () => {
           listContainers: listContainersSpy,
         } as unknown as BlobServiceClient;
         vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const result = await client.isHealthy();
         expect(result).toBe(true);
@@ -128,11 +114,7 @@ describe('Storage Clients', () => {
         const mockBlobServiceClient = {
           listContainers: listContainersSpy,
         } as unknown as BlobServiceClient;
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const result = await client.isHealthy();
         expect(result).toBe(false);
@@ -149,11 +131,7 @@ describe('Storage Clients', () => {
           listContainers: listContainersSpy,
         } as unknown as BlobServiceClient;
         vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const result = await client.isHealthy();
         expect(result).toBe(false);
@@ -179,26 +157,14 @@ describe('Storage Clients', () => {
         const mockBlobServiceClient = {
           getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
         } as unknown as BlobServiceClient;
-        (BlobServiceClient as any).fromConnectionString = vi
-          .fn()
-          .mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockReturnValue(mockBlobServiceClient);
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         const tenantId = new UUID();
         const attachmentId = new UUID();
         const fileName = 'test.pdf';
         const fileBuffer = Buffer.from('test content');
         const contentType = 'application/pdf';
-        const result = await client.uploadFile(
-          tenantId,
-          attachmentId,
-          fileName,
-          fileBuffer,
-          contentType,
-        );
+        const result = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
         expect(result).toHaveProperty('storageUri');
         expect(result).toHaveProperty('contentMd5');
         expect(result).toHaveProperty('eTag', '"0x8D9A1B2C3D4E5F6"');
@@ -222,8 +188,7 @@ describe('Storage Clients', () => {
 
     describe('generateDownloadUrl', () => {
       it('should generate download URL with real Azure client', async () => {
-        const mockSasUrl =
-          'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
+        const mockSasUrl = 'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
         const mockBlobClient = {
           generateSasUrl: vi.fn().mockResolvedValue(mockSasUrl),
         };
@@ -233,14 +198,8 @@ describe('Storage Clients', () => {
         const mockBlobServiceClient = {
           getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
         } as unknown as BlobServiceClient;
-        (BlobServiceClient as any).fromConnectionString = vi
-          .fn()
-          .mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockReturnValue(mockBlobServiceClient);
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
         const options = {
@@ -262,8 +221,7 @@ describe('Storage Clients', () => {
       });
 
       it('should generate download URL without optional parameters', async () => {
-        const mockSasUrl =
-          'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
+        const mockSasUrl = 'https://test-account.blob.core.windows.net/container/blob.pdf?sig=mock-sas';
         const mockBlobClient = {
           generateSasUrl: vi.fn().mockResolvedValue(mockSasUrl),
         };
@@ -273,14 +231,8 @@ describe('Storage Clients', () => {
         const mockBlobServiceClient = {
           getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
         } as unknown as BlobServiceClient;
-        (BlobServiceClient as any).fromConnectionString = vi
-          .fn()
-          .mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockReturnValue(mockBlobServiceClient);
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
         const options = {
@@ -304,9 +256,7 @@ describe('Storage Clients', () => {
     describe('deleteFile', () => {
       it('should throw ConfigurationError for invalid storageUri format', async () => {
         const client = createMockBlobServiceClient();
-        await expect(client.deleteFile('https://storage.blob.core.windows.net/')).rejects.toThrow(
-          ConfigurationError,
-        );
+        await expect(client.deleteFile('https://storage.blob.core.windows.net/')).rejects.toThrow(ConfigurationError);
       });
 
       it('should delete file successfully with real Azure client', async () => {
@@ -319,14 +269,8 @@ describe('Storage Clients', () => {
         const mockBlobServiceClient = {
           getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
         } as unknown as BlobServiceClient;
-        (BlobServiceClient as any).fromConnectionString = vi
-          .fn()
-          .mockReturnValue(mockBlobServiceClient);
-        const client = new AzureBlobStorageClient(
-          'test-container',
-          'test-account',
-          'test-connection',
-        );
+        (BlobServiceClient as any).fromConnectionString = vi.fn().mockReturnValue(mockBlobServiceClient);
+        const client = new AzureBlobStorageClient('test-container', 'test-account', 'test-connection');
         (client as any).blobServiceClient = mockBlobServiceClient;
         const storageUri = 'https://test-account.blob.core.windows.net/container/blob.pdf';
         await client.deleteFile(storageUri);
@@ -373,9 +317,7 @@ describe('Storage Clients', () => {
       const mockBlobServiceClient = {
         getContainerClient: vi.fn().mockReturnValue(mockContainerClient),
       } as unknown as BlobServiceClient;
-      (BlobServiceClient as any).fromConnectionString = vi
-        .fn()
-        .mockReturnValue(mockBlobServiceClient);
+      (BlobServiceClient as any).fromConnectionString = vi.fn().mockReturnValue(mockBlobServiceClient);
       vi.mocked(BlobServiceClient).mockReturnValue(mockBlobServiceClient);
       const client = new AzureBlobStorageClient('mock-storage', 'test-account', 'mock-connection');
       const invalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
@@ -440,13 +382,7 @@ describe('Storage Clients', () => {
       const contentType = 'application/pdf';
 
       // Upload
-      const uploadResult = await client.uploadFile(
-        tenantId,
-        attachmentId,
-        fileName,
-        fileBuffer,
-        contentType,
-      );
+      const uploadResult = await client.uploadFile(tenantId, attachmentId, fileName, fileBuffer, contentType);
 
       expect(uploadResult.storageUri).toBeTruthy();
 
@@ -479,13 +415,7 @@ describe('Storage Clients', () => {
       const tenantId = new UUID();
 
       const uploads = Array.from({ length: 5 }, async (_, i) =>
-        client.uploadFile(
-          tenantId,
-          new UUID(),
-          `concurrent-${i}.pdf`,
-          Buffer.from(`content ${i}`),
-          'application/pdf',
-        ),
+        client.uploadFile(tenantId, new UUID(), `concurrent-${i}.pdf`, Buffer.from(`content ${i}`), 'application/pdf'),
       );
 
       const results = await Promise.all(uploads);
@@ -502,20 +432,8 @@ describe('Storage Clients', () => {
       const fileName = 'duplicate-name.pdf';
       const fileBuffer = Buffer.from('test');
 
-      const result1 = await client.uploadFile(
-        tenantId,
-        new UUID(),
-        fileName,
-        fileBuffer,
-        'application/pdf',
-      );
-      const result2 = await client.uploadFile(
-        tenantId,
-        new UUID(),
-        fileName,
-        fileBuffer,
-        'application/pdf',
-      );
+      const result1 = await client.uploadFile(tenantId, new UUID(), fileName, fileBuffer, 'application/pdf');
+      const result2 = await client.uploadFile(tenantId, new UUID(), fileName, fileBuffer, 'application/pdf');
       // The URIs should be different, so this should be true
       expect(result1.storageUri === result2.storageUri).toBe(false);
     });

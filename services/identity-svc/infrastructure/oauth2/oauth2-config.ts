@@ -24,8 +24,7 @@ export function getExternalauthConfig(): ExternalauthConfig {
     throw new ConfigurationError('EXTERNALAUTH_CLIENT_SECRET is required');
   if (process.env.EXTERNALAUTH_REDIRECT_URI === undefined)
     throw new ConfigurationError('EXTERNALAUTH_REDIRECT_URI is required');
-  if (process.env.EXTERNALAUTH_API_KEY === undefined)
-    throw new ConfigurationError('EXTERNALAUTH_API_KEY is required');
+  if (process.env.EXTERNALAUTH_API_KEY === undefined) throw new ConfigurationError('EXTERNALAUTH_API_KEY is required');
   if (process.env.EXTERNALAUTH_SUPER_KEY === undefined)
     throw new ConfigurationError('EXTERNALAUTH_SUPER_KEY is required');
 

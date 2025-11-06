@@ -213,9 +213,7 @@ describe('PgIncidentRepo', () => {
 
       expect(result.id).toBeInstanceOf(UUID);
       expect(result.id.attributes.value).toBeTruthy();
-      expect(result.id.attributes.value).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(result.id.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
     it('should save multiple incidents independently', async () => {
@@ -273,10 +271,7 @@ describe('PgIncidentRepo', () => {
     });
 
     it('should handle JSONB hyperlinks correctly', async () => {
-      const hyperlinks = [
-        { url: 'https://example.com' },
-        { url: 'https://test.com', description: 'Test link' },
-      ];
+      const hyperlinks = [{ url: 'https://example.com' }, { url: 'https://test.com', description: 'Test link' }];
 
       const incident = createMockIncident({
         hyperlinks,
@@ -446,9 +441,7 @@ describe('PgIncidentRepo', () => {
 
       expect(result).toBeInstanceOf(Incident);
       expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
-      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
-        savedParent.id.attributes.value,
-      );
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(savedParent.id.attributes.value);
 
       // Verify it was saved to database
       const savedIncident = await db
@@ -521,9 +514,7 @@ describe('PgIncidentRepo', () => {
       expect(result.attributes.incidentCommandTeam).toBeInstanceOf(UUID);
       expect(result.attributes.incidentCommandTeam?.attributes.value).toBe(testCommandTeamId);
       expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
-      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
-        savedParent.id.attributes.value,
-      );
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(savedParent.id.attributes.value);
     });
   });
 
@@ -610,10 +601,7 @@ describe('PgIncidentRepo', () => {
       expect(result).toBeNull();
 
       // Verify we can get it with correct tenant ID
-      const otherResult = await incidentRepo.getById(
-        savedOtherIncident.id,
-        new UUID(otherTenantId),
-      );
+      const otherResult = await incidentRepo.getById(savedOtherIncident.id, new UUID(otherTenantId));
       expect(otherResult).not.toBeNull();
       expect(otherResult?.attributes.tenantId.attributes.value).toBe(otherTenantId);
     });

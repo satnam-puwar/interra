@@ -8,9 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockCommandTeam(
-  overrides: Partial<
-    CommandTeamAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }
-  > = {},
+  overrides: Partial<CommandTeamAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): CommandTeam {
   const {
     id: overrideId,
@@ -137,9 +135,7 @@ describe('CommandTeamService', () => {
     it('should handle repository failure', async () => {
       commandTeamRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -147,9 +143,7 @@ describe('CommandTeamService', () => {
     it('should handle authorization failure', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(commandTeamRepo.getByTenantId).not.toHaveBeenCalled();
@@ -199,9 +193,7 @@ describe('CommandTeamService', () => {
       const tenant1Teams = [createMockCommandTeam({ tenantId: tenant1Id, name: 'Tenant 1 Team' })];
       const tenant2Teams = [createMockCommandTeam({ tenantId: tenant2Id, name: 'Tenant 2 Team' })];
 
-      commandTeamRepo.getByTenantId
-        .mockResolvedValueOnce(tenant1Teams)
-        .mockResolvedValueOnce(tenant2Teams);
+      commandTeamRepo.getByTenantId.mockResolvedValueOnce(tenant1Teams).mockResolvedValueOnce(tenant2Teams);
 
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
@@ -261,9 +253,7 @@ describe('CommandTeamService', () => {
 
       await service.getCommandTeams(validTenantId, principal);
 
-      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(
-        commandTeamRepo.getByTenantId as any,
-      );
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(commandTeamRepo.getByTenantId as any);
     });
 
     it('should extract tenantId from principal correctly', async () => {
@@ -318,9 +308,7 @@ describe('CommandTeamService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       commandTeamRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
-        'Unexpected error',
-      );
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow('Unexpected error');
 
       expect(commandTeamRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -328,9 +316,7 @@ describe('CommandTeamService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow(
-        'Auth service error',
-      );
+      await expect(service.getCommandTeams(validTenantId, principal)).rejects.toThrow('Auth service error');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(commandTeamRepo.getByTenantId).not.toHaveBeenCalled();

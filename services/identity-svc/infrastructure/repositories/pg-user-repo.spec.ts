@@ -147,9 +147,7 @@ describe('PgUserRepo', async () => {
       expect(savedUser).toBeInstanceOf(User);
       expect(savedUser.attributes.email).toBe(user.attributes.email);
       expect(savedUser.attributes.username).toBe(user.attributes.username);
-      expect(savedUser.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
       expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
       expect(savedUser.attributes.isActive).toBe(true);
@@ -545,9 +543,7 @@ describe('PgUserRepo', async () => {
       const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -875,11 +871,7 @@ describe('PgUserRepo', async () => {
 
       const result3 = await userRepo.getUsers(query3);
       const emails = result3.users.map(u => u.email);
-      expect(emails).toEqual([
-        'active@example.com',
-        'inactive@example.com',
-        'john.searchable@example.com',
-      ]);
+      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
     });
 
     it('should filter by status', async () => {
