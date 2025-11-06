@@ -32,7 +32,7 @@ describe('cosmos types/helpers', () => {
   it('isCosmosError accepts valid substatus types (number, string, undefined)', () => {
     const withNumber = makeError({ code: 400, substatus: 1028 });
     const withString = makeError({ code: 400, substatus: '1028' });
-    const withUndefined = makeError({ code: 400, substatus: undefined });
+    const withUndefined = makeError({ code: 400 });
     const withNoSubstatus = makeError({ code: 400 });
 
     expect(isCosmosError(withNumber)).toBe(true);

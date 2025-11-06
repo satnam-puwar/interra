@@ -12,7 +12,7 @@ import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';
 import { locationEventSchema } from '@adapters/events/schemas/location-event.schema';
-import { validateAgainstSchema } from '@adapters/events/validation';
+import { TypeCompiler } from '@sinclair/typebox/compiler';
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -87,10 +87,11 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
         continue;
       }
 
-      const result = validateAgainstSchema(locationEventSchema, parsed);
-      if (!result.ok) {
+      const C = TypeCompiler.Compile(locationEventSchema);
+      const ok = C.Check(parsed);
+      if (!ok) {
         invalidCount += 1;
-        logger.warn({ validationErrors: result.errors }, 'Event failed schema validation');
+        logger.warn({ validationErrors: [...C.Errors(parsed)] }, 'Event failed schema validation');
         continue;
       }
 

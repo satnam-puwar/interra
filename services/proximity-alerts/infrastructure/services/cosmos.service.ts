@@ -8,7 +8,8 @@ import {
   type CosmosQueryResult,
   isCosmosError,
   isThroughputLimitError,
-} from '@app/types/cosmos';
+} from '@infrastructure/types/cosmos';
+
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 

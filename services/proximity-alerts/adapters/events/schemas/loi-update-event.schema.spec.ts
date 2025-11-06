@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
 import { FormatRegistry } from '@sinclair/typebox';
 import { validate } from 'uuid';
-import { loiUpdateEventSchema } from './schemas/loi-update-event.schema';
+import { loiUpdateEventSchema } from '@adapters/events/schemas/loi-update-event.schema';
 
 // Register UUID format validator for TypeBox
 FormatRegistry.Set('uuid', validate);

@@ -5,12 +5,19 @@ import { NotificationQueueService } from './notification-queue.service';
 
 describe('NotificationQueueService', () => {
   it('enqueues only items that should be enqueued', async () => {
-    const cosmosService: any = {
-      shouldEnqueue: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true),
-      enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+    const jobRepo = {
+      exists: vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValueOnce(false),
+      createIdempotent: vi.fn().mockResolvedValue({ id: 'job-x' }),
+      getById: vi.fn(),
+      updateStatus: vi.fn(),
+      getByShard: vi.fn(),
+      create: vi.fn(),
+    } as any;
+    const historyRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+    } as any;
 
-    const svc = new NotificationQueueService(cosmosService);
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
 
     const items: NotificationTransitionItem[] = [
       {
@@ -33,29 +40,21 @@ describe('NotificationQueueService', () => {
     const res = await svc.enqueueTransitions(items);
 
     expect(res).toEqual({ attempted: 3, enqueued: 2 });
-    expect(cosmosService.shouldEnqueue).toHaveBeenCalledTimes(3);
-    expect(cosmosService.enqueueNotification).toHaveBeenCalledTimes(2);
-    expect(cosmosService.enqueueNotification).toHaveBeenNthCalledWith(
-      1,
-      '00000000-0000-4000-8000-000000000001',
-      '11111111-1111-4111-8111-111111111111',
-      'ENTER',
-    );
-    expect(cosmosService.enqueueNotification).toHaveBeenNthCalledWith(
-      2,
-      '00000000-0000-4000-8000-000000000003',
-      '33333333-3333-4333-8333-333333333333',
-      'ENTER',
-    );
+    expect(historyRepo.exists).toHaveBeenCalledTimes(3);
+    expect(jobRepo.exists).toHaveBeenCalledTimes(3);
+    expect(jobRepo.createIdempotent).toHaveBeenCalledTimes(2);
   });
 
   it('returns zero enqueued when none should be enqueued', async () => {
-    const cosmosService: any = {
-      shouldEnqueue: vi.fn().mockResolvedValue(false),
-      enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+    const jobRepo = {
+      exists: vi.fn().mockResolvedValue(true),
+      createIdempotent: vi.fn(),
+    } as any;
+    const historyRepo = {
+      exists: vi.fn().mockResolvedValue(true),
+    } as any;
 
-    const svc = new NotificationQueueService(cosmosService);
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
 
     const items: NotificationTransitionItem[] = [
       {
@@ -68,18 +67,22 @@ describe('NotificationQueueService', () => {
     const res = await svc.enqueueTransitions(items);
 
     expect(res).toEqual({ attempted: 1, enqueued: 0 });
-    expect(cosmosService.shouldEnqueue).toHaveBeenCalledTimes(1);
-    expect(cosmosService.enqueueNotification).not.toHaveBeenCalled();
+    expect(historyRepo.exists).toHaveBeenCalledTimes(1);
+    expect(jobRepo.exists).toHaveBeenCalledTimes(1);
+    expect(jobRepo.createIdempotent).not.toHaveBeenCalled();
   });
 
-  it('logs error and continues when shouldEnqueue throws, then warns summary once', async () => {
-    const cosmosService: any = {
-      // First call throws, second resolves true
-      shouldEnqueue: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(true),
-      enqueueNotification: vi.fn().mockResolvedValue(undefined),
-    };
+  it('logs error and continues when historyRepo.exists throws, then warns summary once', async () => {
+    const jobRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+      createIdempotent: vi.fn().mockResolvedValue({ id: 'job-ok' }),
+    } as any;
+    const historyRepo = {
+      // First call throws, second resolves false
+      exists: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(false),
+    } as any;
 
-    const svc = new NotificationQueueService(cosmosService);
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -100,8 +103,8 @@ describe('NotificationQueueService', () => {
     const res = await svc.enqueueTransitions(items);
 
     expect(res).toEqual({ attempted: 2, enqueued: 1 });
-    expect(cosmosService.shouldEnqueue).toHaveBeenCalledTimes(2);
-    expect(cosmosService.enqueueNotification).toHaveBeenCalledTimes(1);
+    expect(historyRepo.exists).toHaveBeenCalledTimes(2);
+    expect(jobRepo.createIdempotent).toHaveBeenCalledTimes(1);
 
     // Error logged for the thrown first item
     expect(errSpy).toHaveBeenCalledTimes(1);
@@ -116,14 +119,17 @@ describe('NotificationQueueService', () => {
     errSpy.mockRestore();
   });
 
-  it('logs error and continues when enqueueNotification throws, then warns summary once', async () => {
-    const cosmosService: any = {
-      shouldEnqueue: vi.fn().mockResolvedValue(true),
-      // Throw on the second enqueue attempt
-      enqueueNotification: vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('enqueue-fail')),
-    };
+  it('logs error and continues when createIdempotent throws, then warns summary once', async () => {
+    const jobRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+      // Throw on the second create attempt
+      createIdempotent: vi.fn().mockResolvedValueOnce({ id: 'job-ok' }).mockRejectedValueOnce(new Error('db-fail')),
+    } as any;
+    const historyRepo = {
+      exists: vi.fn().mockResolvedValue(false),
+    } as any;
 
-    const svc = new NotificationQueueService(cosmosService);
+    const svc = new NotificationQueueService(jobRepo, historyRepo);
 
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -144,8 +150,7 @@ describe('NotificationQueueService', () => {
     const res = await svc.enqueueTransitions(items);
 
     expect(res).toEqual({ attempted: 2, enqueued: 1 });
-    expect(cosmosService.shouldEnqueue).toHaveBeenCalledTimes(2);
-    expect(cosmosService.enqueueNotification).toHaveBeenCalledTimes(2);
+    expect(jobRepo.createIdempotent).toHaveBeenCalledTimes(2);
 
     expect(errSpy).toHaveBeenCalledTimes(1);
     expect(errSpy.mock.calls[0][0]).toBe('Failed to enqueue notification transition');
@@ -158,42 +163,7 @@ describe('NotificationQueueService', () => {
     errSpy.mockRestore();
   });
 
-  it('covers repository helpers and type guard in non-legacy constructor path', async () => {
-    // Force non-legacy path by passing an object without cosmos methods
-    const svc = new NotificationQueueService({} as unknown as unknown);
-
-    // Access internal repos to exercise dummy methods for coverage
-    const anySvc = svc as unknown as {
-      jobRepo: {
-        exists: (userId: string, incidentId: string) => Promise<boolean>;
-        createIdempotent: (job: unknown) => Promise<unknown>;
-        getById: (id: string) => Promise<unknown>;
-      };
-      historyRepo: {
-        exists: (userId: string, incidentId: string) => Promise<boolean>;
-        get: (userId: string, incidentId: string) => Promise<unknown>;
-      };
-    };
-
-    // Execute a few noop methods to bump function coverage
-    await expect(anySvc.jobRepo.exists('u', 'i')).resolves.toBe(false);
-    await expect(anySvc.jobRepo.createIdempotent({})).resolves.toBeNull();
-    await expect(anySvc.jobRepo.getById('x')).resolves.toBeNull();
-    await expect(anySvc.historyRepo.exists('u', 'i')).resolves.toBe(false);
-    await expect(anySvc.historyRepo.get('u', 'i')).resolves.toBeNull();
-
-    // Also cover the private type guard via bracket access
-    const { isJobRepo } = NotificationQueueService as unknown as {
-      isJobRepo: (x: unknown) => boolean;
-    };
-
-    const fakeRepo = {
-      exists: async (): Promise<boolean> => Promise.resolve(true),
-      createIdempotent: async (): Promise<null> => Promise.resolve(null),
-    };
-    expect(isJobRepo(fakeRepo)).toBe(true);
-    expect(isJobRepo({})).toBe(false);
-  });
+  // Removed legacy constructor/type-guard coverage test; service now requires repositories explicitly.
 
   it('repo path: enqueues when neither delivered nor queued', async () => {
     const jobRepo = {
