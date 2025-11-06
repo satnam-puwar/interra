@@ -7,6 +7,10 @@ inputs:
   service-key:
     description: "Service key for artifact naming (e.g., identity-svc, public-users)"
     required: true
+  azure-cloud-type:
+    description: "Type of Azure cloud environment (e.g., AzureUSGovernment, AzureCloud)"
+    required: false
+    default: "AzureUSGovernment"
   azure-client-id:
     description: "Azure Client ID for authentication"
     required: true
@@ -24,9 +28,6 @@ inputs:
     required: true
   node-env-value:
     description: "Node environment value for Docker build"
-    required: true
-  cloud-type:
-    description: "Cloud type for artifact naming (commercial/public)"
     required: true
   git-sha:
     description: "Git SHA to use for image tagging"
@@ -56,6 +57,20 @@ outputs:
 runs:
   using: "composite"
   steps:
+    - name: Validate Azure cloud type input
+      shell: bash
+      run: |
+        case "${{ inputs.azure-cloud-type }}" in
+          AzureCloud|AzureUSGovernment)
+            echo "Azure cloud type is valid: ${{ inputs.azure-cloud-type }}"
+            ;;
+          *)
+            echo "❌ Invalid azure-cloud-type: ${{ inputs.azure-cloud-type }}"
+            echo "Must be one of: AzureCloud, AzureUSGovernment"
+            exit 1
+            ;;
+        esac
+
     - name: Validate Azure environment variables
       shell: bash
       run: |
@@ -98,6 +113,7 @@ runs:
         client-id: ${{ inputs.azure-client-id }}
         tenant-id: ${{ inputs.azure-tenant-id }}
         subscription-id: ${{ inputs.azure-subscription-id }}
+        environment: "${{ inputs.azure-cloud-type }}"
 
     - name: Log in to Azure Container Registry
       shell: bash
@@ -121,11 +137,11 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
-            org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
-            org.opencontainers.image.licenses=Proprietary
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          org.opencontainers.image.version=${{ steps.meta-main.outputs.version }}
+          org.opencontainers.image.revision=${{ inputs.git-sha }}
+          org.opencontainers.image.created=${{ steps.meta-main.outputs.created }}
+          org.opencontainers.image.licenses=Proprietary
 
     - name: Extract metadata for migrations image
       id: meta-migrations
@@ -142,11 +158,11 @@ runs:
           type=raw,value=sha-${{ inputs.git-sha }}
           type=raw,value=latest,enable={{is_default_branch}}
         labels: |
-            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
-            org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
-            org.opencontainers.image.revision=${{ inputs.git-sha }}
-            org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
-            org.opencontainers.image.licenses=Proprietary
+          org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+          org.opencontainers.image.version=${{ steps.meta-migrations.outputs.version }}
+          org.opencontainers.image.revision=${{ inputs.git-sha }}
+          org.opencontainers.image.created=${{ steps.meta-migrations.outputs.created }}
+          org.opencontainers.image.licenses=Proprietary
 
     - name: Check if main Dockerfile exists
       id: check-main
@@ -191,8 +207,14 @@ runs:
         labels: ${{ steps.meta-main.outputs.labels }}
         build-args: |
           NODE_ENV=${{ inputs.node-env-value }}
-        cache-from: type=gha,scope=${{ inputs.service-key }}-main
-        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-main
+        cache-from: |
+          type=gha,scope=${{ inputs.service-key }}-main-${{ github.ref_name }}
+          type=gha,scope=${{ inputs.service-key }}-main
+          type=gha,scope=shared-lib-cache
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}:buildcache
+        cache-to: |
+          type=gha,mode=max,scope=${{ inputs.service-key }}-main-${{ github.ref_name }}
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}:buildcache,mode=max
 
     - name: Build and push migrations image
       id: build-migrations
@@ -205,8 +227,14 @@ runs:
         push: true
         tags: ${{ steps.meta-migrations.outputs.tags }}
         labels: ${{ steps.meta-migrations.outputs.labels }}
-        cache-from: type=gha,scope=${{ inputs.service-key }}-migrations
-        cache-to: type=gha,mode=max,scope=${{ inputs.service-key }}-migrations
+        cache-from: |
+          type=gha,scope=${{ inputs.service-key }}-migrations-${{ github.ref_name }}
+          type=gha,scope=${{ inputs.service-key }}-migrations
+          type=gha,scope=shared-lib-cache
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations:buildcache
+        cache-to: |
+          type=gha,mode=max,scope=${{ inputs.service-key }}-migrations-${{ github.ref_name }}
+          type=registry,ref=${{ inputs.acr-full-path }}/${{ steps.parse-config.outputs.service-name }}-migrations:buildcache,mode=max
 
     - name: Output build results
       shell: bash
@@ -234,6 +262,26 @@ runs:
           echo ""
         fi
 
+    - name: Report cache statistics
+      shell: bash
+      run: |
+        echo "📊 Build Cache Statistics"
+        echo "=================================================="
+        echo "Service: ${{ inputs.service-key }}"
+        echo "Branch: ${{ github.ref_name }}"
+        echo ""
+        echo "Cache Configuration:"
+        echo "  Main image cache scope: ${{ inputs.service-key }}-main-${{ github.ref_name }}"
+        echo "  Migrations cache scope: ${{ inputs.service-key }}-migrations-${{ github.ref_name }}"
+        echo "  Shared lib cache scope: shared-lib-cache"
+        echo ""
+        echo "Cache Sources (in priority order):"
+        echo "  1. Branch-specific GHA cache"
+        echo "  2. Service-wide GHA cache"
+        echo "  3. Shared library GHA cache"
+        echo "  4. Registry cache (fallback)"
+        echo ""
+
     - name: Collect image names for artifact
       id: collect-images
       shell: bash
@@ -258,17 +306,17 @@ runs:
       shell: bash
       run: |
         mkdir -p /tmp
-        echo "${{ steps.collect-images.outputs.images }}" > /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        echo "${{ steps.collect-images.outputs.images }}" > /tmp/images-${{ inputs.service-key }}.txt
 
     - name: Upload images artifact
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ inputs.cloud-type }}-images-${{ inputs.service-key }}
-        path: /tmp/${{ inputs.cloud-type }}-images-${{ inputs.service-key }}.txt
+        name: images-${{ inputs.service-key }}
+        path: /tmp/images-${{ inputs.service-key }}.txt
         retention-days: 1
 
     - name: Set artifact name output
       id: set-artifact-name
       shell: bash
       run: |
-        echo "artifact-name=${{ inputs.cloud-type }}-images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT
+        echo "artifact-name=images-${{ inputs.service-key }}" >> $GITHUB_OUTPUT

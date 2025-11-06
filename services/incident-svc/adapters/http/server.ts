@@ -14,6 +14,7 @@ import countyRoutes from './routes/county.route';
 import healthRoutes from './routes/health.route';
 import incidentStatusRoutes from './routes/incident-status.route';
 import incidentTypeRoutes from './routes/incident-type.route';
+import incidentRoutes from './routes/incidents.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -53,8 +54,21 @@ export async function buildServer(): Promise<FastifyInstance> {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
-        docExpansion: 'none',
+        docExpansion: 'list',
         deepLinking: false,
+        persistAuthorization: true,
+        syntaxHighlight: {
+          theme: 'monokai',
+          activate: true,
+        },
+        tryItOutEnabled: true,
+        // control model display in the request/response examples
+        defaultModelExpandDepth: 2,
+        defaultModelRendering: 'example',
+        // control the model display in the schema section
+        defaultModelsExpandDepth: 0,
+        showExtensions: true,
+        showCommonExtensions: true,
       },
     });
   }
@@ -108,6 +122,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(incidentStatusRoutes, { prefix: '/incident-status' });
   fastify.register(countyRoutes, { prefix: '/counties' });
   fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
+  fastify.register(incidentRoutes, { prefix: '/incidents' });
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

@@ -5,12 +5,13 @@ import type {
   TenantListQuery,
   TenantListResponse,
   TenantPayload,
+  TenantResult,
   UpdateTenantPayload,
 } from '@domain/interfaces/tenant-service';
+import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { TenantDTO } from '@app/dtos';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
@@ -19,9 +20,12 @@ import {
   ConfigurationError,
   NotFoundError,
   UniqueConstraintViolationError,
+  UnprocessableEntityError,
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -52,6 +56,8 @@ export class TenantService implements ITenantService {
   private readonly roleRepository: IRoleRepository;
 
   constructor(
+    private readonly authz: IAuthorizationService,
+
     tenantRepo: ITenantRepository,
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
@@ -63,22 +69,9 @@ export class TenantService implements ITenantService {
     this.roleRepository = roleRepo;
   }
 
-  async createTenant(payload: TenantPayload): Promise<TenantDTO> {
-    // CREATE entity in domain layer
-    const tenant = Tenant.create(
-      {
-        name: payload.name,
-        contactEmail: payload.contactEmail,
-        contactNumber: payload.contactNumber ?? null,
-        address: payload.address ?? null,
-        isActive: true,
-      },
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
-    );
-
-    const existTenant = await this.tenantRepository.getByName(tenant.attributes.name);
-    if (existTenant) {
+  async createTenant(payload: TenantPayload): Promise<TenantResult> {
+    const existingTenant = await this.tenantRepository.getByName(payload.name);
+    if (existingTenant) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
     }
 
@@ -92,67 +85,114 @@ export class TenantService implements ITenantService {
       throw new UniqueConstraintViolationError('Username already exists');
     }
 
-    const savedTenant = await this.tenantRepository.save(tenant);
+    if (!payload.name || payload.name.trim() === '') {
+      throw new UnprocessableEntityError('Tenant name is required');
+    }
 
-    // Continue with module enabling and user creation logic...
-    if (payload.modules?.length > 0) {
-      await Promise.all(
-        payload.modules.map(async moduleId =>
-          this.tenantRepository.enableModuleForTenant({
-            tenantId: savedTenant.id,
-            moduleId: new UUID(moduleId),
-            enabledBy: new UUID(payload.createdBy),
-          }),
-        ),
+    let externalTenantId = null;
+    let internalTenantId = null;
+    let internalTenantAdminUser = null;
+    try {
+      // Create the tenant in the external auth system
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name);
+      externalTenantId = externalAuthTenant.tenantId;
+
+      // CREATE entity in domain layer
+      const tenant = Tenant.create(
+        {
+          name: payload.name,
+          contactEmail: payload.contactEmail,
+          contactNumber: payload.contactNumber ?? null,
+          address: payload.address ?? null,
+          isActive: true,
+          externalAuthId: externalAuthTenant.tenantId,
+        },
+        new UUID(payload.createdBy),
+        new UUID(payload.createdBy),
       );
-    }
 
-    // Create external auth user
-    const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.initialAdmin.email,
-      password: payload.initialAdmin.temporaryPassword,
-      firstName: payload.initialAdmin.firstName,
-      lastName: payload.initialAdmin.lastName,
-    });
+      const savedTenant = await this.tenantRepository.save(tenant);
+      internalTenantId = savedTenant.id;
 
-    // Get the assigned modules and their roles. Then assign those roles to the user
-    const assignedModules = await this.tenantRepository.getTenantModules(savedTenant.id);
-    if (assignedModules === undefined || assignedModules.length === 0) {
-      throw new BadValueError('No modules assigned to tenant');
-    }
+      // Continue with module enabling and user creation logic...
+      if (payload.modules?.length > 0) {
+        await Promise.all(
+          payload.modules.map(async moduleId =>
+            this.tenantRepository.enableModuleForTenant({
+              tenantId: savedTenant.id,
+              moduleId: new UUID(moduleId),
+              enabledBy: new UUID(payload.createdBy),
+            }),
+          ),
+        );
+      }
 
-    // Fetch the roles associated with the assigned modules
-    const adminRoles = await this.roleRepository.getRolesByModules(
-      assignedModules.map(module => module.id),
-      savedTenant.id,
-    );
-
-    if (adminRoles === undefined || adminRoles.length === 0) {
-      throw new ConfigurationError('No roles found for the assigned modules');
-    }
-    // TODO: add administrative roles to the user
-    const adminUser = User.create(
-      {
-        authId: new UUID(externalauthUser.authId),
-        tenantId: savedTenant.id,
+      // Create external auth user
+      const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.initialAdmin.email,
+        password: payload.initialAdmin.temporaryPassword,
         firstName: payload.initialAdmin.firstName,
         lastName: payload.initialAdmin.lastName,
-        email: payload.initialAdmin.email,
-        username: payload.initialAdmin.username,
-        ...(payload.initialAdmin.phoneNumber != null && {
-          phoneNumber: payload.initialAdmin.phoneNumber,
-        }),
-        middleName: null,
-        isActive: true,
-      },
-      adminRoles,
-      new UUID(payload.createdBy),
-      new UUID(payload.updatedBy),
-    );
+        tenantId: externalAuthTenant.tenantId,
+      });
 
-    await this.userRepository.save(adminUser);
+      // Get the assigned modules and their roles. Then assign those roles to the user
+      const assignedModules = await this.tenantRepository.getTenantModules(savedTenant.id);
+      if (assignedModules === undefined || assignedModules.length === 0) {
+        throw new BadValueError('No modules assigned to tenant');
+      }
 
-    return transformTenantToDTO(savedTenant);
+      // Fetch the roles associated with the assigned modules
+      const adminRoles = await this.roleRepository.getRolesByModules(
+        assignedModules.map(module => module.id),
+        savedTenant.id,
+      );
+
+      if (adminRoles === undefined || adminRoles.length === 0) {
+        throw new ConfigurationError('No roles found for the assigned modules');
+      }
+      // TODO: add administrative roles to the user
+      const adminUser = User.create(
+        {
+          authId: externalauthUser.authId,
+          tenantId: savedTenant.id,
+          firstName: payload.initialAdmin.firstName,
+          lastName: payload.initialAdmin.lastName,
+          email: payload.initialAdmin.email,
+          username: payload.initialAdmin.username,
+          ...(payload.initialAdmin.phoneNumber != null && {
+            phoneNumber: payload.initialAdmin.phoneNumber,
+          }),
+          middleName: null,
+          isActive: true,
+        },
+        adminRoles,
+        new UUID(payload.createdBy),
+        new UUID(payload.updatedBy),
+      );
+
+      await this.userRepository.save(adminUser);
+      internalTenantAdminUser = adminUser.id;
+
+      return transformTenantToDTO(savedTenant);
+    } catch (error) {
+      // Rollback logic in case of failure
+      if (internalTenantAdminUser === null) {
+        // Delete the external tenant record. Is also deletes the users under the tenant in external auth
+        if (externalTenantId !== null) {
+          await this.externalAuthRepository.deleteExternalTenant(externalTenantId);
+        }
+        // Delete the tenant from our DB as well
+        if (internalTenantId !== null) {
+          await this.tenantRepository.delete(internalTenantId);
+        }
+      }
+      // Always throw to avoid falling through without returning
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error('Failed to create tenant. Please try again later.');
+    }
   }
 
   async getTenantModules(id: string): Promise<
@@ -186,16 +226,10 @@ export class TenantService implements ITenantService {
       existingTenant.renameTenant(updates.name, actorUuid);
     }
 
-    if (
-      updates.contactEmail != null ||
-      updates.contactNumber !== undefined ||
-      updates.address !== undefined
-    ) {
+    if (updates.contactEmail != null || updates.contactNumber !== undefined || updates.address !== undefined) {
       existingTenant.updateContactDetails(
         updates.contactEmail ?? existingTenant.attributes.contactEmail,
-        updates.contactNumber !== undefined
-          ? updates.contactNumber
-          : existingTenant.attributes.contactNumber,
+        updates.contactNumber !== undefined ? updates.contactNumber : existingTenant.attributes.contactNumber,
         updates.address !== undefined ? updates.address : existingTenant.attributes.address,
         actorUuid,
       );
@@ -243,10 +277,15 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(tenantId: string, moduleId: string, status: boolean): Promise<void> {
-    const tenantUuid = new UUID(tenantId);
-    const moduleUuid = new UUID(moduleId);
-    await this.tenantRepository.setTenantModuleStatus(tenantUuid, moduleUuid, status);
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload, principal: Principal): Promise<void> {
+    // implement enforceOrThrow
+    await this.authz.enforceOrThrow(principal, 'tenant-module:update', {
+      kind: 'tenant-module',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${payload.tenant_id.attributes.value}/tenant-module`,
+    });
+    await this.tenantRepository.setTenantModuleStatus(payload);
   }
 
   async searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse> {
@@ -256,9 +295,8 @@ export class TenantService implements ITenantService {
     const repoQuery: TenantListQueryData = {
       ...(query.filters && {
         filters: {
-          ...(query.filters.status && { status: query.filters.status }),
-          ...(query.filters.search != null &&
-            query.filters.search.trim() !== '' && { search: query.filters.search }),
+          ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
+          ...(query.filters.search != null && query.filters.search.trim() !== '' && { search: query.filters.search }),
         },
       }),
       ...(query.sort && {

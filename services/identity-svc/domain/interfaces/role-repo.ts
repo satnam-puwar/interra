@@ -1,15 +1,16 @@
 import type { Role } from '@domain/entities/role';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { RoleListQuery, RoleListResponse } from './role-service';
 
 export type PermissionAttributes = {
-  id: string;
+  id: UUID;
   name: string;
   description: string | null;
   isActive: boolean;
   createdAt: Date;
   updatedAt: Date;
-  createdBy: string;
-  updatedBy: string;
+  createdBy: UUID;
+  updatedBy: UUID;
 };
 
 export interface IRoleRepository {
@@ -17,9 +18,6 @@ export interface IRoleRepository {
   getById(id: UUID): Promise<Role | null>;
   getByName(name: string): Promise<Role | null>;
   getRolesByNames(names: string[], tenantId: UUID): Promise<Role[]>;
-  /**
-   * Return all active roles available to a tenant via enabled (active) tenant modules.
-   */
   getRolesByTenant(tenantId: UUID): Promise<Role[]>;
   /**
    * Return the role by id only if it is accessible to the tenant:
@@ -28,4 +26,5 @@ export interface IRoleRepository {
    */
   getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null>;
   getRolesByModules(moduleIds: UUID[], tenantId: UUID): Promise<Role[]>;
+  getRolesPaginated(query: RoleListQuery): Promise<RoleListResponse>;
 }

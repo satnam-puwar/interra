@@ -9,6 +9,9 @@ import {
   PgAgencyRepo,
   PgCauseOfFireRepo,
   PgCountyRepo,
+  PgIncidentRepo,
+  PgPerimeterRepo,
+  PgWildfireMetadataRepo,
 } from '@infrastructure/repositories';
 import {
   CommandTeamService,
@@ -17,6 +20,7 @@ import {
   AgencyService,
   CauseOfFireService,
   CountyService,
+  IncidentService,
 } from '@app/services';
 import type {
   ICommandTeamRepository,
@@ -31,6 +35,10 @@ import type {
   ICauseOfFireService,
   ICountyRepository,
   ICountyService,
+  IIncidentRepository,
+  IIncidentService,
+  IPerimeterRepository,
+  IWildfireMetadataRepository,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -63,6 +71,10 @@ export interface IncidentServiceDIContainer {
   causeOfFireService: ICauseOfFireService;
   countyRepository: ICountyRepository;
   countyService: ICountyService;
+  incidentRepository: IIncidentRepository;
+  incidentService: IIncidentService;
+  perimeterRepository: IPerimeterRepository;
+  wildfireMetadataRepository: IWildfireMetadataRepository;
 }
 
 // Create and configure the DI container
@@ -110,6 +122,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const agencyRepository = new PgAgencyRepo(db);
   const causeOfFireRepository = new PgCauseOfFireRepo(db);
   const countyRepository = new PgCountyRepo(db);
+  const incidentRepository = new PgIncidentRepo(db);
+  const perimeterRepository = new PgPerimeterRepo(db);
+  const wildfireMetadataRepository = new PgWildfireMetadataRepo(db);
 
   // Create services
 
@@ -142,13 +157,19 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Initialize application services
   const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
-  const incidentStatusService = new IncidentStatusService(
-    authorizationService,
-    incidentStatusRepository,
-  );
+  const incidentStatusService = new IncidentStatusService(authorizationService, incidentStatusRepository);
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);
+  const incidentService = new IncidentService(
+    authorizationService,
+    incidentRepository,
+    countyRepository,
+    agencyRepository,
+    commandTeamRepository,
+    perimeterRepository,
+    wildfireMetadataRepository,
+  );
 
   return {
     authorizationService,
@@ -165,5 +186,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     causeOfFireService,
     countyRepository,
     countyService,
+    incidentRepository,
+    incidentService,
+    perimeterRepository,
+    wildfireMetadataRepository,
   };
 }

@@ -3,8 +3,8 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { incidentStatusListResponseSchema } from '../schemas/incident-status.schema';
-import { serializeIncidentStatusListResponseDTO } from '@app/dtos/incident-status.dto';
 import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { transformIncidentStatusToDTO } from '@app/dtos';
 
 const incidentStatusRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentStatusService } = fastify.diContainer;
@@ -32,8 +32,7 @@ const incidentStatusRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
           requires: [
             {
               action: 'incident-status:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident-status', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident-status', SERVICE_NAME),
             },
           ],
         },
@@ -44,7 +43,7 @@ const incidentStatusRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
 
       const result = await incidentStatusService.getIncidentStatuses(resolvedTenantId, principal);
 
-      return reply.code(200).send(serializeIncidentStatusListResponseDTO(result));
+      return reply.code(200).send(result.map(transformIncidentStatusToDTO));
     },
   );
 };

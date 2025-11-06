@@ -13,9 +13,7 @@ export function getTenantIdFromRequest(req: FastifyRequest): UUID {
   // Node/Fastify lower-cases header keys:
   const raw = req.headers['x-tenant-id'];
   // headers may be string[] | string here
-  const candidate = Array.isArray(raw)
-    ? raw.find(v => typeof v === 'string' && v.trim() !== '')
-    : raw;
+  const candidate = Array.isArray(raw) ? raw.find(v => typeof v === 'string' && v.trim() !== '') : raw;
   if (typeof candidate === 'string' && candidate.trim() !== '') {
     const tenantId = candidate.trim();
     try {
@@ -34,7 +32,7 @@ export function describeResource(req: FastifyRequest, kind: string, service?: st
   const tenantId = getTenantIdFromRequest(req);
   return {
     kind,
-    tenant: tenantId?.attributes.value,
+    tenant: tenantId,
     service,
   };
 }

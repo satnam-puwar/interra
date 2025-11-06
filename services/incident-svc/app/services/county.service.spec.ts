@@ -7,12 +7,11 @@ import type { ICountyRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
-function createMockCounty(overrides: Partial<CountyAttributes> = {}): County {
+function createMockCounty(overrides: Partial<CountyAttributes & { id: UUID }> = {}): County {
   const countyId = overrides.id ?? new UUID();
   const stateId = overrides.stateId ?? new UUID();
 
   const attributes: CountyAttributes = {
-    id: countyId,
     stateId,
     fipsCounty: '001',
     fipsCode: '01001',
@@ -20,16 +19,17 @@ function createMockCounty(overrides: Partial<CountyAttributes> = {}): County {
     ...overrides,
   };
 
-  return new County(attributes);
+  return new County(countyId, attributes);
 }
 
 function mockCountyRepo(): MockedObject<ICountyRepository> {
   return {
     getAll: vi.fn(),
+    getByIncidentId: vi.fn(),
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -38,7 +38,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('CountyService', () => {
   let countyRepo: MockedObject<ICountyRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: CountyService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -52,9 +52,9 @@ describe('CountyService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     countyRepo = mockCountyRepo();
-    service = new CountyService(authService, countyRepo);
+    service = new CountyService(authzService, countyRepo);
   });
 
   describe('getCounties', () => {
@@ -84,28 +84,8 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(3);
-      expect(result.counties[0]).toEqual({
-        id: mockCounties[0].id,
-        stateId: validStateId,
-        fipsCounty: '001',
-        fipsCode: '01001',
-        name: 'Autauga County',
-      });
-      expect(result.counties[1]).toEqual({
-        id: mockCounties[1].id,
-        stateId: validStateId,
-        fipsCounty: '003',
-        fipsCode: '01003',
-        name: 'Baldwin County',
-      });
-      expect(result.counties[2]).toEqual({
-        id: mockCounties[2].id,
-        stateId: validStateId,
-        fipsCounty: '005',
-        fipsCode: '01005',
-        name: 'Barbour County',
-      });
+      expect(result).toHaveLength(3);
+      expect(result).toEqual(mockCounties);
 
       expect(countyRepo.getAll).toHaveBeenCalledTimes(1);
     });
@@ -115,8 +95,8 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toEqual([]);
-      expect(result.counties).toHaveLength(0);
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
       expect(countyRepo.getAll).toHaveBeenCalledTimes(1);
     });
 
@@ -132,14 +112,14 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'county:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'county:read', {
         kind: 'county',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `county`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
@@ -151,11 +131,11 @@ describe('CountyService', () => {
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
       await expect(service.getCounties(principal)).rejects.toThrow('Unauthorized');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(countyRepo.getAll).not.toHaveBeenCalled();
     });
 
@@ -173,8 +153,8 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(1);
-      expect(result.counties[0].name).toBe('O\'Brien County & "Special" <County>');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.name).toBe('O\'Brien County & "Special" <County>');
     });
 
     it('should handle large number of counties', async () => {
@@ -193,9 +173,9 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(3234);
-      expect(result.counties[0].name).toBe('County 1');
-      expect(result.counties[3233].name).toBe('County 3234');
+      expect(result).toHaveLength(3234);
+      expect(result[0].attributes.name).toBe('County 1');
+      expect(result[3233].attributes.name).toBe('County 3234');
       expect(countyRepo.getAll).toHaveBeenCalledTimes(1);
     });
 
@@ -213,14 +193,14 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(1);
-      const [returnedCounty] = result.counties;
+      expect(result).toHaveLength(1);
+      const [returnedCounty] = result;
 
       expect(returnedCounty.id).toBe(countyId);
-      expect(returnedCounty.name).toBe('Precise County');
-      expect(returnedCounty.fipsCounty).toBe('123');
-      expect(returnedCounty.fipsCode).toBe('01123');
-      expect(returnedCounty.stateId).toBe(validStateId);
+      expect(returnedCounty.attributes.name).toBe('Precise County');
+      expect(returnedCounty.attributes.fipsCounty).toBe('123');
+      expect(returnedCounty.attributes.fipsCode).toBe('01123');
+      expect(returnedCounty.attributes.stateId).toBe(validStateId);
     });
 
     it('should handle concurrent calls', async () => {
@@ -228,13 +208,10 @@ describe('CountyService', () => {
 
       countyRepo.getAll.mockResolvedValue(mockCounties);
 
-      const [result1, result2] = await Promise.all([
-        service.getCounties(principal),
-        service.getCounties(principal),
-      ]);
+      const [result1, result2] = await Promise.all([service.getCounties(principal), service.getCounties(principal)]);
 
-      expect(result1.counties).toHaveLength(1);
-      expect(result2.counties).toHaveLength(1);
+      expect(result1).toHaveLength(1);
+      expect(result2).toHaveLength(1);
       expect(countyRepo.getAll).toHaveBeenCalledTimes(2);
     });
 
@@ -255,9 +232,9 @@ describe('CountyService', () => {
       const result1 = await service.getCounties(principal1);
       const result2 = await service.getCounties(principal2);
 
-      expect(result1.counties[0].name).toBe('Global County 1');
-      expect(result2.counties[0].name).toBe('Global County 1');
-      expect(result1.counties).toEqual(result2.counties);
+      expect(result1[0].attributes.name).toBe('Global County 1');
+      expect(result2[0].attributes.name).toBe('Global County 1');
+      expect(result1).toEqual(result2);
       expect(countyRepo.getAll).toHaveBeenCalledTimes(2);
     });
 
@@ -271,9 +248,9 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(2);
-      expect(result.counties[0].name).toBe('Original County 1');
-      expect(result.counties[1].name).toBe('Original County 2');
+      expect(result).toHaveLength(2);
+      expect(result[0].attributes.name).toBe('Original County 1');
+      expect(result[1].attributes.name).toBe('Original County 2');
     });
 
     it('should pass correct parameters to repository method', async () => {
@@ -291,7 +268,7 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledBefore(countyRepo.getAll as any);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(countyRepo.getAll as any);
     });
 
     it('should use principal tenantId for authorization', async () => {
@@ -299,11 +276,11 @@ describe('CountyService', () => {
 
       await service.getCounties(principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(
         principal,
         'county:read',
         expect.objectContaining({
-          tenant: validTenantId.attributes.value,
+          tenant: validTenantId,
         }),
       );
     });
@@ -322,18 +299,17 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result).toHaveProperty('counties');
-      expect(Array.isArray(result.counties)).toBe(true);
-      expect(result.counties[0]).toHaveProperty('id');
-      expect(result.counties[0]).toHaveProperty('stateId');
-      expect(result.counties[0]).toHaveProperty('fipsCounty');
-      expect(result.counties[0]).toHaveProperty('fipsCode');
-      expect(result.counties[0]).toHaveProperty('name');
-      expect(result.counties[0].id).toBeInstanceOf(UUID);
-      expect(result.counties[0].stateId).toBeInstanceOf(UUID);
-      expect(typeof result.counties[0].fipsCounty).toBe('string');
-      expect(typeof result.counties[0].fipsCode).toBe('string');
-      expect(typeof result.counties[0].name).toBe('string');
+      expect(Array.isArray(result)).toBe(true);
+      expect(result[0]).toHaveProperty('id');
+      expect(result[0].attributes).toHaveProperty('stateId');
+      expect(result[0].attributes).toHaveProperty('fipsCounty');
+      expect(result[0].attributes).toHaveProperty('fipsCode');
+      expect(result[0].attributes).toHaveProperty('name');
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(result[0].attributes.stateId).toBeInstanceOf(UUID);
+      expect(typeof result[0].attributes.fipsCounty).toBe('string');
+      expect(typeof result[0].attributes.fipsCode).toBe('string');
+      expect(typeof result[0].attributes.name).toBe('string');
     });
 
     it('should handle counties from multiple states', async () => {
@@ -359,9 +335,9 @@ describe('CountyService', () => {
 
       const result = await service.getCounties(principal);
 
-      expect(result.counties).toHaveLength(2);
-      expect(result.counties[0].stateId.attributes.value).toBe(stateId1.attributes.value);
-      expect(result.counties[1].stateId.attributes.value).toBe(stateId2.attributes.value);
+      expect(result).toHaveLength(2);
+      expect(result[0].attributes.stateId.attributes.value).toBe(stateId1.attributes.value);
+      expect(result[1].attributes.stateId.attributes.value).toBe(stateId2.attributes.value);
     });
   });
 
@@ -375,11 +351,11 @@ describe('CountyService', () => {
     });
 
     it('should handle authorization service throwing unexpected errors', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
+      authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
       await expect(service.getCounties(principal)).rejects.toThrow('Auth service error');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(countyRepo.getAll).not.toHaveBeenCalled();
     });
   });

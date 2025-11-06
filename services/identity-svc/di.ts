@@ -23,12 +23,7 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import {
-  PgGroupRepo,
-  PgModuleRepo,
-  PgUserRepo,
-  PgPasswordRepo,
-} from '@infrastructure/repositories';
+import { PgGroupRepo, PgModuleRepo, PgUserRepo, PgPasswordRepo } from '@infrastructure/repositories';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -69,6 +64,7 @@ import { PermissionRepository } from '@infrastructure/repositories/permission-re
 import { PermissionService } from '@app/services/permission';
 import { NotificationService } from '@app/services/notifications';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 // Define the DI container interface
@@ -91,6 +87,7 @@ export interface IdentityServiceDIContainer {
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
+  staffTenantRepo: PgStaffTenantRepo;
   user2FaService: IUser2FaService;
 }
 
@@ -129,7 +126,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create repositories
   // Initialize the user repository using the database connection.
-
+  const externalAuthRepository = new ExternalAuthRepository();
   const userRepo = new PgUserRepo(db);
   const tenantRepo = new PgTenantRepo(db);
   const groupRepo = new PgGroupRepo(db);
@@ -139,6 +136,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
+  const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
 
@@ -170,7 +168,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalAuthRepository = new ExternalAuthRepository();
   const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
 
   // Entra auth (new)
@@ -178,15 +175,23 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository, tenantRepo);
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
-  const tenantService = new TenantService(tenantRepo, userRepo, externalAuthRepository, roleRepo);
+  const tenantService = new TenantService(authorizationService, tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
   const permissionService = new PermissionService(permissionRepo);
-  const roleService = new RoleService(roleRepo, permissionService);
+  const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
-  const staffService = new StaffService(userRepo, roleRepo, groupRepo, externalAuthRepository);
+  const staffService = new StaffService(
+    authorizationService,
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    tenantRepo,
+    staffTenantRepo,
+  );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
@@ -211,11 +216,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     );
   }
 
-  const emailService = new NodemailerEmailService(
-    nodemailerService,
-    nodemailerEmail,
-    nodemailerPassword,
-  );
+  const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,
@@ -223,6 +224,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     groupRepo,
     invitationNotifier,
     authorizationService,
+    externalAuthRepository,
+    userRepo,
+    tenantRepo,
   );
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -244,6 +248,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     termsAndConditionsService,
     invitationService,
     notificationService,
+    staffTenantRepo,
     user2FaService,
   };
 }

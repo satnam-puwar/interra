@@ -3,8 +3,8 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { incidentTypeListResponseSchema } from '../schemas/incident-type.schema';
-import { serializeIncidentTypeListResponseDTO } from '@app/dtos/incident-type.dto';
 import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { transformIncidentTypeToDTO } from '@app/dtos';
 
 const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentTypeService } = fastify.diContainer;
@@ -32,8 +32,7 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
           requires: [
             {
               action: 'incident-type:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident-type', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident-type', SERVICE_NAME),
             },
           ],
         },
@@ -44,7 +43,7 @@ const incidentTypeRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
 
       const result = await incidentTypeService.getIncidentTypes(resolvedTenantId, principal);
 
-      return reply.code(200).send(serializeIncidentTypeListResponseDTO(result));
+      return reply.code(200).send(result.map(transformIncidentTypeToDTO));
     },
   );
 };

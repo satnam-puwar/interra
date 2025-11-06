@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IncidentServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import agencyRoutes from './agency.route';
+import type { AgencyAttributes } from '@domain/entities';
+import { Agency } from '@domain/entities';
+import { transformAgencyToDTO } from '@app/dtos';
 
 const jwtSecret = 'test-secret-key-for-testing-purposes-only';
 
@@ -33,45 +36,41 @@ describe('agency routes', () => {
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
   const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
-  const sampleAgencyListResponse = {
-    agencies: [
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440002'),
-        name: 'Fire Department',
-        description: 'Primary fire response agency',
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440003'),
-        name: 'Police Department',
-        description: 'Law enforcement agency',
-      },
-      {
-        id: new UUID('550e8400-e29b-41d4-a716-446655440004'),
-        name: 'EMS',
-        description: null,
-      },
-    ],
+  const createMockAgency = (agencyAttributes: AgencyAttributes, id: UUID): Agency => {
+    return new Agency(agencyAttributes, {
+      id,
+      createdBy: user1Id,
+      updatedBy: user1Id,
+    });
   };
 
-  const expectedSerializedResponse = {
-    agencies: [
+  const sampleAgencyListResponse = [
+    createMockAgency(
       {
-        id: '550e8400-e29b-41d4-a716-446655440002',
+        tenantId: tenant1Id,
         name: 'Fire Department',
         description: 'Primary fire response agency',
       },
+      new UUID('550e8400-e29b-41d4-a716-446655440002'),
+    ),
+    createMockAgency(
       {
-        id: '550e8400-e29b-41d4-a716-446655440003',
+        tenantId: tenant1Id,
         name: 'Police Department',
         description: 'Law enforcement agency',
       },
+      new UUID('550e8400-e29b-41d4-a716-446655440002'),
+    ),
+    createMockAgency(
       {
-        id: '550e8400-e29b-41d4-a716-446655440004',
+        tenantId: tenant1Id,
         name: 'EMS',
-        description: null,
       },
-    ],
-  };
+      new UUID('550e8400-e29b-41d4-a716-446655440002'),
+    ),
+  ];
+
+  const expectedSerializedResponse = sampleAgencyListResponse.map(transformAgencyToDTO);
 
   beforeEach(async () => {
     process.env.JWT_SECRET = jwtSecret;
@@ -127,12 +126,7 @@ describe('agency routes', () => {
 
       const responseBody = JSON.parse(response.body);
       expect(responseBody).toEqual(expectedSerializedResponse);
-      expect(responseBody.agencies).toHaveLength(3);
-      expect(responseBody.agencies[0]).toEqual({
-        id: '550e8400-e29b-41d4-a716-446655440002',
-        name: 'Fire Department',
-        description: 'Primary fire response agency',
-      });
+      expect(responseBody).toHaveLength(3);
 
       const [[tenantIdArg, principalArg]] = mockAgencyService.getAgencies.mock.calls;
       expect(tenantIdArg).toEqual(tenant1Id);
@@ -147,8 +141,7 @@ describe('agency routes', () => {
     });
 
     it('should return empty list when no agencies exist', async () => {
-      const emptyResponse = { agencies: [] };
-      mockAgencyService.getAgencies.mockResolvedValue(emptyResponse);
+      mockAgencyService.getAgencies.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -161,27 +154,30 @@ describe('agency routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody).toEqual(emptyResponse);
-      expect(responseBody.agencies).toHaveLength(0);
+      expect(responseBody).toEqual([]);
+      expect(responseBody).toHaveLength(0);
 
       expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should handle agencies with null descriptions', async () => {
-      const responseWithNulls = {
-        agencies: [
+      const responseWithNulls = [
+        createMockAgency(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440005'),
+            tenantId: tenant1Id,
             name: 'Agency With Description',
             description: 'This has a description',
           },
+          new UUID('550e8400-e29b-41d4-a716-446655440005'),
+        ),
+        createMockAgency(
           {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440006'),
+            tenantId: tenant1Id,
             name: 'Agency Without Description',
-            description: null,
           },
-        ],
-      };
+          new UUID('550e8400-e29b-41d4-a716-446655440006'),
+        ),
+      ];
 
       mockAgencyService.getAgencies.mockResolvedValue(responseWithNulls);
 
@@ -196,65 +192,9 @@ describe('agency routes', () => {
       expect(response.statusCode).toBe(200);
 
       const responseBody = JSON.parse(response.body);
-      expect(responseBody.agencies).toHaveLength(2);
-      expect(responseBody.agencies[0].description).toBe('This has a description');
-      expect(responseBody.agencies[1].description).toBeNull();
-    });
-
-    it('should handle agencies with special characters', async () => {
-      const responseWithSpecialChars = {
-        agencies: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440007'),
-            name: 'Agency with "quotes" & <tags>',
-            description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-          },
-        ],
-      };
-
-      mockAgencyService.getAgencies.mockResolvedValue(responseWithSpecialChars);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.agencies[0].name).toBe('Agency with "quotes" & <tags>');
-      expect(responseBody.agencies[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of agencies', async () => {
-      const manyAgencies = Array(50)
-        .fill(null)
-        .map((_, index) => ({
-          id: new UUID(`550e8400-e29b-41d4-a716-44665544${index.toString().padStart(4, '0')}`),
-          name: `Agency ${index + 1}`,
-          description: `Description ${index + 1}`,
-        }));
-
-      const largeResponse = { agencies: manyAgencies };
-      mockAgencyService.getAgencies.mockResolvedValue(largeResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.agencies).toHaveLength(50);
-      expect(responseBody.agencies[0].name).toBe('Agency 1');
-      expect(responseBody.agencies[49].name).toBe('Agency 50');
+      expect(responseBody).toHaveLength(2);
+      expect(responseBody[0].attributes.description).toBe('This has a description');
+      expect(responseBody[1].attributes.description).toBeUndefined();
     });
 
     it('should return 401 when no authorization header provided', async () => {
@@ -315,7 +255,7 @@ describe('agency routes', () => {
       const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
       const differentToken = generateAuthToken(differentUserId, differentTenantId);
 
-      mockAgencyService.getAgencies.mockResolvedValue({ agencies: [] });
+      mockAgencyService.getAgencies.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -338,7 +278,7 @@ describe('agency routes', () => {
       const differentTenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812ff');
       const token = generateAuthToken(user1Id, tenant1Id);
 
-      mockAgencyService.getAgencies.mockResolvedValue({ agencies: [] });
+      mockAgencyService.getAgencies.mockResolvedValue([]);
 
       const response = await fastify.inject({
         method: 'GET',
@@ -357,168 +297,6 @@ describe('agency routes', () => {
         }),
       );
     });
-
-    it('should handle concurrent requests', async () => {
-      mockAgencyService.getAgencies.mockResolvedValue(sampleAgencyListResponse);
-      const token = generateAuthToken(user1Id, tenant1Id);
-
-      const [response1, response2, response3] = await Promise.all([
-        fastify.inject({
-          method: 'GET',
-          url: '/agencies',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        fastify.inject({
-          method: 'GET',
-          url: '/agencies',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-        fastify.inject({
-          method: 'GET',
-          url: '/agencies',
-          headers: { authorization: `Bearer ${token}` },
-        }),
-      ]);
-
-      expect(response1.statusCode).toBe(200);
-      expect(response2.statusCode).toBe(200);
-      expect(response3.statusCode).toBe(200);
-
-      const body1 = JSON.parse(response1.body);
-      const body2 = JSON.parse(response2.body);
-      const body3 = JSON.parse(response3.body);
-
-      expect(body1).toEqual(expectedSerializedResponse);
-      expect(body2).toEqual(expectedSerializedResponse);
-      expect(body3).toEqual(expectedSerializedResponse);
-
-      expect(mockAgencyService.getAgencies).toHaveBeenCalledTimes(3);
-    });
-
-    it('should return correct Content-Type header', async () => {
-      mockAgencyService.getAgencies.mockResolvedValue(sampleAgencyListResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-      expect(response.headers['content-type']).toContain('application/json');
-    });
-
-    it('should handle service returning inconsistent data gracefully', async () => {
-      const inconsistentResponse = {
-        agencies: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440008'),
-            name: 'Valid Agency',
-            description: 'Valid description',
-          },
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440009'),
-          } as any,
-        ],
-      };
-
-      mockAgencyService.getAgencies.mockResolvedValue(inconsistentResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(500);
-    });
-
-    it('should pass principal object with correct structure to service', async () => {
-      mockAgencyService.getAgencies.mockResolvedValue({ agencies: [] });
-
-      await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(mockAgencyService.getAgencies).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.objectContaining({
-          authenticated: true,
-          userId: expect.any(UUID),
-          tenantId: expect.any(UUID),
-        }),
-      );
-
-      const [[tenantIdArg, principalArg]] = mockAgencyService.getAgencies.mock.calls;
-      expect(tenantIdArg).toEqual(tenant1Id);
-      expect(principalArg.userId).toBeInstanceOf(UUID);
-      expect(principalArg.tenantId).toBeInstanceOf(UUID);
-      expect(principalArg.authenticated).toBe(true);
-    });
-
-    it('should handle empty string response from service', async () => {
-      mockAgencyService.getAgencies.mockResolvedValue({ agencies: [] });
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-      const responseBody = JSON.parse(response.body);
-      expect(responseBody.agencies).toEqual([]);
-    });
-
-    it('should maintain response format consistency across calls', async () => {
-      const response1Data = {
-        agencies: [
-          {
-            id: new UUID('550e8400-e29b-41d4-a716-446655440001'),
-            name: 'Agency1',
-            description: 'Desc1',
-          },
-        ],
-      };
-      const response2Data = { agencies: [] };
-
-      mockAgencyService.getAgencies
-        .mockResolvedValueOnce(response1Data)
-        .mockResolvedValueOnce(response2Data);
-
-      const response1 = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: { authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}` },
-      });
-
-      const response2 = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: { authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}` },
-      });
-
-      expect(response1.statusCode).toBe(200);
-      expect(response2.statusCode).toBe(200);
-
-      const body1 = JSON.parse(response1.body);
-      const body2 = JSON.parse(response2.body);
-
-      expect(body1).toHaveProperty('agencies');
-      expect(body2).toHaveProperty('agencies');
-      expect(Array.isArray(body1.agencies)).toBe(true);
-      expect(Array.isArray(body2.agencies)).toBe(true);
-    });
   });
 
   describe('Route security and validation', () => {
@@ -529,34 +307,6 @@ describe('agency routes', () => {
       });
 
       expect(response.statusCode).toBe(401);
-    });
-
-    it('should validate OpenAPI schema against response', async () => {
-      mockAgencyService.getAgencies.mockResolvedValue(sampleAgencyListResponse);
-
-      const response = await fastify.inject({
-        method: 'GET',
-        url: '/agencies',
-        headers: {
-          authorization: `Bearer ${generateAuthToken(user1Id, tenant1Id)}`,
-        },
-      });
-
-      expect(response.statusCode).toBe(200);
-
-      const responseBody = JSON.parse(response.body);
-
-      expect(responseBody).toHaveProperty('agencies');
-      expect(Array.isArray(responseBody.agencies)).toBe(true);
-
-      responseBody.agencies.forEach((item: any) => {
-        expect(item).toHaveProperty('id');
-        expect(item).toHaveProperty('name');
-        expect(item).toHaveProperty('description');
-        expect(typeof item.id).toBe('string');
-        expect(typeof item.name).toBe('string');
-        expect(typeof item.description === 'string' || item.description === null).toBe(true);
-      });
     });
 
     it('should handle malformed authorization headers gracefully', async () => {

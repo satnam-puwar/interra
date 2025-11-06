@@ -5,7 +5,7 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import type {
   CreateUserPayload,
   UpdateUserPayload,
@@ -24,6 +24,7 @@ export class UserService implements IUserService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -36,17 +37,13 @@ export class UserService implements IUserService {
     // Check if user already exists by username
     const existingUsername = await this.userRepo.getByUsername(payload.username);
     if (existingUsername) {
-      throw new UniqueConstraintViolationError(
-        `User with username ${payload.username} already exists`,
-      );
+      throw new UniqueConstraintViolationError(`User with username ${payload.username} already exists`);
     }
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -67,9 +64,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -87,38 +82,62 @@ export class UserService implements IUserService {
       }
     }
 
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-    });
+    // Get from DB or from external auth after setting up tenant
+    const externalAuthTenantId = await this.tenantRepo.getById(payload.tenantId);
 
-    // CREATE entity in domain layer using the authId from external auth
-    const user = User.create(
-      {
-        authId: new UUID(externalAuthUser.authId),
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-        isActive: payload.isActive,
-      },
-      roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
-    );
-
-    // Assign groups if any
-    if (groups.length > 0) {
-      user.setGroups(groups);
+    if (externalAuthTenantId === null) {
+      throw new NotFoundError(`Tenant not found in the system`);
     }
-    const savedUser = await this.userRepo.save(user);
 
-    return savedUser;
+    if (externalAuthTenantId.attributes.externalAuthId === null) {
+      throw new NotFoundError(`External Auth Tenant ID not found`);
+    }
+
+    let externalAuthUserId = null;
+    let internalUserId = null;
+    try {
+      // Create user in external auth system
+      const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        tenantId: externalAuthTenantId.attributes.externalAuthId,
+      });
+      externalAuthUserId = externalAuthUser.authId;
+
+      // CREATE entity in domain layer using the authId from external auth
+      const user = User.create(
+        {
+          authId: externalAuthUser.authId,
+          tenantId: payload.tenantId,
+          firstName: payload.firstName,
+          middleName: payload.middleName ?? null,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
+          isActive: payload.isActive,
+        },
+        roles,
+        new UUID(payload.createdBy),
+        new UUID(payload.createdBy),
+      );
+
+      // Assign groups if any
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+      const savedUser = await this.userRepo.save(user);
+      internalUserId = savedUser.id;
+
+      return savedUser;
+    } catch (error) {
+      if (internalUserId === null && externalAuthUserId !== null) {
+        await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+      }
+      throw error;
+    }
   }
 
   async getUserById(id: string): Promise<User | null> {
@@ -140,9 +159,7 @@ export class UserService implements IUserService {
 
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -163,9 +180,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -231,7 +246,15 @@ export class UserService implements IUserService {
       existingUser.deactivate(actorUuid);
     }
 
-    return this.userRepo.save(existingUser);
+    const persisted = await this.userRepo.save(existingUser);
+    // Send email notification if the account was re-enabled or disabled
+    try {
+      await this.externalAuthRepository.sendAccountStatusEmail(existingUser.attributes.authId, status);
+    } catch (err) {
+      console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
+    }
+
+    return persisted;
   }
 
   async getUsers(query: UserListQuery): Promise<UserListResponse> {

@@ -32,6 +32,8 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     phoneNumber: '+1234567890',
     isActive: true,
     isDeleted: false,
+    emailVerified: true,
+    emailVerificationToken: null,
     ...overrides,
   };
 
@@ -49,6 +51,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
@@ -56,6 +59,9 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    createExternalTenant: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
   };
 }
 
@@ -160,9 +166,7 @@ describe('ExternalAuthUserService', () => {
 
       for (const stateType of testCases) {
         const mockAuthResponse: AuthUrlResponse = {
-          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(
-            stateType,
-          )}`,
+          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(stateType)}`,
         };
 
         oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -242,9 +246,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'User profile not found',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
@@ -259,9 +261,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(inactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'Account is deactivated',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
     });
 
     it('propagates oauth2 repository errors', async () => {
@@ -348,11 +348,12 @@ describe('ExternalAuthUserService', () => {
       password: 'password123',
       firstName: 'New',
       lastName: 'User',
+      tenantId: new UUID(),
     };
 
     it('successfully creates external auth user', async () => {
       const mockResponse: Oauth2CreateResponseData = {
-        authId: 'new-auth-id',
+        authId: new UUID(),
         email: 'newuser@example.com',
       };
 
@@ -380,10 +381,11 @@ describe('ExternalAuthUserService', () => {
         password: 'password123',
         firstName: 'John',
         lastName: 'Doe',
+        tenantId: new UUID(),
       };
 
       const mockResponse: Oauth2CreateResponseData = {
-        authId: 'minimal-auth-id',
+        authId: new UUID(),
         email: 'minimal@example.com',
       };
 
@@ -406,7 +408,7 @@ describe('ExternalAuthUserService', () => {
       };
 
       const mockResponse: Oauth2CreateResponseData = {
-        authId: 'full-auth-id',
+        authId: new UUID(),
         email: 'newuser@example.com',
       };
 
@@ -427,6 +429,7 @@ describe('ExternalAuthUserService', () => {
         password: 'password',
         firstName: 'Error',
         lastName: 'Test',
+        tenantId: new UUID(),
       };
 
       // Test different error types

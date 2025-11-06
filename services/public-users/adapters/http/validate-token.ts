@@ -2,11 +2,7 @@ import type { TokenPayload } from '@domain/interfaces';
 import { CacheError, UnauthorizedError } from '@intterra/errors';
 import type { FastifyRequest } from 'fastify';
 
-export async function validateToken(
-  request: FastifyRequest,
-  token: string,
-  rawPayload: unknown,
-): Promise<boolean> {
+export async function validateToken(request: FastifyRequest, token: string, rawPayload: unknown): Promise<boolean> {
   const { userService } = request.diContainer;
 
   const payload = rawPayload as Partial<TokenPayload> | undefined;

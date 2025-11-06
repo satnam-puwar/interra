@@ -78,7 +78,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    */
   async canCoarse(principal: Principal, act: string, obj: Resource): Promise<boolean> {
     const ctx = CasbinAuthorizationService.getEnforcementContext('coarse');
-    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
+    const tenantId: string = obj.tenant?.attributes.value ?? principal.tenantId?.attributes?.value;
     const userId: string = principal.userId?.attributes?.value;
 
     if (!obj.kind || obj.kind.trim() === '') {
@@ -115,7 +115,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @throws {ConfigurationError} If the principal's attributes are invalid or if the Casbin enforcer returns a non-boolean result.
    */
   async canFine(principal: Principal, act: string, obj: Resource): Promise<boolean> {
-    const tenantId: string = obj.tenant ?? principal.tenantId?.attributes?.value;
+    const tenantId: string = obj.tenant?.attributes?.value ?? principal.tenantId?.attributes?.value;
     const userId: string = principal.userId?.attributes?.value;
     const ctx = CasbinAuthorizationService.getEnforcementContext('fine');
 
@@ -123,7 +123,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
       throw new ConfigurationError('Resource service is missing or empty');
     }
 
-    const result = await this.enforcer.enforce(ctx, tenantId, userId, obj, act, obj.service);
+    const result = await this.enforcer.enforce(ctx, tenantId, userId, { ...obj, tenant: tenantId }, act, obj.service);
     return result ?? false;
   }
 
@@ -138,12 +138,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @returns A promise that resolves to `true` if the principal is authorized, or `false` otherwise.
    * @throws {ConfigurationError} If an unknown authorization level is provided.
    */
-  async can(
-    principal: Principal,
-    act: string,
-    obj: Resource,
-    level?: AuthorizationGranularity,
-  ): Promise<boolean> {
+  async can(principal: Principal, act: string, obj: Resource, level?: AuthorizationGranularity): Promise<boolean> {
     const effectiveLevel = level ?? 'fine';
     // Coarse checks are for the roles associated with the principal
     if (effectiveLevel === 'coarse') {

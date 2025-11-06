@@ -35,9 +35,7 @@ const jwtSecret =
   'f2a6f8b9e1c4d7e0a3b5c7d9e2f4a6b8c0d2e4f6a8b0c2d4e6f8a0b1c3d5e7f9a1b3c5d7e9f1a3b5c7d9e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3d3e5f7a9b';
 
 // Helper to create a mock Terms & Conditions
-function createMockTermsAndConditions(
-  overrides: Partial<TermsAndConditionsAttributes> = {},
-): TermsAndConditions {
+function createMockTermsAndConditions(overrides: Partial<TermsAndConditionsAttributes> = {}): TermsAndConditions {
   const tenantId = new UUID('b7e04f12-9c4d-4e2b-8a6f-3d1c8a5e7b4f');
   const createdBy = new UUID('a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d');
 
@@ -82,6 +80,7 @@ function buildFastifyWithTermsService(
 
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
+    getLogoutUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
@@ -91,6 +90,7 @@ function buildFastifyWithTermsService(
     getAuthUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
+    getLogoutUrl: vi.fn(),
     createAuthExternalUser: vi.fn(),
     updateAuthExternalUserEmail: vi.fn(),
     deleteAuthExternalUser: vi.fn(),
@@ -98,6 +98,9 @@ function buildFastifyWithTermsService(
     sendForgotPasswordUrl: vi.fn(),
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
@@ -123,8 +126,8 @@ function buildFastifyWithTermsService(
   };
 
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesPaginated: vi.fn(),
   };
 
   const mockAuthorizationService: MockedObject<IAuthorizationService> = {
@@ -156,6 +159,7 @@ function buildFastifyWithTermsService(
 
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
 
   const mockInvitationService: MockedObject<IInvitationService> = {
@@ -163,9 +167,19 @@ function buildFastifyWithTermsService(
     createGuestInvitations: vi.fn(),
     getGuestInvitations: vi.fn(),
     getUserInvitations: vi.fn(),
+    extendGuestInvitationExpiry: vi.fn(),
+    extendInvitationExpiration: vi.fn(),
+    deleteGuestInvitation: vi.fn(),
+    getInvitationById: vi.fn(),
+    getGuestInvitationById: vi.fn(),
+    revokeGuestInvitation: vi.fn(),
     revokeInvitations: vi.fn(),
     deleteInvitations: vi.fn(),
-    extendInvitationExpiration: vi.fn(),
+    acceptGuestInvitation: vi.fn(),
+    acceptInvitation: vi.fn(),
+    exportInvitationsToExcel: vi.fn(),
+    exportGuestInvitationsToExcel: vi.fn(),
+    getGuestInvitationByToken: vi.fn(),
   };
   const mockUserMfaService: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
@@ -198,6 +212,7 @@ function buildFastifyWithTermsService(
     invitationService: mockInvitationService,
     passwordPolicy: {} as any,
     notificationService: mockNotificationService,
+    staffTenantRepo: {} as any,
     user2FaService: {} as any,
   };
 
@@ -421,10 +436,7 @@ describe('Terms and Conditions routes', () => {
 
       // Assert
       expect(response.statusCode).toBe(200);
-      expect(termsAndConditionsService.getLatestTerms).toHaveBeenCalledWith(
-        differentTenantId,
-        'en',
-      );
+      expect(termsAndConditionsService.getLatestTerms).toHaveBeenCalledWith(differentTenantId, 'en');
 
       const body = JSON.parse(response.body);
       expect(body.attributes.tenantId).toBe(differentTenantId.attributes.value);

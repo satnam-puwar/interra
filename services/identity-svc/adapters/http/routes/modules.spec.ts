@@ -96,12 +96,14 @@ function buildFastifyWithModuleService(
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),
+    getLogoutUrl: vi.fn(),
     handleCallback: vi.fn(),
     externalAuthUserCreate: vi.fn(),
     sendForgotPasswordLink: vi.fn(),
   };
   const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
     getAuthUrl: vi.fn(),
+    getLogoutUrl: vi.fn(),
     exchangeCodeForTokens: vi.fn(),
     decodeIdToken: vi.fn(),
     createAuthExternalUser: vi.fn(),
@@ -111,6 +113,9 @@ function buildFastifyWithModuleService(
     sendForgotPasswordUrl: vi.fn(),
     changeUserPassword: vi.fn(),
     verifyUserPassword: vi.fn(),
+    sendAccountStatusEmail: vi.fn(),
+    deleteExternalTenant: vi.fn(),
+    createExternalTenant: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -123,8 +128,8 @@ function buildFastifyWithModuleService(
     removeUserFromGroup: vi.fn(),
   };
   const mockRoleService: MockedObject<IRoleService> = {
-    getRolesByTenantId: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesPaginated: vi.fn(),
   };
   const mockUserMfa: MockedObject<IUserMfaService> = {
     addMfa: vi.fn(),
@@ -138,6 +143,7 @@ function buildFastifyWithModuleService(
   };
   const mockStaffService: MockedObject<IStaffService> = {
     createStaff: vi.fn(),
+    assignTenantsToStaff: vi.fn(),
   };
   const diContainer: IdentityServiceDIContainer = {
     moduleService,
@@ -145,7 +151,7 @@ function buildFastifyWithModuleService(
     userService: mockUserService,
     tenantService: mockTenantService,
     externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
+    externalAuthRepo: mockExternalAuthRepo as IOauth2Repository,
     groupService: mockGroupService,
     roleService: mockRoleService,
     entraAuthRepo: mockEntraRepository,
@@ -158,6 +164,7 @@ function buildFastifyWithModuleService(
     passwordPolicy: {} as any,
     invitationService: {} as any,
     notificationService: {} as any,
+    staffTenantRepo: {} as any,
   };
 
   fastify.decorate('diContainer', diContainer);

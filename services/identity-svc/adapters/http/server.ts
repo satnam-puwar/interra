@@ -20,6 +20,8 @@ import passwordPolicyRoutes from './routes/password-policy';
 import userMfaRoutes from './routes/user-mfa';
 import notificationRoutes from './routes/notifications';
 import user2FaRoutes from './routes/user-2fa.route';
+import invitationRoutes from './routes/invitations.route';
+import guestInvitationRoutes from './routes/guest-invitations.route';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -61,8 +63,21 @@ export async function buildServer(): Promise<FastifyInstance> {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
-        docExpansion: 'none',
+        docExpansion: 'list',
         deepLinking: false,
+        persistAuthorization: true,
+        syntaxHighlight: {
+          theme: 'monokai',
+          activate: true,
+        },
+        tryItOutEnabled: true,
+        // control model display in the request/response examples
+        defaultModelExpandDepth: 2,
+        defaultModelRendering: 'example',
+        // control the model display in the schema section
+        defaultModelsExpandDepth: 0,
+        showExtensions: true,
+        showCommonExtensions: true,
       },
     });
   }
@@ -121,7 +136,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(moduleRoutes, { prefix: '/modules' });
   fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
   fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
-
+  fastify.register(invitationRoutes, { prefix: '/invitations' });
+  fastify.register(guestInvitationRoutes, { prefix: '/guest-invitations' });
   fastify.register(userMfaRoutes, { prefix: '/users' });
   fastify.register(notificationRoutes, { prefix: '/users' });
   fastify.register(user2FaRoutes, { prefix: '/users/2fa' });

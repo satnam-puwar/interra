@@ -4,3 +4,6 @@ export * from './pg-command-team-repo';
 export * from './pg-incident-status-repo';
 export * from './pg-county-repo';
 export * from './pg-incident-type-repo';
+export * from './pg-incident-repo';
+export * from './pg-perimeter-repo';
+export * from './pg-wildfire-metadata-repo';

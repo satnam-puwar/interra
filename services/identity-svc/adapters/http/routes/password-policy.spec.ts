@@ -1,8 +1,5 @@
 import type { PasswordPolicyDTO } from '@app/dtos/passwordPolicy';
-import type {
-  CreatePasswordPolicyPayload,
-  IPasswordPolicyService,
-} from '@domain/interfaces/password-service';
+import type { UpdatePasswordPolicyPayload, IPasswordPolicyService } from '@domain/interfaces/password-service';
 import type { IAuthorizationService } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
@@ -19,6 +16,43 @@ vi.mock('@intterra/http', async () => {
   return {
     ...actual,
     getAuthenticatedUser: vi.fn(),
+  };
+});
+
+vi.mock('@app/dtos/passwordPolicy', () => {
+  return {
+    transformPasswordPolicyToDTO: (entity: any): any => {
+      return {
+        id: entity.id.attributes.value,
+        createdAt: entity.createdAt.toISOString(),
+        updatedAt: entity.updatedAt.toISOString(),
+        createdBy: entity.createdBy.attributes.value,
+        updatedBy: entity.updatedBy.attributes.value,
+        attributes: {
+          minLength: entity.attributes.minLength,
+          maxLength: entity.attributes.maxLength,
+          requireUppercase: entity.attributes.requireUppercase,
+          requireLowercase: entity.attributes.requireLowercase,
+          requireNumber: entity.attributes.requireNumber,
+          requireSpecialChar: entity.attributes.requireSpecialChar,
+          history: {
+            enabled: entity.attributes.enforceHistory,
+            count: entity.attributes.historyCount,
+          },
+          maxAge: {
+            enabled: entity.attributes.enableMaxAge,
+            days: entity.attributes.maxAgeDays,
+          },
+          minAge: {
+            enabled: entity.attributes.enableMinAge,
+            days: entity.attributes.minAgeDays,
+          },
+          requireChangeOnFirstLogin: entity.attributes.requireChangeOnFirstLogin,
+          // Route response schema currently includes `id` inside attributes
+          id: entity.id.attributes.value,
+        },
+      };
+    },
   };
 });
 
@@ -39,10 +73,9 @@ describe('password policy routes', () => {
     roles: ['administrator'],
   };
 
-  function buildPayload(
-    overrides: Partial<CreatePasswordPolicyPayload> = {},
-  ): CreatePasswordPolicyPayload {
+  function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
     return {
+      id: '550e8400-e29b-41d4-a716-446655440022',
       minLength: 8,
       maxLength: 12,
       requireUppercase: true,
@@ -54,10 +87,10 @@ describe('password policy routes', () => {
       minAge: { enabled: true, days: 30 },
       requireChangeOnFirstLogin: false,
       ...overrides,
-    } as CreatePasswordPolicyPayload;
+    } as UpdatePasswordPolicyPayload;
   }
 
-  function buildMockPolicy(attrs: CreatePasswordPolicyPayload): any {
+  function buildMockPolicy(attrs: UpdatePasswordPolicyPayload): any {
     return {
       id: new UUID('550e8400-e29b-41d4-a716-446655440099'),
       createdAt: new Date('2024-01-01T00:00:00.000Z'),
@@ -89,7 +122,7 @@ describe('password policy routes', () => {
     };
 
     mockPasswordPolicyService = {
-      createPasswordPolicy: vi.fn(),
+      updatePasswordPolicy: vi.fn(),
       getPasswordPoliciesByTenantId: vi.fn(),
     } as any;
 
@@ -112,6 +145,7 @@ describe('password policy routes', () => {
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any,
+      staffTenantRepo: {} as any,
     };
 
     const { getAuthenticatedUser } = await import('@intterra/http');
@@ -122,6 +156,12 @@ describe('password policy routes', () => {
     fastify.decorate('diContainer', mockDiContainer);
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;
+      // Provide principal expected by routes and authz middleware
+      request.principal = {
+        authenticated: true,
+        userId,
+        tenantId,
+      } as any;
     });
     fastify.register(fastifyAuthz, { authorizationService: mockAuthorizationService });
     // Register with dynamic path parameter so route schema param validation succeeds
@@ -131,20 +171,20 @@ describe('password policy routes', () => {
     await fastify.ready();
   });
 
-  describe('POST /tenants/:tenantId/password-policy', () => {
+  describe('PUT /tenants/:tenantId/password-policy', () => {
     it('creates password policy successfully', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.createPasswordPolicy as any).mockResolvedValue(mockEntity);
+      (mockPasswordPolicyService.updatePasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/tenants/${tenantId.attributes.value}/password-policy/`,
         payload,
         headers: { 'content-type': 'application/json' },
       });
 
-      expect(res.statusCode).toBe(201);
+      expect(res.statusCode).toBe(200);
       const body: PasswordPolicyDTO = JSON.parse(res.body);
       expect(body).toMatchObject({
         id: mockEntity.id.attributes.value,
@@ -154,18 +194,18 @@ describe('password policy routes', () => {
           requireUppercase: true,
         },
       });
-      expect(mockPasswordPolicyService.createPasswordPolicy).toHaveBeenCalled();
+      expect(mockPasswordPolicyService.updatePasswordPolicy).toHaveBeenCalled();
     });
 
     it('returns 400 on validation error (BadValueError)', async () => {
       // Schema-valid but logically invalid for service (maxLength < minLength)
       const payload = buildPayload({ minLength: 12, maxLength: 10 });
-      (mockPasswordPolicyService.createPasswordPolicy as any).mockRejectedValue(
+      (mockPasswordPolicyService.updatePasswordPolicy as any).mockRejectedValue(
         new BadValueError('Maximum length must be greater than or equal to minimum length'),
       );
 
       const res = await fastify.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/tenants/${tenantId.attributes.value}/password-policy/`,
         payload,
         headers: { 'content-type': 'application/json' },
@@ -181,9 +221,7 @@ describe('password policy routes', () => {
     it('returns 200 with password policy', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(
-        mockEntity,
-      );
+      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'GET',

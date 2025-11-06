@@ -8,9 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockIncidentStatus(
-  overrides: Partial<
-    IncidentStatusAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }
-  > = {},
+  overrides: Partial<IncidentStatusAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): IncidentStatus {
   const {
     id: overrideId,
@@ -46,7 +44,7 @@ function mockIncidentStatusRepo(): MockedObject<IIncidentStatusRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -55,7 +53,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('IncidentStatusService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: IncidentStatusService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -68,9 +66,9 @@ describe('IncidentStatusService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     incidentStatusRepo = mockIncidentStatusRepo();
-    service = new IncidentStatusService(authService, incidentStatusRepo);
+    service = new IncidentStatusService(authzService, incidentStatusRepo);
   });
 
   describe('getIncidentStatuses', () => {
@@ -94,19 +92,8 @@ describe('IncidentStatusService', () => {
 
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(result.incidentStatuses).toHaveLength(3);
-      expect(result.incidentStatuses[0]).toEqual({
-        id: mockIncidentStatuses[0].id,
-        value: 'Active',
-      });
-      expect(result.incidentStatuses[1]).toEqual({
-        id: mockIncidentStatuses[1].id,
-        value: 'Closed',
-      });
-      expect(result.incidentStatuses[2]).toEqual({
-        id: mockIncidentStatuses[2].id,
-        value: 'Pending',
-      });
+      expect(result).toHaveLength(3);
+      expect(result).toEqual(mockIncidentStatuses);
 
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledTimes(1);
@@ -117,8 +104,8 @@ describe('IncidentStatusService', () => {
 
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(result.incidentStatuses).toEqual([]);
-      expect(result.incidentStatuses).toHaveLength(0);
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -134,72 +121,31 @@ describe('IncidentStatusService', () => {
 
       await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident-status:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'incident-status:read', {
         kind: 'incident-status',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/incident-status`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
       incidentStatusRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();
-    });
-
-    it('should handle incident statuses with special characters', async () => {
-      const mockIncidentStatuses = [
-        createMockIncidentStatus({
-          value: 'Status with "quotes" & <tags>',
-          tenantId: validTenantId,
-        }),
-      ];
-
-      incidentStatusRepo.getByTenantId.mockResolvedValue(mockIncidentStatuses);
-
-      const result = await service.getIncidentStatuses(validTenantId, principal);
-
-      expect(result.incidentStatuses).toHaveLength(1);
-      expect(result.incidentStatuses[0].value).toBe('Status with "quotes" & <tags>');
-    });
-
-    it('should handle large number of incident statuses', async () => {
-      // Create 100 mock incident statuses
-      const manyIncidentStatuses = Array(100)
-        .fill(null)
-        .map((_, index) =>
-          createMockIncidentStatus({
-            value: `Status ${index + 1}`,
-            tenantId: validTenantId,
-          }),
-        );
-
-      incidentStatusRepo.getByTenantId.mockResolvedValue(manyIncidentStatuses);
-
-      const result = await service.getIncidentStatuses(validTenantId, principal);
-
-      expect(result.incidentStatuses).toHaveLength(100);
-      expect(result.incidentStatuses[0].value).toBe('Status 1');
-      expect(result.incidentStatuses[99].value).toBe('Status 100');
-      expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledTimes(1);
     });
 
     it('should preserve exact incident status data', async () => {
@@ -214,12 +160,12 @@ describe('IncidentStatusService', () => {
 
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(result.incidentStatuses).toHaveLength(1);
-      const [returnedStatus] = result.incidentStatuses;
+      expect(result).toHaveLength(1);
+      const [returnedStatus] = result;
 
       // Verify exact data is preserved
       expect(returnedStatus.id).toBe(incidentStatusId);
-      expect(returnedStatus.value).toBe('Precise Status');
+      expect(returnedStatus.attributes.value).toBe('Precise Status');
     });
 
     it('should handle concurrent calls for same tenant', async () => {
@@ -233,8 +179,8 @@ describe('IncidentStatusService', () => {
         service.getIncidentStatuses(validTenantId, principal),
       ]);
 
-      expect(result1.incidentStatuses).toHaveLength(1);
-      expect(result2.incidentStatuses).toHaveLength(1);
+      expect(result1).toHaveLength(1);
+      expect(result2).toHaveLength(1);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -243,16 +189,10 @@ describe('IncidentStatusService', () => {
       const tenant1Id = new UUID('550e8400-e29b-41d4-a716-446655440001');
       const tenant2Id = new UUID('550e8400-e29b-41d4-a716-446655440002');
 
-      const tenant1Statuses = [
-        createMockIncidentStatus({ tenantId: tenant1Id, value: 'Tenant 1 Status' }),
-      ];
-      const tenant2Statuses = [
-        createMockIncidentStatus({ tenantId: tenant2Id, value: 'Tenant 2 Status' }),
-      ];
+      const tenant1Statuses = [createMockIncidentStatus({ tenantId: tenant1Id, value: 'Tenant 1 Status' })];
+      const tenant2Statuses = [createMockIncidentStatus({ tenantId: tenant2Id, value: 'Tenant 2 Status' })];
 
-      incidentStatusRepo.getByTenantId
-        .mockResolvedValueOnce(tenant1Statuses)
-        .mockResolvedValueOnce(tenant2Statuses);
+      incidentStatusRepo.getByTenantId.mockResolvedValueOnce(tenant1Statuses).mockResolvedValueOnce(tenant2Statuses);
 
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
@@ -260,8 +200,8 @@ describe('IncidentStatusService', () => {
       const result1 = await service.getIncidentStatuses(tenant1Id, principal1);
       const result2 = await service.getIncidentStatuses(tenant2Id, principal2);
 
-      expect(result1.incidentStatuses[0].value).toBe('Tenant 1 Status');
-      expect(result2.incidentStatuses[0].value).toBe('Tenant 2 Status');
+      expect(result1[0].attributes.value).toBe('Tenant 1 Status');
+      expect(result2[0].attributes.value).toBe('Tenant 2 Status');
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledTimes(2);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(tenant1Id);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(tenant2Id);
@@ -278,9 +218,9 @@ describe('IncidentStatusService', () => {
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
       // Verify the service correctly transforms the entities to DTOs
-      expect(result.incidentStatuses).toHaveLength(2);
-      expect(result.incidentStatuses[0].value).toBe('Original Status 1');
-      expect(result.incidentStatuses[1].value).toBe('Original Status 2');
+      expect(result).toHaveLength(2);
+      expect(result[0].attributes.value).toBe('Original Status 1');
+      expect(result[1].attributes.value).toBe('Original Status 2');
     });
 
     it('should pass correct parameters to repository method', async () => {
@@ -300,9 +240,7 @@ describe('IncidentStatusService', () => {
       await service.getIncidentStatuses(validTenantId, principal);
 
       // Authorization should be called before repository
-      expect(authService.enforceOrThrow).toHaveBeenCalledBefore(
-        incidentStatusRepo.getByTenantId as any,
-      );
+      expect(authzService.enforceOrThrow).toHaveBeenCalledBefore(incidentStatusRepo.getByTenantId as any);
     });
 
     it('should extract tenantId from principal correctly', async () => {
@@ -310,7 +248,7 @@ describe('IncidentStatusService', () => {
 
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
-      expect(result.incidentStatuses).toEqual([]);
+      expect(result).toEqual([]);
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -327,12 +265,11 @@ describe('IncidentStatusService', () => {
       const result = await service.getIncidentStatuses(validTenantId, principal);
 
       // Verify the response structure is consistent
-      expect(result).toHaveProperty('incidentStatuses');
-      expect(Array.isArray(result.incidentStatuses)).toBe(true);
-      expect(result.incidentStatuses[0]).toHaveProperty('id');
-      expect(result.incidentStatuses[0]).toHaveProperty('value');
-      expect(result.incidentStatuses[0].id).toBeInstanceOf(UUID);
-      expect(typeof result.incidentStatuses[0].value).toBe('string');
+      expect(Array.isArray(result)).toBe(true);
+      expect(result[0]).toHaveProperty('id');
+      expect(result[0].attributes).toHaveProperty('value');
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(typeof result[0].attributes.value).toBe('string');
     });
 
     it('should handle repository returning entities with different tenant IDs', async () => {
@@ -350,8 +287,8 @@ describe('IncidentStatusService', () => {
       const result = await service.getIncidentStatuses(differentTenantId, principal);
 
       // Service should still return the data as-is since it trusts the repository
-      expect(result.incidentStatuses).toHaveLength(1);
-      expect(result.incidentStatuses[0].value).toBe('Status from different tenant');
+      expect(result).toHaveLength(1);
+      expect(result[0].attributes.value).toBe('Status from different tenant');
     });
   });
 
@@ -359,21 +296,17 @@ describe('IncidentStatusService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       incidentStatusRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Unexpected error',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Unexpected error');
 
       expect(incidentStatusRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
     it('should handle authorization service throwing unexpected errors', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
+      authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow(
-        'Auth service error',
-      );
+      await expect(service.getIncidentStatuses(validTenantId, principal)).rejects.toThrow('Auth service error');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentStatusRepo.getByTenantId).not.toHaveBeenCalled();
     });
   });

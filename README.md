@@ -119,6 +119,15 @@ pnpm install
 - For local development see `./docker-compose.yml` for an example container that runs migrations for each service
 - For integration tests, a testcontainer is used (`db-testcontainer.ts`).
 
+### File Validation Configuration
+
+File uploads are validated for both MIME type and file extension. Allowed types and extensions are configurable via environment variables:
+
+- `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types (e.g. `application/pdf,image/jpeg,image/png`)
+- `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions (e.g. `pdf,jpg,png`)
+
+If either the file's MIME type or extension is not allowed, the upload is rejected.
+
 ---
 
 ## Development
@@ -205,7 +214,6 @@ Set the following **Repository permissions**:
 Choose **"Selected repositories"** and add:
 
 - `intterra-io/horizon-k8s`
-- `intterra-io/public-k8s`
 
 #### 4. Install the App
 
@@ -213,7 +221,6 @@ Choose **"Selected repositories"** and add:
 2. Select your organization (`intterra-io`)
 3. Choose **"Selected repositories"** and select:
    - `intterra-io/horizon-k8s`
-   - `intterra-io/public-k8s`
    - `intterra-io/horizon-platform`
    - `intterra-io/horizon-web-apps`
 4. Click **"Install"**
@@ -230,22 +237,20 @@ Add these to your `horizon-platform` repository:
 
 **Variables** (Go to: `https://github.com/intterra-io/horizon-platform/settings/variables/actions`)
 
-| Variable Name                      | Example Value                          | Description                                    |
-| ---------------------------------- | -------------------------------------- | ---------------------------------------------- |
-| `APP_ID`                           | `2102162`                              | Your GitHub App ID (found in app settings)     |
-| `AZURE_CLIENT_ID_COMMERCIAL`       | `ae2f7faf-f175-4199-b6b8-19c5009d5167` | Azure Client ID for commercial cloud           |
-| `AZURE_CLIENT_ID_PUBLIC`           | `007a4f9f-98ac-4fda-bfab-9232a1870841` | Azure Client ID for public cloud               |
-| `AZURE_TENANT_ID_COMMERCIAL`       | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for commercial cloud           |
-| `AZURE_TENANT_ID_PUBLIC`           | `dd58f16c-b85a-4d66-99e1-f86905453853` | Azure Tenant ID for public cloud               |
-| `AZURE_SUBSCRIPTION_ID_COMMERCIAL` | `aab00dd1-a61d-4ecc-9010-e1b43ef16c9f` | Azure Subscription ID for commercial cloud     |
-| `AZURE_SUBSCRIPTION_ID_PUBLIC`     | `b055ea98-fdc4-4ec8-a599-67b1b6f88fe2` | Azure Subscription ID for public cloud         |
-| `ACR_COMMERCIAL_SHORT_PATH`        | `identitySvcDev`                       | Commercial Azure Container Registry short name |
-| `ACR_COMMERCIAL_FULL_PATH`         | `identitysvcdev.azurecr.io`            | Commercial Azure Container Registry full path  |
-| `ACR_PUBLIC_SHORT_PATH`            | `publicfeacrdev01`                     | Public Azure Container Registry short name     |
-| `ACR_PUBLIC_FULL_PATH`             | `publicfeacrdev01.azurecr.io`          | Public Azure Container Registry full path      |
-| `NODE_ENV_IDENTITY`                | `production`                           | Node environment for the identity service      |
-| `NODE_ENV_INCIDENT`                | `production`                           | Node environment for the incident service      |
-| `NODE_ENV_PUBLIC_USERS`            | `production`                           | Node environment for public_users service      |
+#### Core Variables
+
+| Variable Name           | Example Value                          | Description                                               |
+| ----------------------- | -------------------------------------- | --------------------------------------------------------- |
+| `APP_ID`                | `2102162`                              | Your GitHub App ID (found in app settings)                |
+| `AZURE_CLIENT_ID`       | `9313ce02-f774-4198-b4e6-9d185de039e0` | Azure Client ID for accessing Azure Resources (ACR)       |
+| `AZURE_TENANT_ID`       | `ed7990c3-61c2-477d-85e9-1a396c19ae94` | Azure Tenant ID for accessing Azure Resources (ACR)       |
+| `AZURE_SUBSCRIPTION_ID` | `641d3872-8322-4bdb-83ce-bfbc119fa3cd` | Azure Subscription ID for accessing Azure Resources (ACR) |
+| `AZURE_CLOUD_TYPE`      | `AzureUSGovernment`                    | Azure cloud type for accessing Azure Resources (ACR)      |
+| `ACR_SHORT_PATH`        | `intterra`                             | ACR short name                                            |
+| `ACR_FULL_PATH`         | `intterra.azurecr.us`                  | ACR full path container registry                          |
+| `NODE_ENV_IDENTITY`     | `production`                           | Node environment for the identity service                 |
+| `NODE_ENV_INCIDENT`     | `production`                           | Node environment for the incident service                 |
+| `NODE_ENV_PUBLIC_USERS` | `production`                           | Node environment for public_users service                 |
 
 **Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
 
@@ -268,33 +273,47 @@ If you encounter authentication issues:
 2. **Check Permissions**: Verify the app has the required permissions (Contents: Read minimum)
 3. **Validate Configuration**: Ensure `APP_ID` (variable) and `APP_PRIVATE_KEY` (secret) are correctly set
 4. **Repository Names**: Confirm repository names in workflow files match actual repository names
-5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured for both commercial and public clouds
+5. **Azure Configuration**: Verify all Azure-related variables and secrets are properly configured
 
-## 🔒 Pull Request Approval Workflow
+## 🔒 Pull Request Phase Gate Workflow
 
-This repository enforces a **two-stage PR approval process** using a custom GitHub Actions workflow.
+This repository enforces a **two-phase PR review process** using the `pr-phase-gate.yml` GitHub Actions workflow. The workflow intelligently manages reviewer assignments, phase transitions, and approval gates.
 
 ### How it works
 
 1. **Developer opens a PR**
 
-   - The PR is automatically assigned to a **Partner Tech Lead (PTL)**.
-   - PTLs are responsible for the **first layer of review**.
+   - The PR automatically enters the **Partner phase**.
+   - The **Partner Tech Lead (PTL)** team is requested for review.
+   - Individual PTL members are assigned based on availability.
+   - PR is labeled with `phase: partner` and `gate: pending`.
 
-2. **PTL Review**
+2. **Partner Phase Review**
 
+   - PTLs conduct the **first layer of review**.
    - Once a PTL **approves**, the workflow automatically:
+     - Transitions the PR to the **Internal phase** (`phase: internal` label).
      - Requests review from the **Internal Lead (IL)** team.
-     - Reassigns the PR to an Internal Lead for ownership.
+     - Removes the PTL team review request.
+     - Reassigns the PR to Internal Lead members.
 
-3. **Internal Lead Review**
+3. **Internal Phase Review**
 
    - The Internal Lead provides the **final approval**.
-   - Only when **both a PTL and an IL have approved**, the workflow marks the PR as passing the `approval-gate` check.
+   - When an IL **approves**, the workflow:
+     - Marks the PR as `gate: passed`.
+     - Clears all assignees (review complete).
+     - Sets the `approval-gate` status check to **success**.
 
-4. **Merge requirements**
-   - Branch protection rules require the `approval-gate` check to be **successful** before merging.
-   - This ensures **no PR merges without review and approval from both sides**.
+4. **Phase Transitions & Rollback**
+
+   - **IL requests changes**: PR transitions back to `phase: partner`, PTL approvals are dismissed, and PTL members are reassigned.
+   - **PTL requests changes**: PR remains in `phase: partner` with frozen assignments until updates are made.
+   - **Code updates (synchronize)**: Assignments and reviewer requests are frozen to avoid churn during active development.
+
+5. **Merge requirements**
+   - Branch protection rules require the `approval-gate` status check to be **successful** before merging.
+   - This ensures **no PR merges without approval from both Partner and Internal teams**.
 
 ---
 
@@ -302,29 +321,37 @@ This repository enforces a **two-stage PR approval process** using a custom GitH
 
 #### Teams
 
-- Two GitHub teams are used:
-  - Partner Tech Leads (`PARTNER_TEAM_SLUG`)
-  - Internal Leads (`INTERNAL_TEAM_SLUG`)
+Two GitHub teams are used:
 
-#### Variables
+- **Partner Tech Leads** (`capital-numbers-tl-backend`)
+- **Internal Leads** (`intterra-tech-leads`)
 
-The workflow is parameterized with repository variables so it can be reused across projects.  
-Go to: **Settings → Secrets and variables → Variables → Add new variable**  
-Set the following:
+#### Secrets
 
-| Variable Name           | Example Value                 | Purpose                                                       |
-| ----------------------- | ----------------------------- | ------------------------------------------------------------- |
-| `PARTNER_USERS_CSV`     | `lalittecharch`               | CSV list of members of the Partner Tech Lead team (no @ sign) |
-| `INTERNAL_USERS_CSV`    | `jspradlin-intterra,tomeldar` | CSV list of members of the Internal Lead team (no @ sign)     |
-| `PARTNER_TEAM_SLUG`     | `capital-numbers-tl-backend`  | Slug of the Partner Tech Lead team                            |
-| `INTERNAL_TEAM_SLUG`    | `intterra-tech-leads`         | Slug of the Internal Lead team                                |
-| `PTL_ASSIGNEE_FALLBACK` | `lalittecharch`               | Default PTL if no individual reviewer can be inferred         |
-| `IL_ASSIGNEE_FALLBACK`  | `jspradlin-intterra`          | Default IL if no individual reviewer can be inferred          |
+The workflow requires organization-level access to read team memberships:
+
+| Secret Name      | Purpose                                      |
+| ---------------- | -------------------------------------------- |
+| `ORG_READ_TOKEN` | GitHub token with `read:org` permissions     |
+
+**Note**: This token is used to fetch team member lists for intelligent assignee selection.
+
+#### Environment Variables
+
+The workflow is configured via environment variables in the workflow file:
+
+| Variable         | Value                            | Purpose                        |
+| ---------------- | -------------------------------- | ------------------------------ |
+| `ORG`            | `intterra-io`                    | GitHub organization name       |
+| `PARTNER_TEAM`   | `capital-numbers-tl-backend`     | Partner Tech Lead team slug    |
+| `INTERNAL_TEAM`  | `intterra-tech-leads`            | Internal Lead team slug        |
 
 #### Branch Protection
 
+Configure branch protection for the `dev` branch:
+
 - Require status check: `approval-gate`
-- Optional: reduce “required reviewers” to 0 in GitHub’s native rule (since approvals are enforced by the workflow).
+- Optional: Set required approvals to 0 (approvals are enforced by the workflow logic).
 
 #### CODEOWNERS
 
@@ -341,15 +368,49 @@ services/commercial/press-releases  @intterra-io/intterra-tech-leads
 
 ---
 
+### 🏷️ Phase Labels
+
+The workflow uses labels to track PR state:
+
+- **Phase labels** (mutually exclusive):
+  - `phase: partner` - PR is in Partner review phase
+  - `phase: internal` - PR has moved to Internal review phase
+
+- **Gate labels**:
+  - `gate: pending` - Awaiting required approvals
+  - `gate: passed` - All required approvals received
+
+### 🔄 Workflow Behavior
+
+#### Intelligent Assignment
+
+- **Partner phase**: Assigns available PTL members (excludes PR author, bots, and current assignees).
+- **Internal phase**: Assigns available IL members when transitioning from Partner phase.
+- **Freeze on synchronize**: Does not change assignments when code is updated.
+- **Freeze on changes requested**: Maintains current assignments until issues are resolved.
+
+#### Short-Circuit Logic
+
+- **Any Internal approval** immediately passes the gate, regardless of Partner approval state.
+- This allows Internal Leads to expedite critical fixes or urgent changes.
+
+#### Dismissal & Rollback
+
+- When an Internal Lead requests changes, all Partner approvals are automatically dismissed.
+- This ensures Partners re-review the updated code before Internal re-approval.
+
+---
+
 ### ✅ Summary
 
 This workflow guarantees:
 
-- Every PR is first reviewed by a **Partner Tech Lead**.
-- Every PR then goes through a **final review by an Internal Lead**.
-- Merges are only possible once **both approvals are present**.
+- Every PR is reviewed by **Partner Tech Leads** first (unless short-circuited by Internal approval).
+- Every PR requires **Internal Lead approval** to pass the gate.
+- Merges are only possible once the `approval-gate` status check passes.
+- Intelligent phase management prevents reviewer churn and ensures efficient collaboration.
 
-This ensures code quality and compliance with our **two-layer review policy** across partner and internal teams.
+This ensures code quality and compliance with our **two-phase review policy** across partner and internal teams.
 
 ---
 
@@ -366,7 +427,6 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 - **Features**:
   - Intelligent change detection (only builds affected services)
   - Parallel builds for better performance
-  - Separate handling for commercial and public cloud environments
   - Automatic deployment to appropriate environments based on branch
 
 #### `deploy-application.yml`
@@ -375,14 +435,13 @@ This repository uses GitHub Actions for automated building, testing, and deploym
 - **Triggers**: Manual dispatch only
 - **Features**:
   - Deploy to dev, staging, or production environments
-  - Support for both commercial and public cloud deployments
   - Input validation and environment-specific configuration
 
-#### `approval-gate.yml`
+#### `pr-phase-gate.yml`
 
-- **Purpose**: Enforces two-stage PR approval process
-- **Triggers**: PR events (opened, synchronize, review submitted)
-- **Features**: Automated reviewer assignment and approval tracking
+- **Purpose**: Enforces two-phase PR review process with intelligent phase management
+- **Triggers**: PR events (opened, reopened, synchronize, ready_for_review, review submitted, edited, dismissed)
+- **Features**: Automated phase transitions, reviewer assignment, approval tracking, and rollback handling
 
 ### Custom Actions
 
@@ -403,7 +462,6 @@ The workflows use reusable custom actions to eliminate code duplication:
 - **Features**:
   - Cross-repository access using GitHub App authentication
   - Downloads and executes deployment trigger scripts
-  - Supports both commercial and public K8s repositories
 
 ### Service Configuration
 
@@ -432,7 +490,6 @@ This separation provides better transparency and security while making configura
 
 The project uses GitHub Actions for automated multi-cloud CI/CD with the following features:
 
-- **Multi-cloud deployment**: Separate commercial and public cloud environments
 - **Smart service detection**: Only builds services with detected changes
 - **Intelligent tagging strategy**:
   - `latest` for main branch deployments
@@ -458,41 +515,6 @@ on:
   workflow_dispatch:
     # Manual execution with cloud and service selection
 ```
-
-### Multi-Cloud Architecture
-
-The workflow supports two distinct cloud environments:
-
-#### Commercial Cloud
-
-- **Registry**: `{ACR_COMMERCIAL_FULL_PATH}` (configured via variables)
-- **Services**:
-  - `identity-service` - User authentication and authorization
-  - `incident-service` - Incident management and tracking
-- **Deployment targets**: `horizon-k8s` repository
-- **Images built**:
-  - `{registry}/identity-service:{tag}`
-  - `{registry}/identity-service-migrations:{tag}`
-  - `{registry}/incident-service:{tag}`
-  - `{registry}/incident-service-migrations:{tag}`
-
-#### Public Cloud
-
-- **Registry**: `{ACR_PUBLIC_FULL_PATH}` (configured via variables)
-- **Services**:
-  - `public-users-service` - Public user management
-- **Deployment targets**: `public-k8s` repository
-- **Images built**:
-  - `{registry}/public-users-service:{tag}`
-  - `{registry}/public-users-service-migrations:{tag}`
-
-### Automated Deployment Strategy
-
-| Branch | Environment | Commercial Cloud    | Public Cloud        |
-| ------ | ----------- | ------------------- | ------------------- |
-| `dev`  | Development | Auto-deploy to dev  | Auto-deploy to dev  |
-| `main` | QA/Staging  | Auto-deploy to qa   | Auto-deploy to qa   |
-| `main` | Production  | Manual trigger only | Manual trigger only |
 
 ### Change Detection Logic
 
@@ -527,15 +549,12 @@ git tag -a v1.2.0 -m "Release v1.2.0 - Enhanced incident management"
 git push origin v1.2.0
 
 # 3. GitHub Actions automatically creates these container images:
-#    Commercial Cloud:
 #    - {registry}/identity-service:v1.2.0
 #    - {registry}/identity-service:1.2
 #    - {registry}/identity-service:1
 #    - {registry}/incident-service:v1.2.0
 #    - {registry}/incident-service:1.2
 #    - {registry}/incident-service:1
-#
-#    Public Cloud:
 #    - {registry}/public-users-service:v1.2.0
 #    - {registry}/public-users-service:1.2
 #    - {registry}/public-users-service:1
@@ -562,7 +581,6 @@ git push origin v1.2.0
 ```bash
 # Trigger via GitHub UI - Actions → Build and Deploy Services → Run workflow
 # Select:
-# - Cloud: commercial, public, or both
 # - Services: identity-svc,incident-svc (or leave blank for all)
 # - Environment: dev, qa, production, or none
 ```
@@ -573,7 +591,6 @@ Use the `deploy-application.yml` workflow for deploying existing images:
 
 ```bash
 # GitHub UI - Actions → Trigger Application Deployment Pull Request → Run workflow
-# - Cloud: commercial or public
 # - Application: identity-service, incident-service, or public-users
 # - Environment: dev, qa, or production
 # - Tag: specific image tag to deploy

@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  getTenantIdFromRequest,
-  describeResource,
-  TENANT_ID_REGEX,
-  defaultAuth,
-  allowAnonymous,
-} from './authz-config';
+import { getTenantIdFromRequest, describeResource, TENANT_ID_REGEX, defaultAuth, allowAnonymous } from './authz-config';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -73,13 +67,13 @@ describe('describeResource', () => {
   it('should describe resource with tenant and service', () => {
     const req: any = { headers: { 'x-tenant-id': validUuid } };
     const res = describeResource(req, 'thing', 'svc');
-    expect(res).toEqual({ kind: 'thing', tenant: validUuid, service: 'svc' });
+    expect(res).toEqual({ kind: 'thing', tenant: new UUID(validUuid), service: 'svc' });
   });
 
   it('should describe resource with tenant and no service', () => {
     const req: any = { headers: { 'x-tenant-id': validUuid } };
     const res = describeResource(req, 'thing');
-    expect(res).toEqual({ kind: 'thing', tenant: validUuid, service: undefined });
+    expect(res).toEqual({ kind: 'thing', tenant: new UUID(validUuid), service: undefined });
   });
 
   it('should describe resource with undefined tenant', () => {

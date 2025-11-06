@@ -106,6 +106,7 @@ describe('PgUserRepo', async () => {
         contactEmail: 'tenant@example.com',
         contactNumber: null,
         address: null,
+        externalAuthId: new UUID().attributes.value,
         isActive: true,
         createdBy: systemUserId.attributes.value,
         updatedBy: systemUserId.attributes.value,
@@ -146,15 +147,140 @@ describe('PgUserRepo', async () => {
       expect(savedUser).toBeInstanceOf(User);
       expect(savedUser.attributes.email).toBe(user.attributes.email);
       expect(savedUser.attributes.username).toBe(user.attributes.username);
-      expect(savedUser.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
       expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
       expect(savedUser.attributes.isActive).toBe(true);
       expect(savedUser.id).toBeInstanceOf(UUID);
       expect(savedUser.createdAt).toBeInstanceOf(Date);
       expect(savedUser.updatedAt).toBeInstanceOf(Date);
+    });
+
+    it('should initialize default notification preferences for new user', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+      const global = await db
+        .selectFrom('identity.user_notification_global_prefs')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+
+      expect(global).toBeDefined();
+      expect(global?.emailEnabled).toBe(true);
+      expect(global?.smsEnabled).toBe(false);
+      expect(global?.inAppEnabled).toBe(false);
+
+      const activeCategoryCount = await db
+        .selectFrom('identity.notification_categories')
+        .select(({ fn }) => [fn.countAll().as('cnt')])
+        .where('isActive', '=', true)
+        .executeTakeFirst();
+
+      const userCatPrefs = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .execute();
+
+      expect(Number(activeCategoryCount?.cnt ?? 0)).toBeGreaterThan(0);
+      expect(userCatPrefs).toHaveLength(Number(activeCategoryCount?.cnt ?? 0));
+      for (const pref of userCatPrefs) {
+        expect(pref.emailOverride).toBe(false);
+        expect(pref.smsOverride).toBe(false);
+        expect(pref.inAppOverride).toBe(false);
+      }
+    });
+
+    it('should be idempotent when saving user again for notification prefs', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      const countBefore = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .select(({ fn }) => [fn.countAll().as('cnt')])
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+
+      await userRepo.save(savedUser);
+
+      const countAfter = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .select(({ fn }) => [fn.countAll().as('cnt')])
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+
+      expect(Number(countAfter?.cnt ?? 0)).toBe(Number(countBefore?.cnt ?? 0));
+
+      const globalRows = await db
+        .selectFrom('identity.user_notification_global_prefs')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .execute();
+      expect(globalRows).toHaveLength(1);
+    });
+
+    it('should backfill missing category prefs and not alter existing overrides', async () => {
+      const user = createMockUser();
+      const savedUser = await userRepo.save(user);
+
+      const existingPrefs = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .select(['categoryId'])
+        .where('userId', '=', savedUser.id.attributes.value)
+        .limit(2)
+        .execute();
+      expect(existingPrefs.length).toBeGreaterThanOrEqual(2);
+
+      const keepCategoryId = existingPrefs[0].categoryId;
+      const deleteCategoryId = existingPrefs[1].categoryId;
+
+      await db
+        .updateTable('identity.user_notification_category_prefs')
+        .set({ emailOverride: true, smsOverride: true, inAppOverride: true })
+        .where('userId', '=', savedUser.id.attributes.value)
+        .where('categoryId', '=', keepCategoryId)
+        .execute();
+
+      await db
+        .deleteFrom('identity.user_notification_category_prefs')
+        .where('userId', '=', savedUser.id.attributes.value)
+        .where('categoryId', '=', deleteCategoryId)
+        .execute();
+
+      await userRepo.save(savedUser);
+
+      const kept = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .where('categoryId', '=', keepCategoryId)
+        .executeTakeFirst();
+      expect(kept?.emailOverride).toBe(true);
+      expect(kept?.smsOverride).toBe(true);
+      expect(kept?.inAppOverride).toBe(true);
+
+      const recreated = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .selectAll()
+        .where('userId', '=', savedUser.id.attributes.value)
+        .where('categoryId', '=', deleteCategoryId)
+        .executeTakeFirst();
+      expect(recreated).toBeDefined();
+      expect(recreated?.emailOverride).toBe(false);
+      expect(recreated?.smsOverride).toBe(false);
+      expect(recreated?.inAppOverride).toBe(false);
+
+      const activeCategoryCount = await db
+        .selectFrom('identity.notification_categories')
+        .select(({ fn }) => [fn.countAll().as('cnt')])
+        .where('isActive', '=', true)
+        .executeTakeFirst();
+      const userPrefsCount = await db
+        .selectFrom('identity.user_notification_category_prefs')
+        .select(({ fn }) => [fn.countAll().as('cnt')])
+        .where('userId', '=', savedUser.id.attributes.value)
+        .executeTakeFirst();
+      expect(Number(userPrefsCount?.cnt ?? 0)).toBe(Number(activeCategoryCount?.cnt ?? 0));
     });
 
     it('should save a new user with middle name', async () => {
@@ -417,9 +543,7 @@ describe('PgUserRepo', async () => {
       const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -747,11 +871,7 @@ describe('PgUserRepo', async () => {
 
       const result3 = await userRepo.getUsers(query3);
       const emails = result3.users.map(u => u.email);
-      expect(emails).toEqual([
-        'active@example.com',
-        'inactive@example.com',
-        'john.searchable@example.com',
-      ]);
+      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
     });
 
     it('should filter by status', async () => {
@@ -1044,4 +1164,6 @@ describe('PgUserRepo', async () => {
       expect(usernames).toContain('searchable');
     });
   });
+
+  // getFusionAuthTenantId removed from repository; tests moved to service layer
 });

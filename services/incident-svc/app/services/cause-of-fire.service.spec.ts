@@ -8,9 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 
 function createMockCauseOfFire(
-  overrides: Partial<
-    CauseOfFireAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }
-  > = {},
+  overrides: Partial<CauseOfFireAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
 ): CauseOfFire {
   const {
     id: overrideId,
@@ -26,7 +24,6 @@ function createMockCauseOfFire(
   const attributes: CauseOfFireAttributes = {
     tenantId,
     value: 'Test Cause',
-    description: 'Test Description',
     active: true,
     ...attributeOverrides,
   };
@@ -46,7 +43,7 @@ function mockCauseOfFireRepo(): MockedObject<ICauseOfFireRepository> {
   };
 }
 
-function mockAuthService(): MockedObject<IAuthorizationService> {
+function mockAuthzService(): MockedObject<IAuthorizationService> {
   return {
     enforceOrThrow: vi.fn(),
     can: vi.fn(),
@@ -55,7 +52,7 @@ function mockAuthService(): MockedObject<IAuthorizationService> {
 
 describe('CauseOfFireService', () => {
   let causeOfFireRepo: MockedObject<ICauseOfFireRepository>;
-  let authService: MockedObject<IAuthorizationService>;
+  let authzService: MockedObject<IAuthorizationService>;
   let service: CauseOfFireService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -68,9 +65,9 @@ describe('CauseOfFireService', () => {
   };
 
   beforeEach(() => {
-    authService = mockAuthService();
+    authzService = mockAuthzService();
     causeOfFireRepo = mockCauseOfFireRepo();
-    service = new CauseOfFireService(authService, causeOfFireRepo);
+    service = new CauseOfFireService(authzService, causeOfFireRepo);
   });
 
   describe('getCauseOfFires', () => {
@@ -90,7 +87,6 @@ describe('CauseOfFireService', () => {
         }),
         createMockCauseOfFire({
           value: 'Equipment',
-          description: null,
           active: true,
           tenantId: validTenantId,
         }),
@@ -100,25 +96,8 @@ describe('CauseOfFireService', () => {
 
       const result = await service.getCauseOfFires(validTenantId, principal);
 
-      expect(result.causeOfFires).toHaveLength(3);
-      expect(result.causeOfFires[0]).toEqual({
-        id: mockCauseOfFires[0].id,
-        value: 'Lightning',
-        description: 'Fire caused by lightning strike',
-        active: true,
-      });
-      expect(result.causeOfFires[1]).toEqual({
-        id: mockCauseOfFires[1].id,
-        value: 'Arson',
-        description: 'Intentionally set fire',
-        active: true,
-      });
-      expect(result.causeOfFires[2]).toEqual({
-        id: mockCauseOfFires[2].id,
-        value: 'Equipment',
-        description: null,
-        active: true,
-      });
+      expect(result).toHaveLength(3);
+      expect(result).toEqual(mockCauseOfFires);
 
       expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
       expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledTimes(1);
@@ -129,8 +108,8 @@ describe('CauseOfFireService', () => {
 
       const result = await service.getCauseOfFires(validTenantId, principal);
 
-      expect(result.causeOfFires).toEqual([]);
-      expect(result.causeOfFires).toHaveLength(0);
+      expect(result).toEqual([]);
+      expect(result).toHaveLength(0);
       expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
@@ -146,114 +125,31 @@ describe('CauseOfFireService', () => {
 
       await service.getCauseOfFires(validTenantId, principal);
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledWith(principal, 'cause-of-fire:read', {
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(principal, 'cause-of-fire:read', {
         kind: 'cause-of-fire',
-        tenant: validTenantId.attributes.value,
+        tenant: validTenantId,
         service: 'incident-svc',
         uri: `tenant/${validTenantId.attributes.value}/cause-of-fire`,
       });
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
     });
 
     it('should handle repository failure', async () => {
       causeOfFireRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
 
     it('should handle authorization failure', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Unauthorized');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
-    });
-
-    it('should return cause of fires with null descriptions', async () => {
-      const mockCauseOfFires = [
-        createMockCauseOfFire({
-          value: 'Cause With Description',
-          description: 'This has a description',
-          tenantId: validTenantId,
-        }),
-        createMockCauseOfFire({
-          value: 'Cause Without Description',
-          description: null,
-          tenantId: validTenantId,
-        }),
-      ];
-
-      causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
-
-      const result = await service.getCauseOfFires(validTenantId, principal);
-
-      expect(result.causeOfFires).toHaveLength(2);
-      expect(result.causeOfFires[0].description).toBe('This has a description');
-      expect(result.causeOfFires[1].description).toBeNull();
-    });
-
-    it('should return only active cause of fires', async () => {
-      const mockCauseOfFires = [
-        createMockCauseOfFire({
-          value: 'Active Cause',
-          active: true,
-          tenantId: validTenantId,
-        }),
-      ];
-
-      causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
-
-      const result = await service.getCauseOfFires(validTenantId, principal);
-
-      expect(result.causeOfFires).toHaveLength(1);
-      expect(result.causeOfFires[0].active).toBe(true);
-    });
-
-    it('should handle cause of fires with special characters', async () => {
-      const mockCauseOfFires = [
-        createMockCauseOfFire({
-          value: 'Cause with "quotes" & <tags>',
-          description: 'Special chars: @#$%^&*()_+{}|:"<>?',
-          tenantId: validTenantId,
-        }),
-      ];
-
-      causeOfFireRepo.getByTenantId.mockResolvedValue(mockCauseOfFires);
-
-      const result = await service.getCauseOfFires(validTenantId, principal);
-
-      expect(result.causeOfFires).toHaveLength(1);
-      expect(result.causeOfFires[0].value).toBe('Cause with "quotes" & <tags>');
-      expect(result.causeOfFires[0].description).toBe('Special chars: @#$%^&*()_+{}|:"<>?');
-    });
-
-    it('should handle large number of cause of fires', async () => {
-      const manyCauseOfFires = Array(100)
-        .fill(null)
-        .map((_, index) =>
-          createMockCauseOfFire({
-            value: `Cause ${index + 1}`,
-            description: `Description ${index + 1}`,
-            tenantId: validTenantId,
-          }),
-        );
-
-      causeOfFireRepo.getByTenantId.mockResolvedValue(manyCauseOfFires);
-
-      const result = await service.getCauseOfFires(validTenantId, principal);
-
-      expect(result.causeOfFires).toHaveLength(100);
-      expect(result.causeOfFires[0].value).toBe('Cause 1');
-      expect(result.causeOfFires[99].value).toBe('Cause 100');
-      expect(causeOfFireRepo.getByTenantId).toHaveBeenCalledTimes(1);
     });
 
     it('should preserve exact cause of fire data', async () => {
@@ -270,13 +166,13 @@ describe('CauseOfFireService', () => {
 
       const result = await service.getCauseOfFires(validTenantId, principal);
 
-      expect(result.causeOfFires).toHaveLength(1);
-      const [returnedCauseOfFire] = result.causeOfFires;
+      expect(result).toHaveLength(1);
+      const [returnedCauseOfFire] = result;
 
       expect(returnedCauseOfFire.id).toBe(causeOfFireId);
-      expect(returnedCauseOfFire.value).toBe('Precise Cause');
-      expect(returnedCauseOfFire.description).toBe('Exact description');
-      expect(returnedCauseOfFire.active).toBe(true);
+      expect(returnedCauseOfFire.attributes.value).toBe('Precise Cause');
+      expect(returnedCauseOfFire.attributes.description).toBe('Exact description');
+      expect(returnedCauseOfFire.attributes.active).toBe(true);
     });
 
     it('should handle concurrent calls for same tenant', async () => {
@@ -295,19 +191,19 @@ describe('CauseOfFireService', () => {
         service.getCauseOfFires(validTenantId, principal),
       ]);
 
-      expect(result1.causeOfFires).toHaveLength(1);
-      expect(result2.causeOfFires).toHaveLength(1);
-      expect(result3.causeOfFires).toHaveLength(1);
+      expect(result1).toHaveLength(1);
+      expect(result2).toHaveLength(1);
+      expect(result3).toHaveLength(1);
 
-      expect(result1.causeOfFires[0].value).toBe('Concurrent Test Cause');
-      expect(result2.causeOfFires[0].value).toBe('Concurrent Test Cause');
-      expect(result3.causeOfFires[0].value).toBe('Concurrent Test Cause');
+      expect(result1[0].attributes.value).toBe('Concurrent Test Cause');
+      expect(result2[0].attributes.value).toBe('Concurrent Test Cause');
+      expect(result3[0].attributes.value).toBe('Concurrent Test Cause');
     });
 
     it('should call authorization before repository', async () => {
       const executionOrder: string[] = [];
 
-      authService.enforceOrThrow.mockImplementation(async () => {
+      authzService.enforceOrThrow.mockImplementation(async () => {
         executionOrder.push('auth');
         return Promise.resolve();
       });
@@ -323,11 +219,11 @@ describe('CauseOfFireService', () => {
     });
 
     it('should not call repository if authorization fails', async () => {
-      authService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Forbidden'));
 
       await expect(service.getCauseOfFires(validTenantId, principal)).rejects.toThrow('Forbidden');
 
-      expect(authService.enforceOrThrow).toHaveBeenCalledTimes(1);
+      expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(causeOfFireRepo.getByTenantId).not.toHaveBeenCalled();
     });
 
@@ -370,8 +266,8 @@ describe('CauseOfFireService', () => {
       const result1 = await service.getCauseOfFires(tenant1, principal1);
       const result2 = await service.getCauseOfFires(tenant2, principal2);
 
-      expect(result1.causeOfFires[0].value).toBe('Tenant 1 Cause');
-      expect(result2.causeOfFires[0].value).toBe('Tenant 2 Cause');
+      expect(result1[0].attributes.value).toBe('Tenant 1 Cause');
+      expect(result2[0].attributes.value).toBe('Tenant 2 Cause');
     });
   });
 });

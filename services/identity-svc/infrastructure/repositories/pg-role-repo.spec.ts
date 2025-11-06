@@ -238,9 +238,7 @@ describe('PgRoleRepo', async () => {
       const roles = await roleRepo.getRolesByNames(roleNames, tenantId);
 
       expect(roles).toHaveLength(2);
-      expect(roles.map(r => r.attributes.name)).toEqual(
-        expect.arrayContaining(['Editor', 'Admin']),
-      );
+      expect(roles.map(r => r.attributes.name)).toEqual(expect.arrayContaining(['Editor', 'Admin']));
     });
 
     it('should not return roles for different tenant', async () => {
@@ -299,9 +297,7 @@ describe('PgRoleRepo', async () => {
       const roleNames = roles.map(r => r.attributes.name);
 
       expect(roles).toHaveLength(3); // excludes inactive
-      expect(roleNames).toEqual(
-        expect.arrayContaining(['TenantEditor', 'TenantViewer', 'TenantAdmin']),
-      );
+      expect(roleNames).toEqual(expect.arrayContaining(['TenantEditor', 'TenantViewer', 'TenantAdmin']));
       expect(roleNames).not.toContain('TenantInactive');
       roles.forEach(r => expect(r.attributes.isActive).toBe(true));
     });
@@ -660,6 +656,172 @@ describe('PgRoleRepo', async () => {
       const result = await roleRepo.getRolesByModules([hasRoleModuleId, missingModuleId], tenantId);
       expect(result).toHaveLength(1);
       expect(result[0].attributes.name).toBe('OnlyHere');
+    });
+  });
+
+  describe('getRolesPaginated', () => {
+    beforeEach(async () => {
+      // Insert test roles with different attributes to test sorting and filtering
+      const roleData = [
+        { id: new UUID(), name: 'Admin Role', description: 'Admin access', isActive: true },
+        { id: new UUID(), name: 'User Role', description: 'Basic access', isActive: true },
+        { id: new UUID(), name: 'Manager Role', description: 'Management access', isActive: true },
+        { id: new UUID(), name: 'Viewer Role', description: 'View only access', isActive: true },
+        { id: new UUID(), name: 'Inactive Role', description: 'Inactive role', isActive: false },
+      ];
+
+      for (const role of roleData) {
+        await db
+          .insertInto('identity.roles')
+          .values({
+            id: role.id.attributes.value,
+            name: role.name,
+            description: role.description,
+            moduleId: moduleId.attributes.value,
+            isActive: role.isActive,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          })
+          .execute();
+      }
+    });
+
+    it('should return paginated roles with default pagination (page 1, limit 20)', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+      });
+
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
+      expect(result.roles.length).toBe(4); // Only active roles
+      expect(result.pagination.total).toBe(4);
+    });
+
+    it('should return correct page and limit when specified', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 1,
+        limit: 2,
+      });
+
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(2);
+      expect(result.roles.length).toBe(2);
+      expect(result.pagination.total).toBe(4); // Total count should still be 4 (all active roles)
+    });
+
+    it('should handle search parameter correctly', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        search: 'admin',
+      });
+
+      expect(result.roles.length).toBe(1);
+      expect(result.roles[0].attributes.name).toBe('Admin Role');
+    });
+
+    it('should sort by name in ascending order by default', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+      });
+
+      const names = result.roles.map(role => role.attributes.name);
+      expect(names).toEqual(['Admin Role', 'Manager Role', 'User Role', 'Viewer Role']);
+    });
+
+    it('should sort by name in descending order when specified', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        sortBy: 'name',
+        sortDir: 'desc',
+      });
+
+      const names = result.roles.map(role => role.attributes.name);
+      expect(names).toEqual(['Viewer Role', 'User Role', 'Manager Role', 'Admin Role']);
+    });
+
+    it('should filter by isActive when specified', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        isActive: false,
+      });
+
+      expect(result.roles.length).toBe(1);
+      expect(result.roles[0].attributes.name).toBe('Inactive Role');
+    });
+
+    it('should return empty result for non-existent tenant', async () => {
+      const nonExistentTenantId = new UUID();
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: nonExistentTenantId,
+      });
+
+      expect(result.roles.length).toBe(0);
+      expect(result.pagination.total).toBe(0);
+    });
+
+    it('should return empty result when tenant_module is inactive', async () => {
+      // Deactivate tenant_module relationship
+      await db
+        .updateTable('identity.tenant_modules')
+        .set({ isActive: false })
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('moduleId', '=', moduleId.attributes.value)
+        .execute();
+
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+      });
+
+      expect(result.roles.length).toBe(0);
+      expect(result.pagination.total).toBe(0);
+    });
+
+    it('should handle invalid page and limit values gracefully', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: -1,
+        limit: -5,
+      });
+
+      // Invalid values should default to: page=1, limit=20
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
+      expect(result.roles.length).toBeGreaterThan(0);
+    });
+
+    it('should clamp limit to maximum of 100', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 1,
+        limit: 500, // Exceeds maximum
+      });
+
+      expect(result.pagination.limit).toBe(100);
+      expect(result.pagination.page).toBe(1);
+    });
+
+    it('should handle zero values by using defaults', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 0,
+        limit: 0,
+      });
+
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
+    });
+
+    it('should handle non-integer values by using defaults', async () => {
+      const result = await roleRepo.getRolesPaginated({
+        tenantId: tenantId,
+        page: 1.5,
+        limit: 10.7,
+      });
+
+      // Non-integers should fallback to defaults
+      expect(result.pagination.page).toBe(1);
+      expect(result.pagination.limit).toBe(20);
     });
   });
 

@@ -1,25 +1,23 @@
-import type { CountyListResponse } from '@domain/interfaces';
+import type { County } from '@domain/entities';
 
-export interface SerializeCountyListResponse {
-  counties: {
-    id: string;
+export interface CountyDTO {
+  id: string;
+  attributes: {
     stateId: string;
     fipsCounty: string;
     fipsCode: string;
     name: string;
-  }[];
+  };
 }
 
-export function serializeCountyListResponseDTO(
-  response: CountyListResponse,
-): SerializeCountyListResponse {
+export function transformCountyToDTO(county: County): CountyDTO {
   return {
-    counties: response.counties.map(county => ({
-      id: county.id.attributes.value,
-      stateId: county.stateId.attributes.value,
-      fipsCounty: county.fipsCounty,
-      fipsCode: county.fipsCode,
-      name: county.name,
-    })),
+    id: county.id.attributes.value,
+    attributes: {
+      stateId: county.attributes.stateId.attributes.value,
+      fipsCounty: county.attributes.fipsCounty,
+      fipsCode: county.attributes.fipsCode,
+      name: county.attributes.name,
+    },
   };
 }

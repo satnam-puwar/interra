@@ -6,29 +6,153 @@ on:
   pull_request:
     branches: [main, dev]
 
+env:
+  # Define all services here - update this list when adding new services
+  SERVICES: '["identity-svc", "incident-svc", "public-users", "attachment-svc"]'
+
 jobs:
+  # Setup job to generate dynamic configuration
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.set-services.outputs.services }}
+      test-suites: ${{ steps.set-test-suites.outputs.test-suites }}
+      filters: ${{ steps.generate-filters.outputs.filters }}
+    steps:
+      - name: Set services list
+        id: set-services
+        run: echo "services=${{ env.SERVICES }}" >> $GITHUB_OUTPUT
+
+      - name: Set test suites (services + lib)
+        id: set-test-suites
+        run: |
+          services='${{ env.SERVICES }}'
+          # Add lib to the services list for test-suites
+          test_suites=$(echo "$services" | jq -c '. + ["lib"]')
+          echo "test-suites=$test_suites" >> $GITHUB_OUTPUT
+
+      - name: Generate filters configuration
+        id: generate-filters
+        run: |
+          services='${{ env.SERVICES }}'
+          
+          # Generate filters for each service
+          filters=""
+          for service in $(echo "$services" | jq -r '.[]'); do
+            filters="${filters}${service}:"$'\n'
+            filters="${filters}  - 'services/${service}/**'"$'\n'
+            filters="${filters}  - 'lib/**'"$'\n'
+            filters="${filters}  - 'package.json'"$'\n'
+            filters="${filters}  - 'pnpm-lock.yaml'"$'\n'
+            filters="${filters}  - 'vitest.config.ts'"$'\n'
+            filters="${filters}  - 'tsconfig*.json'"$'\n'
+          done
+          
+          # Add lib filter
+          filters="${filters}lib:"$'\n'
+          filters="${filters}  - 'lib/**'"$'\n'
+          filters="${filters}  - 'package.json'"$'\n'
+          filters="${filters}  - 'pnpm-lock.yaml'"$'\n'
+          filters="${filters}  - 'vitest.config.ts'"$'\n'
+          filters="${filters}  - 'tsconfig*.json'"$'\n'
+          
+          # Output as multiline string
+          echo "filters<<EOF" >> $GITHUB_OUTPUT
+          echo "$filters" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+
+  # Detect which test suites need to run based on changed files
+  detect-changes:
+    runs-on: ubuntu-latest
+    needs: setup
+    # Always run change detection for PRs, skip for direct pushes (run all tests)
+    if: github.event_name == 'pull_request'
+    outputs:
+      changes: ${{ steps.filter.outputs.changes }}
+      changes-json: ${{ steps.set-changes-json.outputs.json }}
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          list-files: json
+          filters: ${{ needs.setup.outputs.filters }}
+
+      - name: Set changes as JSON
+        id: set-changes-json
+        run: |
+          changes='${{ steps.filter.outputs.changes }}'
+          echo "json=$changes" >> $GITHUB_OUTPUT
+
+  # Run tests in parallel for each service/library
   test:
     runs-on: ubuntu-latest
+    needs: [setup, detect-changes]
+    # Run if it's a push to main/dev OR if changes were detected in PR
+    if: always() && (github.event_name == 'push' || needs.detect-changes.result == 'success')
+    strategy:
+      fail-fast: false
+      matrix:
+        test-suite: ${{ fromJson(needs.setup.outputs.test-suites) }}
     env:
       CI: true
       NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
+      - name: Check if should run
+        id: should-run
+        run: |
+          if [ "${{ github.event_name }}" == "push" ]; then
+            echo "run=true" >> $GITHUB_OUTPUT
+          else
+            # Check if this test suite is in the changes list
+            changes='${{ needs.detect-changes.outputs.changes }}'
+            test_suite="${{ matrix.test-suite }}"
+            if echo "$changes" | jq -e --arg suite "$test_suite" 'contains([$suite])' > /dev/null; then
+              echo "run=true" >> $GITHUB_OUTPUT
+            else
+              echo "run=false" >> $GITHUB_OUTPUT
+            fi
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.should-run.outputs.run == 'true'
+
       - name: Use Node.js 22.x
+        if: steps.should-run.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install pnpm
+        if: steps.should-run.outputs.run == 'true'
         uses: pnpm/action-setup@v3
         with:
           version: 10
 
-      - name: Install dependencies
-        run: pnpm install
+      - name: Get pnpm store directory
+        if: steps.should-run.outputs.run == 'true'
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
 
-      - name: Run tests with coverage
-        run: pnpm test:coverage
+      - name: Setup pnpm cache
+        if: steps.should-run.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        if: steps.should-run.outputs.run == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Run tests with coverage for ${{ matrix.test-suite }}
+        if: steps.should-run.outputs.run == 'true'
+        run: pnpm --filter @intterra/${{ matrix.test-suite }} test:coverage
         env:
           CI: true
 
@@ -39,18 +163,160 @@ jobs:
       NODE_OPTIONS: "--max-old-space-size=4096"
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Detect changed files (PR only)
+        if: github.event_name == 'pull_request'
+        id: changed-files
+        uses: tj-actions/changed-files@v45
+        with:
+          files: |
+            **/*.ts
+          separator: " "
+      
+      - name: Check if project files changed (PR only)
+        if: github.event_name == 'pull_request'
+        id: changed-project-files
+        uses: tj-actions/changed-files@v45
+        with:
+          files: |
+            eslint.config.*
+            **/eslint.config.*
+            .eslintrc
+            .eslintrc.*
+            **/.eslintrc
+            **/.eslintrc.*
+            tsconfig*.json
+            **/tsconfig*.json
+            package.json
+            pnpm-lock.yaml
+            pnpm-workspace.yaml
+
+      - name: Check if should skip
+        id: should-skip
+        run: |
+          # Default to false (don't skip)
+          echo "skip=false" >> $GITHUB_OUTPUT
+          
+          # Only skip if it's a PR with no lintable files changed and eslint config unchanged
+          if [ "${{ github.event_name }}" == "pull_request" ] && \
+             [ "${{ steps.changed-project-files.outputs.any_changed }}" != "true" ] && \
+             [ "${{ steps.changed-files.outputs.any_changed }}" != "true" ]; then
+            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "⏭️  No lintable files changed - skipping lint"
+          else
+            echo "✅ Will run lint"
+          fi
+
       - name: Use Node.js 22.x
+        if: steps.should-skip.outputs.skip == 'false'
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install pnpm
+        if: steps.should-skip.outputs.skip == 'false'
         uses: pnpm/action-setup@v3
         with:
           version: 10
 
-      - name: Install dependencies
-        run: pnpm install
+      - name: Get pnpm store directory
+        if: steps.should-skip.outputs.skip == 'false'
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path --silent)" >> $GITHUB_OUTPUT
 
-      - name: Run lint
+      - name: Setup pnpm cache
+        if: steps.should-skip.outputs.skip == 'false'
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Install dependencies
+        if: steps.should-skip.outputs.skip == 'false'
+        run: pnpm install --frozen-lockfile
+
+      - name: Run lint (full - push to dev/main)
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'push'
         run: pnpm lint
+
+      - name: Run lint (full - eslint config changed)
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.changed-project-files.outputs.any_changed == 'true'
+        run: pnpm lint
+
+      - name: Run lint (changed files only)
+        if: steps.should-skip.outputs.skip == 'false' && github.event_name == 'pull_request' && steps.changed-project-files.outputs.any_changed == 'false' && steps.changed-files.outputs.any_changed == 'true'
+        run: |
+          echo "Linting changed files:"
+          echo "${{ steps.changed-files.outputs.all_changed_files }}"
+          pnpm exec eslint ${{ steps.changed-files.outputs.all_changed_files }} && pnpm type-check
+
+  # Required status check job - always runs and fails if any required job failed
+  # This job should be marked as required in branch protection rules instead of individual jobs
+  ci-status:
+    runs-on: ubuntu-latest
+    needs: [setup, detect-changes, test, lint]
+    if: always()
+    steps:
+      - name: Check CI Status
+        run: |
+          echo "Checking status of all CI jobs..."
+          echo ""
+          
+          # Check setup job (always required)
+          if [ "${{ needs.setup.result }}" != "success" ]; then
+            echo "❌ Setup job failed or was cancelled"
+            exit 1
+          else
+            echo "✅ Setup job passed"
+          fi
+          
+          # Check lint job (always required)
+          if [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "❌ Lint job failed or was cancelled" 
+            exit 1
+          else
+            echo "✅ Lint job passed"
+          fi
+          
+          # Check detect-changes job (only runs on PRs)
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            if [ "${{ needs.detect-changes.result }}" != "success" ]; then
+              echo "❌ Change detection failed or was cancelled"
+              exit 1
+            else
+              echo "✅ Change detection passed"
+            fi
+          else
+            echo "⏭️  Change detection skipped (not a PR)"
+          fi
+          
+          # Check test job (conditional based on changes)
+          if [ "${{ needs.test.result }}" == "failure" ]; then
+            echo "❌ Test job failed"
+            exit 1
+          elif [ "${{ needs.test.result }}" == "cancelled" ]; then
+            echo "❌ Test job was cancelled"
+            exit 1
+          elif [ "${{ needs.test.result }}" == "success" ]; then
+            echo "✅ Test job passed"
+          elif [ "${{ needs.test.result }}" == "skipped" ]; then
+            # For PRs, test job should only be skipped if no relevant changes detected
+            if [ "${{ github.event_name }}" == "pull_request" ]; then
+              echo "⏭️  Test job skipped (no relevant changes detected)"
+            else
+              echo "❌ Test job was unexpectedly skipped on push event"
+              exit 1
+            fi
+          else
+            echo "❌ Test job has unexpected status: ${{ needs.test.result }}"
+            exit 1
+          fi
+          
+          echo ""
+          echo "🎉 All CI checks passed!"

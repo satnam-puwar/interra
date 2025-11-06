@@ -7,7 +7,6 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { PgPasswordRepo } from './pg-password-repo';
 import { PasswordPolicy } from '@domain/entities/password-policy';
-import { BadValueError } from '@intterra/errors';
 
 describe('PgPasswordRepo', () => {
   let db: Kysely<IdentityDatabase>;
@@ -24,7 +23,9 @@ describe('PgPasswordRepo', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer !== undefined) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
@@ -74,6 +75,35 @@ describe('PgPasswordRepo', () => {
       .execute();
   }
 
+  async function insertPolicyRow(overrides: Partial<any> = {}): Promise<UUID> {
+    const id = new UUID();
+    const now = new Date();
+    const values = {
+      id: id.attributes.value,
+      tenantId: (overrides.tenantId as string) ?? tenantId.attributes.value,
+      minLength: overrides.minLength ?? 8,
+      maxLength: overrides.maxLength ?? 8,
+      requireUppercase: overrides.requireUppercase ?? false,
+      requireLowercase: overrides.requireLowercase ?? false,
+      requireNumber: overrides.requireNumber ?? false,
+      requireSpecialChar: overrides.requireSpecialChar ?? false,
+      enforceHistory: overrides.enforceHistory ?? false,
+      historyCount: overrides.historyCount ?? null,
+      enableMaxAge: overrides.enableMaxAge ?? false,
+      maxAgeDays: overrides.maxAgeDays ?? null,
+      enableMinAge: overrides.enableMinAge ?? false,
+      minAgeDays: overrides.minAgeDays ?? null,
+      requireChangeOnFirstLogin: overrides.requireChangeOnFirstLogin ?? false,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+      createdAt: now,
+      updatedAt: now,
+    } as const;
+
+    await db.insertInto('identity.password_policies').values(values).execute();
+    return id;
+  }
+
   function buildAttrs(overrides: Partial<any> = {}): any {
     return {
       tenantId: tenantId.attributes.value,
@@ -94,13 +124,35 @@ describe('PgPasswordRepo', () => {
     };
   }
 
-  describe('save (create)', () => {
-    it('creates new password policy and returns entity', async () => {
+  describe('initialize and update', () => {
+    it('returns null when no policy exists, then updates after seeding a policy', async () => {
+      const none = await repo.getByTenantId(tenantId);
+      expect(none).toBeNull();
+
+      // Seed a default policy row
+      const policyId = await insertPolicyRow({
+        tenantId: tenantId.attributes.value,
+        minLength: 8,
+        maxLength: 8,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      });
+
       const attrs = buildAttrs();
-      const policy = await repo.save(attrs, systemUserId);
-      expect(policy).toBeInstanceOf(PasswordPolicy);
-      expect(policy.attributes.tenantId).toBe(tenantId.attributes.value);
-      expect(policy.attributes.minLength).toBe(10);
+      const updated = await repo.save(attrs, systemUserId, policyId);
+      expect(updated).toBeInstanceOf(PasswordPolicy);
+      expect(updated.attributes.tenantId).toBe(tenantId.attributes.value);
+      expect(updated.attributes.minLength).toBe(10);
+
       // Validate row
       const row = await db
         .selectFrom('identity.password_policies')
@@ -110,61 +162,91 @@ describe('PgPasswordRepo', () => {
       expect(row).not.toBeNull();
       expect(row?.maxAgeDays).toBe(60);
     });
-
-    it('throws BadValueError on duplicate tenant policy', async () => {
-      const attrs = buildAttrs();
-      await repo.save(attrs, systemUserId);
-      await expect(repo.save(attrs, systemUserId)).rejects.toBeInstanceOf(BadValueError);
-    });
   });
 
-  describe('save (update)', () => {
+  describe('update', () => {
     it('updates existing policy when id provided', async () => {
-      const original = await repo.save(buildAttrs({ maxAgeDays: 30 }), systemUserId);
+      const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const updated = await repo.save(
         buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: null }),
         systemUserId,
-        original.id,
+        initialId,
       );
       expect(updated.attributes.minLength).toBe(12);
       expect(updated.attributes.maxLength).toBe(16);
       expect(updated.attributes.enforceHistory).toBe(false);
       expect(updated.attributes.historyCount).toBeNull();
       // Ensure updatedAt changed
-      expect(updated.updatedAt.getTime()).toBeGreaterThan(original.updatedAt.getTime());
+      const after = await repo.getByTenantId(tenantId);
+      expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());
     });
 
-    it('throws when tenantId/id mismatch (different existing policy)', async () => {
-      const existing = await repo.save(buildAttrs(), systemUserId);
+    it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
+      const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /do not match/i,
-      );
+      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(/do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')
         .selectAll()
-        .where('id', '=', existing.id?.attributes.value as string)
+        .where('id', '=', existingId.attributes.value)
         .executeTakeFirst();
-      expect(row?.minLength).toBe(10);
+      expect(row?.minLength).toBe(8);
     });
 
-    it('throws when updating non-existent id', async () => {
-      const nonExistentId = new UUID();
+    it('prevents cross-tenant updates (policy exists for different tenant)', async () => {
+      // Create a second tenant
+      const otherTenantId = new UUID();
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Tenant Two',
+          contactEmail: 'tenant2@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Insert a policy for the other tenant
+      const otherTenantPolicyId = await insertPolicyRow({
+        tenantId: otherTenantId.attributes.value,
+        minLength: 6,
+        maxLength: 10,
+      });
+
+      // Try to update the other tenant's policy using current tenant's attributes
       await expect(
-        repo.save(buildAttrs({ minLength: 15 }), systemUserId, nonExistentId),
-      ).rejects.toThrow(/could not be updated/i);
+        repo.save(
+          buildAttrs({ minLength: 15 }), // This uses current tenantId internally
+          systemUserId,
+          otherTenantPolicyId, // But tries to update other tenant's policy
+        ),
+      ).rejects.toThrow(/do not match/i);
+
+      // Verify the other tenant's policy remains unchanged
+      const unchangedRow = await db
+        .selectFrom('identity.password_policies')
+        .selectAll()
+        .where('id', '=', otherTenantPolicyId.attributes.value)
+        .executeTakeFirst();
+      expect(unchangedRow?.minLength).toBe(6);
+      expect(unchangedRow?.maxLength).toBe(10);
     });
   });
 
   describe('getByTenantId', () => {
-    it('returns null when no policy exists', async () => {
+    it('returns null when none exists (no auto-initialization)', async () => {
       const result = await repo.getByTenantId(tenantId);
       expect(result).toBeNull();
     });
 
     it('returns policy when found', async () => {
-      await repo.save(buildAttrs({ minLength: 9 }), systemUserId);
+      const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
+      await repo.save(buildAttrs({ minLength: 9 }), systemUserId, initialId);
       const policy = await repo.getByTenantId(tenantId);
       expect(policy).toBeInstanceOf(PasswordPolicy);
       expect(policy?.attributes.minLength).toBe(9);

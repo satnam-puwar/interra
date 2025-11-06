@@ -1,5 +1,5 @@
-import type { GroupMembersDTO } from '@app/dtos/group';
 import type { Group } from '@domain/entities';
+import type { GroupMemberRecord } from './group-repo';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -16,6 +16,13 @@ export interface GroupUpdatePayload {
   roleIds?: string[];
 }
 
+export interface GroupMembersResult {
+  members: GroupMemberRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
 export interface IGroupService {
   getGroupMembers(
     principal: Principal,
@@ -24,19 +31,9 @@ export interface IGroupService {
     search?: string,
     page?: number,
     pageSize?: number,
-  ): Promise<GroupMembersDTO>;
-  addUsersToGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userIds: string[],
-  ): Promise<void>;
-  removeUserFromGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userId: UUID,
-  ): Promise<void>;
+  ): Promise<GroupMembersResult>;
+  addUsersToGroup(principal: Principal, tenantId: UUID, groupId: UUID, userIds: string[]): Promise<void>;
+  removeUserFromGroup(principal: Principal, tenantId: UUID, groupId: UUID, userId: UUID): Promise<void>;
   createGroup(payload: GroupPayload, principal: Principal): Promise<Group>;
   deleteGroup(id: UUID, principal: Principal): Promise<Group>;
   getGroupsByTenantId(tenantId: UUID, principal: Principal): Promise<Group[]>;
