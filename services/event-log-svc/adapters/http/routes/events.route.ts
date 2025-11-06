@@ -125,9 +125,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      summary: 'Get event types',
-      description: 'Retrieves a list of event types based on the provided query parameters.',
-      tags: ['Event Types'],
+      summary: 'Get events',
+      description: 'Retrieves a list of events based on the provided query parameters.',
+      tags: ['Events'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       querystring: eventSearchQuerySchema,
