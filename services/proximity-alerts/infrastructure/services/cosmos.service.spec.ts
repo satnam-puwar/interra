@@ -159,11 +159,11 @@ describe('CosmosService', () => {
       resource: { id: '1', replaced: true },
     });
     await expect(c.delete('1', 'pk')).resolves.toBeUndefined();
-    await expect(c.readCrossPartition('1')).resolves.toEqual({ resource: { id: '1' } });
-    await expect(c.replaceCrossPartition('1', { id: '1' })).resolves.toEqual({
+    await expect(c.readCrossPartition('1', 'pk')).resolves.toEqual({ resource: { id: '1' } });
+    await expect(c.replaceCrossPartition('1', { id: '1' }, 'pk')).resolves.toEqual({
       resource: { id: '1', replaced: true },
     });
-    await expect(c.deleteCrossPartition('1')).resolves.toBeUndefined();
+    await expect(c.deleteCrossPartition('1', 'pk')).resolves.toBeUndefined();
     await expect(
       c.query({
         query: 'SELECT * FROM c',
