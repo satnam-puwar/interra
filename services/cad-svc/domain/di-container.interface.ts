@@ -1,8 +1,8 @@
-import type { StationAndUnitDatabase } from '@infrastructure/database/database';
+import type { CadDatabase } from '@infrastructure/database/database';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { Kysely } from 'kysely';
 
-export interface StationAndUnitsDiContainer {
+export interface CadDiContainer {
   authorizationService: IAuthorizationService;
-  db: Kysely<StationAndUnitDatabase>;
+  db: Kysely<CadDatabase>;
 }

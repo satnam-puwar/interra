@@ -9,7 +9,7 @@
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
     "type-check": "tsc -b --noEmit",
-    "lint": "NODE_OPTIONS='--max-old-space-size=4096' eslint . && pnpm type-check",
+    "lint": "eslint . && pnpm type-check",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
