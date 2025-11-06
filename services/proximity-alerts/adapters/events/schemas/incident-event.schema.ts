@@ -1,15 +1,8 @@
 import { Type } from '@sinclair/typebox';
-import type { TString } from '@sinclair/typebox';
-
-const uuidPattern = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
-
-function uuidString(): TString {
-  return Type.String({ pattern: uuidPattern });
-}
 
 export const incidentEventSchema = Type.Object({
-  incidentId: Type.Optional(uuidString()),
-  tenantId: uuidString(),
+  incidentId: Type.Optional(Type.String({ format: 'uuid' })),
+  tenantId: Type.String({ format: 'uuid' }),
   name: Type.String(),
   description: Type.Optional(Type.String()),
   lat: Type.Number({ minimum: -90, maximum: 90 }),

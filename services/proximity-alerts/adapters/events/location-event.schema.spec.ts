@@ -1,13 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { FormatRegistry } from '@sinclair/typebox';
+import { validate } from 'uuid';
 import { locationEventSchema } from './schemas/location-event.schema';
+
+// Register UUID format validator for TypeBox
+FormatRegistry.Set('uuid', validate);
 
 describe('LocationEventSchema', () => {
   const C = TypeCompiler.Compile(locationEventSchema);
 
   it('accepts a valid payload', () => {
     const data = {
-      userId: '11111111-1111-1111-1111-111111111111',
+      userId: '00000000-0000-4000-8000-000000000000',
       lat: 40.0,
       lon: -70.0,
       proximityKm: 5,
