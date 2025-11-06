@@ -40,10 +40,7 @@ describe('DatabaseService (with Testcontainers Postgres)', () => {
   });
 
   it('close destroys both connections', async () => {
-    const destroySpy = vi.spyOn(
-      Kysely.prototype as unknown as { destroy: () => Promise<void> },
-      'destroy',
-    );
+    const destroySpy = vi.spyOn(Kysely.prototype as unknown as { destroy: () => Promise<void> }, 'destroy');
     const local = new DatabaseService(connectionString);
     await local.close();
     expect(destroySpy).toHaveBeenCalledTimes(2);

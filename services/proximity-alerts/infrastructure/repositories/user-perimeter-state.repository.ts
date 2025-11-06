@@ -86,9 +86,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .executeTakeFirst();
 
     // Rely on Kysely's DeleteResult
-    return (
-      Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0) > 0
-    );
+    return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0) > 0;
   }
 
   async getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]> {

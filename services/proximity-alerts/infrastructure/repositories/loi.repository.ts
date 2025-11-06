@@ -21,8 +21,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     const userIdValue = loi.userId.attributes.value;
 
     // Handle location
-    const locationValue =
-      loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
+    const locationValue = loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
 
     // Build clean values object
     const values = {
@@ -77,10 +76,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
-  async update(
-    loiId: UUID,
-    updates: UpdateLocationOfInterestPayload,
-  ): Promise<LocationOfInterest | null> {
+  async update(loiId: UUID, updates: UpdateLocationOfInterestPayload): Promise<LocationOfInterest | null> {
     // Build update object cleanly
     const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
@@ -106,9 +102,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     }
     if ('location' in updates) {
       updateData.location =
-        updates.location != null
-          ? sql<string>`ST_GeogFromText(${updates.location})`
-          : sql<string>`NULL`;
+        updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
     }
 
     const [updated] = await this._client
@@ -164,9 +158,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
         sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where('loi.enabled', '=', true)
-      .where(
-        sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`,
-      )
+      .where(sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`)
       .execute();
 
     return rows.map(r => {

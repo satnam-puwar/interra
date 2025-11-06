@@ -51,22 +51,14 @@ export interface EnvironmentConfig {
   eventMaxProximityKm: number;
 }
 
-function parseIntWithDefault(
-  raw: string | undefined,
-  def: number,
-  opts?: { min?: number },
-): number {
+function parseIntWithDefault(raw: string | undefined, def: number, opts?: { min?: number }): number {
   const n = parseInt(raw ?? '', 10);
   if (!Number.isFinite(n)) return def;
   if (opts?.min != null && n < opts.min) return def;
   return n;
 }
 
-function parseFloatWithDefault(
-  raw: string | undefined,
-  def: number,
-  opts?: { min?: number },
-): number {
+function parseFloatWithDefault(raw: string | undefined, def: number, opts?: { min?: number }): number {
   const n = Number.parseFloat(raw ?? '');
   if (!Number.isFinite(n)) return def;
   if (opts?.min != null && n < opts.min) return def;
@@ -85,21 +77,12 @@ export function loadEnvironment(): EnvironmentConfig {
   // Provide safe defaults during unit tests to avoid flakiness and reduce env setup.
   // Guarded to only affect Vitest or explicit test runs.
   const isTestRun =
-    process.env.VITEST_WORKER_ID != null ||
-    process.env.VITEST === 'true' ||
-    process.env.NODE_ENV === 'test';
+    process.env.VITEST_WORKER_ID != null || process.env.VITEST === 'true' || process.env.NODE_ENV === 'test';
   if (isTestRun) {
-    if (
-      process.env.PG_CONNECTION_STRING == null ||
-      process.env.PG_CONNECTION_STRING.trim() === ''
-    ) {
-      process.env.PG_CONNECTION_STRING =
-        'postgres://postgres:postgres@localhost:5432/proximity_alerts';
+    if (process.env.PG_CONNECTION_STRING == null || process.env.PG_CONNECTION_STRING.trim() === '') {
+      process.env.PG_CONNECTION_STRING = 'postgres://postgres:postgres@localhost:5432/proximity_alerts';
     }
-    if (
-      process.env.PG_RO_CONNECTION_STRING == null ||
-      process.env.PG_RO_CONNECTION_STRING.trim() === ''
-    ) {
+    if (process.env.PG_RO_CONNECTION_STRING == null || process.env.PG_RO_CONNECTION_STRING.trim() === '') {
       process.env.PG_RO_CONNECTION_STRING = process.env.PG_CONNECTION_STRING;
     }
     if (process.env.EH_CONN == null || process.env.EH_CONN.trim() === '') {
@@ -110,10 +93,7 @@ export function loadEnvironment(): EnvironmentConfig {
       process.env.REDIS_URL = 'redis://localhost:6379';
     }
     // Avoid provisioning in unit tests
-    if (
-      process.env.COSMOS_AUTO_PROVISION == null ||
-      process.env.COSMOS_AUTO_PROVISION.trim() === ''
-    ) {
+    if (process.env.COSMOS_AUTO_PROVISION == null || process.env.COSMOS_AUTO_PROVISION.trim() === '') {
       process.env.COSMOS_AUTO_PROVISION = 'false';
     }
     // Provide a valid, local Cosmos endpoint/key to satisfy SDK URL validation without making network calls
@@ -159,11 +139,7 @@ export function loadEnvironment(): EnvironmentConfig {
   const redisReconnectMultiplier = parseIntWithDefault(process.env.REDIS_RECONNECT_MULTIPLIER, 50, {
     min: 1,
   });
-  const redisReconnectMaxDelayMs = parseIntWithDefault(
-    process.env.REDIS_RECONNECT_MAX_DELAY_MS,
-    500,
-    { min: 0 },
-  );
+  const redisReconnectMaxDelayMs = parseIntWithDefault(process.env.REDIS_RECONNECT_MAX_DELAY_MS, 500, { min: 0 });
 
   // Cosmos
   let cosmosEndpoint = process.env.COSMOS_ENDPOINT?.trim();
@@ -171,8 +147,7 @@ export function loadEnvironment(): EnvironmentConfig {
   const cosmosConnectionString = process.env.COSMOS_CONNECTION_STRING?.trim();
   const hasCosmosEndpoint = typeof cosmosEndpoint === 'string' && cosmosEndpoint !== '';
   const hasCosmosKey = typeof cosmosKey === 'string' && cosmosKey !== '';
-  const hasCosmosConnStr =
-    typeof cosmosConnectionString === 'string' && cosmosConnectionString !== '';
+  const hasCosmosConnStr = typeof cosmosConnectionString === 'string' && cosmosConnectionString !== '';
   if ((!hasCosmosEndpoint || !hasCosmosKey) && hasCosmosConnStr) {
     const parts = cosmosConnectionString
       .split(';')
@@ -220,34 +195,21 @@ export function loadEnvironment(): EnvironmentConfig {
   });
 
   // Processor tuning
-  const catchupMinDistanceMeters = parseIntWithDefault(
-    process.env.CATCHUP_MIN_DISTANCE_METERS,
-    200,
-    { min: 0 },
-  );
+  const catchupMinDistanceMeters = parseIntWithDefault(process.env.CATCHUP_MIN_DISTANCE_METERS, 200, { min: 0 });
   const catchupMinIntervalMs = parseIntWithDefault(process.env.CATCHUP_MIN_INTERVAL_MS, 300000, {
     min: 0,
   });
-  const userLocationsGeohashPrecision = parseIntWithDefault(
-    process.env.USER_LOCATIONS_GEOHASH_PRECISION,
-    5,
-    { min: 1 },
-  );
-  const enableLoiEventsInLocationStream = parseBool(
-    process.env.ENABLE_LOI_EVENTS_IN_LOCATION_STREAM,
-    false,
-  );
+  const userLocationsGeohashPrecision = parseIntWithDefault(process.env.USER_LOCATIONS_GEOHASH_PRECISION, 5, {
+    min: 1,
+  });
+  const enableLoiEventsInLocationStream = parseBool(process.env.ENABLE_LOI_EVENTS_IN_LOCATION_STREAM, false);
   const perimeterReminderIntervalMsRaw = process.env.PERIMETER_REMINDER_INTERVAL_MS;
 
   // Domain validators
   const eventMetadataMaxBytes = parseIntWithDefault(process.env.EVENT_METADATA_MAX_BYTES, 16384, {
     min: 1,
   });
-  const eventCoordinateMaxDecimals = parseIntWithDefault(
-    process.env.EVENT_COORDINATE_MAX_DECIMALS,
-    6,
-    { min: 0 },
-  );
+  const eventCoordinateMaxDecimals = parseIntWithDefault(process.env.EVENT_COORDINATE_MAX_DECIMALS, 6, { min: 0 });
   const eventMaxRadiusMeters = parseFloatWithDefault(process.env.EVENT_MAX_RADIUS_METERS, 50000, {
     min: 0,
   });
@@ -293,9 +255,7 @@ export function loadEnvironment(): EnvironmentConfig {
   };
 
   const withOptionalRo =
-    pgRoConnectionString != null && pgRoConnectionString !== ''
-      ? { ...baseConfig, pgRoConnectionString }
-      : baseConfig;
+    pgRoConnectionString != null && pgRoConnectionString !== '' ? { ...baseConfig, pgRoConnectionString } : baseConfig;
 
   return withOptionalRo as EnvironmentConfig;
 }

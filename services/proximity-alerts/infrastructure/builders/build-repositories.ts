@@ -28,10 +28,7 @@ export interface Repositories {
   notificationHistoryRepository: INotificationHistoryRepository;
 }
 
-export function buildRepositories(
-  databaseService: IDatabaseService,
-  cosmosService: CosmosService,
-): Repositories {
+export function buildRepositories(databaseService: IDatabaseService, cosmosService: CosmosService): Repositories {
   const db = databaseService.db as Kysely<ProximityDatabase>;
   const incidentRepository = new PgIncidentRepository(db);
   const locationOfInterestRepository = new PgLocationOfInterestRepository(db);

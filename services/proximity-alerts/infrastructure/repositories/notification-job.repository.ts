@@ -34,15 +34,10 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
     return resources.length > 0 ? (resources[0] as NotificationJob) : null;
   }
 
-  async getByShard(
-    shardId: number,
-    status: NotificationJob['status'],
-    limit: number,
-  ): Promise<NotificationJob[]> {
+  async getByShard(shardId: number, status: NotificationJob['status'], limit: number): Promise<NotificationJob[]> {
     const db = this.cosmos.getDatabase();
     const { resources } = await db.container<NotificationJob>('notification_jobs').query({
-      query:
-        'SELECT TOP @limit * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
+      query: 'SELECT TOP @limit * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
       parameters: [
         { name: '@shardId', value: shardId },
         { name: '@status', value: status },
@@ -53,11 +48,7 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
     return resources as NotificationJob[];
   }
 
-  async updateStatus(
-    jobId: string,
-    status: NotificationJob['status'],
-    errorMessage?: string,
-  ): Promise<void> {
+  async updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string): Promise<void> {
     const job = await this.getById(jobId);
     if (!job) return;
     const jobWithoutEtag: NotificationJob = { ...(job as NotificationJob) };

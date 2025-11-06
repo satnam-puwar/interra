@@ -166,8 +166,7 @@ describe('LoiUpdateProcessorService', () => {
     } as LoiUpdateEvent);
 
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalledTimes(1);
-    const [firstCall] = container.notificationQueueService.enqueueTransitions.mock
-      .calls as unknown as [unknown[]];
+    const [firstCall] = container.notificationQueueService.enqueueTransitions.mock.calls as unknown as [unknown[]];
     const [items] = firstCall as [
       Array<{
         notificationType: string;

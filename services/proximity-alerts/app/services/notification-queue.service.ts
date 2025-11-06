@@ -18,11 +18,7 @@ export class NotificationQueueService implements INotificationQueueService {
   private historyRepo!: INotificationHistoryRepository;
   private legacyCosmos: {
     shouldEnqueue: (userId: string, incidentId: string) => Promise<boolean>;
-    enqueueNotification: (
-      userId: string,
-      incidentId: string,
-      notificationType: string,
-    ) => Promise<void>;
+    enqueueNotification: (userId: string, incidentId: string, notificationType: string) => Promise<void>;
   } | null = null;
 
   // Back-compat: allow constructing with either Cosmos service (legacy) or explicit repositories (current)
@@ -61,17 +57,10 @@ export class NotificationQueueService implements INotificationQueueService {
     // Duck-typed legacy support
     const cosmos = cosmosLike as unknown as {
       shouldEnqueue?: (userId: string, incidentId: string) => Promise<boolean>;
-      enqueueNotification?: (
-        userId: string,
-        incidentId: string,
-        notificationType: string,
-      ) => Promise<void>;
+      enqueueNotification?: (userId: string, incidentId: string, notificationType: string) => Promise<void>;
     };
 
-    if (
-      typeof cosmos.shouldEnqueue === 'function' &&
-      typeof cosmos.enqueueNotification === 'function'
-    ) {
+    if (typeof cosmos.shouldEnqueue === 'function' && typeof cosmos.enqueueNotification === 'function') {
       this.legacyCosmos = {
         shouldEnqueue: cosmos.shouldEnqueue.bind(cosmos),
         enqueueNotification: cosmos.enqueueNotification.bind(cosmos),
@@ -107,11 +96,7 @@ export class NotificationQueueService implements INotificationQueueService {
         return [];
       },
       // istanbul ignore next
-      async updateStatus(
-        _jobId: string,
-        _status: NotificationJob['status'],
-        _errorMessage?: string,
-      ): Promise<void> {
+      async updateStatus(_jobId: string, _status: NotificationJob['status'], _errorMessage?: string): Promise<void> {
         await Promise.resolve();
       },
       // istanbul ignore next
@@ -138,9 +123,7 @@ export class NotificationQueueService implements INotificationQueueService {
     };
   }
 
-  async enqueueTransitions(
-    items: NotificationTransitionItem[],
-  ): Promise<{ attempted: number; enqueued: number }> {
+  async enqueueTransitions(items: NotificationTransitionItem[]): Promise<{ attempted: number; enqueued: number }> {
     let enqueued = 0;
     let failed = 0;
     for (const item of items) {
@@ -153,11 +136,7 @@ export class NotificationQueueService implements INotificationQueueService {
           if (!should) {
             continue;
           }
-          await this.legacyCosmos.enqueueNotification(
-            userIdStr,
-            incidentIdStr,
-            item.notificationType,
-          );
+          await this.legacyCosmos.enqueueNotification(userIdStr, incidentIdStr, item.notificationType);
           enqueued += 1;
         } else {
           const alreadyDelivered = await this.historyRepo.exists(userIdStr, incidentIdStr);

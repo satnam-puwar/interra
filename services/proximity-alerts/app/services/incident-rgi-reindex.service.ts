@@ -26,10 +26,7 @@ export class IncidentRGIReindexService implements IIncidentRGIReindexService {
     // Use incident.location WKT directly to compute distances against LOIs
     const incidentPointWkt = extractEventDataValue(incident.location);
 
-    const lois = await this.loiRepository.findEnabledWithinDistanceOfPoint(
-      incidentPointWkt,
-      incident.radiusMeters,
-    );
+    const lois = await this.loiRepository.findEnabledWithinDistanceOfPoint(incidentPointWkt, incident.radiusMeters);
 
     // Build entries array for atomic replace operation
     const entries = lois

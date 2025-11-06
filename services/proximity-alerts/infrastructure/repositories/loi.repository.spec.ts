@@ -5,10 +5,7 @@ import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer
 import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type {
-  CreateLocationOfInterestPayload,
-  UpdateLocationOfInterestPayload,
-} from '@domain/interfaces';
+import type { CreateLocationOfInterestPayload, UpdateLocationOfInterestPayload } from '@domain/interfaces';
 
 describe('PgLocationOfInterestRepository (integration)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
@@ -205,9 +202,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       radiusMeters: 100,
       enabled: true,
     } as CreateLocationOfInterestPayload);
-    await expect(
-      repo.update(created.loiId, { location: null } as UpdateLocationOfInterestPayload),
-    ).rejects.toThrow();
+    await expect(repo.update(created.loiId, { location: null } as UpdateLocationOfInterestPayload)).rejects.toThrow();
   });
 
   it('findEnabledWithinDistanceOfPoint returns LOIs within max distance with computed distance', async () => {

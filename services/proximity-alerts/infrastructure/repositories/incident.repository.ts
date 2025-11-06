@@ -1,8 +1,4 @@
-import type {
-  IIncidentRepository,
-  CreateIncidentPayload,
-  UpdateIncidentPayload,
-} from '@domain/interfaces';
+import type { IIncidentRepository, CreateIncidentPayload, UpdateIncidentPayload } from '@domain/interfaces';
 import { Incident } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -24,9 +20,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectFrom('proximity.incidents as i')
       .select(eb => [
         eb.ref('i.incidentId').as('incidentId'),
-        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as(
-          'incidentCreationTimestamp',
-        ),
+        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
@@ -36,10 +30,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     return rows.map(r => {
       const incidentId = QueryResultMapper.extractField(r, 'incidentId');
       const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-      const incidentCreationTimestamp = QueryResultMapper.extractField(
-        r,
-        'incidentCreationTimestamp',
-      );
+      const incidentCreationTimestamp = QueryResultMapper.extractField(r, 'incidentCreationTimestamp');
 
       if (incidentId === undefined) {
         throw new Error('Missing required field: incidentId');
@@ -68,9 +59,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectFrom('proximity.incidents as i')
       .select(eb => [
         eb.ref('i.incidentId').as('incidentId'),
-        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as(
-          'incidentCreationTimestamp',
-        ),
+        sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
@@ -81,10 +70,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     return rows.map(r => {
       const incidentId = QueryResultMapper.extractField(r, 'incidentId');
       const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-      const incidentCreationTimestamp = QueryResultMapper.extractField(
-        r,
-        'incidentCreationTimestamp',
-      );
+      const incidentCreationTimestamp = QueryResultMapper.extractField(r, 'incidentCreationTimestamp');
 
       if (incidentId === undefined) {
         throw new Error('Missing required field: incidentId');
@@ -110,9 +96,7 @@ export class PgIncidentRepository implements IIncidentRepository {
 
     // Handle location
     const locationValue =
-      incident.location != null
-        ? sql<string>`ST_GeogFromText(${incident.location})`
-        : sql<string>`NULL`;
+      incident.location != null ? sql<string>`ST_GeogFromText(${incident.location})` : sql<string>`NULL`;
 
     // Build clean values object
     const values = {
@@ -127,11 +111,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       location: locationValue,
     };
 
-    const [created] = await this._client
-      .insertInto('proximity.incidents')
-      .values(values)
-      .returningAll()
-      .execute();
+    const [created] = await this._client.insertInto('proximity.incidents').values(values).returningAll().execute();
 
     return PgIncidentRepository.mapToIncident(created);
   }
@@ -202,9 +182,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     }
     if ('location' in updates) {
       updateData.location =
-        updates.location != null
-          ? sql<string>`ST_GeogFromText(${updates.location})`
-          : sql<string>`NULL`;
+        updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
     }
 
     const [updated] = await this._client
@@ -232,9 +210,7 @@ export class PgIncidentRepository implements IIncidentRepository {
     return result !== undefined && result !== null;
   }
 
-  private static mapToIncident(
-    data: Selectable<ProximityDatabase['proximity.incidents']>,
-  ): Incident {
+  private static mapToIncident(data: Selectable<ProximityDatabase['proximity.incidents']>): Incident {
     return Incident.fromRepository({
       incidentId: new UUID(data.incidentId),
       tenantId: new UUID(data.tenantId),

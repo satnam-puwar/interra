@@ -1,8 +1,4 @@
-import type {
-  IUserPerimeterStateRepository,
-  Incident,
-  UserPerimeterState,
-} from '@domain/interfaces';
+import type { IUserPerimeterStateRepository, Incident, UserPerimeterState } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerimeterStateService } from './perimeter-state.service';
@@ -65,10 +61,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        new UUID(userId),
-        incidentsWithRadius,
-      );
+      const transitions = await service.checkPerimeterTransition(new UUID(userId), incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -117,10 +110,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        new UUID(userId),
-        incidentsWithRadius,
-      );
+      const transitions = await service.checkPerimeterTransition(new UUID(userId), incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -170,10 +160,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        new UUID(userId),
-        incidentsWithRadius,
-      );
+      const transitions = await service.checkPerimeterTransition(new UUID(userId), incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -223,10 +210,7 @@ describe('PerimeterStateService', () => {
       vi.mocked(mockUserPerimeterStateRepository.getState).mockResolvedValue(previousState);
       vi.mocked(mockUserPerimeterStateRepository.upsertState).mockResolvedValue(previousState);
 
-      const transitions = await service.checkPerimeterTransition(
-        new UUID(userId),
-        incidentsWithRadius,
-      );
+      const transitions = await service.checkPerimeterTransition(new UUID(userId), incidentsWithRadius);
 
       expect(transitions).toHaveLength(1);
       expect(transitions[0]).toMatchObject({
@@ -283,10 +267,7 @@ describe('PerimeterStateService', () => {
         } as UserPerimeterState;
       });
 
-      const transitions = await service.checkPerimeterTransition(
-        new UUID(userId),
-        incidentsWithRadius,
-      );
+      const transitions = await service.checkPerimeterTransition(new UUID(userId), incidentsWithRadius);
 
       expect(transitions).toHaveLength(2);
 

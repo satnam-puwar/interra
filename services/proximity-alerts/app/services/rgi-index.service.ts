@@ -1,8 +1,4 @@
-import type {
-  IIncidentRepository,
-  IReverseGeofenceIndexRepository,
-  IRGIIndexService,
-} from '@domain/interfaces';
+import type { IIncidentRepository, IReverseGeofenceIndexRepository, IRGIIndexService } from '@domain/interfaces';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class RGIIndexService implements IRGIIndexService {
@@ -21,10 +17,7 @@ export class RGIIndexService implements IRGIIndexService {
     const loiPoint = `POINT(${lon} ${lat})`;
 
     // Find all active incidents within the LOI radius
-    const incidents = await this.incidentRepository.findActiveWithinPerimeter(
-      loiPoint,
-      radiusMeters,
-    );
+    const incidents = await this.incidentRepository.findActiveWithinPerimeter(loiPoint, radiusMeters);
 
     // Wrap the rebuild in a transaction to ensure atomicity
     const filtered = incidents.filter(i => i.distanceMeters <= radiusMeters);

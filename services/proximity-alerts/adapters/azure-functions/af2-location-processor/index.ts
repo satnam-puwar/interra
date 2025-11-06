@@ -7,11 +7,7 @@ import { app, trigger, type InvocationContext } from '@azure/functions';
 import pino from 'pino';
 
 // Direct import of DI container creation function
-import {
-  createProximityAlertsContainer,
-  disposeContainer,
-  type ProximityAlertsDIContainer,
-} from '@src/di';
+import { createProximityAlertsContainer, disposeContainer, type ProximityAlertsDIContainer } from '@src/di';
 import { ConfigurationError } from '@intterra/errors';
 import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';
@@ -26,19 +22,13 @@ const logger = pino({
 let container: ProximityAlertsDIContainer | null = null;
 let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
 
-export const processLocationEventsHandler = async (
-  events: unknown[],
-  context: InvocationContext,
-): Promise<void> => {
+export const processLocationEventsHandler = async (events: unknown[], context: InvocationContext): Promise<void> => {
   try {
     // Map Azure-specific context to domain-agnostic type
     const eventHubContext = mapAzureContextToDomain(context);
     const { partitionId } = eventHubContext;
 
-    logger.info(
-      { count: Array.isArray(events) ? events.length : 0, partitionId },
-      'Received location events',
-    );
+    logger.info({ count: Array.isArray(events) ? events.length : 0, partitionId }, 'Received location events');
 
     if (!Array.isArray(events) || events.length === 0) {
       logger.info('No events in batch; nothing to process');
@@ -93,10 +83,7 @@ export const processLocationEventsHandler = async (
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       } catch (error: unknown) {
         invalidCount += 1;
-        logger.warn(
-          { error: error instanceof Error ? error.message : String(error) },
-          'Invalid JSON event',
-        );
+        logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Invalid JSON event');
         continue;
       }
 
@@ -144,8 +131,7 @@ const ehTrigger = trigger.generic({
 
 app.generic('locationProcessor', {
   trigger: ehTrigger,
-  handler: async (events: unknown[], context: InvocationContext) =>
-    processLocationEventsHandler(events, context),
+  handler: async (events: unknown[], context: InvocationContext) => processLocationEventsHandler(events, context),
 });
 
 // Cleanup on process termination (Azure Functions may not always invoke this)

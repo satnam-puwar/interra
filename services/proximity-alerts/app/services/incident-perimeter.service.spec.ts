@@ -31,17 +31,13 @@ describe('IncidentPerimeterService', () => {
           },
         ]);
       }),
-      findRecentActiveWithinPerimeter: vi.fn(
-        async (_point: string, _radius: number, _since: Date) => {
-          return Promise.resolve([]);
-        },
-      ),
+      findRecentActiveWithinPerimeter: vi.fn(async (_point: string, _radius: number, _since: Date) => {
+        return Promise.resolve([]);
+      }),
     };
     const svc = new IncidentPerimeterService(mockIncidentRepo);
     const res = await svc.findIncidentsWithinPerimeter(1, 2, 100);
-    expect(res).toEqual([
-      { incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 124 },
-    ]);
+    expect(res).toEqual([{ incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 124 }]);
   });
 
   it('returns mapped recent incidents with rounded distance and passes since', async () => {
@@ -70,8 +66,6 @@ describe('IncidentPerimeterService', () => {
 
     const svc = new IncidentPerimeterService(mockIncidentRepo);
     const res = await svc.findRecentIncidentsWithinPerimeter(1, 2, 100, since);
-    expect(res).toEqual([
-      { incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 199 },
-    ]);
+    expect(res).toEqual([{ incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 199 }]);
   });
 });

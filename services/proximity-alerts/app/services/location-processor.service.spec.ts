@@ -163,9 +163,7 @@ describe('LocationProcessorService', () => {
     incidentPerimeterService: {
       findIncidentsWithinPerimeter: vi.fn(async () => {
         await Promise.resolve();
-        return [
-          { incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 100 },
-        ];
+        return [{ incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 100 }];
       }),
       findRecentIncidentsWithinPerimeter: vi.fn(async () => {
         await Promise.resolve();
@@ -222,9 +220,7 @@ describe('LocationProcessorService', () => {
   });
 
   it('processes valid events and updates services', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(events, {
       sourcePartitionId: '0',
@@ -275,12 +271,10 @@ describe('LocationProcessorService', () => {
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {
-    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(
-      async (): Promise<Array<{ loiId: UUID }>> => {
-        await Promise.resolve();
-        return [] as Array<{ loiId: UUID }>;
-      },
-    );
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async (): Promise<Array<{ loiId: UUID }>> => {
+      await Promise.resolve();
+      return [] as Array<{ loiId: UUID }>;
+    });
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
@@ -307,10 +301,7 @@ describe('LocationProcessorService', () => {
         timestamp: String(now - 1000),
       } as Record<string, string>;
     });
-    const spyRecent = vi.spyOn(
-      container.incidentPerimeterService,
-      'findRecentIncidentsWithinPerimeter',
-    );
+    const spyRecent = vi.spyOn(container.incidentPerimeterService, 'findRecentIncidentsWithinPerimeter');
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
@@ -353,12 +344,10 @@ describe('LocationProcessorService', () => {
   });
 
   it('does not compute RGI when reverse geofence returns empty', async () => {
-    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(
-      async (): Promise<Array<{ loiId: UUID }>> => {
-        await Promise.resolve();
-        return [] as Array<{ loiId: UUID }>;
-      },
-    );
+    container.reverseGeofenceService.findActiveIncidentsForUser = vi.fn(async (): Promise<Array<{ loiId: UUID }>> => {
+      await Promise.resolve();
+      return [] as Array<{ loiId: UUID }>;
+    });
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
@@ -380,10 +369,7 @@ describe('LocationProcessorService', () => {
         timestamp: String(now - 1000),
       } as Record<string, string>;
     });
-    const spyRecent = vi.spyOn(
-      container.incidentPerimeterService,
-      'findRecentIncidentsWithinPerimeter',
-    );
+    const spyRecent = vi.spyOn(container.incidentPerimeterService, 'findRecentIncidentsWithinPerimeter');
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [{ userId: 'u1', lat: 1, lon: 2, proximityKm: 1 }],
@@ -422,8 +408,9 @@ describe('LocationProcessorService', () => {
 
   it('healthCheck throws when consumer fails', async () => {
     // Access private consumer for test
-    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
-      vi.fn(async () => Promise.reject(new Error('down')));
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties = vi.fn(async () =>
+      Promise.reject(new Error('down')),
+    );
     await expect(svc.healthCheck()).rejects.toThrow('health check failed');
   });
 
@@ -476,18 +463,12 @@ describe('LocationProcessorService', () => {
       { sourcePartitionId: '0' },
     );
 
-    expect(
-      container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-    ).toHaveBeenCalled();
+    expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.perimeterStateService.checkPerimeterTransition).toHaveBeenCalled();
     // We now batch via notificationQueueService; catch-up + main may both enqueue
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
     // Catch-up state updated and TTL set
-    expect(container.redisService.setField).toHaveBeenCalledWith(
-      expect.stringContaining('user:catchup:'),
-      'lat',
-      '1',
-    );
+    expect(container.redisService.setField).toHaveBeenCalledWith(expect.stringContaining('user:catchup:'), 'lat', '1');
     expect(container.redisService.expire).toHaveBeenCalled();
   });
 
@@ -555,9 +536,7 @@ describe('LocationProcessorService', () => {
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
     // Catch-up updates may have written to hSet, but location storage should not
     const hsetCalls: unknown[][] = container.redisService.setField!.mock.calls;
-    expect(
-      hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:')),
-    ).toBe(false);
+    expect(hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:'))).toBe(false);
   });
 
   it('processes LOI events when enabled in location stream', async () => {
@@ -648,10 +627,9 @@ describe('LocationProcessorService', () => {
     );
 
     // Mock the consumer client to throw an error
-    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
-      vi.fn(() => {
-        throw new Error('Event Hub connection failed');
-      });
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties = vi.fn(() => {
+      throw new Error('Event Hub connection failed');
+    });
 
     await expect(svc.healthCheck()).rejects.toThrow(
       'Event Hub consumer health check failed: Event Hub connection failed',
@@ -721,14 +699,11 @@ describe('LocationProcessorService', () => {
     );
 
     // Mock the consumer client to throw a non-Error object
-    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties =
-      vi.fn(() => {
-        throw 'String error'; // Non-Error object
-      });
+    (svc as unknown as LocationProcessorServicePrivate).consumerClient.getEventHubProperties = vi.fn(() => {
+      throw 'String error'; // Non-Error object
+    });
 
-    await expect(svc.healthCheck()).rejects.toThrow(
-      'Event Hub consumer health check failed: Unknown error',
-    );
+    await expect(svc.healthCheck()).rejects.toThrow('Event Hub consumer health check failed: Unknown error');
   });
 
   it('start fails: subscribe throws; attempts cleanup and rethrows (client close fails)', async () => {
@@ -763,9 +738,7 @@ describe('LocationProcessorService', () => {
   });
 
   it('processEvents proxies to processLocationEvents', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
     const meta = { sourcePartitionId: 'proxy' };
     const spy = vi
       .spyOn((svc as unknown as any).core, 'processLocationEvents')

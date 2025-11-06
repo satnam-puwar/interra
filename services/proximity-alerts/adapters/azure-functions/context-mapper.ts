@@ -16,8 +16,7 @@ import type { EventHubContext } from '@domain/types';
 export function mapAzureContextToDomain(context: InvocationContext): EventHubContext {
   const isObject = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object';
 
-  const hasPartitionId = (v: unknown): v is { partitionId?: unknown } =>
-    isObject(v) && 'partitionId' in v;
+  const hasPartitionId = (v: unknown): v is { partitionId?: unknown } => isObject(v) && 'partitionId' in v;
 
   const hasBindingPartition = (
     v: unknown,
@@ -28,10 +27,7 @@ export function mapAzureContextToDomain(context: InvocationContext): EventHubCon
     'bindingData' in v &&
     isObject((v as Record<string, unknown>).bindingData) &&
     'partitionContext' in (v as { bindingData?: Record<string, unknown> }).bindingData! &&
-    isObject(
-      (v as { bindingData?: { partitionContext?: Record<string, unknown> } }).bindingData!
-        .partitionContext,
-    );
+    isObject((v as { bindingData?: { partitionContext?: Record<string, unknown> } }).bindingData!.partitionContext);
 
   let partitionId: string | undefined;
 

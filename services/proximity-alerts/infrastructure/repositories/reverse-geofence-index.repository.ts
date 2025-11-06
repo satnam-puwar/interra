@@ -1,7 +1,4 @@
-import type {
-  IReverseGeofenceIndexRepository,
-  CreateReverseGeofenceIndexPayload,
-} from '@domain/interfaces';
+import type { IReverseGeofenceIndexRepository, CreateReverseGeofenceIndexPayload } from '@domain/interfaces';
 import { ReverseGeofenceIndex } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -70,16 +67,10 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
     });
   }
 
-  async getIncidentsForLoi(
-    loiId: UUID,
-    userId: UUID,
-  ): Promise<Array<{ incidentId: UUID; distanceMeters: number }>> {
+  async getIncidentsForLoi(loiId: UUID, userId: UUID): Promise<Array<{ incidentId: UUID; distanceMeters: number }>> {
     const rows = await this._client
       .selectFrom('proximity.reverse_geofence_index as rgi')
-      .select(eb => [
-        eb.ref('rgi.incidentId').as('incident_id'),
-        eb.ref('rgi.distanceMeters').as('distance_meters'),
-      ])
+      .select(eb => [eb.ref('rgi.incidentId').as('incident_id'), eb.ref('rgi.distanceMeters').as('distance_meters')])
       .where('rgi.loiId', '=', loiId.attributes.value)
       .where('rgi.userId', '=', userId.attributes.value)
       .where(
@@ -215,8 +206,7 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       updatedAt?: Date | null;
     };
 
-    const row = data as Selectable<ProximityDatabase['proximity.reverse_geofence_index']> &
-      RgiRowCamelCase;
+    const row = data as Selectable<ProximityDatabase['proximity.reverse_geofence_index']> & RgiRowCamelCase;
 
     const incidentId = row.incidentId!;
     const loiId = row.loiId!;
@@ -255,15 +245,14 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         .execute();
 
       if (entries.length > 0) {
-        const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> =
-          entries.map(e => ({
-            incidentId: e.incidentId.attributes.value,
-            loiId: loiId.attributes.value,
-            userId: userId.attributes.value,
-            // Column is NOT NULL in schema -> default to now() when null provided
-            incidentCreationTimestamp: e.incidentCreationTimestamp ?? new Date(),
-            distanceMeters: e.distanceMeters,
-          }));
+        const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> = entries.map(e => ({
+          incidentId: e.incidentId.attributes.value,
+          loiId: loiId.attributes.value,
+          userId: userId.attributes.value,
+          // Column is NOT NULL in schema -> default to now() when null provided
+          incidentCreationTimestamp: e.incidentCreationTimestamp ?? new Date(),
+          distanceMeters: e.distanceMeters,
+        }));
         await trx.insertInto('proximity.reverse_geofence_index').values(rows).execute();
       }
     });
@@ -286,16 +275,15 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
 
       if (entries.length > 0) {
         const now = new Date();
-        const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> =
-          entries.map(e => ({
-            incidentId: incidentId.attributes.value,
-            loiId: e.loiId.attributes.value,
-            userId: e.userId.attributes.value,
-            // Column is NOT NULL in schema -> default to now() when null provided
-            incidentCreationTimestamp: e.incidentCreationTimestamp ?? now,
-            distanceMeters: e.distanceMeters,
-            createdAt: now,
-          }));
+        const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> = entries.map(e => ({
+          incidentId: incidentId.attributes.value,
+          loiId: e.loiId.attributes.value,
+          userId: e.userId.attributes.value,
+          // Column is NOT NULL in schema -> default to now() when null provided
+          incidentCreationTimestamp: e.incidentCreationTimestamp ?? now,
+          distanceMeters: e.distanceMeters,
+          createdAt: now,
+        }));
         await trx.insertInto('proximity.reverse_geofence_index').values(rows).execute();
       }
     });

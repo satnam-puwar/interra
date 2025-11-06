@@ -39,9 +39,7 @@ describe('ReverseGeofenceService', () => {
 
   it('finds incidents for LOI', async () => {
     const getIncidentsForLoi = vi.fn(async (_loiId: UUID, _userId: UUID) =>
-      Promise.resolve([
-        { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
-      ]),
+      Promise.resolve([{ incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 }]),
     );
     const mockRgiRepo = {
       getActiveIncidentsForUser: vi.fn(),
@@ -53,9 +51,7 @@ describe('ReverseGeofenceService', () => {
     const loiId = new UUID('00000000-0000-4000-8000-000000000005');
     const userId = new UUID('00000000-0000-4000-8000-000000000006');
     const res = await svc.findIncidentsForLoi(loiId, userId);
-    expect(res).toEqual([
-      { incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 },
-    ]);
+    expect(res).toEqual([{ incidentId: new UUID('00000000-0000-4000-8000-000000000004'), distanceMeters: 10 }]);
     expect(getIncidentsForLoi).toHaveBeenCalledWith(loiId, userId);
   });
 });

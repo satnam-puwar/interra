@@ -1,10 +1,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { NotificationJob, NotificationHistory } from '../types/jobs';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from './incident-service';
-import type {
-  CreateLocationOfInterestPayload,
-  UpdateLocationOfInterestPayload,
-} from './location-of-interest-service';
+import type { CreateLocationOfInterestPayload, UpdateLocationOfInterestPayload } from './location-of-interest-service';
 import type { CreateReverseGeofenceIndexPayload } from './reverse-geofence-service';
 import type { Incident } from '../entities/incident.entity';
 import type { LocationOfInterest } from '../entities/location-of-interest.entity';
@@ -56,13 +53,8 @@ export interface IReverseGeofenceIndexRepository {
   deleteByUserId(userId: UUID): Promise<number>;
   deleteByLoiAndUser(loiId: UUID, userId: UUID): Promise<number>;
   // Query helpers for joins
-  getActiveIncidentsForUser(
-    userId: UUID,
-  ): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>>;
-  getIncidentsForLoi(
-    loiId: UUID,
-    userId: UUID,
-  ): Promise<Array<{ incidentId: UUID; distanceMeters: number }>>;
+  getActiveIncidentsForUser(userId: UUID): Promise<Array<{ incidentId: UUID; distanceMeters: number; loiId: UUID }>>;
+  getIncidentsForLoi(loiId: UUID, userId: UUID): Promise<Array<{ incidentId: UUID; distanceMeters: number }>>;
   replaceForLoiUser(
     loiId: UUID,
     userId: UUID,
@@ -105,16 +97,8 @@ export interface INotificationJobRepository {
   create(job: NotificationJob): Promise<void>;
   createIdempotent(job: NotificationJob): Promise<NotificationJob | null>;
   getById(id: string): Promise<NotificationJob | null>;
-  getByShard(
-    shardId: number,
-    status: NotificationJob['status'],
-    limit: number,
-  ): Promise<NotificationJob[]>;
-  updateStatus(
-    jobId: string,
-    status: NotificationJob['status'],
-    errorMessage?: string,
-  ): Promise<void>;
+  getByShard(shardId: number, status: NotificationJob['status'], limit: number): Promise<NotificationJob[]>;
+  updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string): Promise<void>;
   exists(userId: string, incidentId: string): Promise<boolean>;
 }
 

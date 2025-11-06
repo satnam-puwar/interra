@@ -124,10 +124,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     };
   } catch (error) {
     // Clean up any resources that may have been initialized before the failure
-    logger.error(
-      { error },
-      '❌ Error during container initialization; cleaning up partial resources',
-    );
+    logger.error({ error }, '❌ Error during container initialization; cleaning up partial resources');
     try {
       await locationEventPublisher?.close();
     } catch (ehErr) {

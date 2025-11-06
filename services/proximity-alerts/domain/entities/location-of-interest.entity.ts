@@ -101,20 +101,13 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
     }
 
     // Location is required and must be valid
-    if (
-      payload.location === null ||
-      payload.location === undefined ||
-      payload.location.trim().length === 0
-    ) {
+    if (payload.location === null || payload.location === undefined || payload.location.trim().length === 0) {
       throw new BadValueError('Location of interest location is required and cannot be empty');
     }
 
     const location = payload.location.trim();
     // Basic WKT validation: should start with POINT( or SRID=
-    if (
-      !location.toUpperCase().startsWith('POINT(') &&
-      !location.toUpperCase().startsWith('SRID=')
-    ) {
+    if (!location.toUpperCase().startsWith('POINT(') && !location.toUpperCase().startsWith('SRID=')) {
       throw new BadValueError('Invalid location format. Expected WKT POINT or PostGIS format');
     }
 

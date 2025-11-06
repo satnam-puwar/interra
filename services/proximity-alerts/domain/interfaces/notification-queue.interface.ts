@@ -7,7 +7,5 @@ export interface NotificationTransitionItem {
 }
 
 export interface INotificationQueueService {
-  enqueueTransitions(
-    items: NotificationTransitionItem[],
-  ): Promise<{ attempted: number; enqueued: number }>;
+  enqueueTransitions(items: NotificationTransitionItem[]): Promise<{ attempted: number; enqueued: number }>;
 }

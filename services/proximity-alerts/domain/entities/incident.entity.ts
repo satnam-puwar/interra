@@ -134,16 +134,8 @@ export class Incident extends Entity<IncidentAttributes> {
    * Create a new Incident from creation payload
    * actorId identifies the principal performing the action and is used for audit fields.
    */
-  static create(
-    payload: CreateIncidentPayload,
-    actorId: UUID,
-    createdAt: Date = new Date(),
-  ): Incident {
-    if (
-      payload.location === null ||
-      payload.location === undefined ||
-      payload.location.trim().length === 0
-    ) {
+  static create(payload: CreateIncidentPayload, actorId: UUID, createdAt: Date = new Date()): Incident {
+    if (payload.location === null || payload.location === undefined || payload.location.trim().length === 0) {
       throw new BadValueError('Incident location is required');
     }
 

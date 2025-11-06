@@ -60,17 +60,11 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
   }
 
   // Generic processor contract compatibility
-  async processEvents(
-    events: LocationEvent[],
-    meta?: { sourcePartitionId?: string },
-  ): Promise<void> {
+  async processEvents(events: LocationEvent[], meta?: { sourcePartitionId?: string }): Promise<void> {
     return this.processLocationEvents(events, meta);
   }
 
-  async processLocationEvents(
-    events: LocationEvent[],
-    meta?: { sourcePartitionId?: string },
-  ): Promise<void> {
+  async processLocationEvents(events: LocationEvent[], meta?: { sourcePartitionId?: string }): Promise<void> {
     if (events.length === 0) {
       return;
     }
@@ -86,10 +80,7 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       const payload: unknown = event;
       try {
         // If LOI-in-location-stream is enabled, prefer routing LOI events first
-        if (
-          this.config.enableLoiEventsInLocationStream === true &&
-          isValidLoiUpdateEvent(payload)
-        ) {
+        if (this.config.enableLoiEventsInLocationStream === true && isValidLoiUpdateEvent(payload)) {
           validLoiEvents.push(payload as LoiUpdateEvent);
           continue;
         }
@@ -193,10 +184,7 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
             const deltaLambda = ((lon - lastLon) * Math.PI) / 180;
             const a =
               Math.sin(deltaPhi / 2) * Math.sin(deltaPhi / 2) +
-              Math.cos(phi1) *
-                Math.cos(phi2) *
-                Math.sin(deltaLambda / 2) *
-                Math.sin(deltaLambda / 2);
+              Math.cos(phi1) * Math.cos(phi2) * Math.sin(deltaLambda / 2) * Math.sin(deltaLambda / 2);
             const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             return R * c; // in meters
           })()
@@ -206,22 +194,15 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
         ? ((): number => {
             // Handle invalid timestamp by treating it as old
             const lastTimestamp = Number(last.timestamp);
-            return Number.isFinite(lastTimestamp)
-              ? nowMs - lastTimestamp
-              : Number.POSITIVE_INFINITY;
+            return Number.isFinite(lastTimestamp) ? nowMs - lastTimestamp : Number.POSITIVE_INFINITY;
           })()
         : Number.POSITIVE_INFINITY;
 
       if (distanceMoved >= minDistance || elapsedMs >= minIntervalMs) {
         if (userUUID == null) {
-          logger.warn(
-            { userId: userIdStr },
-            'Skipping catch-up: invalid user UUID (not a valid UUID string)',
-          );
+          logger.warn({ userId: userIdStr }, 'Skipping catch-up: invalid user UUID (not a valid UUID string)');
         } else {
-          const since = hasLast
-            ? new Date(Number(last.timestamp))
-            : new Date(nowMs - 60 * 60 * 1000);
+          const since = hasLast ? new Date(Number(last.timestamp)) : new Date(nowMs - 60 * 60 * 1000);
 
           const recentIncidents = await incidentPerimeterService.findRecentIncidentsWithinPerimeter(
             lat,
@@ -242,27 +223,18 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
               incidentsWithRadius.push({ incident, distanceMeters });
             }
 
-            const transitions = await perimeterStateService.checkPerimeterTransition(
-              userUUID,
-              incidentsWithRadius,
-            );
+            const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
-            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> =
-              [];
+            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
             for (const transition of transitions) {
-              const hasType =
-                typeof transition.notificationType === 'string' &&
-                transition.notificationType.length > 0;
+              const hasType = typeof transition.notificationType === 'string' && transition.notificationType.length > 0;
               if (transition.shouldNotify === true && hasType) {
                 // Deduplication is handled inside NotificationQueueService via repositories
 
                 const resolvedIncident = createUUIDFromEventData(transition.incidentId);
                 if (!resolvedIncident) {
                   const incId = extractEventDataValue(transition.incidentId);
-                  logger.warn(
-                    { incidentId: incId },
-                    'Skipping catch-up transition due to invalid incidentId',
-                  );
+                  logger.warn({ incidentId: incId }, 'Skipping catch-up transition due to invalid incidentId');
                   continue;
                 }
 
@@ -291,17 +263,10 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       logger.error({ userId, error: err }, 'Catch-up guardrail execution error for user');
     }
 
-    const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(
-      lat,
-      lon,
-      proximityKm * 1000,
-    );
+    const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(lat, lon, proximityKm * 1000);
 
     if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
-      logger.info(
-        { userId: userIdStr, proximityKm },
-        'No incidents found within proximity for user',
-      );
+      logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
       return;
     }
 
@@ -325,18 +290,13 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       logger.warn({ userId: userIdStr }, 'Skipping perimeter transition check: invalid userId');
       return;
     }
-    const transitions = await perimeterStateService.checkPerimeterTransition(
-      userUUID,
-      incidentsWithRadius,
-    );
+    const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
     const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
     let skippedInvalidIds = 0;
     for (const t of transitions) {
       const hasNotifyType =
-        t.shouldNotify === true &&
-        typeof t.notificationType === 'string' &&
-        t.notificationType.length > 0;
+        t.shouldNotify === true && typeof t.notificationType === 'string' && t.notificationType.length > 0;
       if (!hasNotifyType) continue;
 
       const resolvedUser: UUID = userUUID;
@@ -358,10 +318,7 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       });
     }
     if (skippedInvalidIds > 0) {
-      logger.warn(
-        { skippedCount: skippedInvalidIds },
-        'Skipped transitions due to invalid user/incident IDs',
-      );
+      logger.warn({ skippedCount: skippedInvalidIds }, 'Skipped transitions due to invalid user/incident IDs');
     }
     if (queueItems.length > 0) {
       await notificationQueueService.enqueueTransitions(queueItems);
@@ -379,18 +336,12 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       await redisService.setField(locationKey, 'timestamp', timestampMs.toString());
       await redisService.expire(locationKey, 86400);
     } catch (error) {
-      logger.error(
-        { userId: userIdStr, regionId, error },
-        'Error persisting user location in Redis',
-      );
+      logger.error({ userId: userIdStr, regionId, error }, 'Error persisting user location in Redis');
     }
 
     try {
       if (userUUID == null) {
-        logger.warn(
-          { userId: userIdStr },
-          'Skipping RGI update: invalid user UUID (not a valid UUID string)',
-        );
+        logger.warn({ userId: userIdStr }, 'Skipping RGI update: invalid user UUID (not a valid UUID string)');
       } else {
         const activeIncidents = await reverseGeofenceService.findActiveIncidentsForUser(userUUID);
 
@@ -401,13 +352,7 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
           );
 
           for (const { loiId } of activeIncidents) {
-            await rgiIndexService.computeIncidentsForLoi(
-              loiId,
-              userUUID,
-              lat,
-              lon,
-              proximityKm * 1000,
-            );
+            await rgiIndexService.computeIncidentsForLoi(loiId, userUUID, lat, lon, proximityKm * 1000);
           }
         }
       }

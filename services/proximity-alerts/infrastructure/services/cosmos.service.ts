@@ -28,12 +28,7 @@ export class CosmosService {
     requestTimeoutMs: number = 10000,
     maxWaitTimeSec: number = 30,
   ) {
-    const client = CosmosService.createCosmosClient(
-      endpoint,
-      key,
-      requestTimeoutMs,
-      maxWaitTimeSec,
-    );
+    const client = CosmosService.createCosmosClient(endpoint, key, requestTimeoutMs, maxWaitTimeSec);
     const { database, ready } = CosmosService.initializeCosmos(client, databaseName);
 
     this._database = database;
@@ -72,8 +67,8 @@ export class CosmosService {
       if (!autoProvision) return;
       try {
         const canCreateDb =
-          typeof (client as unknown as { databases?: { createIfNotExists?: unknown } }).databases
-            ?.createIfNotExists === 'function';
+          typeof (client as unknown as { databases?: { createIfNotExists?: unknown } }).databases?.createIfNotExists ===
+          'function';
         if (canCreateDb) {
           await client.databases.createIfNotExists({ id: databaseName });
         } else {
@@ -164,28 +159,18 @@ export class CosmosService {
             const res = await c.items.create(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          read: async (
-            id: string,
-            partitionKey: string | number,
-          ): Promise<CosmosOperationResult<T>> => {
+          read: async (id: string, partitionKey: string | number): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).read();
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          replace: async (
-            id: string,
-            item: T,
-            partitionKey: string | number,
-          ): Promise<CosmosOperationResult<T>> => {
+          replace: async (id: string, item: T, partitionKey: string | number): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).replace(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
           delete: async (id: string, partitionKey: string | number): Promise<void> => {
             await c.item(id, partitionKey).delete();
           },
-          readCrossPartition: async (
-            id: string,
-            partitionKey?: string | number,
-          ): Promise<CosmosOperationResult<T>> => {
+          readCrossPartition: async (id: string, partitionKey?: string | number): Promise<CosmosOperationResult<T>> => {
             const res = await c.item(id, partitionKey).read();
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
@@ -197,10 +182,7 @@ export class CosmosService {
             const res = await c.item(id, partitionKey).replace(item as unknown as object);
             return { resource: res.resource as unknown as T } as CosmosOperationResult<T>;
           },
-          deleteCrossPartition: async (
-            id: string,
-            partitionKey?: string | number,
-          ): Promise<void> => {
+          deleteCrossPartition: async (id: string, partitionKey?: string | number): Promise<void> => {
             await c.item(id, partitionKey).delete();
           },
           query: async (q: CosmosQueryOptions): Promise<CosmosQueryResult<T>> => {
@@ -215,10 +197,7 @@ export class CosmosService {
             if (q.maxItemCount !== undefined) {
               requestOptions.maxItemCount = q.maxItemCount;
             }
-            const iter = c.items.query(
-              spec,
-              Object.keys(requestOptions).length > 0 ? requestOptions : undefined,
-            );
+            const iter = c.items.query(spec, Object.keys(requestOptions).length > 0 ? requestOptions : undefined);
             const res = await iter.fetchNext();
             return { resources: res.resources as unknown as T[] } as CosmosQueryResult<T>;
           },
@@ -238,9 +217,7 @@ export class CosmosService {
       const dbRead = await this._database.read();
       const resUnknown: unknown = dbRead?.resource;
       const dbId =
-        resUnknown !== null &&
-        resUnknown !== undefined &&
-        typeof (resUnknown as { id?: unknown }).id === 'string'
+        resUnknown !== null && resUnknown !== undefined && typeof (resUnknown as { id?: unknown }).id === 'string'
           ? ((resUnknown as { id: string }).id as string)
           : 'unknown';
 

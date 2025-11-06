@@ -8,10 +8,7 @@ import type { IProcessorService, ILoiUpdateProcessorService } from '@domain/inte
 import type { LocationEvent } from '@domain/types/events';
 import { UnprocessableEntityError } from '@intterra/errors';
 import type { LocationProcessorDeps } from './location-processor-core.service';
-import {
-  LocationProcessorCoreService,
-  type LocationProcessorCoreConfig,
-} from './location-processor-core.service';
+import { LocationProcessorCoreService, type LocationProcessorCoreConfig } from './location-processor-core.service';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -90,10 +87,7 @@ export class LocationProcessorService implements IProcessorService<LocationEvent
     try {
       this.subscription = consumer.subscribe(
         {
-          processEvents: async (
-            events: ReceivedEventData[],
-            context: PartitionContext,
-          ): Promise<void> => {
+          processEvents: async (events: ReceivedEventData[], context: PartitionContext): Promise<void> => {
             const locationEvents = events.map((e: ReceivedEventData) => e.body) as LocationEvent[];
             await this.core.processLocationEvents(locationEvents, {
               sourcePartitionId: context.partitionId,
@@ -101,10 +95,7 @@ export class LocationProcessorService implements IProcessorService<LocationEvent
           },
           processError: async (err: Error, context: PartitionContext): Promise<void> => {
             await Promise.resolve();
-            logger.error(
-              { partitionId: context?.partitionId, error: err },
-              'Error processing events in partition',
-            );
+            logger.error({ partitionId: context?.partitionId, error: err }, 'Error processing events in partition');
           },
         },
         {
@@ -152,18 +143,12 @@ export class LocationProcessorService implements IProcessorService<LocationEvent
     logger.info('Location processor stopped');
   }
 
-  async processLocationEvents(
-    events: LocationEvent[],
-    meta?: { sourcePartitionId?: string },
-  ): Promise<void> {
+  async processLocationEvents(events: LocationEvent[], meta?: { sourcePartitionId?: string }): Promise<void> {
     return this.core.processLocationEvents(events, meta);
   }
 
   // Generic processor contract compatibility
-  async processEvents(
-    events: LocationEvent[],
-    meta?: { sourcePartitionId?: string },
-  ): Promise<void> {
+  async processEvents(events: LocationEvent[], meta?: { sourcePartitionId?: string }): Promise<void> {
     return this.processLocationEvents(events, meta);
   }
 
@@ -173,9 +158,7 @@ export class LocationProcessorService implements IProcessorService<LocationEvent
       await consumer.getEventHubProperties();
     } catch (error) {
       throw new UnprocessableEntityError(
-        `Event Hub consumer health check failed: ${
-          error instanceof Error ? error.message : 'Unknown error'
-        }`,
+        `Event Hub consumer health check failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
     }
   }

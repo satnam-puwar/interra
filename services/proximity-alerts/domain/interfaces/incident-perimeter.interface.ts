@@ -5,11 +5,7 @@ export interface IncidentWithinPerimeter {
 }
 
 export interface IIncidentPerimeterService {
-  findIncidentsWithinPerimeter(
-    lat: number,
-    lon: number,
-    radiusMeters: number,
-  ): Promise<IncidentWithinPerimeter[]>;
+  findIncidentsWithinPerimeter(lat: number, lon: number, radiusMeters: number): Promise<IncidentWithinPerimeter[]>;
 
   findRecentIncidentsWithinPerimeter(
     lat: number,

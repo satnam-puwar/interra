@@ -107,9 +107,7 @@ describe('LocationProcessorCoreService', () => {
       },
       incidentPerimeterService: {
         findIncidentsWithinPerimeter: vi.fn(async () =>
-          Promise.resolve([
-            { incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 100 },
-          ]),
+          Promise.resolve([{ incidentId: new UUID('22222222-2222-4222-8222-222222222222'), distanceMeters: 100 }]),
         ),
         findRecentIncidentsWithinPerimeter: vi.fn(async () => Promise.resolve([] as unknown[])),
       },
@@ -149,9 +147,7 @@ describe('LocationProcessorCoreService', () => {
   });
 
   it('processes valid events via processEvents method', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
     await svc.processEvents(events, { sourcePartitionId: '0' });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.redisService.geoAdd).toHaveBeenCalled();
@@ -159,9 +155,7 @@ describe('LocationProcessorCoreService', () => {
   });
 
   it('processes valid events via processLocationEvents method', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
     await svc.processLocationEvents(events, { sourcePartitionId: '0' });
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.redisService.geoAdd).toHaveBeenCalled();
@@ -230,10 +224,7 @@ describe('LocationProcessorCoreService', () => {
         timestamp: String(now - 1000),
       } as Record<string, string>;
     });
-    const spyRecent = vi.spyOn(
-      container.incidentPerimeterService,
-      'findRecentIncidentsWithinPerimeter',
-    );
+    const spyRecent = vi.spyOn(container.incidentPerimeterService, 'findRecentIncidentsWithinPerimeter');
     await svc.processEvents(
       [
         {
@@ -308,23 +299,16 @@ describe('LocationProcessorCoreService', () => {
       ];
     });
 
-    await svc.processEvents(
-      [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
-      { sourcePartitionId: '0' },
-    );
+    await svc.processEvents([{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }], {
+      sourcePartitionId: '0',
+    });
 
-    expect(
-      container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-    ).toHaveBeenCalled();
+    expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
     expect(container.perimeterStateService.checkPerimeterTransition).toHaveBeenCalled();
     // We now batch via notificationQueueService; catch-up + main may both enqueue
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
     // Catch-up state updated and TTL set
-    expect(container.redisService.setField).toHaveBeenCalledWith(
-      expect.stringContaining('user:catchup:'),
-      'lat',
-      '1',
-    );
+    expect(container.redisService.setField).toHaveBeenCalledWith(expect.stringContaining('user:catchup:'), 'lat', '1');
     expect(container.redisService.expire).toHaveBeenCalled();
   });
 
@@ -360,10 +344,9 @@ describe('LocationProcessorCoreService', () => {
     });
 
     await expect(
-      svc.processEvents(
-        [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
-        { sourcePartitionId: '0' },
-      ),
+      svc.processEvents([{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }], {
+        sourcePartitionId: '0',
+      }),
     ).resolves.toBeUndefined();
     // Error handled; ensure we attempted batch enqueue
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
@@ -381,18 +364,15 @@ describe('LocationProcessorCoreService', () => {
     container.rgiIndexService.computeIncidentsForLoi.mockClear();
     container.redisService.setField!.mockClear();
 
-    await svc.processEvents(
-      [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }],
-      { sourcePartitionId: '0' },
-    );
+    await svc.processEvents([{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }], {
+      sourcePartitionId: '0',
+    });
 
     expect(container.redisService.geoAdd!).not.toHaveBeenCalled();
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
     // Catch-up updates may have written to hSet, but location storage should not
     const hsetCalls: unknown[][] = container.redisService.setField!.mock.calls;
-    expect(
-      hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:')),
-    ).toBe(false);
+    expect(hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:'))).toBe(false);
   });
 
   it('processes LOI events when enabled in location stream', async () => {
@@ -418,10 +398,10 @@ describe('LocationProcessorCoreService', () => {
   });
 
   it('warns when LOI events present but loiUpdateProcessorService is not configured', async () => {
-    const svc2 = new LocationProcessorCoreService(
-      { ...config, enableLoiEventsInLocationStream: true },
-      { ...container, loiUpdateProcessorService: undefined } as unknown as any,
-    );
+    const svc2 = new LocationProcessorCoreService({ ...config, enableLoiEventsInLocationStream: true }, {
+      ...container,
+      loiUpdateProcessorService: undefined,
+    } as unknown as any);
     const loiPayload = {
       loiId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
       userId: '00000000-0000-0000-0000-000000000000',
@@ -431,9 +411,7 @@ describe('LocationProcessorCoreService', () => {
       enabled: true,
     };
 
-    await expect(
-      svc2.processEvents([loiPayload], { sourcePartitionId: '0' }),
-    ).resolves.toBeUndefined();
+    await expect(svc2.processEvents([loiPayload], { sourcePartitionId: '0' })).resolves.toBeUndefined();
     // Should not crash, but should skip LOI processing
   });
 
@@ -509,9 +487,7 @@ describe('LocationProcessorCoreService', () => {
     };
 
     await expect(svc2.processEvents([validLoiEvent])).resolves.toBeUndefined();
-    expect(container.loiUpdateProcessorService!.processLoiUpdate).toHaveBeenCalledWith(
-      validLoiEvent,
-    );
+    expect(container.loiUpdateProcessorService!.processLoiUpdate).toHaveBeenCalledWith(validLoiEvent);
   });
 
   // Test edge cases in LOI event fields
@@ -562,9 +538,7 @@ describe('LocationProcessorCoreService', () => {
       .fn()
       .mockRejectedValue(new Error('RGI service error'));
 
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await expect(svc.processEvents(events)).resolves.toBeUndefined();
     expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
@@ -574,13 +548,9 @@ describe('LocationProcessorCoreService', () => {
 
   // Test RGI computeIncidentsForLoi error handling
   it('handles errors in RGI index computation', async () => {
-    container.rgiIndexService.computeIncidentsForLoi = vi
-      .fn()
-      .mockRejectedValue(new Error('RGI computation error'));
+    container.rgiIndexService.computeIncidentsForLoi = vi.fn().mockRejectedValue(new Error('RGI computation error'));
 
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await expect(svc.processEvents(events)).resolves.toBeUndefined();
     // Should have attempted to compute RGI
@@ -600,9 +570,7 @@ describe('LocationProcessorCoreService', () => {
         { loiId: new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') },
       ]);
 
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await expect(svc.processEvents(events)).resolves.toBeUndefined();
     // Should still try to compute RGI for each LOI
@@ -663,13 +631,9 @@ describe('LocationProcessorCoreService', () => {
       ]);
 
       if (test.shouldTrigger) {
-        expect(
-          container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-        ).toHaveBeenCalled();
+        expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
       } else {
-        expect(
-          container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-        ).not.toHaveBeenCalled();
+        expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).not.toHaveBeenCalled();
       }
     }
   });
@@ -709,14 +673,12 @@ describe('LocationProcessorCoreService', () => {
     ];
 
     // Mock nearby incidents to focus on timestamp
-    container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi
-      .fn()
-      .mockResolvedValue([
-        {
-          incidentId: new UUID('22222222-2222-4222-8222-222222222222'),
-          distanceMeters: 50,
-        },
-      ]);
+    container.incidentPerimeterService.findRecentIncidentsWithinPerimeter = vi.fn().mockResolvedValue([
+      {
+        incidentId: new UUID('22222222-2222-4222-8222-222222222222'),
+        distanceMeters: 50,
+      },
+    ]);
 
     // Mock incident lookup to avoid null incident error
     container.incidentRepository.getById = vi.fn().mockResolvedValue({
@@ -739,13 +701,9 @@ describe('LocationProcessorCoreService', () => {
       ]);
 
       if (test.shouldTrigger) {
-        expect(
-          container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-        ).toHaveBeenCalled();
+        expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).toHaveBeenCalled();
       } else {
-        expect(
-          container.incidentPerimeterService.findRecentIncidentsWithinPerimeter,
-        ).not.toHaveBeenCalled();
+        expect(container.incidentPerimeterService.findRecentIncidentsWithinPerimeter).not.toHaveBeenCalled();
       }
     }
   });
@@ -818,9 +776,7 @@ describe('LocationProcessorCoreService', () => {
 
     await svc.processEvents(events, { sourcePartitionId: '0' });
 
-    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalledTimes(
-      2,
-    );
+    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalledTimes(2);
     expect(container.redisService.geoAdd).toHaveBeenCalledTimes(2);
   });
 
@@ -834,9 +790,7 @@ describe('LocationProcessorCoreService', () => {
     await svc.processEvents(events, { sourcePartitionId: '0' });
 
     // Should process 2 valid events
-    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalledTimes(
-      2,
-    );
+    expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalledTimes(2);
   });
 
   it('uses default proximityKm when not provided', async () => {
@@ -852,9 +806,7 @@ describe('LocationProcessorCoreService', () => {
   });
 
   it('handles missing partitionId in meta', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await expect(svc.processEvents(events)).resolves.toBeUndefined();
     expect(container.incidentPerimeterService.findIncidentsWithinPerimeter).toHaveBeenCalled();
@@ -866,9 +818,7 @@ describe('LocationProcessorCoreService', () => {
 
     container.incidentPerimeterService.findIncidentsWithinPerimeter = vi
       .fn()
-      .mockResolvedValue([
-        { incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 100 },
-      ]);
+      .mockResolvedValue([{ incidentId: new UUID('11111111-1111-4111-8111-111111111111'), distanceMeters: 100 }]);
 
     await svc.processEvents(events);
     // Should still try to find incidents
@@ -895,9 +845,7 @@ describe('LocationProcessorCoreService', () => {
   it('continues processing when Redis persistence fails', async () => {
     container.redisService.geoAdd = vi.fn().mockRejectedValue(new Error('Redis error'));
 
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await expect(svc.processEvents(events)).resolves.toBeUndefined();
     // Should still process the location event even if Redis persistence fails
@@ -906,9 +854,7 @@ describe('LocationProcessorCoreService', () => {
 
   // Test Redis key expiration handling
   it('sets correct TTL on cache keys', async () => {
-    const events = [
-      { userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 },
-    ];
+    const events = [{ userId: '00000000-0000-0000-0000-000000000000', lat: 1, lon: 2, proximityKm: 1 }];
 
     await svc.processEvents(events);
 
@@ -919,9 +865,6 @@ describe('LocationProcessorCoreService', () => {
     );
 
     // Verify catch-up key TTL
-    expect(container.redisService.expire).toHaveBeenCalledWith(
-      expect.stringContaining('user:catchup:'),
-      86400,
-    );
+    expect(container.redisService.expire).toHaveBeenCalledWith(expect.stringContaining('user:catchup:'), 86400);
   });
 });

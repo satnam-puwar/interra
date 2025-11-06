@@ -111,18 +111,10 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       }),
     );
 
-    const transitions = await this.perimeterStateService.checkPerimeterTransition(
-      userUUID,
-      incidentsWithRadius,
-    );
+    const transitions = await this.perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
     const queueItems = transitions
-      .filter(
-        t =>
-          t.shouldNotify === true &&
-          typeof t.notificationType !== 'undefined' &&
-          t.notificationType !== null,
-      )
+      .filter(t => t.shouldNotify === true && typeof t.notificationType !== 'undefined' && t.notificationType !== null)
       .map(t => ({
         userId: userUUID,
         incidentId: new UUID(extractEventDataValue(t.incidentId)),

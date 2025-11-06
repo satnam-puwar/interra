@@ -58,9 +58,7 @@ export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes>
       userId: data.userId,
       distanceMeters: data.distanceMeters,
       incidentCreationTimestamp:
-        data.incidentCreationTimestamp === null
-          ? undefined
-          : (data.incidentCreationTimestamp ?? undefined),
+        data.incidentCreationTimestamp === null ? undefined : (data.incidentCreationTimestamp ?? undefined),
     };
 
     const metadata: EntityMetadata = {

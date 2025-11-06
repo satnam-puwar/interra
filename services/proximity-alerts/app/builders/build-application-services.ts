@@ -70,22 +70,14 @@ export function buildApplicationServices(
     notificationHistoryRepository,
   );
   const incidentPerimeterService = new IncidentPerimeterService(incidentRepository);
-  const reverseGeofenceService: IReverseGeofenceService = new ReverseGeofenceService(
-    reverseGeofenceIndexRepository,
-  );
-  const rgiIndexService: IRGIIndexService = new RGIIndexService(
-    incidentRepository,
-    reverseGeofenceIndexRepository,
-  );
+  const reverseGeofenceService: IReverseGeofenceService = new ReverseGeofenceService(reverseGeofenceIndexRepository);
+  const rgiIndexService: IRGIIndexService = new RGIIndexService(incidentRepository, reverseGeofenceIndexRepository);
   const incidentRGIReindexService = new IncidentRGIReindexService(
     incidentRepository,
     locationOfInterestRepository,
     reverseGeofenceIndexRepository,
   );
-  const perimeterStateService = new PerimeterStateService(
-    redisService,
-    userPerimeterStateRepository,
-  );
+  const perimeterStateService = new PerimeterStateService(redisService, userPerimeterStateRepository);
 
   // Create LoiUpdateProcessorService with direct dependencies
   const loiUpdateProcessorService = new LoiUpdateProcessorService({

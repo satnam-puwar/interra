@@ -57,11 +57,7 @@ export interface CosmosContainerOperations<T extends CosmosResource = CosmosReso
   replace(id: string, item: T, partitionKey: string | number): Promise<CosmosOperationResult<T>>;
   delete(id: string, partitionKey: string | number): Promise<void>;
   readCrossPartition(id: string, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
-  replaceCrossPartition(
-    id: string,
-    item: T,
-    partitionKey?: string | number,
-  ): Promise<CosmosOperationResult<T>>;
+  replaceCrossPartition(id: string, item: T, partitionKey?: string | number): Promise<CosmosOperationResult<T>>;
   deleteCrossPartition(id: string, partitionKey?: string | number): Promise<void>;
   query<TQuery = T>(query: CosmosQueryOptions): Promise<CosmosQueryResult<TQuery>>;
 }

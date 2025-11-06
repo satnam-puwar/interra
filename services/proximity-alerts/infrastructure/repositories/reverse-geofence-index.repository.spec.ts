@@ -360,9 +360,7 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     expect(deletedByUser).toBeGreaterThanOrEqual(0);
 
     // Test deletion of non-existent entries
-    const notDeleted = await repo.deleteByIncidentId(
-      new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab5'),
-    );
+    const notDeleted = await repo.deleteByIncidentId(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab5'));
     expect(notDeleted).toBe(0);
   });
 

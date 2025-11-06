@@ -1,9 +1,4 @@
-import type {
-  Incident,
-  IKeyValueService,
-  IUserPerimeterStateRepository,
-  UserPerimeterState,
-} from '@domain/interfaces';
+import type { Incident, IKeyValueService, IUserPerimeterStateRepository, UserPerimeterState } from '@domain/interfaces';
 import type { IPerimeterStateService } from '@domain/interfaces/perimeter-state.interface';
 import type { PerimeterNotificationType, PerimeterTransition } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';
@@ -17,9 +12,7 @@ export class PerimeterStateService implements IPerimeterStateService {
     private readonly userPerimeterStateRepository: IUserPerimeterStateRepository,
   ) {
     const env = getEnvironment();
-    this.reminderIntervalMs = PerimeterStateService.parseReminderIntervalMs(
-      env.perimeterReminderIntervalMsRaw,
-    );
+    this.reminderIntervalMs = PerimeterStateService.parseReminderIntervalMs(env.perimeterReminderIntervalMsRaw);
   }
 
   private static parseReminderIntervalMs(envVal: string | undefined): number {
@@ -72,15 +65,9 @@ export class PerimeterStateService implements IPerimeterStateService {
         isCurrentlyInside,
       );
 
-      const shouldNotify = await this.shouldSendNotification(
-        userId,
-        incident.incidentId,
-        transitionType,
-      );
+      const shouldNotify = await this.shouldSendNotification(userId, incident.incidentId, transitionType);
 
-      const notificationType = shouldNotify
-        ? PerimeterStateService.getNotificationType(transitionType)
-        : undefined;
+      const notificationType = shouldNotify ? PerimeterStateService.getNotificationType(transitionType) : undefined;
 
       const transition: PerimeterTransition = {
         userId: userId.attributes.value,
@@ -149,10 +136,7 @@ export class PerimeterStateService implements IPerimeterStateService {
     return timeSinceLastNotification >= this.reminderIntervalMs;
   }
 
-  private async getPreviousState(
-    userId: UUID,
-    incidentId: UUID,
-  ): Promise<UserPerimeterState | null> {
+  private async getPreviousState(userId: UUID, incidentId: UUID): Promise<UserPerimeterState | null> {
     // Try Redis first (fast)
     const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
     const cachedState = await this.redisService.getAllFields(redisKey);
@@ -172,39 +156,23 @@ export class PerimeterStateService implements IPerimeterStateService {
     return dbState;
   }
 
-  private async updateRedisCache(
-    userId: UUID,
-    incidentId: UUID,
-    state: Partial<UserPerimeterState>,
-  ): Promise<void> {
+  private async updateRedisCache(userId: UUID, incidentId: UUID, state: Partial<UserPerimeterState>): Promise<void> {
     const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
 
     if (state.isInside !== undefined) {
       await this.redisService.setField(redisKey, 'isInside', state.isInside.toString());
     }
     if (state.distanceMeters !== undefined) {
-      await this.redisService.setField(
-        redisKey,
-        'distanceMeters',
-        state.distanceMeters?.toString() ?? '',
-      );
+      await this.redisService.setField(redisKey, 'distanceMeters', state.distanceMeters?.toString() ?? '');
     }
     if (state.enteredAt !== undefined) {
       await this.redisService.setField(redisKey, 'enteredAt', state.enteredAt?.toISOString() ?? '');
     }
     if (state.lastNotifiedAt !== undefined) {
-      await this.redisService.setField(
-        redisKey,
-        'lastNotifiedAt',
-        state.lastNotifiedAt?.toISOString() ?? '',
-      );
+      await this.redisService.setField(redisKey, 'lastNotifiedAt', state.lastNotifiedAt?.toISOString() ?? '');
     }
     if (state.notificationCount !== undefined) {
-      await this.redisService.setField(
-        redisKey,
-        'notificationCount',
-        state.notificationCount.toString(),
-      );
+      await this.redisService.setField(redisKey, 'notificationCount', state.notificationCount.toString());
     }
 
     await this.redisService.expire(redisKey, 604800); // 7 days TTL

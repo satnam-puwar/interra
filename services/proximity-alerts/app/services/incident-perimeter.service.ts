@@ -1,8 +1,4 @@
-import type {
-  IIncidentPerimeterService,
-  IIncidentRepository,
-  IncidentWithinPerimeter,
-} from '@domain/interfaces';
+import type { IIncidentPerimeterService, IIncidentRepository, IncidentWithinPerimeter } from '@domain/interfaces';
 // UUID no longer needed; repository now returns UUID in results
 
 export class IncidentPerimeterService implements IIncidentPerimeterService {
@@ -34,11 +30,7 @@ export class IncidentPerimeterService implements IIncidentPerimeterService {
   ): Promise<IncidentWithinPerimeter[]> {
     const point = `POINT(${lon} ${lat})`;
 
-    const incidents = await this.incidentRepository.findRecentActiveWithinPerimeter(
-      point,
-      radiusMeters,
-      since,
-    );
+    const incidents = await this.incidentRepository.findRecentActiveWithinPerimeter(point, radiusMeters, since);
 
     return incidents.map(
       incident =>

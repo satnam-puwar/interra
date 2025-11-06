@@ -108,9 +108,7 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
     expect(updated.notificationCount).toBe(2);
     // Allow small clock skew/jitter between insert and update timestamps in CI environments
     const toleranceMs = 1000; // 1s tolerance for non-monotonic clock or DB rounding
-    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(
-      created.updatedAt.getTime() - toleranceMs,
-    );
+    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime() - toleranceMs);
   });
 
   it('deleteState returns true when a row is deleted', async () => {
@@ -178,12 +176,10 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('upsertState throws when userId or incidentId missing', async () => {
-    await expect(repo.upsertState({} as UpsertUserPerimeterStatePayload)).rejects.toThrow(
+    await expect(repo.upsertState({} as UpsertUserPerimeterStatePayload)).rejects.toThrow(BadValueError);
+    await expect(repo.upsertState({ userId: baseUser } as UpsertUserPerimeterStatePayload)).rejects.toThrow(
       BadValueError,
     );
-    await expect(
-      repo.upsertState({ userId: baseUser } as UpsertUserPerimeterStatePayload),
-    ).rejects.toThrow(BadValueError);
     await expect(
       repo.upsertState({
         incidentId: new UUID('44444444-4444-4444-8444-444444444444'),

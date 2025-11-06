@@ -17,9 +17,7 @@ export class AzureEventPublisher<T> implements IEventPublisher<T> {
       contentType: 'application/json',
     });
     if (!added) {
-      throw new BadValueError(
-        'Failed to add event to batch - event may be too large for the batch',
-      );
+      throw new BadValueError('Failed to add event to batch - event may be too large for the batch');
     }
     await this.producer.sendBatch(batch);
   }

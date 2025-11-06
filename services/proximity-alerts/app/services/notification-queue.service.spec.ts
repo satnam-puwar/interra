@@ -6,11 +6,7 @@ import { NotificationQueueService } from './notification-queue.service';
 describe('NotificationQueueService', () => {
   it('enqueues only items that should be enqueued', async () => {
     const cosmosService: any = {
-      shouldEnqueue: vi
-        .fn()
-        .mockResolvedValueOnce(true)
-        .mockResolvedValueOnce(false)
-        .mockResolvedValueOnce(true),
+      shouldEnqueue: vi.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false).mockResolvedValueOnce(true),
       enqueueNotification: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -114,9 +110,7 @@ describe('NotificationQueueService', () => {
     // Summary warning logged once when there is at least one failure
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toBe('Notification enqueue summary');
-    expect(warnSpy.mock.calls[0][1]).toEqual(
-      expect.objectContaining({ attempted: 2, enqueued: 1, failed: 1 }),
-    );
+    expect(warnSpy.mock.calls[0][1]).toEqual(expect.objectContaining({ attempted: 2, enqueued: 1, failed: 1 }));
 
     warnSpy.mockRestore();
     errSpy.mockRestore();
@@ -126,10 +120,7 @@ describe('NotificationQueueService', () => {
     const cosmosService: any = {
       shouldEnqueue: vi.fn().mockResolvedValue(true),
       // Throw on the second enqueue attempt
-      enqueueNotification: vi
-        .fn()
-        .mockResolvedValueOnce(undefined)
-        .mockRejectedValueOnce(new Error('enqueue-fail')),
+      enqueueNotification: vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('enqueue-fail')),
     };
 
     const svc = new NotificationQueueService(cosmosService);
@@ -161,9 +152,7 @@ describe('NotificationQueueService', () => {
 
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0][0]).toBe('Notification enqueue summary');
-    expect(warnSpy.mock.calls[0][1]).toEqual(
-      expect.objectContaining({ attempted: 2, enqueued: 1, failed: 1 }),
-    );
+    expect(warnSpy.mock.calls[0][1]).toEqual(expect.objectContaining({ attempted: 2, enqueued: 1, failed: 1 }));
 
     warnSpy.mockRestore();
     errSpy.mockRestore();

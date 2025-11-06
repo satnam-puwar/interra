@@ -143,14 +143,10 @@ describe('ExternalAuthService', () => {
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
 
-      const [firstAccessCall] = mockTokenStore.storeAccessToken.mock.calls as unknown as [
-        unknown[],
-      ];
+      const [firstAccessCall] = mockTokenStore.storeAccessToken.mock.calls as unknown as [unknown[]];
       const [, , accessTokenTTL] = firstAccessCall as [unknown, unknown, number];
 
-      const [firstRefreshCall] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [
-        unknown[],
-      ];
+      const [firstRefreshCall] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [unknown[]];
       const [, , refreshTokenTTL] = firstRefreshCall as [unknown, unknown, number];
 
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
@@ -206,14 +202,10 @@ describe('ExternalAuthService', () => {
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
 
-      const [firstAccessCall2] = mockTokenStore.storeAccessToken.mock.calls as unknown as [
-        unknown[],
-      ]; // First call in this test
+      const [firstAccessCall2] = mockTokenStore.storeAccessToken.mock.calls as unknown as [unknown[]]; // First call in this test
       const [, , accessTokenTTL] = firstAccessCall2 as [unknown, unknown, number];
 
-      const [firstRefreshCall2] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [
-        unknown[],
-      ];
+      const [firstRefreshCall2] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [unknown[]];
       const [, , refreshTokenTTL] = firstRefreshCall2 as [unknown, unknown, number];
 
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance

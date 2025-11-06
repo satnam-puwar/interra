@@ -5,9 +5,7 @@ type ToSnakeCase<S extends string> = S extends `${infer H}${infer R}`
     : `_${Lowercase<H>}${ToSnakeCase<R>}`
   : S;
 
-type ToCamelCase<S extends string> = S extends `${infer H}_${infer R}`
-  ? `${H}${Capitalize<ToCamelCase<R>>}`
-  : S;
+type ToCamelCase<S extends string> = S extends `${infer H}_${infer R}` ? `${H}${Capitalize<ToCamelCase<R>>}` : S;
 
 export type ExtractFieldValue<T, K extends string> = K extends keyof T
   ? T[K]

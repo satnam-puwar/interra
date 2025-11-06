@@ -22,9 +22,7 @@ export function encodeGeohash(lat: number, lon: number, precision: number = 5): 
     throw new TypeError(`precision must be an integer; received ${precision}`);
   }
   if (precision < 1 || precision > MAX_PRECISION) {
-    throw new RangeError(
-      `precision must be between 1 and ${MAX_PRECISION} inclusive; received ${precision}`,
-    );
+    throw new RangeError(`precision must be between 1 and ${MAX_PRECISION} inclusive; received ${precision}`);
   }
 
   let minLat = -90,
