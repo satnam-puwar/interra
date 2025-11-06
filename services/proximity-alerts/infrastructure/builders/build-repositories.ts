@@ -1,14 +1,14 @@
 import type { Kysely } from 'kysely';
 import type { ProximityDatabase } from '@infrastructure/database/database';
+import type { IDatabaseService } from '@domain/interfaces/database.interface';
 import type {
-  IDatabaseService,
   IIncidentRepository,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
   INotificationJobRepository,
   INotificationHistoryRepository,
-} from '@domain/interfaces';
+} from '@domain/repositories';
 import type { CosmosService } from '@infrastructure/services/cosmos.service';
 import {
   PgIncidentRepository,

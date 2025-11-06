@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgIncidentRepository } from './incident.repository';
-import type { UpdateIncidentPayload } from '@domain/interfaces';
+import { PgIncidentRepository } from './incident.repo.pg';
+import type { UpdateIncidentPayload } from '@domain/interfaces/incident-service';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
@@ -54,7 +54,6 @@ describe('PgIncidentRepository (integration)', () => {
     expect(created.tenantId.attributes.value).toBe(tenantId.attributes.value);
     expect(created.name).toBe('Incident Alpha');
     expect(created.status).toBe('active');
-    // Note: PostgreSQL driver returns GEOGRAPHY as WKB hex; verify with ST_AsText below
     expect(created.createdAt).toBeInstanceOf(Date);
     expect(created.updatedAt).toBeInstanceOf(Date);
 
@@ -89,7 +88,6 @@ describe('PgIncidentRepository (integration)', () => {
       status: 'active',
     });
 
-    // Set explicit createdAt timestamps to guarantee deterministic ordering without time-based delays
     const baseTime = new Date('2025-01-01T00:00:00.000Z');
     await db
       .updateTable('proximity.incidents')
@@ -147,9 +145,9 @@ describe('PgIncidentRepository (integration)', () => {
       name: 'Updated',
       radiusMeters: 20,
       status: 'inactive',
-      description: null, // clear
-      metadata: null, // clear
-      endedAt: null, // clear -> mapped to undefined on read
+      description: null,
+      metadata: null,
+      endedAt: null,
       incidentCreationTimestamp: ts,
       location: 'POINT(0.5 0.5)',
     } as UpdateIncidentPayload);
@@ -205,7 +203,7 @@ describe('PgIncidentRepository (integration)', () => {
       radiusMeters: 1000,
       status: 'active',
     });
-    const since = new Date(Date.now() - 60_000); // 1 min ago
+    const since = new Date(Date.now() - 60_000);
     const results = await repo.findRecentActiveWithinPerimeter('POINT(0 0)', 10_000, since);
     expect(results.find(r => r.incidentId.attributes.value === created.incidentId.attributes.value)).toBeTruthy();
   });
@@ -234,11 +232,9 @@ describe('PgIncidentRepository (integration)', () => {
       status: 'active',
     });
 
-    // Test successful deletion (covers the Number(num) > 0 branch)
     const deleted = await repo.delete(created.incidentId);
     expect(deleted).toBe(true);
 
-    // Test deletion of non-existent incident (covers the fallback branch)
     const notDeleted = await repo.delete(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab9'));
     expect(notDeleted).toBe(false);
   });

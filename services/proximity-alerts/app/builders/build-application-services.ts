@@ -7,15 +7,17 @@ import type {
   IProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
+  IKeyValueService,
+  IDatabaseService,
+} from '@domain/interfaces';
+import type {
   INotificationJobRepository,
   INotificationHistoryRepository,
   IIncidentRepository,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
-  IKeyValueService,
-  IDatabaseService,
-} from '@domain/interfaces';
+} from '@domain/repositories';
 import type { LocationEvent } from '@domain/types/events';
 import {
   IncidentPerimeterService,

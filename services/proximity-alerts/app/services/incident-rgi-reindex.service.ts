@@ -1,9 +1,9 @@
+import type { IIncidentRGIReindexService } from '@domain/interfaces';
 import type {
   IIncidentRepository,
-  IIncidentRGIReindexService,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
-} from '@domain/interfaces';
+} from '@domain/repositories';
 import { NotFoundError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { extractEventDataValue } from '@app/utils/event-helpers';

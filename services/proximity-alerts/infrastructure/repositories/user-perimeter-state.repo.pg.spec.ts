@@ -5,9 +5,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgUserPerimeterStateRepository } from './user-perimeter-state.repository';
-import { PgIncidentRepository } from './incident.repository';
-import type { UpsertUserPerimeterStatePayload } from '@domain/interfaces';
+import { PgUserPerimeterStateRepository } from './user-perimeter-state.repo.pg';
+import { PgIncidentRepository } from './incident.repo.pg';
+import type { UpsertUserPerimeterStatePayload } from '@domain/interfaces/user-perimeter-state.interface';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
@@ -106,8 +106,7 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
     expect(updated.isInside).toBe(false);
     expect(updated.distanceMeters).toBe(5);
     expect(updated.notificationCount).toBe(2);
-    // Allow small clock skew/jitter between insert and update timestamps in CI environments
-    const toleranceMs = 1000; // 1s tolerance for non-monotonic clock or DB rounding
+    const toleranceMs = 1000;
     expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime() - toleranceMs);
   });
 

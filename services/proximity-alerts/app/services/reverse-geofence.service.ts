@@ -1,8 +1,5 @@
-import type {
-  IReverseGeofenceIndexRepository,
-  IReverseGeofenceService,
-  ReverseGeofenceIncidentForLoi,
-} from '@domain/interfaces';
+import type { IReverseGeofenceService, ReverseGeofenceIncidentForLoi } from '@domain/interfaces';
+import type { IReverseGeofenceIndexRepository } from '@domain/repositories';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ReverseGeofenceService implements IReverseGeofenceService {

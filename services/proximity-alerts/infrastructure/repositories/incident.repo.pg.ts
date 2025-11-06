@@ -1,4 +1,5 @@
-import type { IIncidentRepository, CreateIncidentPayload, UpdateIncidentPayload } from '@domain/interfaces';
+import type { IIncidentRepository } from '@domain/repositories';
+import type { CreateIncidentPayload, UpdateIncidentPayload } from '@domain/interfaces/incident-service';
 import { Incident } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -91,14 +92,9 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   async create(incident: CreateIncidentPayload): Promise<Incident> {
-    // Extract UUID values upfront
     const tenantIdValue = incident.tenantId.attributes.value;
-
-    // Handle location
     const locationValue =
       incident.location != null ? sql<string>`ST_GeogFromText(${incident.location})` : sql<string>`NULL`;
-
-    // Build clean values object
     const values = {
       tenantId: tenantIdValue,
       name: incident.name,
@@ -110,9 +106,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       metadata: incident.metadata ?? null,
       location: locationValue,
     };
-
     const [created] = await this._client.insertInto('proximity.incidents').values(values).returningAll().execute();
-
     return PgIncidentRepository.mapToIncident(created);
   }
 
@@ -122,7 +116,6 @@ export class PgIncidentRepository implements IIncidentRepository {
       .where('incidentId', '=', incidentId.attributes.value)
       .selectAll()
       .executeTakeFirst();
-
     return incident != null ? PgIncidentRepository.mapToIncident(incident) : null;
   }
 
@@ -133,7 +126,6 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
@@ -146,52 +138,32 @@ export class PgIncidentRepository implements IIncidentRepository {
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
   async update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null> {
-    // Build update object cleanly
     const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
     };
-
-    if (updates.tenantId !== undefined) {
-      updateData.tenantId = updates.tenantId.attributes.value;
-    }
-    if (updates.name !== undefined) {
-      updateData.name = updates.name;
-    }
-    if (updates.description !== undefined) {
-      updateData.description = updates.description ?? null;
-    }
-    if (updates.radiusMeters !== undefined) {
-      updateData.radiusMeters = updates.radiusMeters;
-    }
-    if (updates.status !== undefined) {
-      updateData.status = updates.status;
-    }
-    if (updates.incidentCreationTimestamp !== undefined) {
+    if (updates.tenantId !== undefined) updateData.tenantId = updates.tenantId.attributes.value;
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.description !== undefined) updateData.description = updates.description ?? null;
+    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
+    if (updates.status !== undefined) updateData.status = updates.status;
+    if (updates.incidentCreationTimestamp !== undefined)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp;
-    }
-    if (updates.endedAt !== undefined) {
-      updateData.endedAt = updates.endedAt ?? null;
-    }
-    if (updates.metadata !== undefined) {
-      updateData.metadata = updates.metadata ?? null;
-    }
+    if (updates.endedAt !== undefined) updateData.endedAt = updates.endedAt ?? null;
+    if (updates.metadata !== undefined) updateData.metadata = updates.metadata ?? null;
     if ('location' in updates) {
       updateData.location =
         updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
     }
-
     const [updated] = await this._client
       .updateTable('proximity.incidents')
       .set(updateData)
       .where('incidentId', '=', incidentId.attributes.value)
       .returningAll()
       .execute();
-
     return updated != null ? PgIncidentRepository.mapToIncident(updated) : null;
   }
 
@@ -200,13 +172,8 @@ export class PgIncidentRepository implements IIncidentRepository {
       .deleteFrom('proximity.incidents')
       .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
-
-    // Kysely returns DeleteResult with numDeletedRows; coerce to number and compare
     const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
-    if (typeof num === 'bigint' || typeof num === 'number') {
-      return Number(num) > 0;
-    }
-    // Fallback: if dialect/mock doesn't provide numDeletedRows, treat non-null result as success
+    if (typeof num === 'bigint' || typeof num === 'number') return Number(num) > 0;
     return result !== undefined && result !== null;
   }
 

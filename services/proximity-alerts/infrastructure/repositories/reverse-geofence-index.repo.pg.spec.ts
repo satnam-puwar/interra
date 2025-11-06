@@ -4,10 +4,10 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repository';
-import { PgIncidentRepository } from './incident.repository';
-import { PgLocationOfInterestRepository } from './loi.repository';
-import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces';
+import { PgReverseGeofenceIndexRepository } from './reverse-geofence-index.repo.pg';
+import { PgIncidentRepository } from './incident.repo.pg';
+import { PgLocationOfInterestRepository } from './location-of-interest.repo.pg';
+import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces/reverse-geofence-service';
 
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let db: Kysely<ProximityDatabase>;
@@ -134,12 +134,12 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       incidentId: incident.incidentId,
       loiId: l,
       userId: u,
-      distanceMeters: 10,
+      distanceMeters: 20,
       incidentCreationTimestamp: incident.incidentCreationTimestamp,
     });
 
     await expect(repo.deleteByIncidentId(incident.incidentId)).resolves.toBeGreaterThan(0);
-    // Recreate for next delete tests
+
     const incident2 = await incidentRepo.create({
       tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4'),
       name: 'Inc E',
@@ -173,7 +173,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     });
     await expect(repo.deleteByUserId(u2)).resolves.toBeGreaterThan(0);
 
-    // Insert for delete by loi+user
     const incident4 = await incidentRepo.create({
       tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa6'),
       name: 'Inc G',
@@ -313,7 +312,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       [inc1.incidentId.attributes.value, inc2.incidentId.attributes.value].sort(),
     );
 
-    // Replace with empty set should clear
     await repo.replaceForLoiUser(loi, user, []);
     const cleared = await repo.getByLoiId(loi);
     expect(cleared).toHaveLength(0);
@@ -338,7 +336,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
 
     const user = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab4');
 
-    // Create some entries
     await repo.create({
       incidentId: incident.incidentId,
       loiId: loi.loiId,
@@ -347,25 +344,31 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       incidentCreationTimestamp: incident.incidentCreationTimestamp,
     });
 
-    // Test deleteByIncidentId
     const deletedByIncident = await repo.deleteByIncidentId(incident.incidentId);
     expect(deletedByIncident).toBeGreaterThan(0);
 
-    // Test deleteByLoiId
-    const deletedByLoi = await repo.deleteByLoiId(loi.loiId);
-    expect(deletedByLoi).toBeGreaterThanOrEqual(0);
+    const incident2 = await incidentRepo.create({
+      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab5'),
+      name: 'Inc F',
+      location: 'POINT(151.2093 -33.8688)',
+      radiusMeters: 600,
+      status: 'active',
+    });
+    const u2 = new UUID('11111111-1111-4111-8111-111111111115');
+    await repo.create({
+      incidentId: incident2.incidentId,
+      loiId: loi.loiId,
+      userId: u2,
+      distanceMeters: 30,
+      incidentCreationTimestamp: incident2.incidentCreationTimestamp,
+    });
+    await expect(repo.deleteByUserId(u2)).resolves.toBeGreaterThanOrEqual(0);
 
-    // Test deleteByUserId
-    const deletedByUser = await repo.deleteByUserId(user);
-    expect(deletedByUser).toBeGreaterThanOrEqual(0);
-
-    // Test deletion of non-existent entries
     const notDeleted = await repo.deleteByIncidentId(new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab5'));
     expect(notDeleted).toBe(0);
   });
 
   it('handles null result from delete operations', async () => {
-    // This test covers the ?? 0 fallback when result is null/undefined
     const incident = await incidentRepo.create({
       tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab6'),
       name: 'Test Incident',
@@ -384,15 +387,12 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
 
     const user = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaab8');
 
-    // Test deleteByIncidentId with non-existent incident
     const deletedByIncident = await repo.deleteByIncidentId(incident.incidentId);
     expect(deletedByIncident).toBe(0);
 
-    // Test deleteByLoiId with non-existent loi
     const deletedByLoi = await repo.deleteByLoiId(loi.loiId);
     expect(deletedByLoi).toBe(0);
 
-    // Test deleteByUserId with non-existent user
     const deletedByUser = await repo.deleteByUserId(user);
     expect(deletedByUser).toBe(0);
   });
@@ -413,7 +413,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
       enabled: true,
     });
 
-    // Seed one row
     await repo.create({
       incidentId: incident.incidentId,
       loiId: loi.loiId,
@@ -423,7 +422,6 @@ describe('PgReverseGeofenceIndexRepository (integration)', () => {
     });
     expect((await repo.getByIncidentId(incident.incidentId)).length).toBe(1);
 
-    // Replace with empty entries should delete and not insert
     await repo.replaceForIncident(incident.incidentId, []);
     expect((await repo.getByIncidentId(incident.incidentId)).length).toBe(0);
   });

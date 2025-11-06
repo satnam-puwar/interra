@@ -1,4 +1,4 @@
-import type { INotificationHistoryRepository } from '@domain/interfaces';
+import type { INotificationHistoryRepository } from '@domain/repositories';
 import type { NotificationHistory } from '@domain/types/jobs';
 import type { CosmosService } from '@infrastructure/services/cosmos.service';
 

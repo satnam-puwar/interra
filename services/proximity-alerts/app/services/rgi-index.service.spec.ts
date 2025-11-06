@@ -1,7 +1,7 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RGIIndexService } from './rgi-index.service';
-import type { IIncidentRepository, IReverseGeofenceIndexRepository } from '@domain/interfaces';
+import type { IIncidentRepository, IReverseGeofenceIndexRepository } from '@domain/repositories';
 
 // Type definitions for mock repositories
 interface MockIncidentRepository extends IIncidentRepository {

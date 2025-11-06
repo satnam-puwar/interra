@@ -4,21 +4,23 @@ import type {
   IDatabaseService,
   IEventPublisher,
   IIncidentPerimeterService,
-  IIncidentRepository,
   IIncidentRGIReindexService,
-  ILocationOfInterestRepository,
   IProcessorCoreService,
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IPerimeterStateService,
   IKeyValueService,
-  IReverseGeofenceIndexRepository,
   IReverseGeofenceService,
   IRGIIndexService,
+} from '@domain/interfaces';
+import type {
+  IIncidentRepository,
+  ILocationOfInterestRepository,
+  IReverseGeofenceIndexRepository,
   IUserPerimeterStateRepository,
   INotificationJobRepository,
   INotificationHistoryRepository,
-} from '@domain/interfaces';
+} from '@domain/repositories';
 import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';

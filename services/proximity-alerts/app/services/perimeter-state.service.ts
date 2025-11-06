@@ -1,4 +1,5 @@
-import type { Incident, IKeyValueService, IUserPerimeterStateRepository, UserPerimeterState } from '@domain/interfaces';
+import type { Incident, IKeyValueService, UserPerimeterState } from '@domain/interfaces';
+import type { IUserPerimeterStateRepository } from '@domain/repositories';
 import type { IPerimeterStateService } from '@domain/interfaces/perimeter-state.interface';
 import type { PerimeterNotificationType, PerimeterTransition } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';

@@ -1,7 +1,7 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { IncidentPerimeterService } from './incident-perimeter.service';
-import type { IIncidentRepository } from '@domain/interfaces';
+import type { IIncidentRepository } from '@domain/repositories';
 
 // Using the real repository interface to avoid unsafe casts
 

@@ -1,7 +1,7 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReverseGeofenceService } from './reverse-geofence.service';
-import type { IReverseGeofenceIndexRepository } from '@domain/interfaces';
+import type { IReverseGeofenceIndexRepository } from '@domain/repositories';
 
 describe('ReverseGeofenceService', () => {
   beforeEach(() => {

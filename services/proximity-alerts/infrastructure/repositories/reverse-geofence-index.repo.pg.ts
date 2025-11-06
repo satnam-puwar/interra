@@ -1,15 +1,14 @@
-import type { IReverseGeofenceIndexRepository, CreateReverseGeofenceIndexPayload } from '@domain/interfaces';
+import type { IReverseGeofenceIndexRepository } from '@domain/repositories';
+import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces/reverse-geofence-service';
 import { ReverseGeofenceIndex } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Insertable, type Kysely, type Selectable } from 'kysely';
 
-// Type definitions for query results that handle both snake_case and camelCase field names
 type RgiQueryRow = {
   incident_id?: string;
   distance_meters?: number;
   loi_id?: string;
-  // camelCase variants (from CamelCasePlugin)
   incidentId?: string;
   distanceMeters?: number;
   loiId?: string;
@@ -87,25 +86,17 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       const row = r as RgiQueryRow;
       const incident = row.incident_id ?? row.incidentId;
       const distance = row.distance_meters ?? row.distanceMeters;
-
       if (typeof incident !== 'string' || incident.length === 0 || typeof distance !== 'number') {
         throw new Error('Missing required fields in RGI query result');
       }
-
-      return {
-        incidentId: new UUID(incident),
-        distanceMeters: distance,
-      };
+      return { incidentId: new UUID(incident), distanceMeters: distance };
     });
   }
 
   async create(rgi: CreateReverseGeofenceIndexPayload): Promise<ReverseGeofenceIndex> {
-    // Extract UUID values upfront
     const incidentIdValue = rgi.incidentId.attributes.value;
     const loiIdValue = rgi.loiId.attributes.value;
     const userIdValue = rgi.userId.attributes.value;
-
-    // Build clean values object
     const insertValuesFull: Insertable<ProximityDatabase['proximity.reverse_geofence_index']> = {
       incidentId: incidentIdValue,
       loiId: loiIdValue,
@@ -113,13 +104,11 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       distanceMeters: rgi.distanceMeters,
       incidentCreationTimestamp: rgi.incidentCreationTimestamp,
     };
-
     const [created] = await this._client
       .insertInto('proximity.reverse_geofence_index')
       .values(insertValuesFull)
       .returningAll()
       .execute();
-
     return PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex(created);
   }
 
@@ -130,7 +119,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
@@ -141,7 +129,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
@@ -152,7 +139,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return rgiEntries.map(PgReverseGeofenceIndexRepository.mapToReverseGeofenceIndex);
   }
 
@@ -161,7 +147,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .deleteFrom('proximity.reverse_geofence_index')
       .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
-
     return Number(result?.numDeletedRows ?? 0);
   }
 
@@ -170,7 +155,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .deleteFrom('proximity.reverse_geofence_index')
       .where('loiId', '=', loiId.attributes.value)
       .executeTakeFirst();
-
     return Number(result?.numDeletedRows ?? 0);
   }
 
@@ -179,7 +163,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       .deleteFrom('proximity.reverse_geofence_index')
       .where('userId', '=', userId.attributes.value)
       .executeTakeFirst();
-
     return Number(result?.numDeletedRows ?? 0);
   }
 
@@ -195,7 +178,6 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   private static mapToReverseGeofenceIndex(
     data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>,
   ): ReverseGeofenceIndex {
-    // Be tolerant to potential camelCase transforms from plugins without using `any`
     type RgiRowCamelCase = {
       incidentId?: string;
       loiId?: string;
@@ -205,18 +187,14 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
       createdAt?: Date;
       updatedAt?: Date | null;
     };
-
     const row = data as Selectable<ProximityDatabase['proximity.reverse_geofence_index']> & RgiRowCamelCase;
-
     const incidentId = row.incidentId!;
     const loiId = row.loiId!;
     const userId = row.userId!;
     const distance = row.distanceMeters!;
     const ict = row.incidentCreationTimestamp!;
     const createdAt = row.createdAt!;
-    // Fallback: if the table doesn't have updated_at, use createdAt
     const updatedAt = row.updatedAt ?? createdAt;
-
     return ReverseGeofenceIndex.fromRepository({
       incidentId: new UUID(incidentId),
       loiId: new UUID(loiId),
@@ -243,13 +221,11 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         .where('loiId', '=', loiId.attributes.value)
         .where('userId', '=', userId.attributes.value)
         .execute();
-
       if (entries.length > 0) {
         const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> = entries.map(e => ({
           incidentId: e.incidentId.attributes.value,
           loiId: loiId.attributes.value,
           userId: userId.attributes.value,
-          // Column is NOT NULL in schema -> default to now() when null provided
           incidentCreationTimestamp: e.incidentCreationTimestamp ?? new Date(),
           distanceMeters: e.distanceMeters,
         }));
@@ -272,14 +248,12 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         .deleteFrom('proximity.reverse_geofence_index')
         .where('incidentId', '=', incidentId.attributes.value)
         .execute();
-
       if (entries.length > 0) {
         const now = new Date();
         const rows: Array<Insertable<ProximityDatabase['proximity.reverse_geofence_index']>> = entries.map(e => ({
           incidentId: incidentId.attributes.value,
           loiId: e.loiId.attributes.value,
           userId: e.userId.attributes.value,
-          // Column is NOT NULL in schema -> default to now() when null provided
           incidentCreationTimestamp: e.incidentCreationTimestamp ?? now,
           distanceMeters: e.distanceMeters,
           createdAt: now,

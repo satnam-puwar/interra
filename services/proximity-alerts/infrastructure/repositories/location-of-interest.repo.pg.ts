@@ -1,8 +1,8 @@
+import type { ILocationOfInterestRepository } from '@domain/repositories';
 import type {
-  ILocationOfInterestRepository,
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
-} from '@domain/interfaces';
+} from '@domain/interfaces/location-of-interest-service';
 import { LocationOfInterest } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -17,13 +17,8 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   }
 
   async create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest> {
-    // Extract UUID values upfront
     const userIdValue = loi.userId.attributes.value;
-
-    // Handle location
     const locationValue = loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
-
-    // Build clean values object
     const values = {
       userId: userIdValue,
       name: loi.name,
@@ -33,13 +28,11 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       location: locationValue,
       notificationMethods: ['push'],
     };
-
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
       .values(values)
       .returningAll()
       .execute();
-
     return PgLocationOfInterestRepository.mapToLocationOfInterest(created);
   }
 
@@ -49,7 +42,6 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .where('loiId', '=', loiId.attributes.value)
       .selectAll()
       .executeTakeFirst();
-
     return loi != null ? PgLocationOfInterestRepository.mapToLocationOfInterest(loi) : null;
   }
 
@@ -60,7 +52,6 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
@@ -72,46 +63,30 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .selectAll()
       .orderBy('createdAt', 'desc')
       .execute();
-
     return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
   async update(loiId: UUID, updates: UpdateLocationOfInterestPayload): Promise<LocationOfInterest | null> {
-    // Build update object cleanly
     const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
     };
-
-    if (updates.userId !== undefined) {
-      updateData.userId = updates.userId.attributes.value;
-    }
-    if (updates.name !== undefined) {
-      updateData.name = updates.name;
-    }
-    if (updates.description !== undefined) {
-      updateData.description = updates.description ?? null;
-    }
-    if (updates.radiusMeters !== undefined) {
-      updateData.radiusMeters = updates.radiusMeters;
-    }
-    if (updates.enabled !== undefined) {
-      updateData.enabled = updates.enabled;
-    }
-    if ('incidentCreationTimestamp' in updates) {
+    if (updates.userId !== undefined) updateData.userId = updates.userId.attributes.value;
+    if (updates.name !== undefined) updateData.name = updates.name;
+    if (updates.description !== undefined) updateData.description = updates.description ?? null;
+    if (updates.radiusMeters !== undefined) updateData.radiusMeters = updates.radiusMeters;
+    if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
+    if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
-    }
     if ('location' in updates) {
       updateData.location =
         updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
     }
-
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
       .set(updateData)
       .where('loiId', '=', loiId.attributes.value)
       .returningAll()
       .execute();
-
     return updated != null ? PgLocationOfInterestRepository.mapToLocationOfInterest(updated) : null;
   }
 
@@ -120,11 +95,8 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .deleteFrom('proximity.locations_of_interest')
       .where('loiId', '=', loiId.attributes.value)
       .executeTakeFirst();
-
     const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
-    if (typeof num === 'bigint' || typeof num === 'number') {
-      return Number(num) > 0;
-    }
+    if (typeof num === 'bigint' || typeof num === 'number') return Number(num) > 0;
     return result !== undefined && result !== null;
   }
 
@@ -166,20 +138,10 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       const userId = QueryResultMapper.extractField(r, 'userId');
       const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters');
       const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-
-      if (loiId === undefined) {
-        throw new Error('Missing required field: loiId');
-      }
-      if (userId === undefined) {
-        throw new Error('Missing required field: userId');
-      }
-      if (radiusMeters === undefined) {
-        throw new Error('Missing required field: radiusMeters');
-      }
-      if (distanceMeters === undefined) {
-        throw new Error('Missing required field: distanceMeters');
-      }
-
+      if (loiId === undefined) throw new Error('Missing required field: loiId');
+      if (userId === undefined) throw new Error('Missing required field: userId');
+      if (radiusMeters === undefined) throw new Error('Missing required field: radiusMeters');
+      if (distanceMeters === undefined) throw new Error('Missing required field: distanceMeters');
       return {
         loiId: new UUID(loiId as string),
         userId: new UUID(userId as string),

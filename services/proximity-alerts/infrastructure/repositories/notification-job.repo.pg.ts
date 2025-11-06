@@ -1,4 +1,4 @@
-import type { INotificationJobRepository } from '@domain/interfaces';
+import type { INotificationJobRepository } from '@domain/repositories';
 import type { NotificationJob } from '@domain/types/jobs';
 import type { CosmosService } from '@infrastructure/services/cosmos.service';
 import { getEnvironment } from '@infrastructure/config/environment';

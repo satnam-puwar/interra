@@ -1,4 +1,5 @@
-import type { IIncidentRepository, IReverseGeofenceIndexRepository, IRGIIndexService } from '@domain/interfaces';
+import type { IRGIIndexService } from '@domain/interfaces';
+import type { IIncidentRepository, IReverseGeofenceIndexRepository } from '@domain/repositories';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class RGIIndexService implements IRGIIndexService {

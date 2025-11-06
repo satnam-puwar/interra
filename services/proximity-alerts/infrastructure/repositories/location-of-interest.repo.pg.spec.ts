@@ -1,11 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PgLocationOfInterestRepository } from './loi.repository';
+import { PgLocationOfInterestRepository } from './location-of-interest.repo.pg';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { CreateLocationOfInterestPayload, UpdateLocationOfInterestPayload } from '@domain/interfaces';
+import type {
+  CreateLocationOfInterestPayload,
+  UpdateLocationOfInterestPayload,
+} from '@domain/interfaces/location-of-interest-service';
 
 describe('PgLocationOfInterestRepository (integration)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
@@ -86,7 +89,6 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       enabled: true,
     } as CreateLocationOfInterestPayload);
 
-    // deterministically set createdAt to ensure ordering
     const baseTime = new Date('2025-01-01T00:00:00.000Z');
     await db
       .updateTable('proximity.locations_of_interest')
@@ -143,7 +145,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       name: 'Updated',
       radiusMeters: 20,
       enabled: false,
-      description: null, // clear
+      description: null,
       incidentCreationTimestamp: ts,
       location: 'POINT(0.5 0.5)',
     } as CreateLocationOfInterestPayload);
@@ -161,7 +163,6 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       .executeTakeFirst()) as unknown as { wkt: string } | undefined;
     expect(row?.wkt).toBe('POINT(0.5 0.5)');
 
-    // now clear incidentCreationTimestamp by passing explicit undefined
     const cleared = await repo.update(created.loiId, {
       incidentCreationTimestamp: undefined,
     } as unknown as UpdateLocationOfInterestPayload);

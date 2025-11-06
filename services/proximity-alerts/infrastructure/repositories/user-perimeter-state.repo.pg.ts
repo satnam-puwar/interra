@@ -1,8 +1,8 @@
+import type { IUserPerimeterStateRepository } from '@domain/repositories';
 import type {
-  IUserPerimeterStateRepository,
   UpsertUserPerimeterStatePayload,
   UserPerimeterState,
-} from '@domain/interfaces';
+} from '@domain/interfaces/user-perimeter-state.interface';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -22,7 +22,6 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .where('incidentId', '=', incidentId.attributes.value)
       .selectAll()
       .executeTakeFirst();
-
     return state != null ? PgUserPerimeterStateRepository.mapToUserPerimeterState(state) : null;
   }
 
@@ -30,31 +29,22 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     if (state.userId == null || state.incidentId == null) {
       throw new BadValueError('userId and incidentId are required for upsertState');
     }
-
-    // Extract UUID values upfront
     const userIdValue = state.userId.attributes.value;
     const incidentIdValue = state.incidentId.attributes.value;
-
-    // Handle notification logic
     const bump = !!state.bumpNotification;
     const now = state.now ?? new Date();
     const explicitCount = (state.notificationCount ?? null) as number | null;
     const explicitLast = (state.lastNotifiedAt ?? null) as Date | null;
-
-    // Build clean upsert data object
     const upsertData = {
       userId: userIdValue,
       incidentId: incidentIdValue,
       isInside: state.isInside,
       distanceMeters: state.distanceMeters,
-      // When null, preserve existing enteredAt on update via COALESCE
       enteredAt: state.enteredAt ?? null,
-      // For insert path: explicit overrides take precedence; otherwise derive from bump
       lastNotifiedAt: explicitLast ?? (bump ? now : null),
       notificationCount: explicitCount ?? (bump ? 1 : 0),
       updatedAt: now,
     };
-
     const [upserted] = await this._client
       .insertInto('proximity.user_perimeter_state')
       .values(upsertData)
@@ -74,7 +64,6 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       )
       .returningAll()
       .execute();
-
     return PgUserPerimeterStateRepository.mapToUserPerimeterState(upserted);
   }
 
@@ -84,8 +73,6 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .where('userId', '=', userId.attributes.value)
       .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
-
-    // Rely on Kysely's DeleteResult
     return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0) > 0;
   }
 
@@ -97,7 +84,6 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .selectAll()
       .orderBy('updatedAt', 'desc')
       .execute();
-
     return states.map(PgUserPerimeterStateRepository.mapToUserPerimeterState);
   }
 

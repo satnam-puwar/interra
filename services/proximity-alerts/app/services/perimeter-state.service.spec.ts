@@ -1,4 +1,5 @@
-import type { IUserPerimeterStateRepository, Incident, UserPerimeterState } from '@domain/interfaces';
+import type { Incident, UserPerimeterState } from '@domain/interfaces';
+import type { IUserPerimeterStateRepository } from '@domain/repositories';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PerimeterStateService } from './perimeter-state.service';

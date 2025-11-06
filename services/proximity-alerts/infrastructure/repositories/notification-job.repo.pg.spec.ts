@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { NotificationJob } from '@domain/types/jobs';
-import { CosmosNotificationJobRepository } from './notification-job.repository';
+import { CosmosNotificationJobRepository } from './notification-job.repo.pg';
 
 interface MockContainer {
   create: (...args: unknown[]) => unknown;
@@ -72,9 +72,7 @@ describe('CosmosNotificationJobRepository', () => {
     const { cosmos, mockCreate, mockQuery } = createMockCosmos();
     const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
 
-    // simulate conflict on create
     mockCreate.mockRejectedValueOnce({ code: 409 });
-    // simulate getById returning one resource
     const existing: NotificationJob = { ...baseJob, shardId: 1 } as NotificationJob;
     mockQuery.mockResolvedValueOnce({ resources: [existing] });
 
@@ -128,7 +126,6 @@ describe('CosmosNotificationJobRepository', () => {
 
     vi.spyOn(repo, 'getById').mockResolvedValue(job);
     const replaceSpy = vi.fn().mockResolvedValue(undefined);
-    // swap container to include replace spy
     (cosmos.getDatabase() as any).container = vi.fn().mockReturnValue({
       replace: replaceSpy,
     });
@@ -162,7 +159,6 @@ describe('CosmosNotificationJobRepository', () => {
       { id: 'a', shardId: 1, status: 'PENDING', createdAt: '2024-01-01T00:00:00Z' },
       { id: 'b', shardId: 1, status: 'PENDING', createdAt: '2024-01-02T00:00:00Z' },
     ];
-    // Override container to return our rows
     (cosmos.getDatabase() as any).container = vi.fn().mockReturnValue({
       query: vi.fn().mockResolvedValue({ resources: rows }),
     });

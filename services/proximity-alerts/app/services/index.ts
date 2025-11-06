@@ -1,6 +1,3 @@
-// Re-export infrastructure DatabaseService to keep app-layer barrel usable in tests
-export * from '@infrastructure/services/database.service';
-export * from '@infrastructure/services/cosmos.service';
 export * from './incident-perimeter.service';
 export * from './reverse-geofence.service';
 export * from './rgi-index.service';

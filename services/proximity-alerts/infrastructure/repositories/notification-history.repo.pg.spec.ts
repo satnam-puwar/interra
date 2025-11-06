@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { NotificationHistory } from '@domain/types/jobs';
-import { CosmosNotificationHistoryRepository } from './notification-history.repository';
+import { CosmosNotificationHistoryRepository } from './notification-history.repo.pg';
 
 interface MockContainer {
   create: (...args: unknown[]) => unknown;

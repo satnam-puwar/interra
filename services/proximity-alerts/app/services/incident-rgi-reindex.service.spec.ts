@@ -4,7 +4,7 @@ import type {
   IIncidentRepository,
   ILocationOfInterestRepository,
   IReverseGeofenceIndexRepository,
-} from '@domain/interfaces';
+} from '@domain/repositories';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 

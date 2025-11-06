@@ -1,4 +1,5 @@
-import type { IIncidentPerimeterService, IIncidentRepository, IncidentWithinPerimeter } from '@domain/interfaces';
+import type { IIncidentPerimeterService, IncidentWithinPerimeter } from '@domain/interfaces';
+import type { IIncidentRepository } from '@domain/repositories';
 // UUID no longer needed; repository now returns UUID in results
 
 export class IncidentPerimeterService implements IIncidentPerimeterService {
