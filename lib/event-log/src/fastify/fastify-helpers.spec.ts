@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import type { FastifyRequest } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { extractEventContext } from './fastify-helpers';
@@ -6,13 +6,19 @@ import type { EventContext } from '../event';
 
 // System UUID value - should match the one in fastify-helpers.ts
 const SYSTEM_UUID_VALUE = '00000000-0000-0000-0000-000000000000';
+const SYSTEM_UUID = new UUID(SYSTEM_UUID_VALUE);
 
 describe('Fastify Helpers', () => {
+  let userId: UUID;
+  let tenantId: UUID;
+
+  beforeEach(() => {
+    userId = new UUID();
+    tenantId = new UUID();
+  });
+
   describe('extractEventContext', () => {
     it('should extract basic context from authenticated request', () => {
-      const userId = new UUID();
-      const tenantId = new UUID();
-
       const mockRequest = {
         principal: { userId },
         resolvedTenantId: tenantId,
@@ -64,7 +70,7 @@ describe('Fastify Helpers', () => {
       expect(context.userAgent).toBe('Mozilla/5.0 (Test Browser)');
     });
 
-    it('should default to "system" when principal is missing', () => {
+    it('should default to "SYSTEM_UUID" when principal is missing', () => {
       const mockRequest = {
         ip: '127.0.0.1',
         headers: {},
@@ -72,8 +78,8 @@ describe('Fastify Helpers', () => {
 
       const context = extractEventContext(mockRequest, 'test-svc');
 
-      expect(context.userId.attributes.value).toBe(SYSTEM_UUID_VALUE);
-      expect(context.tenantId.attributes.value).toBe(SYSTEM_UUID_VALUE);
+      expect(context.userId).toStrictEqual(SYSTEM_UUID);
+      expect(context.tenantId).toStrictEqual(SYSTEM_UUID);
       expect(context.service).toBe('test-svc');
       expect(context.ipAddress).toBe('127.0.0.1');
     });
@@ -92,7 +98,7 @@ describe('Fastify Helpers', () => {
       const context = extractEventContext(mockRequest, 'test-svc');
 
       expect(context.userId).toBe(userId);
-      expect(context.tenantId.attributes.value).toBe(SYSTEM_UUID_VALUE);
+      expect(context.tenantId).toStrictEqual(SYSTEM_UUID);
     });
 
     it('should handle missing correlation ID header', () => {
@@ -213,8 +219,8 @@ describe('Fastify Helpers', () => {
       expect(typeof context.userAgent).toBe('string');
 
       // Verify UUID values can be extracted
-      expect(context.userId.attributes.value).toBe(userId.attributes.value);
-      expect(context.tenantId.attributes.value).toBe(tenantId.attributes.value);
+      expect(context.userId).toStrictEqual(userId);
+      expect(context.tenantId).toStrictEqual(tenantId);
 
       // Verify no occurredAt is set (should be handled by buildEvent)
       expect(context.occurredAt).toBeUndefined();
