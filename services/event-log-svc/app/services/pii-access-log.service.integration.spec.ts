@@ -1,15 +1,15 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
-import { PIIAccessLogService } from './pii-access-log.service';
-import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type { CreatePIIAccessLogRequest, PIIAccessContext, PIIAccessLog } from '@domain/entities/pii-access-log.entity';
+import type { IEventLogAuthorizationClient } from '@domain/interfaces';
+import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PIIAccessLogService } from './pii-access-log.service';
 
 describe('PIIAccessLogService', () => {
   let service: PIIAccessLogService;
   let mockRepository: IPIIAccessLogRepository;
-  let mockAuthClient: EventLogAuthorizationClient;
+  let mockAuthClient: IEventLogAuthorizationClient;
   let mockPrincipal: Principal;
   let mockTenantId: UUID;
 

@@ -1,12 +1,12 @@
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
+import type { IPIIAccessLogService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { tenantHeaderSchema } from '../schemas/header.schema';
 import type { AuthenticatedRequest } from '../schemas/request.schema';
-import { NotFoundError } from '@intterra/errors';
 
 // Request/Response schemas
 const logPIIAccessSchema = Type.Object({

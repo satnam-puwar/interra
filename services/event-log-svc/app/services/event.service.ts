@@ -1,5 +1,3 @@
-import type { Principal } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   AggregationCriteria,
   AggregationResult,
@@ -8,14 +6,15 @@ import type {
   EventSearchCriteria,
   PaginatedResult,
 } from '@domain/entities/event-log.entity';
-import type { IEventService } from '@domain/interfaces/event-service';
+import type { IEventLogAuthorizationClient, IEventService } from '@domain/interfaces';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class EventService implements IEventService {
   constructor(
     private readonly eventLogRepository: IEventLogRepository,
-    private readonly authorizationClient: EventLogAuthorizationClient,
+    private readonly authorizationClient: IEventLogAuthorizationClient,
   ) {}
 
   async getEvents(

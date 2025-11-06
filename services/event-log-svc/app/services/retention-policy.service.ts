@@ -1,20 +1,19 @@
+import type {
+  CreateRetentionPolicyRequest,
+  PaginatedRetentionPolicyResult,
+  RetentionPolicy,
+  RetentionPolicySearchCriteria,
+  UpdateRetentionPolicyRequest,
+} from '@domain/entities/retention-policy.entity';
+import type { IEventLogAuthorizationClient, IRetentionPolicyService } from '@domain/interfaces';
+import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type {
-  RetentionPolicy,
-  CreateRetentionPolicyRequest,
-  UpdateRetentionPolicyRequest,
-  RetentionPolicySearchCriteria,
-  PaginatedRetentionPolicyResult,
-} from '@domain/entities/retention-policy.entity';
-import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
-import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 
 export class RetentionPolicyService implements IRetentionPolicyService {
   constructor(
     private readonly repository: IRetentionPolicyRepository,
-    private readonly authClient: EventLogAuthorizationClient,
+    private readonly authClient: IEventLogAuthorizationClient,
   ) {}
 
   async createPolicy(

@@ -1,8 +1,9 @@
+import type { IEventLogAuthorizationClient } from '@domain/interfaces';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '../../service-name';
 
-export class EventLogAuthorizationClient {
+export class EventLogAuthorizationClient implements IEventLogAuthorizationClient {
   constructor(private readonly authService: IAuthorizationService) {}
 
   async enforceEventRead(principal: Principal, eventLogId?: string, tenantId?: UUID): Promise<void> {

@@ -1,12 +1,11 @@
-import type { EventLogDatabase } from '@infrastructure/database/database';
+import type { IDatabaseService } from '@domain/interfaces';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, RouteOptions } from 'fastify';
-import type { Kysely } from 'kysely';
 import type { IServiceBusConsumer } from '../../messaging/service-bus-consumer.interface';
 
 export function healthRoutes(
   fastify: FastifyInstance,
-  database?: Kysely<EventLogDatabase>,
+  databaseService: IDatabaseService,
   serviceBusConsumer?: IServiceBusConsumer,
 ): void {
   // Basic health check
@@ -71,8 +70,14 @@ export function healthRoutes(
 
       // Test database connection
       try {
-        await database?.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
-        request.log.info('✅ Database connection successful');
+        const dbIsHealthy = await databaseService.isHealthy();
+        if (dbIsHealthy) {
+          request.log.info('✅ Database connection successful');
+        } else {
+          request.log.warn('⚠️ Database connection unhealthy');
+          databaseStatus = 'unhealthy';
+          isReady = false;
+        }
       } catch (error) {
         request.log.error('❌ Database connection failed:', error);
         databaseStatus = 'unhealthy';

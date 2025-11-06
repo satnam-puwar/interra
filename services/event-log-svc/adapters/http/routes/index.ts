@@ -1,14 +1,16 @@
-import type { IEventService } from '@domain/interfaces/event-service';
-import type { IEventTypeService } from '@domain/interfaces/event-type-service';
+import type {
+  IEventService,
+  IEventTypeService,
+  IPIIAccessLogService,
+  IPIIClassificationService,
+  IRetentionPolicyService,
+} from '@domain/interfaces/';
 import type { FastifyInstance } from 'fastify';
-import type { IPIIAccessLogService } from '../../../domain/interfaces/pii-access-log-service';
-import type { IPIIClassificationService } from '../../../domain/interfaces/pii-classification-service';
-import type { IRetentionPolicyService } from '../../../domain/interfaces/retention-policy-service';
+import { eventTypeRoutes } from './event-types.route';
 import { eventRoutes } from './events.route';
 import { piiAccessLogRoutes } from './pii-access-log.route';
 import { piiClassificationRoutes } from './pii-classification.route';
 import { retentionPoliciesRoutes } from './retention-policies.route';
-import { eventTypeRoutes } from './event-types.route';
 
 export interface RouteServices {
   retentionPolicyService: IRetentionPolicyService;

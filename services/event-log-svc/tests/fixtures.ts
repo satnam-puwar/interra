@@ -1,22 +1,23 @@
-import type { BaseLogger } from 'pino';
-import { vi } from 'vitest';
-import type { EventLogServiceDIContainer } from '../di';
-import type { Kysely } from 'kysely';
-import type { EventLogDatabase } from '@infrastructure/database/database';
-import type { IAuthorizationService } from '@intterra/authz';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
+import type {
+  IDatabaseService,
+  IEventLogAuthorizationClient,
+  IEventService,
+  IEventTypeService,
+  IPIIAccessLogService,
+  IPIIClassificationService,
+  IRetentionPolicyService,
+} from '@domain/interfaces';
+import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
-import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
-import type { IEventService } from '@domain/interfaces/event-service';
-import type { IEventTypeService } from '@domain/interfaces/event-type-service';
-import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
+import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
+import type { IAuthorizationService } from '@intterra/authz';
+import type { BaseLogger } from 'pino';
+import { vi } from 'vitest';
 import type { IServiceBusConsumer } from '../adapters/messaging/service-bus-consumer.interface';
+import type { EventLogServiceDIContainer } from '../di';
 
 export function createMockLogger(): BaseLogger {
   return {
@@ -36,18 +37,6 @@ export function createMockLogger(): BaseLogger {
  * Useful for unit testing without real dependencies.
  */
 export function createMockDIContainer(): EventLogServiceDIContainer {
-  // Mock database
-  const mockDatabase = {
-    selectFrom: vi.fn().mockReturnThis(),
-    selectNoFrom: vi.fn().mockReturnThis(),
-    insertInto: vi.fn().mockReturnThis(),
-    updateTable: vi.fn().mockReturnThis(),
-    deleteFrom: vi.fn().mockReturnThis(),
-    execute: vi.fn(),
-    executeTakeFirst: vi.fn(),
-    executeTakeFirstOrThrow: vi.fn(),
-  } as unknown as Kysely<EventLogDatabase>;
-
   // Mock authorization service
   const mockAuthorizationService: IAuthorizationService = {
     enforce: vi.fn().mockResolvedValue(true),
@@ -56,9 +45,17 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
 
   // Mock authorization client
   const mockAuthorizationClient = {
-    enforce: vi.fn().mockResolvedValue(true),
-    batchEnforce: vi.fn().mockResolvedValue([true]),
-  } as unknown as EventLogAuthorizationClient;
+    enforceEventRead: vi.fn(),
+    enforceEventCreate: vi.fn(),
+    enforceEventTypeManagement: vi.fn(),
+    enforceAggregateAccess: vi.fn(),
+    enforcePIIAccessLogRead: vi.fn(),
+    enforcePIIAccessLogWrite: vi.fn(),
+    enforcePIIClassificationRuleRead: vi.fn(),
+    enforcePIIClassificationRuleWrite: vi.fn(),
+    enforceRetentionPolicyRead: vi.fn(),
+    enforceRetentionPolicyWrite: vi.fn(),
+  } as unknown as IEventLogAuthorizationClient;
 
   // Mock repositories
   const mockEventLogRepository: IEventLogRepository = {
@@ -172,8 +169,13 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
     started: true,
   };
 
+  const mockDatabaseService: IDatabaseService = {
+    isHealthy: vi.fn().mockResolvedValue(true),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+
   return {
-    database: mockDatabase,
+    databaseService: mockDatabaseService,
     authorizationService: mockAuthorizationService,
     authorizationClient: mockAuthorizationClient,
     eventLogRepository: mockEventLogRepository,

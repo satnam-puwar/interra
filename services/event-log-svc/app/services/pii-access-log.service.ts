@@ -1,21 +1,20 @@
-import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   CreatePIIAccessLogRequest,
-  PIIAccessLogSearchCriteria,
-  PaginatedPIIAccessLogResult,
   PIIAccessContext,
+  PIIAccessLogSearchCriteria,
   PIIRiskFactors,
+  PaginatedPIIAccessLogResult,
 } from '@domain/entities/pii-access-log.entity';
 import { type PIIAccessLog, calculatePIIRiskScore } from '@domain/entities/pii-access-log.entity';
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
+import type { IEventLogAuthorizationClient, IPIIAccessLogService } from '@domain/interfaces';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PIIAccessLogService implements IPIIAccessLogService {
   constructor(
     private readonly repository: IPIIAccessLogRepository,
-    private readonly authClient: EventLogAuthorizationClient,
+    private readonly authClient: IEventLogAuthorizationClient,
   ) {}
 
   async logAccess(request: CreatePIIAccessLogRequest, context: PIIAccessContext): Promise<PIIAccessLog> {

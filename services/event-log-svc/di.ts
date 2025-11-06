@@ -1,16 +1,19 @@
 /* v8 ignore start */
-import type { IEventService } from '@domain/interfaces/event-service';
-import type { IEventTypeService } from '@domain/interfaces/event-type-service';
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
-import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
+import type {
+  IDatabaseService,
+  IEventLogAuthorizationClient,
+  IEventService,
+  IEventTypeService,
+  IPIIAccessLogService,
+  IPIIClassificationService,
+  IRetentionPolicyService,
+} from '@domain/interfaces';
 import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import { EventLogAuthorizationClient as AuthClient } from '@infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from '@infrastructure/database/database';
 import { KyselyEventLogProcessingRepository } from '@infrastructure/repositories/kysely-event-log-processing.repo';
@@ -19,21 +22,8 @@ import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-e
 import { KyselyPIIAccessLogRepository } from '@infrastructure/repositories/kysely-pii-access-log.repo';
 import { KyselyPIIClassificationRuleRepository } from '@infrastructure/repositories/kysely-pii-classification-rule.repo';
 import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/kysely-retention-policy.repo';
+import { PgDatabaseService } from '@infrastructure/services/database/pg-database-service';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { BaseLogger } from 'pino';
-import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
-import type { IServiceBusConsumer } from './adapters/messaging/service-bus-consumer.interface';
-import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
-import { EventTypeService } from './app/services/event-type.service';
-import { EventService } from './app/services/event.service';
-import { PIIAccessLogService } from './app/services/pii-access-log.service';
-import { PIIClassificationService } from './app/services/pii-classification.service';
-import { RetentionPolicyService } from './app/services/retention-policy.service';
-import type { ServiceConfig } from './config/environment';
-
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
-
 import {
   addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
@@ -43,12 +33,24 @@ import {
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import type { BaseLogger } from 'pino';
+import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
+import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
+import type { IServiceBusConsumer } from './adapters/messaging/service-bus-consumer.interface';
+import { EventTypeService } from './app/services/event-type.service';
+import { EventService } from './app/services/event.service';
+import { PIIAccessLogService } from './app/services/pii-access-log.service';
+import { PIIClassificationService } from './app/services/pii-classification.service';
+import { RetentionPolicyService } from './app/services/retention-policy.service';
+import type { ServiceConfig } from './config/environment';
 
 // Define the DI container interface
 export interface EventLogServiceDIContainer {
-  database: Kysely<EventLogDatabase>;
+  databaseService: IDatabaseService;
   authorizationService: IAuthorizationService;
-  authorizationClient: EventLogAuthorizationClient;
+  authorizationClient: IEventLogAuthorizationClient;
   eventLogRepository: IEventLogRepository;
   eventTypeRepository: IEventTypeRepository;
   retentionPolicyRepository: IRetentionPolicyRepository;
@@ -137,6 +139,7 @@ export async function createEventLogServiceContainer({
   const retentionPolicyService = new RetentionPolicyService(retentionPolicyRepository, authorizationClient);
   const piiAccessLogService = new PIIAccessLogService(piiAccessLogRepository, authorizationClient);
   const piiClassificationService = new PIIClassificationService(piiClassificationRuleRepository, authorizationClient);
+  const databaseService = new PgDatabaseService(db);
 
   // Create Service Bus Consumer if configuration is provided
   let serviceBusConsumer: IServiceBusConsumer | undefined;
@@ -180,7 +183,7 @@ export async function createEventLogServiceContainer({
   }
 
   return {
-    database: db,
+    databaseService,
     authorizationService,
     authorizationClient,
     eventLogRepository,

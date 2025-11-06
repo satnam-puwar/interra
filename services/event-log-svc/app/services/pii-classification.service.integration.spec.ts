@@ -1,20 +1,20 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
-import { PIIClassificationService } from './pii-classification.service';
-import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type {
-  PIIClassificationRule,
   CreatePIIClassificationRuleRequest,
-  UpdatePIIClassificationRuleRequest,
   PIIClassificationRequest,
+  PIIClassificationRule,
+  UpdatePIIClassificationRuleRequest,
 } from '@domain/entities/pii-classification.entity';
+import type { IEventLogAuthorizationClient } from '@domain/interfaces';
+import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PIIClassificationService } from './pii-classification.service';
 
 describe('PIIClassificationService Integration Tests', () => {
   let service: PIIClassificationService;
   let mockRepository: IPIIClassificationRuleRepository;
-  let mockAuthClient: EventLogAuthorizationClient;
+  let mockAuthClient: IEventLogAuthorizationClient;
   let mockPrincipal: Principal;
   let mockTenantId: UUID;
 

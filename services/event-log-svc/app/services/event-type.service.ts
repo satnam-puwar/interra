@@ -1,19 +1,18 @@
-import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IEventTypeService } from '@domain/interfaces/event-type-service';
-import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import type {
-  EventType,
   CreateEventTypeRequest,
+  EventType,
   EventTypeSearchCriteria,
   PaginatedResult,
 } from '@domain/entities/event-type.entity';
+import type { IEventLogAuthorizationClient, IEventTypeService } from '@domain/interfaces';
+import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
+import type { Principal } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class EventTypeService implements IEventTypeService {
   constructor(
     private readonly eventTypeRepository: IEventTypeRepository,
-    private readonly authorizationClient: EventLogAuthorizationClient,
+    private readonly authorizationClient: IEventLogAuthorizationClient,
   ) {}
 
   async createEventType(request: CreateEventTypeRequest, principal: Principal, tenantId?: UUID): Promise<EventType> {

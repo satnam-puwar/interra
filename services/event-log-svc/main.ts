@@ -61,8 +61,8 @@ async function startServer(): Promise<void> {
         fastify.log.info('Server closed');
 
         // Close database connection
-        if (container?.database !== undefined && container?.database !== null) {
-          await container.database.destroy();
+        if (container?.databaseService != null) {
+          await container.databaseService.close();
           fastify.log.info('Database connection closed');
         }
 

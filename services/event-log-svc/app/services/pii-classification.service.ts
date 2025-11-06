@@ -1,24 +1,23 @@
-import type { Principal } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
-  PIIClassificationRule,
   CreatePIIClassificationRuleRequest,
-  UpdatePIIClassificationRuleRequest,
-  PIIClassificationRuleSearchCriteria,
   PaginatedPIIClassificationRuleResult,
   PIIClassificationRequest,
   PIIClassificationResult,
+  PIIClassificationRule,
+  PIIClassificationRuleSearchCriteria,
   PIIFieldClassification,
   PIIType,
+  UpdatePIIClassificationRuleRequest,
 } from '@domain/entities/pii-classification.entity';
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
+import type { IEventLogAuthorizationClient, IPIIClassificationService } from '@domain/interfaces';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PIIClassificationService implements IPIIClassificationService {
   constructor(
     private readonly ruleRepository: IPIIClassificationRuleRepository,
-    private readonly authClient: EventLogAuthorizationClient,
+    private readonly authClient: IEventLogAuthorizationClient,
   ) {}
 
   async createRule(
@@ -95,7 +94,9 @@ export class PIIClassificationService implements IPIIClassificationService {
     let highestSensitivityLevel = 0;
 
     // Process each field in the event data
-    await this.processObjectFields(request.eventData, '', rules, classifications, correlationId);
+    if (request.eventData != null) {
+      await this.processObjectFields(request.eventData, '', rules, classifications, correlationId);
+    }
 
     // Update highest sensitivity level
     highestSensitivityLevel = classifications.reduce(

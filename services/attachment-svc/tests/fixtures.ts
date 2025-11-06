@@ -13,7 +13,7 @@ import {
 } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
-import type { IDatabaseService } from '@src/domain/interfaces/database-service';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 import type { AllUseCases, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import { runtimeUseCases } from '@src/features/use-cases';
 import { vi, type MockedObject } from 'vitest';

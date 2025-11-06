@@ -1,14 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { Principal } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { RetentionPolicyService } from '@app/services/retention-policy.service';
-import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
-
 import type {
   CreateRetentionPolicyRequest,
   UpdateRetentionPolicyRequest,
 } from '@domain/entities/retention-policy.entity';
+import type { IEventLogAuthorizationClient } from '@domain/interfaces';
+import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Mock implementations
 const mockRetentionPolicyRepository: IRetentionPolicyRepository = {
@@ -25,7 +24,7 @@ const mockRetentionPolicyRepository: IRetentionPolicyRepository = {
   findApplicablePolicy: vi.fn(),
 } as any;
 
-const mockAuthClient: EventLogAuthorizationClient = {
+const mockAuthClient: IEventLogAuthorizationClient = {
   enforceEventRead: vi.fn(),
   enforceEventTypeManagement: vi.fn(),
   enforceAggregateAccess: vi.fn(),

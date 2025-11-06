@@ -312,7 +312,7 @@ services/event-log-svc/
 ```typescript
 import { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 
-export class EventLogAuthorizationClient {
+export class EventLogAuthorizationClient implements IEventLogAuthorizationClient {
   constructor(private authService: IAuthorizationService) {}
 
   async enforceEventRead(

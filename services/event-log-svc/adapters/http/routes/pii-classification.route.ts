@@ -1,12 +1,12 @@
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
+import type { IPIIClassificationService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import { NotFoundError } from '@intterra/errors';
+import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 // Request/Response schemas
 const createClassificationRuleSchema = Type.Object({

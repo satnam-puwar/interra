@@ -1,11 +1,10 @@
-import type { IEventTypeService } from '@domain/interfaces/event-type-service';
+import type { IEventTypeService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas } from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantResolutionMiddleware } from '@intterra/http';
 import { tenantHeaderSchema } from '../schemas/header.schema';
 import type { AuthenticatedRequest } from '../schemas/request.schema';
 

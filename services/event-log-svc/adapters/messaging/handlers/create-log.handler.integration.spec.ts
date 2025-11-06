@@ -1,10 +1,8 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { CreateLogMessageHandler } from './create-log.handler';
-import type { IEventService } from '@domain/interfaces/event-service';
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
-import type { CreateLogMessage } from '../schemas/create-log-message.schema';
+import type { IEventService, IPIIAccessLogService, IPIIClassificationService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CreateLogMessage } from '../schemas/create-log-message.schema';
+import { CreateLogMessageHandler } from './create-log.handler';
 
 describe('CreateLogMessageHandler Integration', () => {
   let handler: CreateLogMessageHandler;

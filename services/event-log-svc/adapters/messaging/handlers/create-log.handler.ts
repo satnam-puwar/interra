@@ -1,13 +1,11 @@
+import type { CreatePIIAccessLogRequest } from '@domain/entities/pii-access-log.entity';
+import type { PIIClassificationRequest } from '@domain/entities/pii-classification.entity';
+import type { IEventService, IPIIAccessLogService, IPIIClassificationService } from '@domain/interfaces';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { Value } from '@sinclair/typebox/value';
-import type { IEventService } from '@domain/interfaces/event-service';
-import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
-import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
 import { createLogMessageSchema, type CreateLogMessage } from '../schemas/create-log-message.schema';
 import { createTypeBoxValidators } from '../validation/create-typebox-validators';
-import type { PIIClassificationRequest } from '@domain/entities/pii-classification.entity';
-import type { CreatePIIAccessLogRequest } from '@domain/entities/pii-access-log.entity';
 
 export class CreateLogMessageHandler {
   constructor(
