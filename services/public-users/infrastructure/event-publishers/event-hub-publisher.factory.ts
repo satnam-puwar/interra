@@ -31,6 +31,7 @@ const RETRY_DELAYS = [500, 1000]; // Exponential backoff: 500ms, 1000ms
  * @param logger - Optional logger
  * @throws {Error} If connection check fails after all retry attempts
  */
+
 async function checkConnection(
   producer: EventHubProducerClient,
   eventHubName: string,
