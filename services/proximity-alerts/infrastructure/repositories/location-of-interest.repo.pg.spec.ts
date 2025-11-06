@@ -148,7 +148,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       description: null,
       incidentCreationTimestamp: ts,
       location: 'POINT(0.5 0.5)',
-    } as CreateLocationOfInterestPayload);
+    } as UpdateLocationOfInterestPayload);
 
     expect(updated?.name).toBe('Updated');
     expect(updated?.radiusMeters).toBe(20);

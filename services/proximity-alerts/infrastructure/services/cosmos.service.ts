@@ -191,16 +191,34 @@ export class CosmosService {
               query: q.query,
               parameters: q.parameters ?? [],
             } as unknown as SqlQuerySpec;
-            const requestOptions: { partitionKey?: string | number; maxItemCount?: number } = {};
-            if (q.partitionKey !== undefined) {
-              requestOptions.partitionKey = q.partitionKey;
+            const requestOptions: {
+              partitionKey?: unknown;
+              maxItemCount?: number;
+              continuationToken?: string;
+              enableCrossPartitionQuery?: boolean;
+            } = {};
+            if (q.partitionKey !== undefined) requestOptions.partitionKey = q.partitionKey;
+            if (q.maxItemCount !== undefined) requestOptions.maxItemCount = q.maxItemCount;
+            if (q.continuationToken !== undefined) requestOptions.continuationToken = q.continuationToken;
+            if (q.enableCrossPartitionQuery !== undefined) {
+              requestOptions.enableCrossPartitionQuery = q.enableCrossPartitionQuery;
             }
-            if (q.maxItemCount !== undefined) {
-              requestOptions.maxItemCount = q.maxItemCount;
-            }
-            const iter = c.items.query(spec, Object.keys(requestOptions).length > 0 ? requestOptions : undefined);
+            const iter = c.items.query(
+              spec,
+              Object.keys(requestOptions).length > 0 ? (requestOptions as Record<string, unknown>) : undefined,
+            );
             const res = await iter.fetchNext();
-            return { resources: res.resources as unknown as T[] } as CosmosQueryResult<T>;
+            const hasMoreRaw = (iter as unknown as { hasMoreResults?: boolean | (() => boolean) }).hasMoreResults;
+            const hasMore =
+              typeof hasMoreRaw === 'function' ? hasMoreRaw.call(iter) : typeof hasMoreRaw === 'boolean' ? hasMoreRaw : undefined;
+            const result: CosmosQueryResult<T> = {
+              resources: res.resources as unknown as T[],
+            };
+            if (res.continuationToken !== undefined) result.continuationToken = res.continuationToken;
+            if (res.requestCharge !== undefined) result.requestCharge = res.requestCharge;
+            if (res.activityId !== undefined) result.activityId = res.activityId;
+            if (hasMore !== undefined) result.hasMoreResults = hasMore;
+            return result;
           },
         } as unknown as CosmosDatabaseOperations['container'];
       },

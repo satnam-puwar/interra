@@ -31,6 +31,7 @@ describe('IncidentEventSchema', () => {
       lon: 0,
       radiusMeters: 0,
       status: 'weird',
+      eventType: 'create',
     };
     expect(C.Check(bad)).toBe(false);
   });
@@ -43,6 +44,8 @@ describe('IncidentEventSchema', () => {
       lat: 35.0,
       lon: -120.0,
       radiusMeters: 1000,
+      status: 'active',
+      eventType: 'create',
     };
     expect(C.Check(data)).toBe(true);
   });
@@ -55,6 +58,8 @@ describe('IncidentEventSchema', () => {
       lat: 35.0,
       lon: -120.0,
       radiusMeters: 1000,
+      status: 'active',
+      eventType: 'create',
     };
     expect(C.Check(badTenantId)).toBe(false);
 
@@ -66,6 +71,8 @@ describe('IncidentEventSchema', () => {
       lat: 35.0,
       lon: -120.0,
       radiusMeters: 1000,
+      status: 'active',
+      eventType: 'create',
     };
     expect(C.Check(badIncidentId)).toBe(false);
   });
