@@ -210,7 +210,11 @@ export class CosmosService {
             const res = await iter.fetchNext();
             const hasMoreRaw = (iter as unknown as { hasMoreResults?: boolean | (() => boolean) }).hasMoreResults;
             const hasMore =
-              typeof hasMoreRaw === 'function' ? hasMoreRaw.call(iter) : typeof hasMoreRaw === 'boolean' ? hasMoreRaw : undefined;
+              typeof hasMoreRaw === 'function'
+                ? hasMoreRaw.call(iter)
+                : typeof hasMoreRaw === 'boolean'
+                  ? hasMoreRaw
+                  : undefined;
             const result: CosmosQueryResult<T> = {
               resources: res.resources as unknown as T[],
             };
