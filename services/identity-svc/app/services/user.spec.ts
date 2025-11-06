@@ -16,6 +16,13 @@ import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-s
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces';
+import {
+  createMockGroupRepository,
+  createMockOauth2Repository,
+  createMockRoleRepository,
+  createMockTenantRepository,
+  createMockUserRepository,
+} from 'tests/fixtures';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const attributes = {
@@ -124,76 +131,6 @@ function createMockUserListItemsForRepo(overrides: Partial<UserListItems> = {}):
   };
 }
 
-function mockUserRepo(): MockedObject<IUserRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByAuthId: vi.fn(),
-    getByEmail: vi.fn(),
-    getByUsername: vi.fn(),
-    // removed getFusionAuthTenantId
-    delete: vi.fn(),
-    getUsers: vi.fn(),
-  };
-}
-
-function mockRoleRepo(): MockedObject<IRoleRepository> {
-  return {
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getRolesByNames: vi.fn(),
-    getRoleById: vi.fn(),
-    getRolesByModules: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  };
-}
-
-function mockGroupRepo(): MockedObject<IGroupRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    getGroupByIdAndTenant: vi.fn(),
-    validateUsersExistAndBelongToTenant: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    isUserMemberOfGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-}
-function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
-  return {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createExternalTenant: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-  };
-}
-
-function mockTenantRepo(): MockedObject<ITenantRepository> {
-  return {
-    getById: vi.fn(),
-    save: vi.fn(),
-    getTenantModules: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    enableModuleForTenant: vi.fn(),
-    delete: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    getByName: vi.fn(),
-  };
-}
-
 describe('UserService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
@@ -203,11 +140,11 @@ describe('UserService', () => {
   let service: UserService;
 
   beforeEach(() => {
-    userRepo = mockUserRepo();
-    roleRepo = mockRoleRepo();
-    groupRepo = mockGroupRepo();
-    externalAuthRepo = mockExternalAuthRepo();
-    tenantRepo = mockTenantRepo();
+    userRepo = createMockUserRepository();
+    roleRepo = createMockRoleRepository();
+    groupRepo = createMockGroupRepository();
+    externalAuthRepo = createMockOauth2Repository();
+    tenantRepo = createMockTenantRepository();
     service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo);
   });
 

@@ -10,6 +10,7 @@ import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
 import { buildFastifyTestServer } from '../tests/server-factory';
+import { createMockInvitationService } from 'tests/fixtures';
 
 // Keep jwt secret consistent with the test server helper
 const jwtSecret =
@@ -112,14 +113,7 @@ describe('invitations routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async (context: InvitationsTestContext) => {
-    invitationService = {
-      createInvitationLink: vi.fn(),
-      getUserInvitations: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-    } as unknown as MockedObject<IInvitationService>;
+    invitationService = createMockInvitationService();
 
     context.userPayload = createMockUserPayload();
     context.token = generateAuthToken(

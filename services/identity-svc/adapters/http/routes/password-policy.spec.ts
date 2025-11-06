@@ -1,14 +1,11 @@
 import type { PasswordPolicyDTO } from '@app/dtos/passwordPolicy';
-import type {
-  UpdatePasswordPolicyPayload,
-  IPasswordPolicyService,
-} from '@domain/interfaces/password-service';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
+import { createMockDiContainer } from 'tests/fixtures';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
@@ -61,7 +58,7 @@ vi.mock('@app/dtos/passwordPolicy', () => {
 
 describe('password policy routes', () => {
   let fastify: FastifyInstance;
-  let mockPasswordPolicyService: IPasswordPolicyService & Record<string, any>;
+  let diContainer: IdentityServiceDIContainer;
   let mockGetAuthenticatedUser: any;
 
   const userId = new UUID('550e8400-e29b-41d4-a716-446655440010');
@@ -121,44 +118,20 @@ describe('password policy routes', () => {
   }
 
   beforeEach(async () => {
-    const mockAuthorizationService: IAuthorizationService = {
-      can: vi.fn().mockResolvedValue(true),
-      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-    };
+    fastify = buildFastifyTestServer();
 
-    mockPasswordPolicyService = {
-      updatePasswordPolicy: vi.fn(),
-      getPasswordPoliciesByTenantId: vi.fn(),
-    } as any;
+    diContainer = createMockDiContainer();
 
-    const mockDiContainer: IdentityServiceDIContainer = {
-      externalUserService: {} as any,
-      externalAuthRepo: {} as any,
-      tenantService: {} as any,
-      userService: {} as any,
-      groupService: {} as any,
-      entraAuthRepo: {} as any,
-      entraUserService: {} as any,
-      roleService: {} as any,
-      authorizationService: mockAuthorizationService,
-      authorizationManagementService: {} as any,
-      moduleService: {} as any,
-      userMfaService: {} as any,
-      user2FaService: {} as any,
-      staffService: {} as any,
-      passwordPolicy: mockPasswordPolicyService,
-      invitationService: {} as any,
-      termsAndConditionsService: {} as any,
-      notificationService: {} as any,
-      staffTenantRepo: {} as any,
-    };
+    fastify.decorate('diContainer', diContainer);
+
+    fastify.decorateRequest('diContainer', {
+      getter: () => diContainer,
+    });
 
     const { getAuthenticatedUser } = await import('@intterra/http');
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
     mockGetAuthenticatedUser.mockReturnValue(mockUserPayload);
 
-    fastify = buildFastifyTestServer();
-    fastify.decorate('diContainer', mockDiContainer);
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;
       // Provide principal expected by routes and authz middleware
@@ -168,7 +141,7 @@ describe('password policy routes', () => {
         tenantId,
       } as any;
     });
-    fastify.register(fastifyAuthz, { authorizationService: mockAuthorizationService });
+    fastify.register(fastifyAuthz, { authorizationService: diContainer.authorizationService });
     // Register with dynamic path parameter so route schema param validation succeeds
     fastify.register(passwordPolicyRoutes, {
       prefix: `/tenants/:tenantId/password-policy`,
@@ -180,7 +153,7 @@ describe('password policy routes', () => {
     it('creates password policy successfully', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.updatePasswordPolicy as any).mockResolvedValue(mockEntity);
+      (diContainer.passwordPolicy.updatePasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'PUT',
@@ -199,13 +172,13 @@ describe('password policy routes', () => {
           requireUppercase: true,
         },
       });
-      expect(mockPasswordPolicyService.updatePasswordPolicy).toHaveBeenCalled();
+      expect(diContainer.passwordPolicy.updatePasswordPolicy).toHaveBeenCalled();
     });
 
     it('returns 400 on validation error (BadValueError)', async () => {
       // Schema-valid but logically invalid for service (maxLength < minLength)
       const payload = buildPayload({ minLength: 12, maxLength: 10 });
-      (mockPasswordPolicyService.updatePasswordPolicy as any).mockRejectedValue(
+      (diContainer.passwordPolicy.updatePasswordPolicy as any).mockRejectedValue(
         new BadValueError('Maximum length must be greater than or equal to minimum length'),
       );
 
@@ -226,7 +199,7 @@ describe('password policy routes', () => {
     it('returns 200 with password policy', async () => {
       const payload = buildPayload();
       const mockEntity = buildMockPolicy(payload);
-      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(
+      (diContainer.passwordPolicy.getPasswordPoliciesByTenantId as any).mockResolvedValue(
         mockEntity,
       );
 
@@ -243,7 +216,7 @@ describe('password policy routes', () => {
     });
 
     it('returns 404 when password policy not found', async () => {
-      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockResolvedValue(null);
+      (diContainer.passwordPolicy.getPasswordPoliciesByTenantId as any).mockResolvedValue(null);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -256,7 +229,7 @@ describe('password policy routes', () => {
     });
 
     it('maps domain NotFoundError to 404', async () => {
-      (mockPasswordPolicyService.getPasswordPoliciesByTenantId as any).mockRejectedValue(
+      (diContainer.passwordPolicy.getPasswordPoliciesByTenantId as any).mockRejectedValue(
         new NotFoundError('not found'),
       );
 

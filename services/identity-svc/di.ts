@@ -13,6 +13,7 @@ import type {
   ITermsAndConditionsService,
   INotificationService,
   IUser2FaService,
+  IStaffTenantRepository,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
@@ -98,9 +99,9 @@ export interface IdentityServiceDIContainer {
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
-  staffTenantRepo: PgStaffTenantRepo;
+  staffTenantRepo: IStaffTenantRepository;
   user2FaService: IUser2FaService;
-  eventPublisher: IEventLogPublisher;
+  eventLogPublisher: IEventLogPublisher;
 }
 
 // Create and configure the DI container
@@ -137,7 +138,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   }
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventPublisher = createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
   // Initialize the user repository using the database connection.
@@ -186,7 +187,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const externalUserService = new ExternalAuthUserService(
     externalAuthRepository,
     userRepo,
-    eventPublisher,
+    eventLogPublisher,
   );
 
   // Entra auth (new)
@@ -201,7 +202,12 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepository,
     tenantRepo,
   );
-  const groupService = new GroupService(authorizationService, groupRepo, userRepo, eventPublisher);
+  const groupService = new GroupService(
+    authorizationService,
+    groupRepo,
+    userRepo,
+    eventLogPublisher,
+  );
   const tenantService = new TenantService(
     authorizationService,
     tenantRepo,
@@ -286,6 +292,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     notificationService,
     staffTenantRepo,
     user2FaService,
-    eventPublisher,
+    eventLogPublisher: eventLogPublisher,
   };
 }

@@ -1,13 +1,14 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MockedObject } from 'vitest';
-import jwt from 'jsonwebtoken';
 import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import guestInvitationRoutes from './guest-invitations.route';
 
-import type { IdentityServiceDIContainer } from 'di';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IdentityServiceDIContainer } from 'di';
+import { createMockInvitationService } from 'tests/fixtures';
 import { buildFastifyTestServer } from '../tests/server-factory';
 
 // Keep jwt secret consistent with the test server helper
@@ -77,21 +78,7 @@ describe('guest invitations routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async (context: GuestInvitationsTestContext) => {
-    invitationService = {
-      createGuestInvitations: vi.fn(),
-      getGuestInvitations: vi.fn(),
-      getGuestInvitationByToken: vi.fn(),
-      acceptGuestInvitation: vi.fn(),
-      getGuestInvitationById: vi.fn(),
-      revokeGuestInvitation: vi.fn(),
-      // Unused here but part of the interface
-      createInvitationLink: vi.fn(),
-      getUserInvitations: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-    } as unknown as MockedObject<IInvitationService>;
+    invitationService = createMockInvitationService();
 
     context.userPayload = createMockUserPayload();
     context.token = generateAuthToken(

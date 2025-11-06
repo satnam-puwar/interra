@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { INotificationService } from '@domain/interfaces';
+import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import { createMockDiContainer, createMockNotificationService } from 'tests/fixtures';
+import { beforeEach, describe, expect, it, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import notificationRoutes from './notifications';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { AppTokenPayload } from '@intterra/http';
-import jwt from 'jsonwebtoken';
-import type { IdentityServiceDIContainer } from '../../../di';
 
 function createMockUserPayload(): AppTokenPayload {
   return {
@@ -33,42 +34,14 @@ function generateAuthToken(userId: UUID): string {
 
 describe('notification routes', () => {
   let fastify: FastifyInstance;
-  let notificationService: any;
+  let notificationService: MockedObject<INotificationService>;
   let userPayload: AppTokenPayload;
 
-  function buildDiContainer(notificationService: any): IdentityServiceDIContainer {
-    const stub: any = new Proxy({}, { get: () => vi.fn() });
-    return {
-      externalUserService: stub,
-      externalAuthRepo: stub,
-      entraUserService: stub,
-      entraAuthRepo: stub,
-      tenantService: stub,
-      userService: stub,
-      groupService: stub,
-      roleService: stub,
-      authorizationService: stub,
-      authorizationManagementService: stub,
-      moduleService: stub,
-      userMfaService: stub,
-      user2FaService: stub,
-      staffService: stub,
-      staffTenantRepo: stub,
-      invitationService: stub,
-      notificationService,
-      termsAndConditionsService: stub,
-      passwordPolicy: stub,
-    };
-  }
-
   beforeEach(async () => {
-    notificationService = {
-      getNotificationPreferences: vi.fn(),
-      updateNotificationPreferences: vi.fn(),
-    };
+    notificationService = createMockNotificationService();
     userPayload = createMockUserPayload();
     fastify = buildFastifyTestServer();
-    const diContainer = buildDiContainer(notificationService);
+    const diContainer = createMockDiContainer({ notificationService });
     fastify.decorate('diContainer', diContainer);
     fastify.decorateRequest('diContainer', { getter: () => diContainer });
     fastify.decorateRequest('userPayload', { getter: () => userPayload });

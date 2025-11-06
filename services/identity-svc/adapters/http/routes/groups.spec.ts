@@ -16,6 +16,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
+import type { IEventLogPublisher } from '@intterra/event-log';
+import { createMockEventLogPublisher, createMockGroupService } from 'tests/fixtures';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -28,6 +30,7 @@ vi.mock('@intterra/http', async () => {
 describe('group routes', () => {
   let fastify: FastifyInstance;
   let mockGroupService: MockedObject<IGroupService>;
+  let mockEventPublisher: MockedObject<IEventLogPublisher>;
   let mockGroup: any;
 
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
@@ -87,16 +90,8 @@ describe('group routes', () => {
     };
 
     // Mock the group service
-    mockGroupService = {
-      createGroup: vi.fn(),
-      deleteGroup: vi.fn(),
-      getGroupById: vi.fn(),
-      updateGroup: vi.fn(),
-      getGroupsByTenantId: vi.fn(),
-      getGroupMembers: vi.fn(),
-      addUsersToGroup: vi.fn(),
-      removeUserFromGroup: vi.fn(),
-    };
+    mockGroupService = createMockGroupService();
+    mockEventPublisher = createMockEventLogPublisher();
 
     // Mock the complete DI container
     const mockDiContainer: IdentityServiceDIContainer = {
@@ -119,6 +114,7 @@ describe('group routes', () => {
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
+      eventLogPublisher: mockEventPublisher,
     };
 
     fastify = buildFastifyTestServer();
@@ -1898,6 +1894,7 @@ describe('group routes', () => {
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,
+        eventLogPublisher: createMockEventLogPublisher(),
       };
 
       server.decorate('diContainer', altDi);

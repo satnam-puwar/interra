@@ -1,9 +1,19 @@
-import type { MockedObject, TestContext } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import staffRoutes from './staff';
-import type { FastifyInstance } from 'fastify';
+import type { IStaffService, IUserService } from '@domain/interfaces';
+import { BadValueError, NotFoundError } from '@intterra/errors';
+import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, BadValueError } from '@intterra/errors';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import {
+  createMockDiContainer,
+  createMockEntraService,
+  createMockStaffService,
+  createMockUserService,
+} from 'tests/fixtures';
+import type { MockedObject, TestContext } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import staffRoutes from './staff';
 
 // Partial mock to override getAuthenticatedUser only
 vi.mock('@intterra/http', async () => {
@@ -13,22 +23,6 @@ vi.mock('@intterra/http', async () => {
     getAuthenticatedUser: vi.fn(),
   };
 });
-import type {
-  IUserService,
-  IOauth2Service,
-  IOauth2Repository,
-  ITenantService,
-  IEntraRepository,
-  IGroupService,
-  IRoleService,
-  IModuleService,
-  IStaffService,
-  IUserMfaService,
-} from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import jwt from 'jsonwebtoken';
-import type { AppTokenPayload } from '@intterra/http';
-import type { IdentityServiceDIContainer } from 'di';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
@@ -69,95 +63,18 @@ function buildFastifyWithUserService(
   staffService: MockedObject<IStaffService>,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
-  const mockExternalUserService: IOauth2Service = {
-    externalAuthUrl: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    createExternalTenant: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-  };
-  const mockTenantService: ITenantService = {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    setTenantStatus: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    setTenantPublicStatus: vi.fn(),
-  };
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
 
-  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn(),
-  };
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRolesPaginated: vi.fn(),
-    getRoleById: vi.fn(),
-  };
-  const moduleService: MockedObject<IModuleService> = {
-    getAllModules: vi.fn(),
-    getModuleById: vi.fn(),
-  };
-  const mockStaffService = staffService;
-  const mockStaffTenantRepo = {
-    save: vi.fn(),
-  } as any;
-  const mockUserMfaService: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     userService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-    tenantService: mockTenantService,
-    groupService: mockGroupService,
     entraUserService,
-    entraAuthRepo: mockEntraAuthRepo,
-    roleService: mockRoleService,
-    moduleService: moduleService,
-    staffService: mockStaffService,
-    userMfaService: mockUserMfaService,
-    user2FaService: {} as any,
-    authorizationService: {} as any,
-    authorizationManagementService: {} as any,
-    passwordPolicy: {} as any,
-    invitationService: {} as any,
-    termsAndConditionsService: {} as any,
-    notificationService: {} as any,
-    staffTenantRepo: mockStaffTenantRepo,
-  } as IdentityServiceDIContainer;
+    staffService,
+  });
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
   });
+
   fastify.decorateRequest('userPayload', { getter: () => userPayload });
   fastify.decorateRequest('principal', {
     getter: () => ({
@@ -178,22 +95,9 @@ describe('staff routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach<CustomTestContext>(async context => {
-    userService = {
-      createUser: vi.fn(),
-      getUserById: vi.fn(),
-      getUserByEmail: vi.fn(),
-      updateUser: vi.fn(),
-      setUserStatus: vi.fn(),
-      getUsers: vi.fn(),
-      deleteUser: vi.fn(),
-    };
-    entraUserService = {
-      checkUserExists: vi.fn(),
-    };
-    staffService = {
-      createStaff: vi.fn(),
-      assignTenantsToStaff: vi.fn(),
-    } as any;
+    userService = createMockUserService();
+    entraUserService = createMockEntraService();
+    staffService = createMockStaffService();
     context.userPayload = createMockUserPayload();
     // set mocked getAuthenticatedUser return
     const { getAuthenticatedUser } = await import('@intterra/http');

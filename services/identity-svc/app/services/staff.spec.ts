@@ -1,73 +1,24 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { StaffService } from './staff';
-import { User, Role, Group } from '@domain/entities';
+import { Group, Role, User } from '@domain/entities';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-
-function mockUserRepo(): MockedObject<IUserRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByAuthId: vi.fn(),
-    getByEmail: vi.fn(),
-    getByUsername: vi.fn(),
-    delete: vi.fn(),
-    getUsers: vi.fn(),
-    // removed getFusionAuthTenantId
-  };
-}
-
-function mockRoleRepo(): MockedObject<IRoleRepository> {
-  return {
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getRolesByNames: vi.fn(),
-    getRoleById: vi.fn(),
-    getRolesByModules: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  };
-}
-
-function mockGroupRepo(): MockedObject<IGroupRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    getGroupByIdAndTenant: vi.fn(),
-    validateUsersExistAndBelongToTenant: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    isUserMemberOfGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-}
-
-function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
-  return {
-    createAuthExternalUser: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    createExternalTenant: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-  };
-}
+import { BadValueError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAuthorizationService,
+  createMockGroupRepository,
+  createMockOauth2Repository,
+  createMockRoleRepository,
+  createMockStaffTenantRepository,
+  createMockTenantRepository,
+  createMockUserRepository,
+} from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { StaffService } from './staff';
 
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
@@ -80,20 +31,13 @@ describe('StaffService', () => {
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
 
   beforeEach(() => {
-    authz = { enforceOrThrow: vi.fn() } as unknown as MockedObject<IAuthorizationService>;
-    userRepo = mockUserRepo();
-    roleRepo = mockRoleRepo();
-    groupRepo = mockGroupRepo();
-    externalAuthRepo = mockExternalAuthRepo();
-    staffTenantRepo = {
-      save: vi.fn(),
-      getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
-      getAllTenantIds: vi.fn(),
-    } as unknown as MockedObject<IStaffTenantRepository>;
-    tenantRepo = {
-      getById: vi.fn(),
-      searchTenantsWithModules: vi.fn(),
-    } as unknown as MockedObject<ITenantRepository>;
+    authz = createMockAuthorizationService();
+    userRepo = createMockUserRepository();
+    roleRepo = createMockRoleRepository();
+    groupRepo = createMockGroupRepository();
+    externalAuthRepo = createMockOauth2Repository();
+    staffTenantRepo = createMockStaffTenantRepository();
+    tenantRepo = createMockTenantRepository();
     service = new StaffService(
       authz,
       userRepo,

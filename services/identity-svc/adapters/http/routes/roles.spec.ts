@@ -1,10 +1,10 @@
-import type { IRoleService } from '@domain/interfaces/role-service';
+import type { IRoleService } from '@domain/interfaces';
 import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
-import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockDiContainer, createMockRoleService } from 'tests/fixtures';
+import { beforeEach, describe, expect, it, type MockedObject, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import roleRoutes from './roles';
@@ -20,7 +20,8 @@ vi.mock('@intterra/http', async () => {
 
 describe('role routes', () => {
   let fastify: FastifyInstance;
-  let mockRoleService: MockedObject<IRoleService>;
+  let diContainer: IdentityServiceDIContainer;
+  let roleService: MockedObject<IRoleService>;
   let mockGetAuthenticatedUser: any;
   let tenantPayload: AppTokenPayload;
 
@@ -61,11 +62,6 @@ describe('role routes', () => {
   }
 
   beforeEach(async () => {
-    mockRoleService = {
-      getRoleById: vi.fn(),
-      getRolesPaginated: vi.fn(),
-    };
-
     tenantPayload = {
       sessionId: 'session-123',
       userId: fixedUserId,
@@ -78,31 +74,11 @@ describe('role routes', () => {
     const { getAuthenticatedUser } = await import('@intterra/http');
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
     mockGetAuthenticatedUser.mockReturnValue(tenantPayload);
-
-    const di: IdentityServiceDIContainer = {
-      externalUserService: {} as any,
-      externalAuthRepo: {} as any,
-      tenantService: {} as any,
-      userService: {} as any,
-      groupService: {} as any,
-      entraUserService: {} as any,
-      entraAuthRepo: {} as any,
-      roleService: mockRoleService,
-      authorizationService: {} as any,
-      authorizationManagementService: {} as any,
-      moduleService: {} as any,
-      userMfaService: {} as any,
-      user2FaService: {} as any,
-      staffService: {} as any,
-      passwordPolicy: {} as any,
-      invitationService: {} as any,
-      termsAndConditionsService: {} as any,
-      notificationService: {} as any,
-      staffTenantRepo: {} as any,
-    };
+    roleService = createMockRoleService();
+    diContainer = createMockDiContainer({ roleService });
 
     fastify = buildFastifyTestServer();
-    fastify.decorate('diContainer', di);
+    fastify.decorate('diContainer', diContainer);
 
     // simulate an authenticated user
     fastify.addHook('preHandler', async (request, _) => {
@@ -117,7 +93,7 @@ describe('role routes', () => {
   describe('GET /roles/:id', () => {
     it('returns role by id for tenant (default, no permissions)', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
+      roleService.getRoleById.mockResolvedValue({ role, permissions: [] });
       const res = await fastify.inject({
         method: 'GET',
         url: `/roles/${role.id.attributes.value}`,
@@ -136,7 +112,7 @@ describe('role routes', () => {
     });
 
     it('returns 404 when role not found', async () => {
-      mockRoleService.getRoleById.mockResolvedValue(null);
+      roleService.getRoleById.mockResolvedValue(null);
 
       const missingId = new UUID().attributes.value;
       const res = await fastify.inject({
@@ -155,7 +131,7 @@ describe('role routes', () => {
 
     it('structure of role DTO matches contract', async () => {
       const role = buildMockRole();
-      mockRoleService.getRoleById.mockResolvedValue({ role, permissions: [] });
+      roleService.getRoleById.mockResolvedValue({ role, permissions: [] });
 
       const res = await fastify.inject({
         method: 'GET',
@@ -184,7 +160,7 @@ describe('role routes', () => {
     it('returns paginated, sorted, and filtered roles', async () => {
       const role1 = buildMockRole({ name: 'Alpha', isActive: true });
       const role3 = buildMockRole({ name: 'Gamma', isActive: true });
-      mockRoleService.getRolesPaginated = vi.fn().mockResolvedValue({
+      diContainer.roleService.getRolesPaginated = vi.fn().mockResolvedValue({
         roles: [role1, role3],
         pagination: { total: 2, page: 1, limit: 2 },
       });
@@ -197,7 +173,7 @@ describe('role routes', () => {
       expect(Array.isArray(body.roles)).toBe(true);
       expect(body.roles).toHaveLength(2);
       expect(body.pagination).toEqual({ total: 2, page: 1, limit: 2 });
-      expect(mockRoleService.getRolesPaginated).toHaveBeenCalledWith(
+      expect(diContainer.roleService.getRolesPaginated).toHaveBeenCalledWith(
         expect.objectContaining({
           page: 1,
           limit: 2,

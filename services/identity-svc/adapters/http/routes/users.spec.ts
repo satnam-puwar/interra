@@ -1,29 +1,20 @@
 import type { UserAttributes } from '@domain/entities/user';
 import { User } from '@domain/entities/user';
-import type {
-  IEntraRepository,
-  IEntraService,
-  IGroupService,
-  IModuleService,
-  IUserMfaService,
-  IOauth2Repository,
-  IOauth2Service,
-  IRoleService,
-  IStaffService,
-  ITenantService,
-  IUserService,
-} from '@domain/interfaces';
+import type { IOauth2Repository, IUserService } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
-import type { IAuthorizationManagementService } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IdentityServiceDIContainer } from 'di';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
+import {
+  createMockDiContainer,
+  createMockInvitationService,
+  createMockUserService,
+} from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import userRoutes from './users';
 
@@ -137,111 +128,10 @@ function buildFastifyWithUserService(
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
-  const mockExternalUserService: IOauth2Service = {
-    externalAuthUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-  const mockExternalAuthRepo: IOauth2Repository = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    createExternalTenant: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-  };
-  const mockTenantService: ITenantService = {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    setTenantStatus: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    setTenantPublicStatus: vi.fn(),
-  };
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRoleById: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  };
-
-  const mockAuthorizationService = {
-    can: vi.fn().mockResolvedValue(true),
-    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-  };
-
-  const mockAuthorizationManagementService: MockedObject<IAuthorizationManagementService> = {
-    addUserToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-    createFineGrainedPolicy: vi.fn(),
-    deleteFineGrainedPolicy: vi.fn(),
-    createCoarseGrainedPolicy: vi.fn(),
-    deleteCoarseGrainedPolicy: vi.fn(),
-  };
-
-  const mockEntraUserService: MockedObject<IEntraService> = { checkUserExists: vi.fn() };
-  const mockEntraAuthRepo: MockedObject<IEntraRepository> = { checkUserByEmail: vi.fn() };
-  const mockModuleService: MockedObject<IModuleService> = {
-    getAllModules: vi.fn(),
-    getModuleById: vi.fn(),
-  };
-  const mockUserMfa: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-    assignTenantsToStaff: vi.fn(),
-  };
-  // Add a mock notificationService to satisfy the DI container type
-  const mockNotificationService = {
-    sendNotification: vi.fn(),
-    getNotificationPreferences: vi.fn(),
-    updateNotificationPreferences: vi.fn(),
-    // Add other methods as required by your INotificationService interface
-  };
-
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     userService,
     invitationService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-    tenantService: mockTenantService,
-    groupService: mockGroupService,
-    entraUserService: mockEntraUserService,
-    entraAuthRepo: mockEntraAuthRepo,
-    roleService: mockRoleService,
-    authorizationService: mockAuthorizationService,
-    authorizationManagementService: mockAuthorizationManagementService,
-    moduleService: mockModuleService,
-    staffService: mockStaffService,
-    passwordPolicy: {} as any,
-    termsAndConditionsService: {} as any,
-    userMfaService: mockUserMfa,
-    notificationService: mockNotificationService,
-    staffTenantRepo: {} as any,
-    user2FaService: {} as any,
-  } as IdentityServiceDIContainer;
+  });
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', { getter: () => diContainer });
@@ -267,30 +157,9 @@ describe('user routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async (context: { userPayload: AppTokenPayload }) => {
-    userService = {
-      createUser: vi.fn(),
-      getUserById: vi.fn(),
-      getUserByEmail: vi.fn(),
-      updateUser: vi.fn(),
-      setUserStatus: vi.fn(),
-      getUsers: vi.fn(),
-      deleteUser: vi.fn(),
-    };
+    userService = createMockUserService();
 
-    invitationService = {
-      createInvitationLink: vi.fn(),
-      createGuestInvitations: vi.fn(),
-      getGuestInvitations: vi.fn(),
-      getUserInvitations: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-      getGuestInvitationById: vi.fn(),
-      revokeGuestInvitation: vi.fn(),
-      getGuestInvitationByToken: vi.fn(),
-      acceptGuestInvitation: vi.fn(),
-    };
+    invitationService = createMockInvitationService();
 
     // TODO: create a method to create an AppTokenPayload
     context.userPayload = createMockUserPayload();

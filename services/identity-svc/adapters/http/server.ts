@@ -144,7 +144,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // cleanup and resources on close
   fastify.addHook('onClose', async () => {
-    await diContainer.eventPublisher?.close();
+    await diContainer.eventLogPublisher?.close();
   });
 
   // Ensure the server is fully ready before returning
