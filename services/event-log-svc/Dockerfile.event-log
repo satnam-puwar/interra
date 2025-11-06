@@ -2,39 +2,41 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
-COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY services/event-log-svc/package.json ./services/event-log-svc/
-COPY lib/authz/package.json ./lib/authz/
-COPY lib/errors/package.json ./lib/errors/
-COPY lib/shared-domain/package.json ./lib/shared-domain/
+# Enable pnpm using corepack
+RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Install dependencies
-RUN npm install -g pnpm && pnpm install --frozen-lockfile
+# Optional build-time ARGs for flexibility
+ARG NODE_ENV=production
+ENV NODE_ENV=$NODE_ENV
 
-# Copy source code
+COPY ./pnpm-workspace.yaml ./
+
+# Copy the entire monorepo
 COPY . .
 
-# Build the service
-RUN pnpm build:event-log-svc
+# Install all dependencies at root including dev dependencies for build
+RUN NODE_ENV=development pnpm install
 
-FROM node:20-alpine AS runtime
+# build service from root
+RUN pnpm run build:event-log-svc
+
+# Stage 2: Runtime
+FROM node:22-alpine AS runtime
+# Expose default port
+EXPOSE 3000
 
 WORKDIR /app
 
-# Copy built application
-COPY --from=builder /app/dist/event-log-svc.cjs ./event-log-svc.cjs
-COPY --from=builder /app/node_modules ./node_modules
+# Enable pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
 
-# Create non-root user
-RUN addgroup -g 1001 -S app && \
-    adduser -S app -u 1001 -G app
+ARG NODE_ENV=production
+ENV NODE_ENV=$NODE_ENV
 
-USER app
+# Copy built repo
+COPY --from=builder /app .
+COPY --from=builder /root/.local/share/pnpm /root/.local/share/pnpm
 
-EXPOSE 3003
-
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3003/health || exit 1
-
-CMD ["node", "event-log-svc.cjs"]
+# Final working directory (root) and start command
+WORKDIR /app
+CMD ["pnpm", "run", "start:event-log-svc"]
