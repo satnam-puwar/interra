@@ -165,7 +165,11 @@ importers:
         specifier: ^5.5.0
         version: 5.6.0
 
-  lib/shared-domain: {}
+  lib/shared-domain:
+    dependencies:
+      pino:
+        specifier: 9.7.0
+        version: 9.7.0
 
   services/attachment-svc:
     dependencies:

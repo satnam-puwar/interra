@@ -67,9 +67,7 @@ describe('buildEnforcer', () => {
   });
 
   it('should throw ConfigurationError for unknown driver', async () => {
-    await expect(buildEnforcer('unknown' as any, getDefaultCSVEnforcerOptions())).rejects.toThrow(
-      ConfigurationError,
-    );
+    await expect(buildEnforcer('unknown' as any, getDefaultCSVEnforcerOptions())).rejects.toThrow(ConfigurationError);
   });
 
   it('should throw ConfigurationError for invalid CSV options', async () => {

@@ -4,9 +4,7 @@ import { CommandTeam } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function reconstructCommandTeam(
-  commandTeamData: Selectable<IncidentDatabase['core.command_teams']>,
-): CommandTeam {
+function reconstructCommandTeam(commandTeamData: Selectable<IncidentDatabase['core.command_teams']>): CommandTeam {
   return new CommandTeam(
     {
       tenantId: new UUID(commandTeamData.tenantId),

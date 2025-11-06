@@ -21,11 +21,7 @@ export class PgCountyRepo implements ICountyRepository {
   }
 
   async getAll(): Promise<County[]> {
-    const counties = await this._client
-      .selectFrom('lookup.counties')
-      .selectAll()
-      .orderBy('name', 'asc')
-      .execute();
+    const counties = await this._client.selectFrom('lookup.counties').selectAll().orderBy('name', 'asc').execute();
 
     return counties.map(reconstructCounty);
   }

@@ -1,10 +1,5 @@
 import type { Resource } from '@intterra/authz';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import {
@@ -64,9 +59,7 @@ interface CreateIncidentServicePayload {
 }
 
 // Transform HTTP DTO to service payload - lives in the route layer
-function transformCreateIncidentDTOToPayload(
-  dto: CreateIncidentRequestDTO,
-): CreateIncidentServicePayload {
+function transformCreateIncidentDTOToPayload(dto: CreateIncidentRequestDTO): CreateIncidentServicePayload {
   return {
     name: dto.name,
     incidentTypeId: new UUID(dto.incidentTypeId),
@@ -246,8 +239,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'incident:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
             },
           ],
         },
@@ -345,8 +337,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'incident:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
             },
           ],
         },
@@ -357,11 +348,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = request.params;
 
       const incidentId = new UUID(id);
-      const result = await incidentService.getIncidentDetails(
-        incidentId,
-        resolvedTenantId,
-        principal,
-      );
+      const result = await incidentService.getIncidentDetails(incidentId, resolvedTenantId, principal);
 
       return reply.code(200).send(transformIncidentDetailsToDTO(result));
     },

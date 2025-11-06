@@ -140,9 +140,7 @@ describe('AgencyService', () => {
     it('should handle repository failure', async () => {
       agencyRepo.getByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow('Database connection failed');
 
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -200,9 +198,7 @@ describe('AgencyService', () => {
       const tenant1Agencies = [createMockAgency({ tenantId: tenant1Id, name: 'Tenant 1 Agency' })];
       const tenant2Agencies = [createMockAgency({ tenantId: tenant2Id, name: 'Tenant 2 Agency' })];
 
-      agencyRepo.getByTenantId
-        .mockResolvedValueOnce(tenant1Agencies)
-        .mockResolvedValueOnce(tenant2Agencies);
+      agencyRepo.getByTenantId.mockResolvedValueOnce(tenant1Agencies).mockResolvedValueOnce(tenant2Agencies);
 
       const principal1 = { ...principal, tenantId: tenant1Id };
       const principal2 = { ...principal, tenantId: tenant2Id };
@@ -317,9 +313,7 @@ describe('AgencyService', () => {
     it('should handle repository method throwing unexpected errors', async () => {
       agencyRepo.getByTenantId.mockRejectedValue(new TypeError('Unexpected error'));
 
-      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
-        'Unexpected error',
-      );
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow('Unexpected error');
 
       expect(agencyRepo.getByTenantId).toHaveBeenCalledWith(validTenantId);
     });
@@ -327,9 +321,7 @@ describe('AgencyService', () => {
     it('should handle authorization service throwing unexpected errors', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new TypeError('Auth service error'));
 
-      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow(
-        'Auth service error',
-      );
+      await expect(service.getAgencies(validTenantId, principal)).rejects.toThrow('Auth service error');
 
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(agencyRepo.getByTenantId).not.toHaveBeenCalled();

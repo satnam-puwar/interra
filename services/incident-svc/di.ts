@@ -161,10 +161,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Initialize application services
   const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
-  const incidentStatusService = new IncidentStatusService(
-    authorizationService,
-    incidentStatusRepository,
-  );
+  const incidentStatusService = new IncidentStatusService(authorizationService, incidentStatusRepository);
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);

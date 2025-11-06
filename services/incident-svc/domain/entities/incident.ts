@@ -50,8 +50,7 @@ export class Incident extends Entity<IncidentAttributes> {
 
     // Add optional fields only if defined
     if (attributes.description !== undefined) incidentAttrs.description = attributes.description;
-    if (attributes.incidentSubTypeId !== undefined)
-      incidentAttrs.incidentSubTypeId = attributes.incidentSubTypeId;
+    if (attributes.incidentSubTypeId !== undefined) incidentAttrs.incidentSubTypeId = attributes.incidentSubTypeId;
     if (attributes.counties !== undefined) incidentAttrs.counties = attributes.counties;
     if (attributes.endedAt !== undefined) incidentAttrs.endedAt = attributes.endedAt;
     if (attributes.workspaceId !== undefined) incidentAttrs.workspaceId = attributes.workspaceId;
@@ -61,8 +60,7 @@ export class Incident extends Entity<IncidentAttributes> {
     if (attributes.locationDescription !== undefined)
       incidentAttrs.locationDescription = attributes.locationDescription;
     if (attributes.geom !== undefined) incidentAttrs.geom = attributes.geom;
-    if (attributes.parentIncidentId !== undefined)
-      incidentAttrs.parentIncidentId = attributes.parentIncidentId;
+    if (attributes.parentIncidentId !== undefined) incidentAttrs.parentIncidentId = attributes.parentIncidentId;
     if (attributes.hyperlinks !== undefined) incidentAttrs.hyperlinks = attributes.hyperlinks;
 
     return new Incident(incidentAttrs, {

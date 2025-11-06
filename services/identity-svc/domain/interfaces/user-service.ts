@@ -91,9 +91,7 @@ export interface CreateUserPayload {
   groupIds?: string[];
 }
 
-export type UpdateUserPayload = Partial<
-  Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>
->;
+export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
 
 export interface IUserService {
   createUser(payload: CreateUserPayload): Promise<User>;

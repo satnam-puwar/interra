@@ -18,19 +18,14 @@ export class PushNotificationDeviceServiceImpl implements IPushNotificationDevic
     platform: string,
   ): Promise<PushNotificationDevice> {
     // First verify the notification setting belongs to this user
-    if (
-      this.notificationSettingsRepository != null &&
-      this.notificationSettingsRepository != undefined
-    ) {
+    if (this.notificationSettingsRepository != null && this.notificationSettingsRepository != undefined) {
       const setting = await this.notificationSettingsRepository.getById(settingId);
       if (!setting) {
         throw new NotFoundError('Notification setting not found');
       }
 
       if (!setting.userId.equals(userId)) {
-        throw new ForbiddenError(
-          'Cannot register device for notification setting owned by another user',
-        );
+        throw new ForbiddenError('Cannot register device for notification setting owned by another user');
       }
     }
 

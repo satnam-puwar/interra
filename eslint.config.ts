@@ -3,7 +3,7 @@ import checkFile from 'eslint-plugin-check-file';
 import stylisticJs from '@stylistic/eslint-plugin';
 import boundaries from 'eslint-plugin-boundaries';
 import { recommended } from 'eslint-plugin-boundaries/config';
-import * as eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
+import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 
 export default [
   {
@@ -58,6 +58,63 @@ export default [
           capture: ['service'],
         },
         { type: 'shared', pattern: 'lib', mode: 'folder' },
+        // Specific file patterns MUST come before the broader 'features' folder pattern
+        {
+          // Schema files that map domain to HTTP layer
+          type: 'shared-schemas',
+          pattern: 'services/*/features/schemas',
+          mode: 'folder',
+          capture: ['service'],
+        },
+        {
+          // Schema files that map domain to HTTP layer
+          type: 'feature-schemas',
+          pattern: 'services/*/features/*/schemas',
+          mode: 'folder',
+          capture: ['service'],
+        },
+        {
+          type: 'use-case',
+          pattern: 'services/*/features/**/*.use-case.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        {
+          // Feature-level use-cases registry (e.g. features/attachments/use-cases.ts)
+          type: 'feature-use-cases',
+          pattern: 'services/*/features/*/use-cases.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        {
+          // Service-level use-cases registry (e.g. features/use-cases.ts)
+          type: 'service-use-cases',
+          pattern: 'services/*/features/use-cases.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        {
+          type: 'route',
+          pattern: 'services/*/features/**/*.route.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        {
+          // Route aggregators that compose multiple routes
+          type: 'routes',
+          pattern: 'services/*/features/*/routes.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        {
+          // Feature barrel exports (index.ts)
+          type: 'feature-index',
+          pattern: 'services/*/features/*/index.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
+        // Broader 'features' folder pattern comes LAST to catch any remaining files
+        { type: 'features', pattern: 'services/*/features', mode: 'folder', capture: ['service'] },
       ],
       'boundaries/dependency-nodes': ['import', 'export'],
       'boundaries/ignore': ['**/*.spec.ts', '**/tests/**'],
@@ -210,7 +267,7 @@ export default [
             },
             {
               from: ['adapters'],
-              allow: ['adapters', 'app', 'domain', 'shared', 'composition-root'],
+              allow: ['adapters', 'app', 'domain', 'shared', 'composition-root', 'routes', 'feature-index'],
               // still disallow infra even if allowed list broader later
               disallow: ['infrastructure'],
               message: 'Adapters must not depend directly on infrastructure layer',
@@ -219,6 +276,48 @@ export default [
               from: ['infrastructure'],
               allow: ['infrastructure', 'domain', 'shared'],
               disallow: ['app', 'adapters'],
+            },
+            {
+              from: ['route'],
+              allow: [
+                'composition-root', 'shared', 'adapters', 'shared-schemas', 'feature-schemas', 'domain'
+              ],
+              disallow: ['infrastructure', 'use-case'],
+            },
+            {
+              from: ['routes'],
+              allow: ['shared', 'composition-root', 'route', 'domain'],
+              disallow: ['infrastructure', 'use-case', 'adapters'],
+            },
+            {
+              from: ['feature-index'],
+              allow: ['routes', 'feature-use-cases'],
+              disallow: ['infrastructure', 'adapters', 'domain', 'use-case', 'route', 'shared'],
+            },
+            {
+              from: ['use-case'],
+              allow: ['domain', 'shared'],
+              disallow: ['infrastructure', 'adapters'],
+            },
+            {
+              from: ['feature-use-cases'],
+              allow: ['shared', 'use-case'],
+              disallow: ['infrastructure', 'adapters', 'domain', 'route'],
+            },
+            {
+              from: ['service-use-cases'],
+              allow: ['shared', 'feature-use-cases'],
+              disallow: ['infrastructure', 'adapters', 'domain', 'route', 'use-case'],
+            },
+            {
+              from: ['shared-schemas'],
+              allow: ['shared', 'domain'],
+              disallow: ['infrastructure', 'adapters', 'use-case', 'route'],
+            },
+            {
+              from: ['feature-schemas'],
+              allow: ['shared', 'domain'],
+              disallow: ['infrastructure', 'adapters', 'use-case', 'route'],
             },
             {
               from: ['composition-root'],
@@ -251,5 +350,5 @@ export default [
       '@typescript-eslint/no-explicit-any': 'off',
     },
   },
-  eslintPluginPrettierRecommended['default'],
+  eslintPluginPrettierRecommended,
 ];

@@ -1,10 +1,7 @@
 import type { EntityTable } from './base-entity-table';
 
 // Matches Postgres enum identity.invitation_target_audience
-export type InvitationTargetAudience =
-  | 'MY_AGENCY_USERS'
-  | 'EXTERNAL_INTERRA_USERS'
-  | 'ANY_AUTHENTICATED_USER';
+export type InvitationTargetAudience = 'MY_AGENCY_USERS' | 'EXTERNAL_INTERRA_USERS' | 'ANY_AUTHENTICATED_USER';
 
 export interface InvitationsTable extends EntityTable {
   tenantId: string;

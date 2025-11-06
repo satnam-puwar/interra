@@ -29,11 +29,7 @@ export class IncidentService implements IIncidentService {
     private readonly resourceUrlRepo: IResourceUrlRepository,
   ) {}
 
-  async createIncident(
-    payload: CreateIncidentPayload,
-    tenantId: UUID,
-    principal: Principal,
-  ): Promise<Incident> {
+  async createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident> {
     const { userId } = principal;
 
     await this.authz.enforceOrThrow(principal, 'incident:create', {

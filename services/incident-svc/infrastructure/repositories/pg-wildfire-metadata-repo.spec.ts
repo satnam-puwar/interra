@@ -432,10 +432,7 @@ describe('PgWildfireMetadataRepo', () => {
         })
         .execute();
 
-      const metadata = await wildfireMetadataRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const metadata = await wildfireMetadataRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(metadata).not.toBeNull();
       expect(metadata?.tenantId.attributes.value).toBe(testTenantId);
@@ -466,10 +463,7 @@ describe('PgWildfireMetadataRepo', () => {
         })
         .execute();
 
-      const metadata = await wildfireMetadataRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const metadata = await wildfireMetadataRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(metadata).not.toBeNull();
       expect(metadata?.cause).toBeUndefined();
@@ -480,10 +474,7 @@ describe('PgWildfireMetadataRepo', () => {
     });
 
     it('should return null when no metadata exists', async () => {
-      const metadata = await wildfireMetadataRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const metadata = await wildfireMetadataRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(metadata).toBeNull();
     });
@@ -508,10 +499,7 @@ describe('PgWildfireMetadataRepo', () => {
         })
         .execute();
 
-      const metadata = await wildfireMetadataRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const metadata = await wildfireMetadataRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(metadata).toBeNull();
     });
@@ -535,10 +523,7 @@ describe('PgWildfireMetadataRepo', () => {
         })
         .execute();
 
-      const metadata = await wildfireMetadataRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const metadata = await wildfireMetadataRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(metadata?.containmentPercentage).toBe(100);
     });
