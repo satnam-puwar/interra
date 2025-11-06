@@ -39,9 +39,7 @@ describe('PgDefaultPasswordRepo', () => {
     repo = new PgDefaultPasswordRepo(db);
   });
 
-  function createMockPasswordPolicy(
-    overrides?: Partial<DefaultPasswordAttributes>,
-  ): DefaultPasswordPolicy {
+  function createMockPasswordPolicy(overrides?: Partial<DefaultPasswordAttributes>): DefaultPasswordPolicy {
     const defaults: DefaultPasswordAttributes = {
       minLength: 8,
       maxLength: 128,
@@ -335,9 +333,7 @@ describe('PgDefaultPasswordRepo', () => {
       expect(updatedPolicy.attributes.requireLowercase).toBe(!originalRequireLowercase);
       expect(updatedPolicy.attributes.requireNumber).toBe(!originalRequireNumber);
       expect(updatedPolicy.attributes.requireSpecialChar).toBe(!originalRequireSpecialChar);
-      expect(updatedPolicy.attributes.requireChangeOnFirstLogin).toBe(
-        !originalRequireChangeOnFirstLogin,
-      );
+      expect(updatedPolicy.attributes.requireChangeOnFirstLogin).toBe(!originalRequireChangeOnFirstLogin);
     });
   });
 
@@ -365,10 +361,7 @@ describe('PgDefaultPasswordRepo', () => {
       expect(saved3.id.attributes.value).toBe(originalId);
 
       // Verify only one record exists
-      const allPolicies = await db
-        .selectFrom('identity.default_password_policy')
-        .selectAll()
-        .execute();
+      const allPolicies = await db.selectFrom('identity.default_password_policy').selectAll().execute();
       expect(allPolicies).toHaveLength(1);
     });
 

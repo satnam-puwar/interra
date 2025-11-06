@@ -83,8 +83,7 @@ const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInst
           requires: [
             {
               action: 'tenant:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'defaultPasswordPolicy', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'defaultPasswordPolicy', SERVICE_NAME),
             },
           ],
         },
@@ -122,8 +121,7 @@ const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInst
           requires: [
             {
               action: 'tenant:write',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'defaultPasswordPolicy', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'defaultPasswordPolicy', SERVICE_NAME),
             },
           ],
         },

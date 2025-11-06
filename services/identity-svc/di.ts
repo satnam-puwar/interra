@@ -13,9 +13,9 @@ import type {
   ITermsAndConditionsService,
   INotificationService,
   IUser2FaService,
+  IDefaultPasswordPolicyService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import type { IDefaultPasswordPolicyService } from '@domain/interfaces/default-password-service';
 import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import type { ITenantService } from '@domain/interfaces';
@@ -69,6 +69,7 @@ import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {

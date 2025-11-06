@@ -23,15 +23,9 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
         requireNumber: row.requireNumber,
         requireSpecialChar: row.requireSpecialChar,
         // Map flat DB structure to nested domain structure
-        history: row.enforceHistory
-          ? { enabled: true, count: row.historyCount as number }
-          : { enabled: false },
-        maxAge: row.enableMaxAge
-          ? { enabled: true, days: row.maxAgeDays as number }
-          : { enabled: false },
-        minAge: row.enableMinAge
-          ? { enabled: true, days: row.minAgeDays as number }
-          : { enabled: false },
+        history: row.enforceHistory ? { enabled: true, count: row.historyCount as number } : { enabled: false },
+        maxAge: row.enableMaxAge ? { enabled: true, days: row.maxAgeDays as number } : { enabled: false },
+        minAge: row.enableMinAge ? { enabled: true, days: row.minAgeDays as number } : { enabled: false },
         requireChangeOnFirstLogin: row.requireChangeOnFirstLogin,
       },
       {
@@ -46,10 +40,7 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
 
   async get(): Promise<DefaultPasswordPolicy> {
     // Get the single default password policy record
-    const policy = await this._client
-      .selectFrom('identity.default_password_policy')
-      .selectAll()
-      .executeTakeFirst();
+    const policy = await this._client.selectFrom('identity.default_password_policy').selectAll().executeTakeFirst();
 
     if (!policy) {
       throw new NotFoundError('Default password policy not found');
@@ -69,17 +60,11 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
       requireNumber: passwordPolicy.attributes.requireNumber,
       requireSpecialChar: passwordPolicy.attributes.requireSpecialChar,
       enforceHistory: passwordPolicy.attributes.history.enabled,
-      historyCount: passwordPolicy.attributes.history.enabled
-        ? passwordPolicy.attributes.history.count
-        : null,
+      historyCount: passwordPolicy.attributes.history.enabled ? passwordPolicy.attributes.history.count : null,
       enableMaxAge: passwordPolicy.attributes.maxAge.enabled,
-      maxAgeDays: passwordPolicy.attributes.maxAge.enabled
-        ? passwordPolicy.attributes.maxAge.days
-        : null,
+      maxAgeDays: passwordPolicy.attributes.maxAge.enabled ? passwordPolicy.attributes.maxAge.days : null,
       enableMinAge: passwordPolicy.attributes.minAge.enabled,
-      minAgeDays: passwordPolicy.attributes.minAge.enabled
-        ? passwordPolicy.attributes.minAge.days
-        : null,
+      minAgeDays: passwordPolicy.attributes.minAge.enabled ? passwordPolicy.attributes.minAge.days : null,
       requireChangeOnFirstLogin: passwordPolicy.attributes.requireChangeOnFirstLogin,
       createdAt: passwordPolicy.createdAt,
       updatedAt: passwordPolicy.updatedAt,

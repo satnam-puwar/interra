@@ -4,10 +4,7 @@ import type {
 } from '@domain/interfaces/default-password-service';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
-import type {
-  IAuthorizationService,
-  Principal,
-} from '@intterra/authz/src/authorization-service.types';
+import type { IAuthorizationService, Principal } from '@intterra/authz/src/authorization-service.types';
 import { SERVICE_NAME } from 'service-name';
 
 export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyService {

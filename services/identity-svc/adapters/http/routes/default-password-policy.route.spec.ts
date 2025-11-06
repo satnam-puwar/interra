@@ -49,9 +49,7 @@ describe('default password policy routes', () => {
     };
   }
 
-  function buildMockDefaultPasswordPolicy(
-    attrs: UpdateDefaultPasswordPolicyPayload,
-  ): DefaultPasswordPolicy {
+  function buildMockDefaultPasswordPolicy(attrs: UpdateDefaultPasswordPolicyPayload): DefaultPasswordPolicy {
     return new DefaultPasswordPolicy(
       {
         minLength: attrs.minLength,
@@ -148,9 +146,7 @@ describe('default password policy routes', () => {
     it('returns 200 with default password policy', async () => {
       const payload = buildUpdatePayload();
       const mockEntity = buildMockDefaultPasswordPolicy(payload);
-      (mockDefaultPasswordPolicyService.getDefaultPasswordPolicy as any).mockResolvedValue(
-        mockEntity,
-      );
+      (mockDefaultPasswordPolicyService.getDefaultPasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -227,9 +223,7 @@ describe('default password policy routes', () => {
         requireSpecialChar: true,
       });
       const mockEntity = buildMockDefaultPasswordPolicy(payload);
-      (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockResolvedValue(
-        mockEntity,
-      );
+      (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'PUT',
@@ -251,10 +245,11 @@ describe('default password policy routes', () => {
           requireSpecialChar: payload.requireSpecialChar,
         },
       });
-      expect(mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy).toHaveBeenCalledWith(
-        payload,
-        { authenticated: true, userId, tenantId },
-      );
+      expect(mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy).toHaveBeenCalledWith(payload, {
+        authenticated: true,
+        userId,
+        tenantId,
+      });
     });
 
     it('updates with minimal payload (disabled features)', async () => {
@@ -265,9 +260,7 @@ describe('default password policy routes', () => {
         requireChangeOnFirstLogin: false,
       });
       const mockEntity = buildMockDefaultPasswordPolicy(payload);
-      (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockResolvedValue(
-        mockEntity,
-      );
+      (mockDefaultPasswordPolicyService.updateDefaultPasswordPolicy as any).mockResolvedValue(mockEntity);
 
       const res = await fastify.inject({
         method: 'PUT',

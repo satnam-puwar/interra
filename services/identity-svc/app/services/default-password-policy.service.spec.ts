@@ -113,9 +113,7 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(BadValueError);
     });
 
     it('should validate history count when history is enabled', async () => {
@@ -132,9 +130,7 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(BadValueError);
     });
 
     it('should propagate authorization errors', async () => {
@@ -153,9 +149,7 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow('Unauthorized');
     });
 
     it('should validate maxAge days when maxAge is enabled', async () => {
@@ -171,9 +165,7 @@ describe('DefaultPasswordPolicyService', () => {
         minAge: { enabled: false as const },
         requireChangeOnFirstLogin: false,
       };
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(BadValueError);
     });
 
     it('should validate minAge days when minAge is enabled', async () => {
@@ -189,9 +181,7 @@ describe('DefaultPasswordPolicyService', () => {
         minAge: { enabled: true as const, days: 0 },
         requireChangeOnFirstLogin: false,
       };
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(BadValueError);
     });
 
     it('should handle repository errors', async () => {
@@ -210,9 +200,7 @@ describe('DefaultPasswordPolicyService', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        'Database error',
-      );
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow('Database error');
     });
 
     it('should validate minimum length is at least 1', async () => {
@@ -331,9 +319,7 @@ describe('DefaultPasswordPolicyService', () => {
 
       mockRepo.get = vi.fn().mockRejectedValue(new Error('Database error'));
 
-      await expect(service.getDefaultPasswordPolicy(mockPrincipal)).rejects.toThrow(
-        'Database error',
-      );
+      await expect(service.getDefaultPasswordPolicy(mockPrincipal)).rejects.toThrow('Database error');
     });
   });
 });

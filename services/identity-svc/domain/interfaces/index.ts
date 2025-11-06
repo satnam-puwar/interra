@@ -19,6 +19,8 @@ export type * from './user-mfa-service';
 export type * from './staff-service';
 export type * from './password-repo';
 export type * from './password-service';
+export type * from './default-password-repo';
+export type * from './default-password-service';
 export type * from './terms-and-conditions-service';
 export type * from './terms-and-conditions-repo';
 export type * from './invitation-repo';

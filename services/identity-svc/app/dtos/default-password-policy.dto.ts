@@ -29,9 +29,7 @@ export interface DefaultPasswordPolicyDTO {
   };
 }
 
-export function transformDefaultPasswordPolicyToDTO(
-  payload: DefaultPasswordPolicy,
-): DefaultPasswordPolicyDTO {
+export function transformDefaultPasswordPolicyToDTO(payload: DefaultPasswordPolicy): DefaultPasswordPolicyDTO {
   return {
     id: payload.id.attributes.value,
     createdAt: payload.createdAt.toISOString(),

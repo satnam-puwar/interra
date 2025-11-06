@@ -22,11 +22,7 @@ export interface DefaultPasswordAttributes {
 }
 
 export class DefaultPasswordPolicy extends Entity<DefaultPasswordAttributes> {
-  static create(
-    attributes: DefaultPasswordAttributes,
-    createdBy: UUID,
-    updatedBy: UUID,
-  ): DefaultPasswordPolicy {
+  static create(attributes: DefaultPasswordAttributes, createdBy: UUID, updatedBy: UUID): DefaultPasswordPolicy {
     // Validate on creation
     DefaultPasswordPolicy.validateAttributes(attributes);
 
@@ -69,8 +65,7 @@ export class DefaultPasswordPolicy extends Entity<DefaultPasswordAttributes> {
       history: attributes.history ?? this.attributes.history,
       maxAge: attributes.maxAge ?? this.attributes.maxAge,
       minAge: attributes.minAge ?? this.attributes.minAge,
-      requireChangeOnFirstLogin:
-        attributes.requireChangeOnFirstLogin ?? this.attributes.requireChangeOnFirstLogin,
+      requireChangeOnFirstLogin: attributes.requireChangeOnFirstLogin ?? this.attributes.requireChangeOnFirstLogin,
     };
 
     // Validate the merged attributes
@@ -130,9 +125,7 @@ export class DefaultPasswordPolicy extends Entity<DefaultPasswordAttributes> {
     // Validate history settings
     if (attributes.history.enabled) {
       if (attributes.history.count < 1) {
-        throw new BadValueError(
-          'Password history count should be at least 1 when history enforcement is enabled',
-        );
+        throw new BadValueError('Password history count should be at least 1 when history enforcement is enabled');
       }
       if (attributes.history.count > 24) {
         throw new BadValueError('Password history count cannot exceed 24 when enabled');
@@ -160,14 +153,8 @@ export class DefaultPasswordPolicy extends Entity<DefaultPasswordAttributes> {
     }
 
     // Validate minimum age is not >= maximum age (when both enabled)
-    if (
-      attributes.maxAge.enabled &&
-      attributes.minAge.enabled &&
-      attributes.minAge.days >= attributes.maxAge.days
-    ) {
-      throw new BadValueError(
-        'Maximum validity days of a password must be greater than minimum validity days',
-      );
+    if (attributes.maxAge.enabled && attributes.minAge.enabled && attributes.minAge.days >= attributes.maxAge.days) {
+      throw new BadValueError('Maximum validity days of a password must be greater than minimum validity days');
     }
   }
 }
