@@ -106,7 +106,7 @@ Readiness probe - checks database connectivity and Azure Blob Storage.
   "status": "ready",
   "checks": {
     "database": "healthy",
-    "blob_storage": "healthy"
+    "storage": "healthy"
   },
   "timestamp": "2025-10-20T10:30:00Z"
 }

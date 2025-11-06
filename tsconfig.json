@@ -11,6 +11,9 @@
       "path": "services/incident-svc/tsconfig.json"
     },
     {
+      "path": "services/attachment-svc/tsconfig.json"
+    },
+    {
       "path": "lib/tsconfig.json"
     },
   ]

@@ -1,16 +1,13 @@
-import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
-import { Kysely } from 'kysely';
-import { PostgresDialect } from 'kysely';
-import { CamelCasePlugin } from 'kysely';
-import { Pool } from 'pg';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
+import type { CreateAttachmentLinkRequest, CreateAttachmentRequest } from '@domain/entities';
+import type { AttachmentDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
+import type { Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgAttachmentLinkRepository } from './attachment-link.repo.pg';
 import { PgAttachmentRepository } from './attachment.repo.pg';
-import type { AttachmentDatabase } from '@infrastructure/database/database';
-import type { CreateAttachmentLinkRequest } from '@domain/entities/attachment-link.entity';
-import type { CreateAttachmentRequest } from '@domain/entities/attachment.entity';
 
 describe('PgAttachmentLinkRepository ', () => {
   let db: Kysely<AttachmentDatabase>;
@@ -28,7 +25,7 @@ describe('PgAttachmentLinkRepository ', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {
@@ -55,9 +52,7 @@ describe('PgAttachmentLinkRepository ', () => {
     } as Principal;
   }
 
-  function createMockAttachmentRequest(
-    overrides?: Partial<CreateAttachmentRequest & { storageUri: string; fileHash: string }>,
-  ): CreateAttachmentRequest & { storageUri: string; fileHash: string } {
+  function createMockAttachmentRequest(overrides?: Partial<CreateAttachmentRequest>): CreateAttachmentRequest {
     const buffer = Buffer.from('test file content');
     return {
       tenantId: new UUID(testTenantId),
@@ -257,7 +252,7 @@ describe('PgAttachmentLinkRepository ', () => {
 
       expect(links.length).toBe(3);
       expect(links.every(l => l.attributes.entityType === 'incident')).toBe(true);
-      expect(links.every(l => l.attributes.entityId.attributes.value === entityId.attributes.value)).toBe(true);
+      expect(links.every(l => l.attributes.entityId.equals(entityId))).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {
@@ -361,9 +356,7 @@ describe('PgAttachmentLinkRepository ', () => {
       const links = await linkRepo.findByAttachment(attachment.id, principal.tenantId);
 
       expect(links.length).toBe(3);
-      expect(links.every(l => l.attributes.attachmentId.attributes.value === attachment.id.attributes.value)).toBe(
-        true,
-      );
+      expect(links.every(l => l.attributes.attachmentId.equals(attachment.id))).toBe(true);
     });
 
     it('should return empty array when no links exist', async () => {
