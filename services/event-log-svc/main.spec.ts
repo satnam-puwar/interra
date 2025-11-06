@@ -2,7 +2,7 @@ import { ConfigurationError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { getConfigFromEnvironment, resetEnvironment } from 'config/environment';
 import type { BaseLogger } from 'pino';
-import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createEventLogServiceContainer } from './di';
 import { createMockLogger } from 'tests/fixtures';
 
@@ -34,7 +34,7 @@ vi.mock('pg', () => ({
 }));
 
 describe('Event Log Service Integration', () => {
-  let mockLogger: MockedObject<BaseLogger>;
+  let mockLogger: BaseLogger;
 
   beforeEach(() => {
     mockLogger = createMockLogger();

@@ -190,4 +190,3 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
     serviceBusConsumer: mockServiceBusConsumer,
   };
 }
-
