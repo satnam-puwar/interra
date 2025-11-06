@@ -53,11 +53,7 @@ import {
   buildNoOptAuthorizationManagementService,
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
-import {
-  createEventLogPublisher,
-  getEventLogClientConfig,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -163,10 +159,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   // Initialize application services
   const commandTeamService = new CommandTeamService(authorizationService, commandTeamRepository);
   const incidentTypeService = new IncidentTypeService(authorizationService, incidentTypeRepository);
-  const incidentStatusService = new IncidentStatusService(
-    authorizationService,
-    incidentStatusRepository,
-  );
+  const incidentStatusService = new IncidentStatusService(authorizationService, incidentStatusRepository);
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);

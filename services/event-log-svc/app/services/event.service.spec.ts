@@ -50,11 +50,7 @@ describe('EventService', () => {
 
       await service.getEvents(criteria, mockPrincipal);
 
-      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
-        mockPrincipal,
-        undefined,
-        mockPrincipal.tenantId,
-      );
+      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(mockPrincipal, undefined, mockPrincipal.tenantId);
     });
 
     it('should use resolved tenant ID in criteria', async () => {
@@ -91,11 +87,7 @@ describe('EventService', () => {
 
       await service.getEventById(eventLogId, mockPrincipal);
 
-      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(
-        mockPrincipal,
-        eventLogId,
-        mockPrincipal.tenantId,
-      );
+      expect(mockAuthClient.enforceEventRead).toHaveBeenCalledWith(mockPrincipal, eventLogId, mockPrincipal.tenantId);
     });
 
     it('should return null when event not found', async () => {
@@ -125,10 +117,7 @@ describe('EventService', () => {
 
       await service.getAggregations(criteria, mockPrincipal);
 
-      expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(
-        mockPrincipal,
-        mockPrincipal.tenantId,
-      );
+      expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(mockPrincipal, mockPrincipal.tenantId);
     });
   });
 

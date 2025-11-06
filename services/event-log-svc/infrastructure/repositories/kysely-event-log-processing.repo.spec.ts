@@ -114,11 +114,7 @@ describe('KyselyEventLogProcessingRepository', () => {
       };
 
       const created = await repository.create(request, mockPrincipal, testTenantId);
-      const found = await repository.findByMessageId(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const found = await repository.findByMessageId(request.messageId, mockPrincipal, testTenantId);
 
       expect(found).not.toBeNull();
       expect(found!.id).toBe(created.id);
@@ -127,11 +123,7 @@ describe('KyselyEventLogProcessingRepository', () => {
     });
 
     it('should return null for non-existent message ID', async () => {
-      const result = await repository.findByMessageId(
-        'non-existent-message',
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.findByMessageId('non-existent-message', mockPrincipal, testTenantId);
 
       expect(result).toBeNull();
     });
@@ -148,11 +140,7 @@ describe('KyselyEventLogProcessingRepository', () => {
       await repository.create(request, mockPrincipal, testTenantId);
 
       // Try to find with different tenant ID
-      const result = await repository.findByMessageId(
-        request.messageId,
-        mockPrincipal,
-        otherTenantId,
-      );
+      const result = await repository.findByMessageId(request.messageId, mockPrincipal, otherTenantId);
 
       expect(result).toBeNull();
     });
@@ -179,12 +167,7 @@ describe('KyselyEventLogProcessingRepository', () => {
         startedAt: now,
       };
 
-      const result = await repository.update(
-        createdRecord.id,
-        updateRequest,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.update(createdRecord.id, updateRequest, mockPrincipal, testTenantId);
 
       expect(result.processingStatus).toBe('processing');
       expect(result.startedAt).toEqual(now);
@@ -199,12 +182,7 @@ describe('KyselyEventLogProcessingRepository', () => {
         retryCount: 1,
       };
 
-      const result = await repository.update(
-        createdRecord.id,
-        updateRequest,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.update(createdRecord.id, updateRequest, mockPrincipal, testTenantId);
 
       expect(result.processingStatus).toBe('failed');
       expect(result.errorMessage).toBe('Database connection timeout');
@@ -221,12 +199,7 @@ describe('KyselyEventLogProcessingRepository', () => {
         processingDurationMs: 1500,
       };
 
-      const result = await repository.update(
-        createdRecord.id,
-        updateRequest,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.update(createdRecord.id, updateRequest, mockPrincipal, testTenantId);
 
       expect(result.processingStatus).toBe('completed');
       expect(result.completedAt).toEqual(completedAt);
@@ -239,20 +212,15 @@ describe('KyselyEventLogProcessingRepository', () => {
         errorDetails: null,
       };
 
-      const result = await repository.update(
-        createdRecord.id,
-        updateRequest,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.update(createdRecord.id, updateRequest, mockPrincipal, testTenantId);
 
       expect(result.errorDetails).toBeNull();
     });
 
     it('should throw ValidationError when no fields to update', async () => {
-      await expect(
-        repository.update(createdRecord.id, {}, mockPrincipal, testTenantId),
-      ).rejects.toThrow(ValidationError);
+      await expect(repository.update(createdRecord.id, {}, mockPrincipal, testTenantId)).rejects.toThrow(
+        ValidationError,
+      );
     });
 
     it('should throw NotFoundError for non-existent record', async () => {
@@ -270,9 +238,9 @@ describe('KyselyEventLogProcessingRepository', () => {
         processingStatus: 'completed' as const,
       };
 
-      await expect(
-        repository.update(createdRecord.id, updateRequest, mockPrincipal, otherTenantId),
-      ).rejects.toThrow(NotFoundError);
+      await expect(repository.update(createdRecord.id, updateRequest, mockPrincipal, otherTenantId)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 
@@ -288,11 +256,7 @@ describe('KyselyEventLogProcessingRepository', () => {
 
       await repository.create(request, mockPrincipal, testTenantId);
 
-      const result = await repository.isMessageProcessed(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed(request.messageId, mockPrincipal, testTenantId);
 
       expect(result).toBe(false);
     });
@@ -307,18 +271,9 @@ describe('KyselyEventLogProcessingRepository', () => {
       };
 
       const created = await repository.create(request, mockPrincipal, testTenantId);
-      await repository.update(
-        created.id,
-        { processingStatus: 'processing' },
-        mockPrincipal,
-        testTenantId,
-      );
+      await repository.update(created.id, { processingStatus: 'processing' }, mockPrincipal, testTenantId);
 
-      const result = await repository.isMessageProcessed(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed(request.messageId, mockPrincipal, testTenantId);
 
       expect(result).toBe(false);
     });
@@ -333,18 +288,9 @@ describe('KyselyEventLogProcessingRepository', () => {
       };
 
       const created = await repository.create(request, mockPrincipal, testTenantId);
-      await repository.update(
-        created.id,
-        { processingStatus: 'failed' },
-        mockPrincipal,
-        testTenantId,
-      );
+      await repository.update(created.id, { processingStatus: 'failed' }, mockPrincipal, testTenantId);
 
-      const result = await repository.isMessageProcessed(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed(request.messageId, mockPrincipal, testTenantId);
 
       expect(result).toBe(false);
     });
@@ -359,18 +305,9 @@ describe('KyselyEventLogProcessingRepository', () => {
       };
 
       const created = await repository.create(request, mockPrincipal, testTenantId);
-      await repository.update(
-        created.id,
-        { processingStatus: 'completed' },
-        mockPrincipal,
-        testTenantId,
-      );
+      await repository.update(created.id, { processingStatus: 'completed' }, mockPrincipal, testTenantId);
 
-      const result = await repository.isMessageProcessed(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed(request.messageId, mockPrincipal, testTenantId);
 
       expect(result).toBe(true);
     });
@@ -385,28 +322,15 @@ describe('KyselyEventLogProcessingRepository', () => {
       };
 
       const created = await repository.create(request, mockPrincipal, testTenantId);
-      await repository.update(
-        created.id,
-        { processingStatus: 'abandoned' },
-        mockPrincipal,
-        testTenantId,
-      );
+      await repository.update(created.id, { processingStatus: 'abandoned' }, mockPrincipal, testTenantId);
 
-      const result = await repository.isMessageProcessed(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed(request.messageId, mockPrincipal, testTenantId);
 
       expect(result).toBe(true);
     });
 
     it('should return false for non-existent messages', async () => {
-      const result = await repository.isMessageProcessed(
-        'non-existent-message',
-        mockPrincipal,
-        testTenantId,
-      );
+      const result = await repository.isMessageProcessed('non-existent-message', mockPrincipal, testTenantId);
 
       expect(result).toBe(false);
     });
@@ -530,12 +454,7 @@ describe('KyselyEventLogProcessingRepository', () => {
         };
 
         const created = await repository.create(request, mockPrincipal, testTenantId);
-        await repository.update(
-          created.id,
-          { processingStatus: 'failed', retryCount: 0 },
-          mockPrincipal,
-          testTenantId,
-        );
+        await repository.update(created.id, { processingStatus: 'failed', retryCount: 0 }, mockPrincipal, testTenantId);
       }
 
       const results = await repository.findReadyForRetry(2);
@@ -569,26 +488,14 @@ describe('KyselyEventLogProcessingRepository', () => {
       const created2 = await repository.create(request2, mockPrincipal, testTenantId);
 
       // Set both to failed
-      await repository.update(
-        created1.id,
-        { processingStatus: 'failed', retryCount: 0 },
-        mockPrincipal,
-        testTenantId,
-      );
-      await repository.update(
-        created2.id,
-        { processingStatus: 'failed', retryCount: 0 },
-        mockPrincipal,
-        testTenantId,
-      );
+      await repository.update(created1.id, { processingStatus: 'failed', retryCount: 0 }, mockPrincipal, testTenantId);
+      await repository.update(created2.id, { processingStatus: 'failed', retryCount: 0 }, mockPrincipal, testTenantId);
 
       const results = await repository.findReadyForRetry();
       const orderTestResults = results.filter(r => r.messageId.startsWith('order-test-'));
 
       if (orderTestResults.length === 2) {
-        expect(orderTestResults[0].receivedAt.getTime()).toBeLessThanOrEqual(
-          orderTestResults[1].receivedAt.getTime(),
-        );
+        expect(orderTestResults[0].receivedAt.getTime()).toBeLessThanOrEqual(orderTestResults[1].receivedAt.getTime());
       }
     });
   });
@@ -623,11 +530,7 @@ describe('KyselyEventLogProcessingRepository', () => {
       expect(deletedCount).toBeGreaterThanOrEqual(1);
 
       // Verify record was deleted
-      const found = await repository.findByMessageId(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const found = await repository.findByMessageId(request.messageId, mockPrincipal, testTenantId);
       expect(found).toBeNull();
     });
 
@@ -686,11 +589,7 @@ describe('KyselyEventLogProcessingRepository', () => {
       await repository.cleanupOldRecords(5);
 
       // Verify record was not deleted
-      const found = await repository.findByMessageId(
-        request.messageId,
-        mockPrincipal,
-        testTenantId,
-      );
+      const found = await repository.findByMessageId(request.messageId, mockPrincipal, testTenantId);
       expect(found).not.toBeNull();
     });
 
@@ -726,11 +625,7 @@ describe('KyselyEventLogProcessingRepository', () => {
 
       // Verify active records were not deleted
       for (const status of statuses) {
-        const found = await repository.findByMessageId(
-          `cleanup-active-${status}`,
-          mockPrincipal,
-          testTenantId,
-        );
+        const found = await repository.findByMessageId(`cleanup-active-${status}`, mockPrincipal, testTenantId);
         expect(found).not.toBeNull();
         expect(found!.processingStatus).toBe(status);
       }

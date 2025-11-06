@@ -19,11 +19,7 @@ export interface IPIIAccessLogService {
 
   getAccessLogById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIAccessLog | null>;
 
-  getAccessLogsByEvent(
-    eventLogId: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<PIIAccessLog[]>;
+  getAccessLogsByEvent(eventLogId: string, principal: Principal, tenantId?: UUID): Promise<PIIAccessLog[]>;
 
   getHighRiskAccesses(
     minRiskScore: number,

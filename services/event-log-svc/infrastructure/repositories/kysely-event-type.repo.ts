@@ -80,10 +80,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     return result ? KyselyEventTypeRepository.mapToEventType(result) : null;
   }
 
-  async findMany(
-    criteria: EventTypeSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedResult<EventType>> {
+  async findMany(criteria: EventTypeSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventType>> {
     let query = this.db
       .selectFrom('event_log.event_types')
       .selectAll()
@@ -126,12 +123,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     };
   }
 
-  async update(
-    id: string,
-    updates: Partial<EventType>,
-    tenantId: UUID,
-    userId: UUID,
-  ): Promise<EventType> {
+  async update(id: string, updates: Partial<EventType>, tenantId: UUID, userId: UUID): Promise<EventType> {
     const now = new Date();
 
     const result = await this.db

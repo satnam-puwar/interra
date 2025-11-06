@@ -1,7 +1,4 @@
-export type Handler<TContext, TRequest, TResponse> = (
-  ctx: TContext,
-  req: TRequest,
-) => Promise<TResponse> | TResponse;
+export type Handler<TContext, TRequest, TResponse> = (ctx: TContext, req: TRequest) => Promise<TResponse> | TResponse;
 
 export interface UseCase<TContext, TRequest = void, TResponse = void> {
   key: string;

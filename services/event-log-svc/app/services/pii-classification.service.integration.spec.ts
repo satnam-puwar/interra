@@ -137,11 +137,7 @@ describe('PIIClassificationService Integration Tests', () => {
     it('should retrieve a rule by ID', async () => {
       const result = await service.getRuleById('rule-123', mockPrincipal);
 
-      expect(mockAuthClient.enforcePIIClassificationRead).toHaveBeenCalledWith(
-        mockPrincipal,
-        'rule-123',
-        mockTenantId,
-      );
+      expect(mockAuthClient.enforcePIIClassificationRead).toHaveBeenCalledWith(mockPrincipal, 'rule-123', mockTenantId);
       expect(mockRepository.findById).toHaveBeenCalledWith('rule-123', mockTenantId);
       expect(result).toEqual(mockRule);
     });
@@ -157,11 +153,7 @@ describe('PIIClassificationService Integration Tests', () => {
         ruleId,
         mockTenantId,
       );
-      expect(mockRepository.softDelete).toHaveBeenCalledWith(
-        ruleId,
-        mockTenantId,
-        expect.any(String),
-      );
+      expect(mockRepository.softDelete).toHaveBeenCalledWith(ruleId, mockTenantId, expect.any(String));
     });
   });
 

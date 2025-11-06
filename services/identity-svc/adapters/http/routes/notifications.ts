@@ -79,10 +79,7 @@ const notificationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => 
       const { principal } = request;
       const { userId } = request.params;
 
-      const result = await notificationService.getNotificationPreferences(
-        new UUID(userId),
-        principal,
-      );
+      const result = await notificationService.getNotificationPreferences(new UUID(userId), principal);
       if (result === null) {
         throw new NotFoundError(`Notification preferences not found`);
       }

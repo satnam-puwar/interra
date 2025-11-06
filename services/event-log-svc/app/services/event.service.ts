@@ -38,9 +38,7 @@ export class EventService implements IEventService {
     const events = await this.eventLogRepository.findMany(tenantScopedCriteria, targetTenant);
 
     // Apply PII handling (simplified for now - full implementation would include decryption logic)
-    const processedEvents = events.data.map(event =>
-      EventService.applyPIIHandling(event, piiLevel),
-    );
+    const processedEvents = events.data.map(event => EventService.applyPIIHandling(event, piiLevel));
 
     return {
       ...events,

@@ -77,8 +77,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:create',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },
@@ -137,8 +136,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },
@@ -173,8 +171,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },
@@ -214,8 +211,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:update',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },
@@ -259,8 +255,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:update',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },
@@ -295,8 +290,7 @@ export function retentionPoliciesRoutes(
         requires: [
           {
             action: 'retention-policy:delete',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'retention-policy', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'retention-policy', SERVICE_NAME),
           },
         ],
       },

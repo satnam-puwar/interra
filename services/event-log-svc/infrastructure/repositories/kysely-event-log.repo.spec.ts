@@ -214,9 +214,7 @@ describe('KyselyEventLogRepository', () => {
 
       expect(result.data).toHaveLength(3);
       expect(result.pagination.hasMore).toBe(false);
-      expect(
-        result.data.every(event => event.tenantId === mockPrincipal.tenantId.attributes.value),
-      ).toBe(true);
+      expect(result.data.every(event => event.tenantId === mockPrincipal.tenantId.attributes.value)).toBe(true);
     });
 
     it('should filter by service', async () => {

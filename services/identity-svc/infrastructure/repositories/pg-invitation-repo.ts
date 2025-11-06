@@ -12,14 +12,12 @@ import type {
   UserInvitationRepoQuery,
   UserInvitationRepoResult,
   UserInvitationData,
+  GetGuestInvitationById,
 } from '@domain/interfaces/invitation-repo';
-import type {
-  InvitationTargetAudience,
-  UserInvitationDetails,
-} from '@domain/interfaces/invitation-service';
+import type { InvitationTargetAudience, UserInvitationDetails } from '@domain/interfaces/invitation-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import { ForbiddenError, UnprocessableEntityError } from '@intterra/errors';
+import { ForbiddenError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -98,10 +96,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     return this.enrichInvitationData(invitation);
   }
 
-  async getInvitationById(
-    id: UUID,
-    trx?: Kysely<IdentityDatabase>,
-  ): Promise<InvitationData | null> {
+  async getInvitationById(id: UUID, trx?: Kysely<IdentityDatabase>): Promise<InvitationData | null> {
     const client = trx ?? this._client;
 
     const invitation = await client
@@ -185,81 +180,155 @@ export class PgInvitationRepo implements IInvitationRepository {
     };
   }
 
-  async createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData> {
+  /**
+   * Save many guest invitations in a single transaction.
+   * Supports creating new guest invitations and updating existing ones.
+   *
+   * Accepts items of two shapes:
+   * - { type: 'create', payload: CreateGuestInvitationData }
+   * - { type: 'update', id: UUID, tenantId: UUID, patch: { linkExpiresAt? }, updatedBy: UUID }
+   *
+   * Returns the array of GuestInvitationData for created/updated records (only created records are fully enriched).
+   */
+  async saveMany(
+    items: Array<
+      | (CreateGuestInvitationData & { type: 'create' })
+      | { type: 'update'; id: UUID; patch: Partial<CreateGuestInvitationData> }
+    >,
+  ): Promise<GuestInvitationData[]> {
     return this._client.transaction().execute(async trx => {
-      // Create the main guest invitation record
-      const guestInvitationResult = await trx
-        .insertInto('identity.guest_invitations')
-        .values({
-          tenantId: data.tenantId.attributes.value,
-          email: data.email,
-          token: data.token,
-          linkExpiresAt: data.linkExpiresAt,
-          accountExpiresAt: data.accountExpiresAt,
-          purpose: data.purpose,
-          acceptedAt: null,
-          acceptedUserId: null,
-          revokedAt: null,
-          revokedBy: null,
-          createdBy: data.createdBy.attributes.value,
-          updatedBy: data.updatedBy.attributes.value,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
+      const createdResults: GuestInvitationData[] = [];
 
-      // Insert role associations if provided
-      if (data.roleIds.length > 0) {
-        await trx
-          .insertInto('identity.guest_invitation_roles')
-          .values(
-            data.roleIds.map(roleId => ({
-              guestInvitationId: guestInvitationResult.id,
-              roleId: roleId.attributes.value,
-              createdBy: data.createdBy.attributes.value,
-              updatedBy: data.updatedBy.attributes.value,
-            })),
-          )
-          .execute();
-      }
+      for (const item of items) {
+        if (item.type === 'create') {
+          const data = item as CreateGuestInvitationData & { type: 'create' };
 
-      // Insert group associations if provided
-      if (data.groupIds.length > 0) {
-        await trx
-          .insertInto('identity.guest_invitation_groups')
-          .values(
-            data.groupIds.map(groupId => ({
-              guestInvitationId: guestInvitationResult.id,
-              groupId: groupId.attributes.value,
-              createdBy: data.createdBy.attributes.value,
-              updatedBy: data.updatedBy.attributes.value,
-            })),
-          )
-          .execute();
-      }
-
-      if (guestInvitationResult.id) {
-        await trx
-          .insertInto('identity.guest_invitation_events')
-          .values({
-            guestInvitationId: guestInvitationResult.id,
-            eventType: 'CREATED',
-            occurredAt: new Date(),
-            actorId: data.createdBy.attributes.value,
-            metadata: {
+          const guestInvitationResult = await trx
+            .insertInto('identity.guest_invitations')
+            .values({
+              tenantId: data.tenantId.attributes.value,
               email: data.email,
-            },
-            createdBy: data.createdBy.attributes.value,
-            updatedBy: data.updatedBy.attributes.value,
-          })
-          .execute();
+              token: data.token,
+              linkExpiresAt: data.linkExpiresAt,
+              accountExpiresAt: data.accountExpiresAt,
+              purpose: data.purpose,
+              acceptedAt: null,
+              acceptedUserId: null,
+              revokedAt: null,
+              revokedBy: null,
+              createdBy: data.createdBy.attributes.value,
+              updatedBy: data.updatedBy.attributes.value,
+            })
+            .returningAll()
+            .executeTakeFirstOrThrow();
+
+          if (data.roleIds.length > 0) {
+            await trx
+              .insertInto('identity.guest_invitation_roles')
+              .values(
+                data.roleIds.map(roleId => ({
+                  guestInvitationId: guestInvitationResult.id,
+                  roleId: roleId.attributes.value,
+                  createdBy: data.createdBy.attributes.value,
+                  updatedBy: data.updatedBy.attributes.value,
+                })),
+              )
+              .execute();
+          }
+
+          if (data.groupIds.length > 0) {
+            await trx
+              .insertInto('identity.guest_invitation_groups')
+              .values(
+                data.groupIds.map(groupId => ({
+                  guestInvitationId: guestInvitationResult.id,
+                  groupId: groupId.attributes.value,
+                  createdBy: data.createdBy.attributes.value,
+                  updatedBy: data.updatedBy.attributes.value,
+                })),
+              )
+              .execute();
+          }
+
+          if (guestInvitationResult.id) {
+            await trx
+              .insertInto('identity.guest_invitation_events')
+              .values({
+                guestInvitationId: guestInvitationResult.id,
+                eventType: 'CREATED',
+                occurredAt: new Date(),
+                actorId: data.createdBy.attributes.value,
+                metadata: {
+                  email: data.email,
+                },
+                createdBy: data.createdBy.attributes.value,
+                updatedBy: data.updatedBy.attributes.value,
+              })
+              .execute();
+          }
+
+          // Enrich and collect created invitation
+          const enriched = await this.getGuestInvitationById(new UUID(guestInvitationResult.id), data.tenantId, trx);
+
+          if (enriched) createdResults.push(enriched);
+        } else {
+          // update existing: derive tenantId from DB and updatedBy from patch
+          const { id, patch } = item as {
+            type: 'update';
+            id: UUID;
+            patch: Partial<CreateGuestInvitationData>;
+          };
+
+          // Fetch existing invitation to determine tenantId
+          const existing = await trx
+            .selectFrom('identity.guest_invitations')
+            .where('id', '=', id.attributes.value)
+            .where('isDeleted', '=', false)
+            .select(['tenantId', 'linkExpiresAt'])
+            .executeTakeFirst();
+
+          if (!existing) {
+            // nothing to update for a non-existing invitation; continue to next item
+            continue;
+          }
+
+          // Determine updatedBy from patch (required)
+          const updatedBy = patch.updatedBy as unknown as UUID | undefined;
+          if (!updatedBy) {
+            throw new UnprocessableEntityError('updatedBy is required in patch for update operations');
+          }
+
+          // Build update set
+          const setPayload: Record<string, unknown> = { updatedBy: updatedBy.attributes.value };
+          if (patch.linkExpiresAt) setPayload.linkExpiresAt = patch.linkExpiresAt;
+
+          const res = await trx
+            .updateTable('identity.guest_invitations')
+            .set(setPayload)
+            .where('id', '=', id.attributes.value)
+            .where('tenantId', '=', existing.tenantId)
+            .where('isDeleted', '=', false)
+            .returningAll()
+            .execute();
+
+          // If we updated rows, log an EXTENDED event when expiry was changed
+          if (res.length > 0 && patch.linkExpiresAt) {
+            const eventInserts = res.map(invitation => ({
+              guestInvitationId: invitation.id,
+              eventType: 'EXTENDED',
+              occurredAt: new Date(),
+              actorId: updatedBy.attributes.value,
+              metadata: { patch: { ...patch } },
+              createdBy: updatedBy.attributes.value,
+              updatedBy: updatedBy.attributes.value,
+            }));
+
+            await trx.insertInto('identity.guest_invitation_events').values(eventInserts).execute();
+          }
+        }
       }
 
-      // Fetch and return the complete guest invitation with associations
-      return this.getGuestInvitationById(
-        new UUID(guestInvitationResult.id),
-        data.tenantId,
-        trx,
-      ) as Promise<GuestInvitationData>;
+      return createdResults;
     });
   }
 
@@ -288,9 +357,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     }
 
     if (guestInvitation.acceptedAt !== null) {
-      throw new UnprocessableEntityError(
-        'This invitation link has already been used to create an account.',
-      );
+      throw new UnprocessableEntityError('This invitation link has already been used to create an account.');
     }
 
     if (guestInvitation.revokedAt !== null) {
@@ -298,9 +365,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     }
 
     if (guestInvitation.linkExpiresAt < new Date()) {
-      throw new UnprocessableEntityError(
-        'This invitation link has expired and is no longer valid.',
-      );
+      throw new UnprocessableEntityError('This invitation link has expired and is no longer valid.');
     }
 
     return {
@@ -418,11 +483,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           eb.exists(
             eb
               .selectFrom('identity.guest_invitation_roles')
-              .innerJoin(
-                'identity.roles',
-                'identity.roles.id',
-                'identity.guest_invitation_roles.roleId',
-              )
+              .innerJoin('identity.roles', 'identity.roles.id', 'identity.guest_invitation_roles.roleId')
               .select('guestInvitationId')
               .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
               .where('identity.roles.name', 'ilike', search),
@@ -431,11 +492,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           eb.exists(
             eb
               .selectFrom('identity.guest_invitation_groups')
-              .innerJoin(
-                'identity.groups',
-                'identity.groups.id',
-                'identity.guest_invitation_groups.groupId',
-              )
+              .innerJoin('identity.groups', 'identity.groups.id', 'identity.guest_invitation_groups.groupId')
               .select('guestInvitationId')
               .where('guestInvitationId', '=', eb.ref('identity.guest_invitations.id'))
               .where('identity.groups.name', 'ilike', search),
@@ -463,34 +520,20 @@ export class PgInvitationRepo implements IInvitationRepository {
           .sum(
             eb
               .case()
-              .when(
-                eb.and([
-                  eb('acceptedAt', 'is', null),
-                  eb('revokedAt', 'is', null),
-                  eb('linkExpiresAt', '>=', now),
-                ]),
-              )
+              .when(eb.and([eb('acceptedAt', 'is', null), eb('revokedAt', 'is', null), eb('linkExpiresAt', '>=', now)]))
               .then(1)
               .else(0)
               .end(),
           )
           .as('pending'),
         // accepted
-        eb.fn
-          .sum(eb.case().when('acceptedAt', 'is not', null).then(1).else(0).end())
-          .as('accepted'),
+        eb.fn.sum(eb.case().when('acceptedAt', 'is not', null).then(1).else(0).end()).as('accepted'),
         // expired: past linkExpiresAt, not accepted, not revoked
         eb.fn
           .sum(
             eb
               .case()
-              .when(
-                eb.and([
-                  eb('linkExpiresAt', '<', now),
-                  eb('acceptedAt', 'is', null),
-                  eb('revokedAt', 'is', null),
-                ]),
-              )
+              .when(eb.and([eb('linkExpiresAt', '<', now), eb('acceptedAt', 'is', null), eb('revokedAt', 'is', null)]))
               .then(1)
               .else(0)
               .end(),
@@ -538,10 +581,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     };
   }
 
-  async getActiveGuestInvitationsByEmail(
-    tenantId: UUID,
-    email: string,
-  ): Promise<GuestInvitationData[]> {
+  async getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]> {
     const guestInvitations = await this._client
       .selectFrom('identity.guest_invitations')
       .where('tenantId', '=', tenantId.attributes.value)
@@ -570,27 +610,15 @@ export class PgInvitationRepo implements IInvitationRepository {
       .selectFrom('identity.guest_invitation_roles')
       .innerJoin('identity.roles', 'identity.roles.id', 'identity.guest_invitation_roles.roleId')
       .where('guestInvitationId', '=', guestInvitation.id)
-      .select([
-        'identity.guest_invitation_roles.roleId as id',
-        'identity.roles.name',
-        'identity.roles.description',
-      ])
+      .select(['identity.guest_invitation_roles.roleId as id', 'identity.roles.name', 'identity.roles.description'])
       .execute();
 
     // Fetch associated groups with their details
     const groups = await db
       .selectFrom('identity.guest_invitation_groups')
-      .innerJoin(
-        'identity.groups',
-        'identity.groups.id',
-        'identity.guest_invitation_groups.groupId',
-      )
+      .innerJoin('identity.groups', 'identity.groups.id', 'identity.guest_invitation_groups.groupId')
       .where('guestInvitationId', '=', guestInvitation.id)
-      .select([
-        'identity.guest_invitation_groups.groupId as id',
-        'identity.groups.name',
-        'identity.groups.description',
-      ])
+      .select(['identity.guest_invitation_groups.groupId as id', 'identity.groups.name', 'identity.groups.description'])
       .execute();
 
     return {
@@ -602,8 +630,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       accountExpiresAt: guestInvitation.accountExpiresAt,
       purpose: guestInvitation.purpose,
       acceptedAt: guestInvitation.acceptedAt,
-      acceptedUserId:
-        guestInvitation.acceptedUserId !== null ? new UUID(guestInvitation.acceptedUserId) : null,
+      acceptedUserId: guestInvitation.acceptedUserId !== null ? new UUID(guestInvitation.acceptedUserId) : null,
       revokedAt: guestInvitation.revokedAt,
       revokedBy: guestInvitation.revokedBy !== null ? new UUID(guestInvitation.revokedBy) : null,
       createdAt: guestInvitation.createdAt,
@@ -635,11 +662,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       .selectFrom('identity.invitation_roles')
       .innerJoin('identity.roles', 'identity.roles.id', 'identity.invitation_roles.roleId')
       .where('invitationLinkId', '=', invitation.id)
-      .select([
-        'identity.invitation_roles.roleId as id',
-        'identity.roles.name',
-        'identity.roles.description',
-      ])
+      .select(['identity.invitation_roles.roleId as id', 'identity.roles.name', 'identity.roles.description'])
       .execute();
 
     // Fetch associated groups with their details
@@ -647,11 +670,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       .selectFrom('identity.invitation_groups')
       .innerJoin('identity.groups', 'identity.groups.id', 'identity.invitation_groups.groupId')
       .where('invitationLinkId', '=', invitation.id)
-      .select([
-        'identity.invitation_groups.groupId as id',
-        'identity.groups.name',
-        'identity.groups.description',
-      ])
+      .select(['identity.invitation_groups.groupId as id', 'identity.groups.name', 'identity.groups.description'])
       .execute();
 
     return {
@@ -696,9 +715,7 @@ export class PgInvitationRepo implements IInvitationRepository {
                 conditions.push(eb('revokedAt', 'is not', null));
                 break;
               case 'expired':
-                conditions.push(
-                  eb.and([eb('expiresAt', '<', new Date()), eb('revokedAt', 'is', null)]),
-                );
+                conditions.push(eb.and([eb('expiresAt', '<', new Date()), eb('revokedAt', 'is', null)]));
                 break;
               case 'pending':
                 conditions.push(
@@ -760,11 +777,7 @@ export class PgInvitationRepo implements IInvitationRepository {
           eb.exists(
             eb
               .selectFrom('identity.invitation_groups')
-              .innerJoin(
-                'identity.groups',
-                'identity.groups.id',
-                'identity.invitation_groups.groupId',
-              )
+              .innerJoin('identity.groups', 'identity.groups.id', 'identity.invitation_groups.groupId')
               .select('invitationLinkId')
               .where('invitationLinkId', '=', eb.ref('identity.invitations.id'))
               .where('identity.groups.name', 'ilike', search),
@@ -891,11 +904,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     };
   }
 
-  async extendInvitationExpiration(
-    expiresAt: Date,
-    invitationIds: UUID[],
-    principal: Principal,
-  ): Promise<void> {
+  async extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void> {
     // Fetch invitations to ensure they exist and belong to the tenant
     const invitations = await this._client
       .selectFrom('identity.invitations')
@@ -1103,9 +1112,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     const now = new Date();
     const { expiresAt } = enrichedInvitation;
     const daysLeftToExpire =
-      expiresAt > now
-        ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-        : null;
+      expiresAt > now ? Math.ceil((expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)) : null;
 
     // Recent usages: group by usedAt and include count per timestamp; set location to 'New york'
     const recentUsageGroups = (await this._client
@@ -1148,11 +1155,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     };
   }
 
-  async revokeGuestInvitation(
-    invitationIds: UUID[],
-    revokedBy: UUID,
-    tenantId: UUID,
-  ): Promise<GuestInvitationData[]> {
+  async revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID, tenantId: UUID): Promise<GuestInvitationData[]> {
     // Here at once we revoke multiple invitations, but we want to return the details of each revoked invitation
     return this._client.transaction().execute(async trx => {
       if (invitationIds.length === 0) return [];
@@ -1198,6 +1201,58 @@ export class PgInvitationRepo implements IInvitationRepository {
         revokedInvitations.map(async invitation => this.enrichGuestInvitationData(invitation, trx)),
       );
       return enrichedInvitations;
+    });
+  }
+
+  async getGuestInvitationsById(ids: UUID[], tenantId: UUID): Promise<GetGuestInvitationById[] | []> {
+    const stringifiedIds = ids.map(id => id.attributes.value);
+    const guestInvitations = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('id', 'in', stringifiedIds)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .select(['acceptedAt', 'accountExpiresAt', 'email', 'id', 'linkExpiresAt', 'revokedAt'])
+      .execute();
+
+    if (guestInvitations.length === 0) return [];
+
+    const formattedInvitations: GetGuestInvitationById[] = guestInvitations.map(invitation => ({
+      id: new UUID(invitation.id),
+      email: invitation.email,
+      linkExpiresAt: invitation.linkExpiresAt.toISOString(),
+      accountExpiresAt: invitation.accountExpiresAt.toISOString(),
+      acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
+      revokedAt: invitation.revokedAt?.toISOString() ?? null,
+    }));
+    return formattedInvitations;
+  }
+
+  async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      // Use RETURNING to ensure we can detect when no row was updated and throw
+      await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          isDeleted: true,
+          updatedBy: deletedBy.attributes.value,
+        })
+        .where('id', '=', id.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('isDeleted', '=', false)
+        .returning('id')
+        .executeTakeFirstOrThrow()
+        .catch((error: unknown) => {
+          if (error instanceof Error && error.message.includes('no result')) {
+            throw new NotFoundError(`Guest invitation with ID ${id.attributes.value} not found`);
+          }
+          throw new Error('Failed to delete guest invite', { cause: error });
+        });
+
+      await trx
+        .updateTable('identity.guest_invitation_events')
+        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value })
+        .where('guestInvitationId', '=', id.attributes.value)
+        .execute();
     });
   }
 }

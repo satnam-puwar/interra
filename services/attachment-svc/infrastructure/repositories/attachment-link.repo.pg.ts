@@ -42,11 +42,7 @@ export class PgAttachmentLinkRepository implements IAttachmentLinkRepository {
     return result ? PgAttachmentLinkRepository.mapToEntity(result) : null;
   }
 
-  async findByEntity(
-    entityType: string,
-    entityId: UUID,
-    tenantId: UUID,
-  ): Promise<AttachmentLink[]> {
+  async findByEntity(entityType: string, entityId: UUID, tenantId: UUID): Promise<AttachmentLink[]> {
     const results = await this.db
       .selectFrom('attachment.attachment_links')
       .selectAll()

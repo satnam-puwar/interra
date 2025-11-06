@@ -116,9 +116,7 @@ describe('Event Log Service Integration', () => {
     } as any;
 
     // throw errors when the SYSTEM_USER_ID is missing
-    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(
-      ConfigurationError,
-    );
+    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(ConfigurationError);
   });
 
   it('should handle ServiceBusConsumer throw ConfigurationError when SYSTEM_USER_ID is missing', async () => {
@@ -135,8 +133,6 @@ describe('Event Log Service Integration', () => {
     } as any;
 
     // throw errors when the SYSTEM_TENANT_ID is missing
-    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(
-      ConfigurationError,
-    );
+    await expect(createEventLogServiceContainer(mockLogger)).rejects.toThrowError(ConfigurationError);
   });
 });

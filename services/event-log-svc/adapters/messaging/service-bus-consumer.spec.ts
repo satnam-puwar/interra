@@ -71,8 +71,7 @@ describe('ServiceBusConsumer', () => {
     } as any;
 
     config = {
-      connectionString:
-        'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+      connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
       topicName: 'eventlog.createLogRequest',
       subscriptionName: 'event-log-svc',
       maxConcurrentCalls: 5,
@@ -221,10 +220,7 @@ describe('ServiceBusConsumer', () => {
       // Process message
       await messageProcessor(mockMessage);
 
-      expect(mockMessageHandler.handle).toHaveBeenCalledWith(
-        mockMessage.body,
-        mockMessage.applicationProperties,
-      );
+      expect(mockMessageHandler.handle).toHaveBeenCalledWith(mockMessage.body, mockMessage.applicationProperties);
       expect(mockReceiver.completeMessage).toHaveBeenCalledWith(mockMessage);
     });
 

@@ -4,10 +4,7 @@ import { Value } from '@sinclair/typebox/value';
 import type { IEventService } from '@domain/interfaces/event-service';
 import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
 import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
-import {
-  createLogMessageSchema,
-  type CreateLogMessage,
-} from '../schemas/create-log-message.schema';
+import { createLogMessageSchema, type CreateLogMessage } from '../schemas/create-log-message.schema';
 import { createTypeBoxValidators } from '../validation/create-typebox-validators';
 import type { PIIClassificationRequest } from '@domain/entities/pii-classification.entity';
 import type { CreatePIIAccessLogRequest } from '@domain/entities/pii-access-log.entity';
@@ -93,11 +90,7 @@ export class CreateLogMessageHandler {
       const eventLog = await this.eventService.createEventLog(createRequest, systemPrincipal);
 
       // Log PII access if PII was detected and access logging service is available
-      if (
-        this.piiAccessLogService &&
-        piiClassificationResult &&
-        piiClassificationResult.totalPIIFields > 0
-      ) {
+      if (this.piiAccessLogService && piiClassificationResult && piiClassificationResult.totalPIIFields > 0) {
         try {
           const accessLogRequest: CreatePIIAccessLogRequest = {
             eventLogId: eventLog.id,
@@ -110,8 +103,7 @@ export class CreateLogMessageHandler {
             userAgent: message.userAgent,
             sessionId: message.sessionId,
             correlationId: message.correlationId,
-            riskScore:
-              CreateLogMessageHandler.calculateProcessingRiskScore(piiClassificationResult),
+            riskScore: CreateLogMessageHandler.calculateProcessingRiskScore(piiClassificationResult),
           };
 
           const accessContext = {
@@ -137,9 +129,7 @@ export class CreateLogMessageHandler {
 
       const processingTime = Date.now() - startTime;
 
-      console.log(
-        `✅ Event log created: ${eventLog.id} for tenant ${eventLog.tenantId} (${processingTime}ms)`,
-      );
+      console.log(`✅ Event log created: ${eventLog.id} for tenant ${eventLog.tenantId} (${processingTime}ms)`);
 
       // Log processing metrics
       CreateLogMessageHandler.logProcessingMetrics(
@@ -155,12 +145,7 @@ export class CreateLogMessageHandler {
       console.error('❌ Failed to process create log message:', error);
 
       // Log processing failure
-      CreateLogMessageHandler.logProcessingFailure(
-        processingId,
-        messageBody,
-        error,
-        processingTime,
-      );
+      CreateLogMessageHandler.logProcessingFailure(processingId, messageBody, error, processingTime);
 
       throw error; // Re-throw to trigger retry logic
     }
@@ -193,9 +178,7 @@ export class CreateLogMessageHandler {
     processingId: UUID,
     message: CreateLogMessage,
     eventLog: { id: string },
-    piiClassificationResult:
-      | { totalPIIFields?: number; highestSensitivityLevel?: number }
-      | undefined,
+    piiClassificationResult: { totalPIIFields?: number; highestSensitivityLevel?: number } | undefined,
     processingTimeMs: number,
   ): void {
     console.log({

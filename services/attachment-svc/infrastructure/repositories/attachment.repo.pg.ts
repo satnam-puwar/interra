@@ -1,8 +1,4 @@
-import {
-  Attachment,
-  type AttachmentSearchCriteria,
-  type CreateAttachmentRequest,
-} from '@domain/entities';
+import { Attachment, type AttachmentSearchCriteria, type CreateAttachmentRequest } from '@domain/entities';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
 import type { IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
@@ -101,11 +97,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     if (criteria.entityType !== undefined && criteria.entityType !== null && criteria.entityId) {
       // Join with attachment_links to filter by entity
       query = query
-        .innerJoin(
-          'attachment.attachment_links as al',
-          'al.attachmentId',
-          'attachment.attachments.id',
-        )
+        .innerJoin('attachment.attachment_links as al', 'al.attachmentId', 'attachment.attachments.id')
         .where('al.entityType', '=', criteria.entityType)
         .where('al.entityId', '=', criteria.entityId.attributes.value)
         .where('al.isDeleted', '=', false);
@@ -167,12 +159,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     };
   }
 
-  async update(
-    id: UUID,
-    updates: Partial<Attachment>,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<Attachment> {
+  async update(id: UUID, updates: Partial<Attachment>, principal: Principal, tenantId: UUID): Promise<Attachment> {
     let query = this.db
       .updateTable('attachment.attachments')
       .set({

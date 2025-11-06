@@ -8,11 +8,7 @@ export interface AttachmentLinkRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const attachmentLinkRoutes: FastifyPluginCallback<AttachmentLinkRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const attachmentLinkRoutes: FastifyPluginCallback<AttachmentLinkRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
   fastify.register(createAttachmentLinkRoute, { mediator });
   fastify.register(getAttachmentLinkRoute, { mediator });

@@ -50,8 +50,7 @@ describe('environment configuration', () => {
       const config = getServiceBusConfig();
 
       expect(config).toEqual({
-        connectionString:
-          'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+        connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
         topicName: 'test-topic',
         subscriptionName: 'test-subscription',
         maxConcurrentCalls: 10,
@@ -67,8 +66,7 @@ describe('environment configuration', () => {
       const config = getServiceBusConfig();
 
       expect(config).toEqual({
-        connectionString:
-          'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
+        connectionString: 'Endpoint=sb://test.servicebus.windows.net/;SharedAccessKeyName=test;SharedAccessKey=test',
         topicName: 'eventlog.createLogRequest',
         subscriptionName: 'event-log-svc',
         maxConcurrentCalls: 5,
@@ -223,25 +221,19 @@ describe('environment configuration', () => {
       process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_USER_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when SYSTEM_TENANT_ID is missing', () => {
       process.env.SYSTEM_USER_ID = '550e8400-e29b-41d4-a716-446655440000';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_TENANT_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when both environment variables are missing', () => {
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_USER_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when SYSTEM_USER_ID is empty string', () => {
@@ -249,9 +241,7 @@ describe('environment configuration', () => {
       process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_USER_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when SYSTEM_TENANT_ID is empty string', () => {
@@ -259,9 +249,7 @@ describe('environment configuration', () => {
       process.env.SYSTEM_TENANT_ID = '';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_TENANT_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when SYSTEM_USER_ID is whitespace only', () => {
@@ -269,9 +257,7 @@ describe('environment configuration', () => {
       process.env.SYSTEM_TENANT_ID = '550e8400-e29b-41d4-a716-446655440001';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_USER_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_USER_ID environment variable is required');
     });
 
     it('should throw ConfigurationError when SYSTEM_TENANT_ID is whitespace only', () => {
@@ -279,9 +265,7 @@ describe('environment configuration', () => {
       process.env.SYSTEM_TENANT_ID = '   ';
 
       expect(() => getSystemUserConfig()).toThrow(ConfigurationError);
-      expect(() => getSystemUserConfig()).toThrow(
-        'SYSTEM_TENANT_ID environment variable is required',
-      );
+      expect(() => getSystemUserConfig()).toThrow('SYSTEM_TENANT_ID environment variable is required');
     });
 
     it('should trim whitespace from configuration values', () => {

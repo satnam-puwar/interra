@@ -18,10 +18,7 @@ export interface RouteServices {
   eventService: IEventService;
 }
 
-export async function registerEventLogRoutes(
-  fastify: FastifyInstance,
-  services: RouteServices,
-): Promise<void> {
+export async function registerEventLogRoutes(fastify: FastifyInstance, services: RouteServices): Promise<void> {
   // Register all route groups with /api/v1 prefix
   await fastify.register(
     fastify => {

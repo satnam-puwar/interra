@@ -104,9 +104,7 @@ describe('Logging Middleware', () => {
       middleware: [createLoggingMiddleware()],
     });
 
-    await expect(mediator.execute(testUseCaseKey, ctx, { value: 5 })).rejects.toThrow(
-      'Test failure',
-    );
+    await expect(mediator.execute(testUseCaseKey, ctx, { value: 5 })).rejects.toThrow('Test failure');
 
     expect(ctx.logger.error).toHaveBeenCalledWith(
       '[mediator] Failed',

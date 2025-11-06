@@ -82,9 +82,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
                 ? (item.level as 'direct' | 'quasi' | 'sensitive')
                 : 'quasi',
               category: item.category as string,
-              maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
-                item.maskingStrategy as string,
-              )
+              maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(item.maskingStrategy as string)
                 ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
                 : 'redact',
               confidence: 0,
@@ -137,9 +135,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
                     ? (item.level as 'direct' | 'quasi' | 'sensitive')
                     : 'quasi',
                   category: item.category as string,
-                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
-                    item.maskingStrategy as string,
-                  )
+                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(item.maskingStrategy as string)
                     ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
                     : 'redact',
                   confidence: 0,
@@ -162,10 +158,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       : null;
   }
 
-  async findMany(
-    criteria: EventSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedResult<EventLog>> {
+  async findMany(criteria: EventSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventLog>> {
     let query = this.db
       .selectFrom('event_log.event_logs')
       .selectAll()
@@ -244,9 +237,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
                     ? (item.level as 'direct' | 'quasi' | 'sensitive')
                     : 'quasi',
                   category: item.category as string,
-                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(
-                    item.maskingStrategy as string,
-                  )
+                  maskingStrategy: ['hash', 'tokenize', 'redact', 'anonymize'].includes(item.maskingStrategy as string)
                     ? (item.maskingStrategy as 'hash' | 'tokenize' | 'redact' | 'anonymize')
                     : 'redact',
                   confidence: 0,
@@ -303,9 +294,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
       default:
         throw new Error(
           `Unsupported aggregation type: ${
-            typeof criteria.aggregationType === 'string'
-              ? criteria.aggregationType
-              : String(criteria.aggregationType)
+            typeof criteria.aggregationType === 'string' ? criteria.aggregationType : String(criteria.aggregationType)
           }`,
         );
     }

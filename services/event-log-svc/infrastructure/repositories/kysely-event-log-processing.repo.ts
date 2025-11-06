@@ -74,8 +74,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
   ): Promise<EventLogProcessingRecord> {
     const updateData: Record<string, unknown> = {};
 
-    if (request.processingStatus !== undefined)
-      updateData.processingStatus = request.processingStatus;
+    if (request.processingStatus !== undefined) updateData.processingStatus = request.processingStatus;
     if (request.retryCount !== undefined) updateData.retryCount = request.retryCount;
     if (request.errorMessage !== undefined) updateData.errorMessage = request.errorMessage;
     if (request.errorDetails !== undefined) {
@@ -86,8 +85,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
     if (request.completedAt !== undefined) updateData.completedAt = request.completedAt;
     if (request.nextRetryAt !== undefined) updateData.nextRetryAt = request.nextRetryAt;
     if (request.createdEventId !== undefined) updateData.createdEventId = request.createdEventId;
-    if (request.processingDurationMs !== undefined)
-      updateData.processingDurationMs = request.processingDurationMs;
+    if (request.processingDurationMs !== undefined) updateData.processingDurationMs = request.processingDurationMs;
 
     if (Object.keys(updateData).length === 0) {
       throw new ValidationError('No fields to update');
@@ -108,16 +106,9 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
     return KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result);
   }
 
-  async isMessageProcessed(
-    messageId: string,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<boolean> {
+  async isMessageProcessed(messageId: string, principal: Principal, tenantId: UUID): Promise<boolean> {
     const record = await this.findByMessageId(messageId, principal, tenantId);
-    return (
-      record !== null &&
-      (record.processingStatus === 'completed' || record.processingStatus === 'abandoned')
-    );
+    return record !== null && (record.processingStatus === 'completed' || record.processingStatus === 'abandoned');
   }
 
   async findReadyForRetry(limit = 100): Promise<EventLogProcessingRecord[]> {
@@ -133,9 +124,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
       .limit(limit)
       .execute();
 
-    return results.map(result =>
-      KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result),
-    );
+    return results.map(result => KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result));
   }
 
   async cleanupOldRecords(olderThanDays: number): Promise<number> {
@@ -151,9 +140,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
     return Number(result.numDeletedRows ?? 0);
   }
 
-  private static mapToEventLogProcessingRecord(
-    row: Record<string, unknown>,
-  ): EventLogProcessingRecord {
+  private static mapToEventLogProcessingRecord(row: Record<string, unknown>): EventLogProcessingRecord {
     return {
       id: row.id as string,
       messageId: row.messageId as string,

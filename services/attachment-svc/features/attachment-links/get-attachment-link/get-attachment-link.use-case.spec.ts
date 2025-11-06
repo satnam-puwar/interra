@@ -85,10 +85,7 @@ describe('GetAttachmentLinks', () => {
 
     expect(attachmentRepository.findById).toHaveBeenCalledWith(attachmentId, customTenantId);
     expect(authorizationService.enforceOrThrow).toHaveBeenCalled();
-    expect(attachmentLinkRepository.findByAttachment).toHaveBeenCalledWith(
-      attachmentId,
-      customTenantId,
-    );
+    expect(attachmentLinkRepository.findByAttachment).toHaveBeenCalledWith(attachmentId, customTenantId);
     expect(result).toEqual(mockLinks);
   });
 

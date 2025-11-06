@@ -30,11 +30,7 @@ export class ExternalAuthUserService implements IOauth2Service {
   private readonly jwtSecret: string;
   private readonly eventLogPublisher: IEventLogPublisher;
 
-  constructor(
-    authRepo: IOauth2Repository,
-    userRepo: IUserRepository,
-    eventLogPublisher: IEventLogPublisher,
-  ) {
+  constructor(authRepo: IOauth2Repository, userRepo: IUserRepository, eventLogPublisher: IEventLogPublisher) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
     this.eventLogPublisher = eventLogPublisher;

@@ -23,10 +23,8 @@ export function createLoggingMiddleware<
     const started = Date.now();
     const { principal, logger } = ctx;
 
-    const userId =
-      principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
-    const tenantId =
-      principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
+    const userId = principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
+    const tenantId = principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
 
     logger.info('[mediator] Starting', { key, userId, tenantId });
 
@@ -86,19 +84,15 @@ export function createTimingMiddleware<
   K extends string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   M extends { [P in K]: KeyedUseCase<Ctx, P, any, any> },
->(
-  opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 },
-): Middleware<Ctx, K, M> {
+>(opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 }): Middleware<Ctx, K, M> {
   return async (ctx, key, _req, next) => {
     const started = Date.now();
     const result = await next();
     const elapsedMs = Date.now() - started;
     const { principal, logger } = ctx;
 
-    const userId =
-      principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
-    const tenantId =
-      principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
+    const userId = principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
+    const tenantId = principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
 
     const { slowRequestThresholdMs } = opts;
 

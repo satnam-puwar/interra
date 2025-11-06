@@ -42,11 +42,7 @@ export class GetAttachmentLinks implements KeyedUseCase<Ctx, typeof key, Request
     return await attachmentLinkRepository.findByAttachment(attachmentId, resolvedTenantId);
   };
 
-  private async enforceAttachmentLinksRead(
-    principal: Principal,
-    attachmentId: UUID,
-    tenantId: UUID,
-  ): Promise<void> {
+  private async enforceAttachmentLinksRead(principal: Principal, attachmentId: UUID, tenantId: UUID): Promise<void> {
     const resource: Resource = {
       kind: 'attachment-link',
       id: attachmentId.attributes.value,
@@ -58,5 +54,4 @@ export class GetAttachmentLinks implements KeyedUseCase<Ctx, typeof key, Request
   }
 }
 
-export const makeGetAttachmentLinks = (deps: Deps): GetAttachmentLinks =>
-  new GetAttachmentLinks(deps);
+export const makeGetAttachmentLinks = (deps: Deps): GetAttachmentLinks => new GetAttachmentLinks(deps);

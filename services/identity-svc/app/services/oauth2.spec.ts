@@ -16,11 +16,7 @@ import { User, type UserAttributes } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError, NotFoundError, ForbiddenError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
-import {
-  createMockEventLogPublisher,
-  createMockOauth2Repository,
-  createMockUserRepository,
-} from 'tests/fixtures';
+import { createMockEventLogPublisher, createMockOauth2Repository, createMockUserRepository } from 'tests/fixtures';
 import type { IEventLogPublisher } from '@intterra/event-log';
 
 const MOCK_JWT_SECRET = 'test-jwt-secret';
@@ -144,9 +140,7 @@ describe('ExternalAuthUserService', () => {
 
       for (const stateType of testCases) {
         const mockAuthResponse: AuthUrlResponse = {
-          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(
-            stateType,
-          )}`,
+          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(stateType)}`,
         };
 
         oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -226,9 +220,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'User profile not found',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
@@ -243,9 +235,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(inactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'Account is deactivated',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
     });
 
     it('propagates oauth2 repository errors', async () => {

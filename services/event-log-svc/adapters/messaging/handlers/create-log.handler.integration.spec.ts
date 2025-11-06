@@ -172,9 +172,7 @@ describe('CreateLogMessageHandler Integration', () => {
     });
 
     it('should handle PII access logging failure gracefully', async () => {
-      mockPIIAccessLogService.logAccess = vi
-        .fn()
-        .mockRejectedValue(new Error('Access log service unavailable'));
+      mockPIIAccessLogService.logAccess = vi.fn().mockRejectedValue(new Error('Access log service unavailable'));
 
       handler = new CreateLogMessageHandler(
         mockEventService,

@@ -28,12 +28,7 @@ export class DeleteAttachment implements KeyedUseCase<Ctx, typeof key, Request, 
     const { id } = request;
     const { attachmentRepository, attachmentLinkRepository, authorizationService } = this.deps;
 
-    await DeleteAttachment.enforceAttachmentDelete(
-      principal,
-      id,
-      resolvedTenantId,
-      authorizationService,
-    );
+    await DeleteAttachment.enforceAttachmentDelete(principal, id, resolvedTenantId, authorizationService);
 
     const attachment = await attachmentRepository.findById(id, resolvedTenantId);
     if (attachment === null) {

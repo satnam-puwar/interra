@@ -22,11 +22,7 @@ export interface DeleteLinkRouteOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteLinkRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteLinkRouteOptions> = (fastify, opts, done) => {
   fastify.route<{ Params: typeof attachmentLinkParamsSchema.static }>({
     method: 'DELETE',
     url: '/:attachmentId/links/:linkId',

@@ -25,9 +25,7 @@ export interface IEventLogPublisher {
   /**
    * Publish multiple events in batch
    */
-  publishBatch<T extends Record<string, unknown>>(
-    events: ReadonlyArray<Event<T>>,
-  ): Promise<PublishResult[]>;
+  publishBatch<T extends Record<string, unknown>>(events: ReadonlyArray<Event<T>>): Promise<PublishResult[]>;
 
   /**
    * Close the publisher and clean up resources

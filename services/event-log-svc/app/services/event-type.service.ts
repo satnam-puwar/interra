@@ -16,19 +16,10 @@ export class EventTypeService implements IEventTypeService {
     private readonly authorizationClient: EventLogAuthorizationClient,
   ) {}
 
-  async createEventType(
-    request: CreateEventTypeRequest,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<EventType> {
+  async createEventType(request: CreateEventTypeRequest, principal: Principal, tenantId?: UUID): Promise<EventType> {
     const targetTenant = tenantId ?? principal.tenantId;
 
-    await this.authorizationClient.enforceEventTypeManagement(
-      principal,
-      'create',
-      undefined,
-      targetTenant,
-    );
+    await this.authorizationClient.enforceEventTypeManagement(principal, 'create', undefined, targetTenant);
 
     const eventTypeRequest = {
       ...request,
@@ -46,12 +37,7 @@ export class EventTypeService implements IEventTypeService {
   ): Promise<PaginatedResult<EventType>> {
     const targetTenant = tenantId ?? principal.tenantId;
 
-    await this.authorizationClient.enforceEventTypeManagement(
-      principal,
-      'read',
-      undefined,
-      targetTenant,
-    );
+    await this.authorizationClient.enforceEventTypeManagement(principal, 'read', undefined, targetTenant);
 
     const tenantScopedCriteria = {
       ...criteria,
@@ -69,12 +55,7 @@ export class EventTypeService implements IEventTypeService {
   ): Promise<EventType> {
     const targetTenant = tenantId ?? principal.tenantId;
 
-    await this.authorizationClient.enforceEventTypeManagement(
-      principal,
-      'update',
-      id,
-      targetTenant,
-    );
+    await this.authorizationClient.enforceEventTypeManagement(principal, 'update', id, targetTenant);
 
     return await this.eventTypeRepository.update(id, updates, targetTenant, principal.userId);
   }
@@ -82,12 +63,7 @@ export class EventTypeService implements IEventTypeService {
   async deactivateEventType(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
 
-    await this.authorizationClient.enforceEventTypeManagement(
-      principal,
-      'delete',
-      id,
-      targetTenant,
-    );
+    await this.authorizationClient.enforceEventTypeManagement(principal, 'delete', id, targetTenant);
 
     return await this.eventTypeRepository.deactivate(id, targetTenant, principal.userId);
   }

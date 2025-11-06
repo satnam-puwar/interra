@@ -45,10 +45,8 @@ export function createEventPublisherMiddleware<
     const { publisher, logPublishErrors, throwOnPublishError } = opts;
     const { principal, logger, events } = ctx;
 
-    const userId =
-      principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
-    const tenantId =
-      principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
+    const userId = principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
+    const tenantId = principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
 
     try {
       const result = await next();

@@ -29,11 +29,7 @@ import {
   type UseCaseMap,
 } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
-import {
-  createEventLogPublisher,
-  getEventLogClientConfig,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 
 /** Concrete mediator type for this service. */
 export type AttachmentServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
@@ -123,11 +119,7 @@ export async function createAttachmentServiceContainer({
     authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
 
-  const urlGenerator = new AzureStorageUrlGenerator(
-    attachmentRepository,
-    storageClient,
-    authorizationService,
-  );
+  const urlGenerator = new AzureStorageUrlGenerator(attachmentRepository, storageClient, authorizationService);
 
   // Return configured container
   return {

@@ -40,11 +40,7 @@ export class GetEntityAttachments implements KeyedUseCase<Ctx, typeof key, Reque
       authorizationService,
     );
 
-    const links = await attachmentLinkRepository.findByEntity(
-      entityType,
-      entityId,
-      resolvedTenantId,
-    );
+    const links = await attachmentLinkRepository.findByEntity(entityType, entityId, resolvedTenantId);
 
     // Collect unique attachment IDs
     const uniqueAttachmentIds = new Set<string>();
@@ -91,5 +87,4 @@ export class GetEntityAttachments implements KeyedUseCase<Ctx, typeof key, Reque
   }
 }
 
-export const makeGetEntityAttachments = (deps: Deps): GetEntityAttachments =>
-  new GetEntityAttachments(deps);
+export const makeGetEntityAttachments = (deps: Deps): GetEntityAttachments => new GetEntityAttachments(deps);

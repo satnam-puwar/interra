@@ -3,11 +3,7 @@ import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { EventContext, EventDetails } from '../event';
 import { buildEvent } from '../event';
-import type {
-  EventStageConfig,
-  FastifyEventsPluginOptions,
-  RouteEventConfig,
-} from './fastify-events.types';
+import type { EventStageConfig, FastifyEventsPluginOptions, RouteEventConfig } from './fastify-events.types';
 import { extractEventContext } from './fastify-helpers';
 
 declare module 'fastify' {
@@ -161,10 +157,7 @@ async function publishStageEvent(
  * });
  * ```
  */
-const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = async (
-  fastify,
-  options,
-) => {
+const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = async (fastify, options) => {
   // Validate required options
   if (typeof options.publisher === 'undefined') {
     throw new ConfigurationError('FastifyEventsPlugin requires a publisher instance');

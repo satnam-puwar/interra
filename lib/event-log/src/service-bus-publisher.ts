@@ -74,9 +74,7 @@ export class ServiceBusEventLogPublisher implements IEventLogPublisher {
   /**
    * Publish multiple events in batch
    */
-  async publishBatch<T extends Record<string, unknown>>(
-    events: Event<T>[],
-  ): Promise<PublishResult[]> {
+  async publishBatch<T extends Record<string, unknown>>(events: Event<T>[]): Promise<PublishResult[]> {
     if (!this.isInitialized) {
       return events.map(event => ({
         success: false,

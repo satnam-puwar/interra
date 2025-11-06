@@ -16,10 +16,7 @@ import type { EventLogAuthorizationClient } from '@infrastructure/authorization/
 import type { EventLogDatabase } from '@infrastructure/database/database';
 
 import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
-import {
-  ServiceBusConsumer,
-  type ServiceBusConsumerConfig,
-} from './adapters/messaging/service-bus-consumer';
+import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
 import { EventTypeService } from './app/services/event-type.service';
 import { EventService } from './app/services/event.service';
 import { RetentionPolicyService } from './app/services/retention-policy.service';
@@ -67,9 +64,7 @@ export interface EventLogServiceDIContainer {
 }
 
 // Create and configure the DI container
-export async function createEventLogServiceContainer(
-  logger: BaseLogger,
-): Promise<EventLogServiceDIContainer> {
+export async function createEventLogServiceContainer(logger: BaseLogger): Promise<EventLogServiceDIContainer> {
   // Database setup
   const dbConfig = getDatabaseConfig();
   const db = new Kysely<EventLogDatabase>({
@@ -137,15 +132,9 @@ export async function createEventLogServiceContainer(
   // Create services
   const eventService = new EventService(eventLogRepository, authorizationClient);
   const eventTypeService = new EventTypeService(eventTypeRepository, authorizationClient);
-  const retentionPolicyService = new RetentionPolicyService(
-    retentionPolicyRepository,
-    authorizationClient,
-  );
+  const retentionPolicyService = new RetentionPolicyService(retentionPolicyRepository, authorizationClient);
   const piiAccessLogService = new PIIAccessLogService(piiAccessLogRepository, authorizationClient);
-  const piiClassificationService = new PIIClassificationService(
-    piiClassificationRuleRepository,
-    authorizationClient,
-  );
+  const piiClassificationService = new PIIClassificationService(piiClassificationRuleRepository, authorizationClient);
 
   // Create Service Bus Consumer if configuration is provided
   let serviceBusConsumer: ServiceBusConsumer | undefined;
@@ -187,9 +176,7 @@ export async function createEventLogServiceContainer(
     }
   } else {
     if (serviceBusConfig === undefined || serviceBusConfig === null) {
-      logger.warn(
-        '⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided',
-      );
+      logger.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided');
     }
   }
 

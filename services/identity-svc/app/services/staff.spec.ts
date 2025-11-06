@@ -38,15 +38,7 @@ describe('StaffService', () => {
     externalAuthRepo = createMockOauth2Repository();
     staffTenantRepo = createMockStaffTenantRepository();
     tenantRepo = createMockTenantRepository();
-    service = new StaffService(
-      authz,
-      userRepo,
-      roleRepo,
-      groupRepo,
-      externalAuthRepo,
-      tenantRepo,
-      staffTenantRepo,
-    );
+    service = new StaffService(authz, userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo, staffTenantRepo);
   });
 
   describe('createStaff', () => {
@@ -111,9 +103,7 @@ describe('StaffService', () => {
       const existingUser = {} as User;
       userRepo.getByEmail.mockResolvedValue(existingUser);
 
-      await expect(service.createStaff(basePayload)).rejects.toThrow(
-        UniqueConstraintViolationError,
-      );
+      await expect(service.createStaff(basePayload)).rejects.toThrow(UniqueConstraintViolationError);
     });
 
     it('attaches roles when valid roleIds provided', async () => {
@@ -243,10 +233,7 @@ describe('StaffService', () => {
       const tenantId = new UUID().attributes.value;
       tenantRepo.getById.mockResolvedValue({ attributes: {} } as any);
       staffTenantRepo.save.mockImplementation(
-        async (
-          { userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean },
-          by: UUID,
-        ) =>
+        async ({ userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean }, by: UUID) =>
           Promise.resolve({
             id: new UUID(),
             createdAt: new Date(),
@@ -256,9 +243,7 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
-        tenantId,
-      ]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([tenantId]);
 
       await service.assignTenantsToStaff(
         { userId: new UUID(baseUserId), tenantIds: [new UUID(tenantId)], selectAll: false } as any,
@@ -279,10 +264,7 @@ describe('StaffService', () => {
 
     it('throws BadValueError when tenantIds empty and selectAll not true', async () => {
       await expect(
-        service.assignTenantsToStaff(
-          { userId: baseUserId, tenantIds: [], selectAll: false } as any,
-          principal,
-        ),
+        service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [], selectAll: false } as any, principal),
       ).rejects.toThrow(BadValueError);
       expect(userRepo.getById).not.toHaveBeenCalled();
     });
@@ -325,10 +307,7 @@ describe('StaffService', () => {
       const tenantIds = [new UUID(t1), new UUID(t2), new UUID(t1), new UUID(t2), defaultTenant];
       tenantRepo.getById.mockResolvedValue({} as any);
       staffTenantRepo.save.mockImplementation(
-        async (
-          { userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean },
-          by: UUID,
-        ) =>
+        async ({ userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean }, by: UUID) =>
           Promise.resolve({
             id: new UUID(),
             createdAt: new Date(),
@@ -338,10 +317,7 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
-        t1,
-        t2,
-      ]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([t1, t2]);
 
       const result = await service.assignTenantsToStaff(
         { userId: new UUID(baseUserId), tenantIds, selectAll: false } as any,
@@ -466,16 +442,10 @@ describe('StaffService', () => {
       userRepo.getById.mockResolvedValue(existingUser);
       const keep1 = new UUID().attributes.value;
       const keep2 = new UUID().attributes.value;
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
-        keep1,
-        keep2,
-      ]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([keep1, keep2]);
       tenantRepo.getById.mockResolvedValue({} as any);
       staffTenantRepo.save.mockImplementation(
-        async (
-          { userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean },
-          by: UUID,
-        ) =>
+        async ({ userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean }, by: UUID) =>
           Promise.resolve({
             id: new UUID(),
             createdAt: new Date(),

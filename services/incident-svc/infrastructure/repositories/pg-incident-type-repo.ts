@@ -4,9 +4,7 @@ import { IncidentType } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function reconstructIncidentType(
-  incidentTypeData: Selectable<IncidentDatabase['core.incident_type']>,
-): IncidentType {
+function reconstructIncidentType(incidentTypeData: Selectable<IncidentDatabase['core.incident_type']>): IncidentType {
   return new IncidentType(
     {
       tenantId: new UUID(incidentTypeData.tenantId),

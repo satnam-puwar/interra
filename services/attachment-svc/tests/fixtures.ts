@@ -1,9 +1,4 @@
-import {
-  Attachment,
-  AttachmentLink,
-  type AttachmentAttributes,
-  type AttachmentLinkAttributes,
-} from '@domain/entities';
+import { Attachment, AttachmentLink, type AttachmentAttributes, type AttachmentLinkAttributes } from '@domain/entities';
 import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -184,9 +179,7 @@ export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> 
  * ```
  */
 export function buildMockedRuntimeUseCases(
-  overrides: Partial<
-    Record<UseCaseKey, Partial<{ handle: MockedObject<AllUseCases>['handle'] }>>
-  > = {},
+  overrides: Partial<Record<UseCaseKey, Partial<{ handle: MockedObject<AllUseCases>['handle'] }>>> = {},
 ): Record<UseCaseKey, MockedObject<AllUseCases>> {
   const useCases = runtimeUseCases({
     attachmentRepository: createMockAttachmentRepository(),
@@ -212,9 +205,7 @@ export function buildMockedRuntimeUseCases(
   return mockedUseCases;
 }
 
-export function buildMockMediator(
-  useCases: Record<UseCaseKey, MockedObject<AllUseCases>>,
-): AttachmentServiceMediator {
+export function buildMockMediator(useCases: Record<UseCaseKey, MockedObject<AllUseCases>>): AttachmentServiceMediator {
   return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
     useCases: Object.values(useCases),
     middleware: [],

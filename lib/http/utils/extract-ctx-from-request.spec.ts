@@ -47,10 +47,7 @@ describe('extractCtxFromRequest', () => {
     const ctx = extractCtxFromRequest(mockRequest as FastifyRequest);
 
     ctx.logger.warn('Test warning', { extra: 'data' });
-    expect(mockRequest.log?.warn).toHaveBeenCalledWith(
-      { args: [{ extra: 'data' }] },
-      'Test warning',
-    );
+    expect(mockRequest.log?.warn).toHaveBeenCalledWith({ args: [{ extra: 'data' }] }, 'Test warning');
 
     ctx.logger.info('Test info');
     expect(mockRequest.log?.info).toHaveBeenCalledWith({ args: [] }, 'Test info');

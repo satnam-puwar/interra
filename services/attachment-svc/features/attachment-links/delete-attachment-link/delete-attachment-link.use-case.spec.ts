@@ -47,11 +47,7 @@ describe('DeleteAttachmentLink', () => {
         linkId,
       });
 
-      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(
-        linkId,
-        principal,
-        principal.tenantId,
-      );
+      expect(attachmentLinkRepository.delete).toHaveBeenCalledWith(linkId, principal, principal.tenantId);
     });
 
     it('should throw NotFoundError when link does not exist', async () => {

@@ -185,9 +185,7 @@ async function main(): Promise<void> {
 
   // Validate connection string
   if (config.connectionString.includes('your-namespace')) {
-    console.error(
-      '\n❌ ERROR: Please set AZURE_SERVICE_BUS_CONNECTION_STRING environment variable',
-    );
+    console.error('\n❌ ERROR: Please set AZURE_SERVICE_BUS_CONNECTION_STRING environment variable');
     console.error('Example:');
     console.error('  export AZURE_SERVICE_BUS_CONNECTION_STRING="Endpoint=sb://..."');
     process.exit(1);
@@ -208,12 +206,7 @@ async function main(): Promise<void> {
         await sendMessage(client, config.topicName, testMessages.withPII, 'Registration with PII');
         await new Promise(resolve => setTimeout(resolve, 1000));
 
-        await sendMessage(
-          client,
-          config.topicName,
-          testMessages.incidentCreated,
-          'Incident Created',
-        );
+        await sendMessage(client, config.topicName, testMessages.incidentCreated, 'Incident Created');
         await new Promise(resolve => setTimeout(resolve, 1000));
 
         await sendMessage(client, config.topicName, testMessages.dataExport, 'Data Export Request');
@@ -227,12 +220,7 @@ async function main(): Promise<void> {
         break;
 
       case 'incident':
-        await sendMessage(
-          client,
-          config.topicName,
-          testMessages.incidentCreated,
-          'Incident Created',
-        );
+        await sendMessage(client, config.topicName, testMessages.incidentCreated, 'Incident Created');
         break;
 
       case 'export':

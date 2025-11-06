@@ -28,11 +28,7 @@ export type BuiltUseCases = readonly [
 ];
 
 export function buildUseCases(deps: Deps): BuiltUseCases {
-  return [
-    makeCreateAttachmentLink(deps),
-    makeDeleteAttachmentLink(deps),
-    makeGetAttachmentLinks(deps),
-  ] as const;
+  return [makeCreateAttachmentLink(deps), makeDeleteAttachmentLink(deps), makeGetAttachmentLinks(deps)] as const;
 }
 
 // ---- Types for mediator generics --------------------------------------------

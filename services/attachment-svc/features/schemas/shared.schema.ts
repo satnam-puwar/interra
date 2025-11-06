@@ -82,9 +82,7 @@ export interface AttachmentLinkResponseDTO {
   };
 }
 
-export function mapAttachmentLinkToAttachmentLinkResponseDTO(
-  link: AttachmentLink,
-): AttachmentLinkResponseDTO {
+export function mapAttachmentLinkToAttachmentLinkResponseDTO(link: AttachmentLink): AttachmentLinkResponseDTO {
   return {
     id: link.id.attributes.value,
     createdBy: link.createdBy.attributes.value,

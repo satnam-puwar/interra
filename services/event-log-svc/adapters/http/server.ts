@@ -11,9 +11,7 @@ import { registerEventLogRoutes } from './routes';
 import { healthRoutes } from './routes/health.route';
 
 // Function to build and configure the Fastify server
-export async function buildServer(
-  container?: EventLogServiceDIContainer,
-): Promise<FastifyInstance> {
+export async function buildServer(container?: EventLogServiceDIContainer): Promise<FastifyInstance> {
   const jwtSecret = process.env.JWT_SECRET?.trim();
   if (jwtSecret == null) {
     throw new ConfigurationError('JWT_SECRET must be set');

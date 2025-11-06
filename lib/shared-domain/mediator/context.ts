@@ -23,10 +23,7 @@ export interface LoggingContext {
 export interface EventLoggingContext {
   events: {
     ctx: EventContext;
-    add<T extends Record<string, unknown> = Record<string, unknown>>(
-      eventType: string,
-      details: T,
-    ): void;
+    add<T extends Record<string, unknown> = Record<string, unknown>>(eventType: string, details: T): void;
     recordedEvents: ReadonlyArray<Event<Record<string, unknown>>>;
   };
 }
@@ -38,10 +35,7 @@ export function createEventLoggingContext(ctx: EventContext): EventLoggingContex
   return {
     events: {
       ctx,
-      add<T extends Record<string, unknown> = Record<string, unknown>>(
-        eventType: string,
-        details: T,
-      ): void {
+      add<T extends Record<string, unknown> = Record<string, unknown>>(eventType: string, details: T): void {
         // build the event
         const event = buildEvent<T>(ctx, {
           eventType: eventType,

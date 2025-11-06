@@ -53,14 +53,7 @@ export interface PaginatedPIIAccessLogResult {
   nextCursor?: string;
 }
 
-export type PIIAccessType =
-  | 'view'
-  | 'decrypt'
-  | 'export'
-  | 'modify'
-  | 'delete'
-  | 'classify'
-  | 'anonymize';
+export type PIIAccessType = 'view' | 'decrypt' | 'export' | 'modify' | 'delete' | 'classify' | 'anonymize';
 
 export const PII_ACCESS_TYPES: PIIAccessType[] = [
   'view',

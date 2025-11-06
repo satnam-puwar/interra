@@ -24,12 +24,7 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import {
-  PgGroupRepo,
-  PgModuleRepo,
-  PgUserRepo,
-  PgPasswordRepo,
-} from '@infrastructure/repositories';
+import { PgGroupRepo, PgModuleRepo, PgUserRepo, PgPasswordRepo } from '@infrastructure/repositories';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -73,11 +68,7 @@ import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
-import {
-  createEventLogPublisher,
-  getEventLogClientConfig,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -184,37 +175,16 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalUserService = new ExternalAuthUserService(
-    externalAuthRepository,
-    userRepo,
-    eventLogPublisher,
-  );
+  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo, eventLogPublisher);
 
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(
-    userRepo,
-    roleRepo,
-    groupRepo,
-    externalAuthRepository,
-    tenantRepo,
-  );
-  const groupService = new GroupService(
-    authorizationService,
-    groupRepo,
-    userRepo,
-    eventLogPublisher,
-  );
-  const tenantService = new TenantService(
-    authorizationService,
-    tenantRepo,
-    userRepo,
-    externalAuthRepository,
-    roleRepo,
-  );
+  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository, tenantRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo, eventLogPublisher);
+  const tenantService = new TenantService(authorizationService, tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
@@ -253,11 +223,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     );
   }
 
-  const emailService = new NodemailerEmailService(
-    nodemailerService,
-    nodemailerEmail,
-    nodemailerPassword,
-  );
+  const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,

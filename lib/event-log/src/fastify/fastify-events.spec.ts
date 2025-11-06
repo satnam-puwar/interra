@@ -269,11 +269,7 @@ describe('fastifyEventsPlugin', () => {
             events: {
               failure: {
                 eventType: 'test.failure',
-                eventData: async (
-                  request: FastifyRequest,
-                  _reply?: FastifyReply,
-                  error?: Error,
-                ) => ({
+                eventData: async (request: FastifyRequest, _reply?: FastifyReply, error?: Error) => ({
                   errorMessage: error?.message,
                   url: request.url,
                 }),
@@ -545,12 +541,8 @@ describe('fastifyEventsPlugin', () => {
       });
 
       expect(publishedEvents).toHaveLength(1);
-      expect(publishedEvents[0]?.userId.attributes.value).toBe(
-        '00000000-0000-0000-0000-000000000000',
-      );
-      expect(publishedEvents[0]?.tenantId.attributes.value).toBe(
-        '00000000-0000-0000-0000-000000000000',
-      );
+      expect(publishedEvents[0]?.userId.attributes.value).toBe('00000000-0000-0000-0000-000000000000');
+      expect(publishedEvents[0]?.tenantId.attributes.value).toBe('00000000-0000-0000-0000-000000000000');
     });
 
     it('should use request principal when available', async () => {

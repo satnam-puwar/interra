@@ -9,17 +9,10 @@ import type {
 export interface IPIIAccessLogRepository {
   create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog>;
   findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null>;
-  findMany(
-    criteria: PIIAccessLogSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedPIIAccessLogResult>;
+  findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult>;
   findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
   findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
-  findHighRiskAccesses(
-    minRiskScore: number,
-    tenantId: UUID,
-    limit?: number,
-  ): Promise<PIIAccessLog[]>;
+  findHighRiskAccesses(minRiskScore: number, tenantId: UUID, limit?: number): Promise<PIIAccessLog[]>;
   getAccessStats(
     principalId: string,
     tenantId: UUID,

@@ -116,10 +116,7 @@ describe('invitations routes', () => {
     invitationService = createMockInvitationService();
 
     context.userPayload = createMockUserPayload();
-    context.token = generateAuthToken(
-      context.userPayload.userId,
-      context.userPayload.externalAuthUserId,
-    );
+    context.token = generateAuthToken(context.userPayload.userId, context.userPayload.externalAuthUserId);
 
     fastify = buildFastifyWithInvitations(invitationService, context.userPayload);
     await fastify.ready();

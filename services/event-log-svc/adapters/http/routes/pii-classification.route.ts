@@ -33,12 +33,7 @@ const createClassificationRuleSchema = Type.Object({
   ]),
   sensitivityLevel: Type.Number({ minimum: 1, maximum: 5 }),
   detectionMethod: Type.Optional(
-    Type.Union([
-      Type.Literal('regex'),
-      Type.Literal('ml_model'),
-      Type.Literal('keyword'),
-      Type.Literal('format'),
-    ]),
+    Type.Union([Type.Literal('regex'), Type.Literal('ml_model'), Type.Literal('keyword'), Type.Literal('format')]),
   ),
   maskingStrategy: Type.Optional(
     Type.Union([
@@ -80,12 +75,7 @@ const searchClassificationRulesSchema = Type.Object({
   ),
   sensitivityLevel: Type.Optional(Type.Number({ minimum: 1, maximum: 5 })),
   detectionMethod: Type.Optional(
-    Type.Union([
-      Type.Literal('regex'),
-      Type.Literal('ml_model'),
-      Type.Literal('keyword'),
-      Type.Literal('format'),
-    ]),
+    Type.Union([Type.Literal('regex'), Type.Literal('ml_model'), Type.Literal('keyword'), Type.Literal('format')]),
   ),
   maskingStrategy: Type.Optional(
     Type.Union([
@@ -144,8 +134,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:create',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -209,8 +198,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -245,8 +233,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -286,8 +273,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:update',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -331,8 +317,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:delete',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -382,8 +367,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:classify',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },
@@ -473,8 +457,7 @@ export function piiClassificationRoutes(
         requires: [
           {
             action: 'pii-classification-rule:classify',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-classification-rule', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-classification-rule', SERVICE_NAME),
           },
         ],
       },

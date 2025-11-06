@@ -35,9 +35,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
         sensitivityLevel: request.sensitivityLevel,
         detectionMethod: request.detectionMethod ?? 'regex',
         maskingStrategy: request.maskingStrategy ?? 'redact',
-        appliesToServices: request.appliesToServices
-          ? sql`${JSON.stringify(request.appliesToServices)}::jsonb`
-          : null,
+        appliesToServices: request.appliesToServices ? sql`${JSON.stringify(request.appliesToServices)}::jsonb` : null,
         appliesToEventTypes: request.appliesToEventTypes
           ? sql`${JSON.stringify(request.appliesToEventTypes)}::jsonb`
           : null,
@@ -128,11 +126,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       query = query.where(eb =>
         eb.or([
           eb('appliesToServices', 'is', null), // null means applies to all services
-          eb(
-            sql`applies_to_services`,
-            '@>',
-            sql`${JSON.stringify([criteria.appliesToService])}::jsonb`,
-          ),
+          eb(sql`applies_to_services`, '@>', sql`${JSON.stringify([criteria.appliesToService])}::jsonb`),
         ]),
       );
     }
@@ -141,11 +135,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       query = query.where(eb =>
         eb.or([
           eb('appliesToEventTypes', 'is', null), // null means applies to all event types
-          eb(
-            sql`applies_to_event_types`,
-            '@>',
-            sql`${JSON.stringify([criteria.appliesToEventType])}::jsonb`,
-          ),
+          eb(sql`applies_to_event_types`, '@>', sql`${JSON.stringify([criteria.appliesToEventType])}::jsonb`),
         ]),
       );
     }
@@ -199,11 +189,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
     };
   }
 
-  async findApplicableRules(
-    tenantId: UUID,
-    service: string,
-    eventType: string,
-  ): Promise<PIIClassificationRule[]> {
+  async findApplicableRules(tenantId: UUID, service: string, eventType: string): Promise<PIIClassificationRule[]> {
     const results = await this.db
       .selectFrom('event_log.pii_classification_rules')
       .selectAll()
@@ -252,12 +238,10 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
     if (updates.fieldPattern !== undefined) updateData.fieldPattern = updates.fieldPattern;
     if (updates.valuePattern !== undefined) updateData.valuePattern = updates.valuePattern;
     if (updates.piiType !== undefined) updateData.piiType = updates.piiType;
-    if (updates.sensitivityLevel !== undefined)
-      updateData.sensitivityLevel = updates.sensitivityLevel;
+    if (updates.sensitivityLevel !== undefined) updateData.sensitivityLevel = updates.sensitivityLevel;
     if (updates.detectionMethod !== undefined) updateData.detectionMethod = updates.detectionMethod;
     if (updates.maskingStrategy !== undefined) updateData.maskingStrategy = updates.maskingStrategy;
-    if (updates.confidenceThreshold !== undefined)
-      updateData.confidenceThreshold = updates.confidenceThreshold;
+    if (updates.confidenceThreshold !== undefined) updateData.confidenceThreshold = updates.confidenceThreshold;
     if (updates.isActive !== undefined) updateData.isActive = updates.isActive;
     if (updates.priority !== undefined) updateData.priority = updates.priority;
 
@@ -335,9 +319,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       .executeTakeFirst();
 
     if (result.numUpdatedRows === 0n) {
-      throw new Error(
-        `Active PII classification rule with id ${id} not found for tenant ${tenantId.attributes.value}`,
-      );
+      throw new Error(`Active PII classification rule with id ${id} not found for tenant ${tenantId.attributes.value}`);
     }
   }
 
@@ -353,10 +335,8 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       sensitivityLevel: row.sensitivityLevel as number,
       detectionMethod: row.detectionMethod as PIIDetectionMethod,
       maskingStrategy: row.maskingStrategy as PIIMaskingStrategy,
-      appliesToServices:
-        row.appliesToServices != null ? JSON.parse(row.appliesToServices as string) : null,
-      appliesToEventTypes:
-        row.appliesToEventTypes != null ? JSON.parse(row.appliesToEventTypes as string) : null,
+      appliesToServices: row.appliesToServices != null ? JSON.parse(row.appliesToServices as string) : null,
+      appliesToEventTypes: row.appliesToEventTypes != null ? JSON.parse(row.appliesToEventTypes as string) : null,
       confidenceThreshold: row.confidenceThreshold as number,
       isActive: row.isActive as boolean,
       priority: row.priority as number,

@@ -262,9 +262,7 @@ describe('PgModuleRepo', async () => {
     });
 
     it('should handle concurrent requests for same id', async () => {
-      const promises = Array.from({ length: 5 }, async () =>
-        moduleRepo.getModuleById(testModuleId),
-      );
+      const promises = Array.from({ length: 5 }, async () => moduleRepo.getModuleById(testModuleId));
 
       const modules = await Promise.all(promises);
 
@@ -361,10 +359,7 @@ describe('PgModuleRepo', async () => {
 
     it('should handle module deletion from database', async () => {
       // Delete module from database
-      await db
-        .deleteFrom('identity.modules')
-        .where('id', '=', testModuleId.attributes.value)
-        .execute();
+      await db.deleteFrom('identity.modules').where('id', '=', testModuleId.attributes.value).execute();
 
       const module = await moduleRepo.getModuleById(testModuleId);
 

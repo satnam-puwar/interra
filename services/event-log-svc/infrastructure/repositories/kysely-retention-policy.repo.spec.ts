@@ -275,11 +275,7 @@ describe('KyselyRetentionPolicyRepository', () => {
       const firstPage = await repository.findMany({ limit: 1 }, testTenantId);
 
       // Act - Get second page using cursor if available
-      if (
-        firstPage.nextCursor !== undefined &&
-        firstPage.nextCursor !== null &&
-        firstPage.nextCursor !== ''
-      ) {
+      if (firstPage.nextCursor !== undefined && firstPage.nextCursor !== null && firstPage.nextCursor !== '') {
         const secondPage = await repository.findMany(
           {
             limit: 1,
@@ -358,11 +354,7 @@ describe('KyselyRetentionPolicyRepository', () => {
       const created = await repository.create(request);
 
       // Act
-      const result = await repository.findApplicablePolicy(
-        testTenantId,
-        'identity-svc',
-        'user.created',
-      );
+      const result = await repository.findApplicablePolicy(testTenantId, 'identity-svc', 'user.created');
 
       // Assert
       expect(result).not.toBeNull();
@@ -382,11 +374,7 @@ describe('KyselyRetentionPolicyRepository', () => {
       const defaultPolicy = await repository.create(defaultRequest);
 
       // Act
-      const result = await repository.findApplicablePolicy(
-        testTenantId,
-        'unknown-service',
-        'unknown.event',
-      );
+      const result = await repository.findApplicablePolicy(testTenantId, 'unknown-service', 'unknown.event');
 
       // Assert
       expect(result).not.toBeNull();

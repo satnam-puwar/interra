@@ -69,10 +69,7 @@ const complianceReportSchema = Type.Object({
   ),
 });
 
-export function piiAccessLogRoutes(
-  fastify: FastifyInstance,
-  piiAccessLogService: IPIIAccessLogService,
-): void {
+export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService: IPIIAccessLogService): void {
   // Log PII access
   const logPIIAccessRoute: RouteOptions = {
     method: 'POST',
@@ -102,8 +99,7 @@ export function piiAccessLogRoutes(
         requires: [
           {
             action: 'pii-access-log:create',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-access-log', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
           },
         ],
       },
@@ -190,8 +186,7 @@ export function piiAccessLogRoutes(
         requires: [
           {
             action: 'pii-access-log:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-access-log', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
           },
         ],
       },
@@ -209,8 +204,7 @@ export function piiAccessLogRoutes(
       if (queryParams.piiField != null) searchCriteria.piiField = queryParams.piiField;
       if (queryParams.minRiskScore != null) searchCriteria.minRiskScore = queryParams.minRiskScore;
       if (queryParams.maxRiskScore != null) searchCriteria.maxRiskScore = queryParams.maxRiskScore;
-      if (queryParams.complianceFlag != null)
-        searchCriteria.complianceFlag = queryParams.complianceFlag;
+      if (queryParams.complianceFlag != null) searchCriteria.complianceFlag = queryParams.complianceFlag;
       if (queryParams.limit != null) searchCriteria.limit = queryParams.limit;
       if (queryParams.cursor != null) searchCriteria.cursor = queryParams.cursor;
       if (queryParams.sortOrder != null) searchCriteria.sortOrder = queryParams.sortOrder;
@@ -222,11 +216,7 @@ export function piiAccessLogRoutes(
         searchCriteria.dateTo = new Date(queryParams.dateTo);
       }
 
-      const result = await piiAccessLogService.getAccessLogs(
-        searchCriteria,
-        principal,
-        resolvedTenantId,
-      );
+      const result = await piiAccessLogService.getAccessLogs(searchCriteria, principal, resolvedTenantId);
 
       return reply.send(result);
     },
@@ -252,8 +242,7 @@ export function piiAccessLogRoutes(
         requires: [
           {
             action: 'pii-access-log:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-access-log', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
           },
         ],
       },
@@ -319,8 +308,7 @@ export function piiAccessLogRoutes(
         requires: [
           {
             action: 'pii-access-log-report:create',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-access-log', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
           },
         ],
       },
@@ -329,11 +317,7 @@ export function piiAccessLogRoutes(
       const { principal, resolvedTenantId } = request as AuthenticatedRequest;
       const body = request.body as typeof complianceReportSchema.static;
 
-      const report = await piiAccessLogService.generateComplianceReport(
-        body,
-        principal,
-        resolvedTenantId,
-      );
+      const report = await piiAccessLogService.generateComplianceReport(body, principal, resolvedTenantId);
 
       return reply.send(report);
     },
@@ -363,8 +347,7 @@ export function piiAccessLogRoutes(
         requires: [
           {
             action: 'pii-access-log-report:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'pii-access-log', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
           },
         ],
       },
@@ -374,12 +357,7 @@ export function piiAccessLogRoutes(
       const { eventLogId } = request.params as { eventLogId: string };
       const query = request.query as { includeSystemAccess?: boolean; sortOrder?: 'asc' | 'desc' };
 
-      const auditTrail = await piiAccessLogService.getAuditTrail(
-        eventLogId,
-        query,
-        principal,
-        resolvedTenantId,
-      );
+      const auditTrail = await piiAccessLogService.getAuditTrail(eventLogId, query, principal, resolvedTenantId);
 
       return reply.send(auditTrail);
     },

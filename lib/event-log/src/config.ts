@@ -82,9 +82,7 @@ export function loadEventLogClientConfig(): EventLogClientConfig {
   // Required variables (only if enabled)
   const connectionString = env.EVENT_LOG_SERVICE_BUS_CONNECTION_STRING?.trim() ?? '';
   if (enabled && connectionString === '') {
-    throw new ConfigurationError(
-      'EVENT_LOG_SERVICE_BUS_CONNECTION_STRING must be set when event logging is enabled',
-    );
+    throw new ConfigurationError('EVENT_LOG_SERVICE_BUS_CONNECTION_STRING must be set when event logging is enabled');
   }
 
   const topicName = env.EVENT_LOG_SERVICE_BUS_TOPIC_NAME?.trim() ?? 'eventlog.createLogRequest';
@@ -100,16 +98,12 @@ export function loadEventLogClientConfig(): EventLogClientConfig {
 
   const retryDelayMs = parseInt(env.EVENT_LOG_RETRY_DELAY_MS ?? '1000', 10);
   if (isNaN(retryDelayMs) || retryDelayMs < 0) {
-    throw new ConfigurationError(
-      `Invalid EVENT_LOG_RETRY_DELAY_MS: ${env.EVENT_LOG_RETRY_DELAY_MS}`,
-    );
+    throw new ConfigurationError(`Invalid EVENT_LOG_RETRY_DELAY_MS: ${env.EVENT_LOG_RETRY_DELAY_MS}`);
   }
 
   const maxRetryDelayMs = parseInt(env.EVENT_LOG_MAX_RETRY_DELAY_MS ?? '30000', 10);
   if (isNaN(maxRetryDelayMs) || maxRetryDelayMs < retryDelayMs) {
-    throw new ConfigurationError(
-      `Invalid EVENT_LOG_MAX_RETRY_DELAY_MS: ${env.EVENT_LOG_MAX_RETRY_DELAY_MS}`,
-    );
+    throw new ConfigurationError(`Invalid EVENT_LOG_MAX_RETRY_DELAY_MS: ${env.EVENT_LOG_MAX_RETRY_DELAY_MS}`);
   }
 
   // Parse batch configuration
@@ -117,16 +111,12 @@ export function loadEventLogClientConfig(): EventLogClientConfig {
 
   const batchMaxSize = parseInt(env.EVENT_LOG_BATCH_MAX_SIZE ?? '100', 10);
   if (isNaN(batchMaxSize) || batchMaxSize < 1 || batchMaxSize > 1000) {
-    throw new ConfigurationError(
-      `Invalid EVENT_LOG_BATCH_MAX_SIZE: ${env.EVENT_LOG_BATCH_MAX_SIZE}`,
-    );
+    throw new ConfigurationError(`Invalid EVENT_LOG_BATCH_MAX_SIZE: ${env.EVENT_LOG_BATCH_MAX_SIZE}`);
   }
 
   const batchMaxWaitMs = parseInt(env.EVENT_LOG_BATCH_MAX_WAIT_MS ?? '5000', 10);
   if (isNaN(batchMaxWaitMs) || batchMaxWaitMs < 100) {
-    throw new ConfigurationError(
-      `Invalid EVENT_LOG_BATCH_MAX_WAIT_MS: ${env.EVENT_LOG_BATCH_MAX_WAIT_MS}`,
-    );
+    throw new ConfigurationError(`Invalid EVENT_LOG_BATCH_MAX_WAIT_MS: ${env.EVENT_LOG_BATCH_MAX_WAIT_MS}`);
   }
 
   return {

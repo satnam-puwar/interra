@@ -17,11 +17,7 @@ export interface IPIIClassificationService {
     tenantId?: UUID,
   ): Promise<PIIClassificationRule>;
 
-  getRuleById(
-    id: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<PIIClassificationRule | null>;
+  getRuleById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIClassificationRule | null>;
 
   getRules(
     criteria: PIIClassificationRuleSearchCriteria,
@@ -38,10 +34,7 @@ export interface IPIIClassificationService {
 
   deleteRule(id: string, principal: Principal, tenantId?: UUID): Promise<void>;
 
-  classifyEventData(
-    request: PIIClassificationRequest,
-    correlationId?: string,
-  ): Promise<PIIClassificationResult>;
+  classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult>;
 
   classifyData(
     data: Record<string, unknown>,

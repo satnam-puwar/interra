@@ -45,9 +45,7 @@ const aggregationQuerySchema = Type.Object({
   eventType: Type.Optional(Type.String()),
   fromDate: Type.String({ format: 'date-time' }),
   toDate: Type.String({ format: 'date-time' }),
-  groupBy: Type.Optional(
-    Type.Union([Type.Literal('service'), Type.Literal('eventType'), Type.Literal('userId')]),
-  ),
+  groupBy: Type.Optional(Type.Union([Type.Literal('service'), Type.Literal('eventType'), Type.Literal('userId')])),
 });
 
 const eventLogSchema = Type.Object({
@@ -145,8 +143,7 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         requires: [
           {
             action: 'event:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event', SERVICE_NAME),
           },
         ],
       },
@@ -214,8 +211,7 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         requires: [
           {
             action: 'event:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event', SERVICE_NAME),
           },
         ],
       },
@@ -268,8 +264,7 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         requires: [
           {
             action: 'event:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event-aggregate', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event-aggregate', SERVICE_NAME),
           },
         ],
       },

@@ -88,10 +88,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
     return result ? KyselyPIIAccessLogRepository.mapRowToEntity(result) : null;
   }
 
-  async findMany(
-    criteria: PIIAccessLogSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedPIIAccessLogResult> {
+  async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult> {
     let query = this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
@@ -113,11 +110,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
 
     if (criteria.piiField !== undefined && criteria.piiField !== null) {
       // Use JSONB containment operator for searching within the JSON array
-      query = query.where(
-        'piiFields',
-        '@>',
-        JSON.stringify([criteria.piiField]) as unknown as string,
-      );
+      query = query.where('piiFields', '@>', JSON.stringify([criteria.piiField]) as unknown as string);
     }
 
     if (criteria.dateFrom !== undefined && criteria.dateFrom !== null) {
@@ -160,9 +153,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
     );
 
     const nextCursor: string | undefined =
-      hasNextPage && items.length > 0
-        ? items[items.length - 1]!.accessedAt.toISOString()
-        : undefined;
+      hasNextPage && items.length > 0 ? items[items.length - 1]!.accessedAt.toISOString() : undefined;
 
     // Get total count (this could be optimized with caching)
     const totalCountResult = await this.db
@@ -209,11 +200,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
     return results.map(row => KyselyPIIAccessLogRepository.mapRowToEntity(row));
   }
 
-  async findHighRiskAccesses(
-    minRiskScore: number,
-    tenantId: UUID,
-    limit = 50,
-  ): Promise<PIIAccessLog[]> {
+  async findHighRiskAccesses(minRiskScore: number, tenantId: UUID, limit = 50): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()

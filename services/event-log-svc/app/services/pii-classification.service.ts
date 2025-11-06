@@ -28,12 +28,7 @@ export class PIIClassificationService implements IPIIClassificationService {
   ): Promise<PIIClassificationRule> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
-    await this.authClient.enforcePIIClassificationWrite(
-      principal,
-      'create',
-      undefined,
-      resolvedTenantId,
-    );
+    await this.authClient.enforcePIIClassificationWrite(principal, 'create', undefined, resolvedTenantId);
 
     return this.ruleRepository.create({
       ...request,
@@ -42,11 +37,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     });
   }
 
-  async getRuleById(
-    id: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<PIIClassificationRule | null> {
+  async getRuleById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIClassificationRule | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     await this.authClient.enforcePIIClassificationRead(principal, id, resolvedTenantId);
@@ -94,18 +85,11 @@ export class PIIClassificationService implements IPIIClassificationService {
     await this.ruleRepository.softDelete(id, resolvedTenantId, principal.userId.attributes.value);
   }
 
-  async classifyEventData(
-    request: PIIClassificationRequest,
-    correlationId?: string,
-  ): Promise<PIIClassificationResult> {
+  async classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult> {
     const tenantId = new UUID(request.tenantId);
 
     // Get active rules for this tenant, service, and event type
-    const rules = await this.ruleRepository.findApplicableRules(
-      tenantId,
-      request.service,
-      request.eventType,
-    );
+    const rules = await this.ruleRepository.findApplicableRules(tenantId, request.service, request.eventType);
 
     const classifications: PIIFieldClassification[] = [];
     let highestSensitivityLevel = 0;
@@ -198,11 +182,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     return Promise.resolve(null);
   }
 
-  private static ruleMatches(
-    rule: PIIClassificationRule,
-    fieldPath: string,
-    fieldValue: string,
-  ): boolean {
+  private static ruleMatches(rule: PIIClassificationRule, fieldPath: string, fieldValue: string): boolean {
     try {
       // Check field pattern
       // Remove (?i) inline flag if present, since 'i' flag is set in RegExp constructor
@@ -214,11 +194,7 @@ export class PIIClassificationService implements IPIIClassificationService {
       }
 
       // Check value pattern if provided
-      if (
-        rule.valuePattern !== null &&
-        rule.valuePattern !== undefined &&
-        rule.valuePattern !== ''
-      ) {
+      if (rule.valuePattern !== null && rule.valuePattern !== undefined && rule.valuePattern !== '') {
         const regexPattern = PIIClassificationService.normalizeRegexPattern(rule.valuePattern);
         const valueRegex = new RegExp(regexPattern, 'i');
         if (!valueRegex.test(fieldValue)) {
@@ -269,9 +245,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     }
   }
 
-  private static generateComplianceFlags(
-    classifications: PIIFieldClassification[],
-  ): Record<string, unknown> {
+  private static generateComplianceFlags(classifications: PIIFieldClassification[]): Record<string, unknown> {
     const flags: Record<string, unknown> = {};
 
     // GDPR flags
@@ -336,9 +310,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     // Transform to expected format
     const piiFields = classifications.map(classification => ({
       fieldPath: classification.fieldPath,
-      classificationLevel: PIIClassificationService.getSensitivityLevelName(
-        classification.sensitivityLevel,
-      ),
+      classificationLevel: PIIClassificationService.getSensitivityLevelName(classification.sensitivityLevel),
       dataCategory: classification.piiType as string,
       confidence: classification.confidence,
       appliedRuleId: classification.ruleId,
@@ -349,8 +321,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     const overallRisk = PIIClassificationService.calculateOverallRisk(classifications);
 
     // Generate compliance requirements
-    const complianceRequirements =
-      PIIClassificationService.generateComplianceRequirements(classifications);
+    const complianceRequirements = PIIClassificationService.generateComplianceRequirements(classifications);
 
     const result: {
       piiFields: Array<{
@@ -388,8 +359,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     if (classifications.length === 0) return 0;
 
     const maxSensitivity = Math.max(...classifications.map(c => c.sensitivityLevel));
-    const avgConfidence =
-      classifications.reduce((sum, c) => sum + c.confidence, 0) / classifications.length;
+    const avgConfidence = classifications.reduce((sum, c) => sum + c.confidence, 0) / classifications.length;
     const fieldCount = classifications.length;
 
     // Risk score calculation (0-100)
@@ -400,9 +370,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     return Math.round(sensitivityScore + confidenceScore + volumeScore);
   }
 
-  private static generateComplianceRequirements(
-    classifications: PIIFieldClassification[],
-  ): string[] {
+  private static generateComplianceRequirements(classifications: PIIFieldClassification[]): string[] {
     const requirements: Set<string> = new Set();
 
     if (classifications.length === 0) return [];

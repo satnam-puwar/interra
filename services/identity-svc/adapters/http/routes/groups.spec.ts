@@ -1,12 +1,7 @@
 import type { CreateGroupRequestDTO, GroupDTO } from '@app/dtos';
 import type { IGroupService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import {
-  BadValueError,
-  NotFoundError,
-  UniqueConstraintViolationError,
-  ForbiddenError,
-} from '@intterra/errors';
+import { BadValueError, NotFoundError, UniqueConstraintViolationError, ForbiddenError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -224,9 +219,7 @@ describe('group routes', () => {
       };
 
       // Mock the service to throw a BadValueError for empty name
-      mockGroupService.createGroup.mockRejectedValue(
-        new BadValueError('Group name cannot be empty'),
-      );
+      mockGroupService.createGroup.mockRejectedValue(new BadValueError('Group name cannot be empty'));
 
       const res = await fastify.inject({
         method: 'POST',
@@ -247,9 +240,7 @@ describe('group routes', () => {
       };
 
       // Mock service error for invalid input
-      mockGroupService.createGroup.mockRejectedValue(
-        new Error('Unexpected error processing request'),
-      );
+      mockGroupService.createGroup.mockRejectedValue(new Error('Unexpected error processing request'));
 
       const res = await fastify.inject({
         method: 'POST',
@@ -264,9 +255,7 @@ describe('group routes', () => {
     });
 
     it('should handle bad value errors from service', async () => {
-      mockGroupService.createGroup.mockRejectedValue(
-        new BadValueError('Group name cannot be empty'),
-      );
+      mockGroupService.createGroup.mockRejectedValue(new BadValueError('Group name cannot be empty'));
 
       const res = await fastify.inject({
         method: 'POST',
@@ -405,9 +394,7 @@ describe('group routes', () => {
     });
 
     it('should handle bad value errors from service', async () => {
-      mockGroupService.deleteGroup.mockRejectedValue(
-        new BadValueError('Cannot delete active group'),
-      );
+      mockGroupService.deleteGroup.mockRejectedValue(new BadValueError('Cannot delete active group'));
 
       const res = await fastify.inject({
         method: 'DELETE',
@@ -505,10 +492,7 @@ describe('group routes', () => {
         },
       });
 
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(
-        mockUserPayload.tenantId,
-        principal,
-      );
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
 
     it('should return empty array when no groups exist for tenant', async () => {
@@ -525,16 +509,11 @@ describe('group routes', () => {
       expect(Array.isArray(body)).toBe(true);
       expect(body).toHaveLength(0);
 
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(
-        mockUserPayload.tenantId,
-        principal,
-      );
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
 
     it('should handle service errors gracefully', async () => {
-      mockGroupService.getGroupsByTenantId.mockRejectedValue(
-        new Error('Database connection failed'),
-      );
+      mockGroupService.getGroupsByTenantId.mockRejectedValue(new Error('Database connection failed'));
 
       const res = await fastify.inject({
         method: 'GET',
@@ -699,21 +678,12 @@ describe('group routes', () => {
     });
 
     it('should handle concurrent requests for different tenants', async () => {
-      const tenant1Groups = [
-        { ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 1 Group' } },
-      ];
-      const tenant2Groups = [
-        { ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 2 Group' } },
-      ];
+      const tenant1Groups = [{ ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 1 Group' } }];
+      const tenant2Groups = [{ ...mockGroup, attributes: { ...mockGroup.attributes, name: 'Tenant 2 Group' } }];
 
-      mockGroupService.getGroupsByTenantId
-        .mockResolvedValueOnce(tenant1Groups)
-        .mockResolvedValueOnce(tenant2Groups);
+      mockGroupService.getGroupsByTenantId.mockResolvedValueOnce(tenant1Groups).mockResolvedValueOnce(tenant2Groups);
 
-      const requests = [
-        fastify.inject({ method: 'GET', url: '/' }),
-        fastify.inject({ method: 'GET', url: '/' }),
-      ];
+      const requests = [fastify.inject({ method: 'GET', url: '/' }), fastify.inject({ method: 'GET', url: '/' })];
 
       const [res1, res2] = await Promise.all(requests);
 
@@ -727,10 +697,7 @@ describe('group routes', () => {
       expect(body2[0].attributes.name).toBe('Tenant 2 Group');
 
       expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledTimes(2);
-      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(
-        mockUserPayload.tenantId,
-        principal,
-      );
+      expect(mockGroupService.getGroupsByTenantId).toHaveBeenCalledWith(mockUserPayload.tenantId, principal);
     });
   });
 
@@ -943,10 +910,7 @@ describe('group routes', () => {
       expect(body.id).toBe(differentGroupId);
       expect(body.attributes.name).toBe('Different Group');
 
-      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(
-        new UUID(differentGroupId),
-        principal,
-      );
+      expect(mockGroupService.getGroupById).toHaveBeenCalledWith(new UUID(differentGroupId), principal);
     });
 
     it('should handle groups with special characters in name and description', async () => {
@@ -1199,10 +1163,7 @@ describe('group routes', () => {
     });
 
     it('should update group roleIds successfully', async () => {
-      const roleIds = [
-        '550e8400-e29b-41d4-a716-446655440003',
-        '550e8400-e29b-41d4-a716-446655440004',
-      ];
+      const roleIds = ['550e8400-e29b-41d4-a716-446655440003', '550e8400-e29b-41d4-a716-446655440004'];
       const updatedGroup = {
         ...mockGroup,
         attributes: {
@@ -1232,11 +1193,7 @@ describe('group routes', () => {
       const body = JSON.parse(res.body);
       expect(body.attributes.roleIds).toEqual(roleIds);
 
-      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
-        new UUID(groupId),
-        { roleIds },
-        principal,
-      );
+      expect(mockGroupService.updateGroup).toHaveBeenCalledWith(new UUID(groupId), { roleIds }, principal);
     });
 
     it('should update name and roleIds together', async () => {
@@ -1298,9 +1255,7 @@ describe('group routes', () => {
     });
 
     it('should return 404 when group not found', async () => {
-      mockGroupService.updateGroup.mockRejectedValue(
-        new NotFoundError(`Group with id ${groupId} not found`),
-      );
+      mockGroupService.updateGroup.mockRejectedValue(new NotFoundError(`Group with id ${groupId} not found`));
 
       const res = await fastify.inject({
         method: 'PATCH',

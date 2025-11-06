@@ -224,9 +224,7 @@ export interface EventDetails<T extends Record<string, unknown> = Record<string,
  *   .withEventData({ loginMethod: 'password', successful: true })
  *   .build();
  */
-export function createEvent<
-  T extends Record<string, unknown> = Record<string, unknown>,
->(): EventBuilder<T> {
+export function createEvent<T extends Record<string, unknown> = Record<string, unknown>>(): EventBuilder<T> {
   return new EventBuilder<T>();
 }
 

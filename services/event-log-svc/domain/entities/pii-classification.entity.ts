@@ -138,22 +138,11 @@ export const PII_TYPES: PIIType[] = [
 
 export type PIIDetectionMethod = 'regex' | 'ml_model' | 'keyword' | 'format';
 
-export const PII_DETECTION_METHODS: PIIDetectionMethod[] = [
-  'regex',
-  'ml_model',
-  'keyword',
-  'format',
-];
+export const PII_DETECTION_METHODS: PIIDetectionMethod[] = ['regex', 'ml_model', 'keyword', 'format'];
 
 export type PIIMaskingStrategy = 'redact' | 'hash' | 'tokenize' | 'encrypt' | 'anonymize';
 
-export const PII_MASKING_STRATEGIES: PIIMaskingStrategy[] = [
-  'redact',
-  'hash',
-  'tokenize',
-  'encrypt',
-  'anonymize',
-];
+export const PII_MASKING_STRATEGIES: PIIMaskingStrategy[] = ['redact', 'hash', 'tokenize', 'encrypt', 'anonymize'];
 
 // Sensitivity levels with descriptions
 export const PII_SENSITIVITY_LEVELS = {

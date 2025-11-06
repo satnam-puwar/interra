@@ -186,7 +186,6 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     getInvitationById: vi.fn(),
     revokeInvitation: vi.fn(),
     updateLastUsed: vi.fn(),
-    createGuestInvitation: vi.fn(),
     getGuestInvitationByToken: vi.fn(),
     getGuestInvitationById: vi.fn(),
     getGuestInvitations: vi.fn(),
@@ -199,6 +198,9 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     verifyGuestTokenAndGetDetails: vi.fn(),
     getInvitationWithUsages: vi.fn(),
     revokeGuestInvitation: vi.fn(),
+    saveMany: vi.fn(),
+    deleteGuestInvitation: vi.fn(),
+    getGuestInvitationsById: vi.fn(),
   };
 }
 
@@ -323,6 +325,8 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     getGuestInvitationByToken: vi.fn(),
     acceptGuestInvitation: vi.fn(),
     revokeGuestInvitation: vi.fn(),
+    extendGuestInvitationExpiry: vi.fn(),
+    deleteGuestInvitation: vi.fn(),
   };
 }
 

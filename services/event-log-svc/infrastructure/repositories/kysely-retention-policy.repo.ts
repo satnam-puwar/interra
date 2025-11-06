@@ -66,9 +66,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
         retentionPeriodDays: request.retentionPeriodDays,
         piiRetentionPeriodDays: request.piiRetentionPeriodDays ?? null,
         legalBasis: request.legalBasis ?? null,
-        appliesToServices: request.appliesToServices
-          ? sql`${JSON.stringify(request.appliesToServices)}::jsonb`
-          : null,
+        appliesToServices: request.appliesToServices ? sql`${JSON.stringify(request.appliesToServices)}::jsonb` : null,
         appliesToEventTypes: request.appliesToEventTypes
           ? sql`${JSON.stringify(request.appliesToEventTypes)}::jsonb`
           : null,
@@ -117,10 +115,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
     return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
-  async findMany(
-    criteria: RetentionPolicySearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedRetentionPolicyResult> {
+  async findMany(criteria: RetentionPolicySearchCriteria, tenantId: UUID): Promise<PaginatedRetentionPolicyResult> {
     let query = this.db
       .selectFrom('event_log.retention_policies')
       .selectAll()
@@ -164,9 +159,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
     );
 
     const nextCursor: string | undefined =
-      hasNextPage && items.length > 0
-        ? items[items.length - 1]!.createdAt.toISOString()
-        : undefined;
+      hasNextPage && items.length > 0 ? items[items.length - 1]!.createdAt.toISOString() : undefined;
 
     // Get total count (this could be optimized with caching)
     const totalCountResult = await this.db
@@ -202,11 +195,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
     return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
-  async findApplicablePolicy(
-    tenantId: UUID,
-    service?: string,
-    eventType?: string,
-  ): Promise<RetentionPolicy | null> {
+  async findApplicablePolicy(tenantId: UUID, service?: string, eventType?: string): Promise<RetentionPolicy | null> {
     let query = this.db
       .selectFrom('event_log.retention_policies')
       .selectAll()
@@ -241,11 +230,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
     return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
-  async update(
-    id: string,
-    updates: UpdateRetentionPolicyRequest,
-    tenantId: UUID,
-  ): Promise<RetentionPolicy> {
+  async update(id: string, updates: UpdateRetentionPolicyRequest, tenantId: UUID): Promise<RetentionPolicy> {
     const now = new Date();
 
     // If this is being set as default, unset any existing default for the tenant

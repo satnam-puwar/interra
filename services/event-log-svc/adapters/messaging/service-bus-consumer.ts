@@ -70,14 +70,10 @@ export class ServiceBusConsumer {
         }
 
         // Create receiver for the topic subscription
-        this.receiver = this.client.createReceiver(
-          this.config.topicName,
-          this.config.subscriptionName,
-          {
-            receiveMode: 'peekLock',
-            maxAutoLockRenewalDurationInMs: this.config.maxAutoLockRenewalDurationInMs ?? 30000,
-          },
-        );
+        this.receiver = this.client.createReceiver(this.config.topicName, this.config.subscriptionName, {
+          receiveMode: 'peekLock',
+          maxAutoLockRenewalDurationInMs: this.config.maxAutoLockRenewalDurationInMs ?? 30000,
+        });
 
         // Test the connection by attempting to peek a message
         await this.receiver.peekMessages(1);
@@ -134,8 +130,7 @@ export class ServiceBusConsumer {
               subscriptionName: this.config.subscriptionName,
               namespace: this.extractNamespaceFromConnectionString(),
               error: 'Service Bus topic or subscription does not exist',
-              suggestion:
-                'Please create the topic and subscription in Azure Service Bus, or enable autoCreateEntities',
+              suggestion: 'Please create the topic and subscription in Azure Service Bus, or enable autoCreateEntities',
               attempt: attempt + 1,
               errorMessage: error instanceof Error ? error.message : 'Unknown error',
               event: 'service_bus_entity_not_found',
@@ -228,11 +223,7 @@ export class ServiceBusConsumer {
       };
 
       // Check for duplicate message
-      const isProcessed = await this.processingRepository.isMessageProcessed(
-        messageId,
-        systemPrincipal,
-        tenantId,
-      );
+      const isProcessed = await this.processingRepository.isMessageProcessed(messageId, systemPrincipal, tenantId);
 
       if (isProcessed) {
         this.logger.info({
@@ -248,9 +239,7 @@ export class ServiceBusConsumer {
       }
 
       // Create processing record
-      const messageSize = Buffer.isBuffer(message.body)
-        ? message.body.length
-        : JSON.stringify(message.body).length;
+      const messageSize = Buffer.isBuffer(message.body) ? message.body.length : JSON.stringify(message.body).length;
 
       const processingRecord = await this.processingRepository.create(
         {
@@ -310,8 +299,7 @@ export class ServiceBusConsumer {
           processingRecord.id,
           {
             processingStatus: 'failed',
-            errorMessage:
-              processingError instanceof Error ? processingError.message : 'Unknown error',
+            errorMessage: processingError instanceof Error ? processingError.message : 'Unknown error',
             errorDetails: {
               error: processingError instanceof Error ? processingError.stack : processingError,
               messageId,
@@ -453,16 +441,12 @@ export class ServiceBusConsumer {
           event: 'creating_service_bus_subscription',
         });
 
-        await this.adminClient.createSubscription(
-          this.config.topicName,
-          this.config.subscriptionName,
-          {
-            lockDuration: 'PT30S', // 30 seconds
-            maxDeliveryCount: 10,
-            deadLetteringOnMessageExpiration: true,
-            defaultMessageTimeToLive: 'P14D', // 14 days
-          },
-        );
+        await this.adminClient.createSubscription(this.config.topicName, this.config.subscriptionName, {
+          lockDuration: 'PT30S', // 30 seconds
+          maxDeliveryCount: 10,
+          deadLetteringOnMessageExpiration: true,
+          defaultMessageTimeToLive: 'P14D', // 14 days
+        });
 
         this.logger.info({
           topicName: this.config.topicName,

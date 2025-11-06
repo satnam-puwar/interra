@@ -25,12 +25,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check
-    await this.authClient.enforceRetentionPolicyWrite(
-      principal,
-      'create',
-      undefined,
-      resolvedTenantId,
-    );
+    await this.authClient.enforceRetentionPolicyWrite(principal, 'create', undefined, resolvedTenantId);
 
     return this.repository.create({
       ...request,
@@ -39,11 +34,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     });
   }
 
-  async getPolicyById(
-    id: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<RetentionPolicy | null> {
+  async getPolicyById(id: string, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     // Authorization check

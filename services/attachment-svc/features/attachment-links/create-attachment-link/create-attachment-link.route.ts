@@ -28,11 +28,7 @@ export interface CreateAttachmentLinkOptions {
   mediator: AttachmentServiceMediator;
 }
 
-export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLinkOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLinkOptions> = (fastify, opts, done) => {
   fastify.route<{
     Params: typeof attachmentIdParamsSchema.static;
     Body: typeof createLinkSchema.static;

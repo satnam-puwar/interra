@@ -35,9 +35,7 @@ export class MockEventLogPublisher implements IEventLogPublisher {
    * Publish multiple events in batch (records in memory)
    */
   // eslint-disable-next-line @typescript-eslint/require-await
-  async publishBatch<T extends Record<string, unknown>>(
-    events: Event<T>[],
-  ): Promise<PublishResult[]> {
+  async publishBatch<T extends Record<string, unknown>>(events: Event<T>[]): Promise<PublishResult[]> {
     if (this.shouldFail) {
       return events.map(event => ({
         success: false,

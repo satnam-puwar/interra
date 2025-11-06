@@ -119,13 +119,9 @@ describe('RetentionPolicyService', () => {
         createdBy: 'user-123',
       };
 
-      vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockRejectedValue(
-        new Error('Unauthorized'),
-      );
+      vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.createPolicy(request, mockPrincipal, mockTenantId)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.createPolicy(request, mockPrincipal, mockTenantId)).rejects.toThrow('Unauthorized');
     });
   });
 
@@ -156,10 +152,7 @@ describe('RetentionPolicyService', () => {
       const result = await service.getPolicyById(policyId, mockPrincipal, mockTenantId);
 
       expect(result).toEqual(expectedPolicy);
-      expect(mockAuthClient.enforceRetentionPolicyRead).toHaveBeenCalledWith(
-        mockPrincipal,
-        mockTenantId,
-      );
+      expect(mockAuthClient.enforceRetentionPolicyRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
       expect(mockRetentionPolicyRepository.findById).toHaveBeenCalledWith(policyId, mockTenantId);
     });
 
@@ -206,12 +199,7 @@ describe('RetentionPolicyService', () => {
       vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockResolvedValue(undefined);
       vi.mocked(mockRetentionPolicyRepository.update).mockResolvedValue(updatedPolicy);
 
-      const result = await service.updatePolicy(
-        policyId,
-        updateRequest,
-        mockPrincipal,
-        mockTenantId,
-      );
+      const result = await service.updatePolicy(policyId, updateRequest, mockPrincipal, mockTenantId);
 
       expect(result).toEqual(updatedPolicy);
       expect(mockAuthClient.enforceRetentionPolicyWrite).toHaveBeenCalledWith(
@@ -247,11 +235,7 @@ describe('RetentionPolicyService', () => {
         policyId,
         mockTenantId,
       );
-      expect(mockRetentionPolicyRepository.setAsDefault).toHaveBeenCalledWith(
-        policyId,
-        mockTenantId,
-        'user-123',
-      );
+      expect(mockRetentionPolicyRepository.setAsDefault).toHaveBeenCalledWith(policyId, mockTenantId, 'user-123');
     });
   });
 
@@ -270,11 +254,7 @@ describe('RetentionPolicyService', () => {
         policyId,
         mockTenantId,
       );
-      expect(mockRetentionPolicyRepository.softDelete).toHaveBeenCalledWith(
-        policyId,
-        mockTenantId,
-        'user-123',
-      );
+      expect(mockRetentionPolicyRepository.softDelete).toHaveBeenCalledWith(policyId, mockTenantId, 'user-123');
     });
   });
 
@@ -316,10 +296,7 @@ describe('RetentionPolicyService', () => {
       const result = await service.getPolicies(criteria, mockPrincipal, mockTenantId);
 
       expect(result).toEqual(expectedPolicies);
-      expect(mockAuthClient.enforceRetentionPolicyRead).toHaveBeenCalledWith(
-        mockPrincipal,
-        mockTenantId,
-      );
+      expect(mockAuthClient.enforceRetentionPolicyRead).toHaveBeenCalledWith(mockPrincipal, mockTenantId);
       expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(criteria, mockTenantId);
     });
   });

@@ -5,21 +5,14 @@ import { SERVICE_NAME } from '../../service-name';
 export class EventLogAuthorizationClient {
   constructor(private readonly authService: IAuthorizationService) {}
 
-  async enforceEventRead(
-    principal: Principal,
-    eventLogId?: string,
-    tenantId?: UUID,
-  ): Promise<void> {
+  async enforceEventRead(principal: Principal, eventLogId?: string, tenantId?: UUID): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
     const tenantString = targetTenant.attributes.value;
 
     const resource: Resource = {
       kind: 'event-log',
       id: eventLogId,
-      uri:
-        eventLogId !== undefined
-          ? `tenant/${tenantString}/event/${eventLogId}`
-          : `tenant/${tenantString}/event/*`,
+      uri: eventLogId !== undefined ? `tenant/${tenantString}/event/${eventLogId}` : `tenant/${tenantString}/event/*`,
       tenant: targetTenant,
       service: SERVICE_NAME,
     };
@@ -54,9 +47,7 @@ export class EventLogAuthorizationClient {
       kind: 'event-type',
       id: action === 'create' ? undefined : eventTypeId,
       uri:
-        action === 'create'
-          ? `tenant/${tenantString}/event-type`
-          : `tenant/${tenantString}/event-type/${eventTypeId}`,
+        action === 'create' ? `tenant/${tenantString}/event-type` : `tenant/${tenantString}/event-type/${eventTypeId}`,
       tenant: targetTenant,
       service: SERVICE_NAME,
     };
@@ -127,11 +118,7 @@ export class EventLogAuthorizationClient {
   }
 
   // PII Classification Authorization
-  async enforcePIIClassificationRead(
-    principal: Principal,
-    id?: string,
-    tenantId?: UUID,
-  ): Promise<void> {
+  async enforcePIIClassificationRead(principal: Principal, id?: string, tenantId?: UUID): Promise<void> {
     const targetTenant = tenantId ?? principal.tenantId;
     const resource: Resource = {
       kind: 'pii-classification',

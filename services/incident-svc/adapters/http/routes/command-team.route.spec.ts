@@ -149,10 +149,7 @@ describe('command team routes', () => {
       expect(responseBody).toEqual(emptyResponse);
       expect(responseBody).toHaveLength(0);
 
-      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(
-        tenant1Id,
-        expect.any(Object),
-      );
+      expect(mockCommandTeamService.getCommandTeams).toHaveBeenCalledWith(tenant1Id, expect.any(Object));
     });
 
     it('should handle command teams with null descriptions', async () => {
@@ -210,9 +207,7 @@ describe('command team routes', () => {
     });
 
     it('should return error when user lacks required permissions', async () => {
-      mockCommandTeamService.getCommandTeams.mockRejectedValue(
-        new Error('Insufficient permissions'),
-      );
+      mockCommandTeamService.getCommandTeams.mockRejectedValue(new Error('Insufficient permissions'));
 
       const response = await fastify.inject({
         method: 'GET',

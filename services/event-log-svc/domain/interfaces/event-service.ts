@@ -24,11 +24,7 @@ export interface IEventService {
     piiLevel?: 'masked' | 'partial' | 'decrypted',
   ): Promise<EventLog | null>;
 
-  getAggregations(
-    criteria: AggregationCriteria,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<AggregationResult>;
+  getAggregations(criteria: AggregationCriteria, principal: Principal, tenantId?: UUID): Promise<AggregationResult>;
 
   createEventLog(request: CreateEventLogRequest, principal: Principal): Promise<EventLog>;
 }

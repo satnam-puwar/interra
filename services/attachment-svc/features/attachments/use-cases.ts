@@ -8,10 +8,7 @@ import {
   makeDeleteAttachment,
   type Deps as DeleteAttachmentDeps,
 } from './delete-attachment/delete-attachment.use-case';
-import {
-  makeGetAttachment,
-  type Deps as GetAttachmentDeps,
-} from './get-attachment/get-attachment.use-case';
+import { makeGetAttachment, type Deps as GetAttachmentDeps } from './get-attachment/get-attachment.use-case';
 import {
   makeSearchAttachments,
   type Deps as SearchAttachmentsDeps,
@@ -19,10 +16,7 @@ import {
 
 // ---- Service-level Context & Deps -------------------------------------------
 export type Ctx = CommonContext;
-export type Deps = CreateAttachmentDeps &
-  DeleteAttachmentDeps &
-  GetAttachmentDeps &
-  SearchAttachmentsDeps;
+export type Deps = CreateAttachmentDeps & DeleteAttachmentDeps & GetAttachmentDeps & SearchAttachmentsDeps;
 
 // ---- Tuple builder so literal keys are preserved -----------------------------
 export type BuiltUseCases = readonly [

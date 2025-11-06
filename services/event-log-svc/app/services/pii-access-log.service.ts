@@ -18,10 +18,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
     private readonly authClient: EventLogAuthorizationClient,
   ) {}
 
-  async logAccess(
-    request: CreatePIIAccessLogRequest,
-    context: PIIAccessContext,
-  ): Promise<PIIAccessLog> {
+  async logAccess(request: CreatePIIAccessLogRequest, context: PIIAccessContext): Promise<PIIAccessLog> {
     // Calculate risk score
     const riskScore = PIIAccessLogService.calculateRiskScore(request, context);
 
@@ -53,11 +50,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
     return this.repository.findMany(criteria, resolvedTenantId);
   }
 
-  async getAccessLogById(
-    id: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<PIIAccessLog | null> {
+  async getAccessLogById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIAccessLog | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     await this.authClient.enforcePIIAuditRead(principal, id, resolvedTenantId);
@@ -65,11 +58,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
     return this.repository.findById(id, resolvedTenantId);
   }
 
-  async getAccessLogsByEvent(
-    eventLogId: string,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<PIIAccessLog[]> {
+  async getAccessLogsByEvent(eventLogId: string, principal: Principal, tenantId?: UUID): Promise<PIIAccessLog[]> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
 
     await this.authClient.enforcePIIAuditRead(principal, undefined, resolvedTenantId);
@@ -108,10 +97,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
     return this.repository.getAccessStats(userId, resolvedTenantId, periodHours);
   }
 
-  private static calculateRiskScore(
-    request: CreatePIIAccessLogRequest,
-    _context: PIIAccessContext,
-  ): number {
+  private static calculateRiskScore(request: CreatePIIAccessLogRequest, _context: PIIAccessContext): number {
     const factors: PIIRiskFactors = {
       sensitivityLevel: PIIAccessLogService.inferSensitivityFromFields(request.piiFields),
       accessTime: new Date().getHours(),
@@ -197,9 +183,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
       PIIAccessLogService.hasComplianceViolations(log),
     ).length;
     const averageRiskScore =
-      totalAccesses > 0
-        ? accessLogs.items.reduce((sum, log) => sum + (log.riskScore ?? 0), 0) / totalAccesses
-        : 0;
+      totalAccesses > 0 ? accessLogs.items.reduce((sum, log) => sum + (log.riskScore ?? 0), 0) / totalAccesses : 0;
 
     const report = {
       reportId: `report-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -295,8 +279,7 @@ export class PIIAccessLogService implements IPIIAccessLogService {
         flags.gdpr !== null &&
         'requiresNotification' in flags.gdpr &&
         'notified' in flags.gdpr &&
-        (flags.gdpr as { requiresNotification?: boolean; notified?: boolean })
-          .requiresNotification === true &&
+        (flags.gdpr as { requiresNotification?: boolean; notified?: boolean }).requiresNotification === true &&
         (flags.gdpr as { requiresNotification?: boolean; notified?: boolean }).notified !== true
       ) {
         return true;

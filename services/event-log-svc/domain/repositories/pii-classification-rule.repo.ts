@@ -14,16 +14,8 @@ export interface IPIIClassificationRuleRepository {
     criteria: PIIClassificationRuleSearchCriteria,
     tenantId: UUID,
   ): Promise<PaginatedPIIClassificationRuleResult>;
-  findApplicableRules(
-    tenantId: UUID,
-    service?: string,
-    eventType?: string,
-  ): Promise<PIIClassificationRule[]>;
-  update(
-    id: string,
-    updates: UpdatePIIClassificationRuleRequest,
-    tenantId: UUID,
-  ): Promise<PIIClassificationRule>;
+  findApplicableRules(tenantId: UUID, service?: string, eventType?: string): Promise<PIIClassificationRule[]>;
+  update(id: string, updates: UpdatePIIClassificationRuleRequest, tenantId: UUID): Promise<PIIClassificationRule>;
   deactivate(id: string, tenantId: UUID, updatedBy: string): Promise<void>;
   softDelete(id: string, tenantId: UUID, updatedBy: string): Promise<void>;
 }

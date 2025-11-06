@@ -57,11 +57,7 @@ export interface IEventLogProcessingRepository {
   /**
    * Find processing record by message ID
    */
-  findByMessageId(
-    messageId: string,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<EventLogProcessingRecord | null>;
+  findByMessageId(messageId: string, principal: Principal, tenantId: UUID): Promise<EventLogProcessingRecord | null>;
 
   /**
    * Update an existing processing record

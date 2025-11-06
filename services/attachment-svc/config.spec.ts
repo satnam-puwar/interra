@@ -174,9 +174,7 @@ describe('Configuration', () => {
         const config = loadEnvironment();
         expect(config.storage.azure?.azureStorageAccountName).toBe('myaccount');
         expect(config.storage.azure?.azureStorageContainerName).toBe('mycontainer');
-        expect(config.storage.azure?.azureStorageConnectionString).toBe(
-          'DefaultEndpointsProtocol=https;...',
-        );
+        expect(config.storage.azure?.azureStorageConnectionString).toBe('DefaultEndpointsProtocol=https;...');
       });
 
       it('should use default container name "attachments" when not set', () => {
@@ -306,31 +304,19 @@ describe('Configuration', () => {
       it('should parse ALLOWED_FILE_TYPES from comma-separated list', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', 'application/pdf,image/jpeg,image/png');
         const config = loadEnvironment();
-        expect(config.fileUploads.allowedFileTypes).toEqual([
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-        ]);
+        expect(config.fileUploads.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
       });
 
       it('should trim whitespace from ALLOWED_FILE_TYPES items', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', ' application/pdf , image/jpeg , image/png ');
         const config = loadEnvironment();
-        expect(config.fileUploads.allowedFileTypes).toEqual([
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-        ]);
+        expect(config.fileUploads.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
       });
 
       it('should filter out empty strings from ALLOWED_FILE_TYPES', () => {
         vi.stubEnv('ALLOWED_FILE_TYPES', 'application/pdf,,image/jpeg,,image/png');
         const config = loadEnvironment();
-        expect(config.fileUploads.allowedFileTypes).toEqual([
-          'application/pdf',
-          'image/jpeg',
-          'image/png',
-        ]);
+        expect(config.fileUploads.allowedFileTypes).toEqual(['application/pdf', 'image/jpeg', 'image/png']);
       });
 
       it('should use default allowed file extensions when not set', () => {
@@ -445,28 +431,19 @@ describe('Configuration', () => {
       it('should parse ALLOWED_ORIGINS from comma-separated list', () => {
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
         const config = loadEnvironment();
-        expect(config.cors.allowedOrigins).toEqual([
-          'http://localhost:3000',
-          'https://example.com',
-        ]);
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
       });
 
       it('should trim whitespace from ALLOWED_ORIGINS items', () => {
         vi.stubEnv('ALLOWED_ORIGINS', ' http://localhost:3000 , https://example.com ');
         const config = loadEnvironment();
-        expect(config.cors.allowedOrigins).toEqual([
-          'http://localhost:3000',
-          'https://example.com',
-        ]);
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
       });
 
       it('should filter out empty strings from ALLOWED_ORIGINS', () => {
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,,https://example.com');
         const config = loadEnvironment();
-        expect(config.cors.allowedOrigins).toEqual([
-          'http://localhost:3000',
-          'https://example.com',
-        ]);
+        expect(config.cors.allowedOrigins).toEqual(['http://localhost:3000', 'https://example.com']);
       });
     });
 

@@ -37,12 +37,7 @@ export class SearchAttachments implements KeyedUseCase<Ctx, typeof key, Request,
     const { criteria } = request;
     const { attachmentRepository, authorizationService } = this.deps;
 
-    await SearchAttachments.enforceAttachmentRead(
-      principal,
-      undefined,
-      resolvedTenantId,
-      authorizationService,
-    );
+    await SearchAttachments.enforceAttachmentRead(principal, undefined, resolvedTenantId, authorizationService);
 
     const tenantScopedCriteria = {
       ...criteria,

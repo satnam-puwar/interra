@@ -163,11 +163,7 @@ describe('KyselyEventTypeRepository', () => {
       const created = await repository.create(request);
 
       // Manually mark as deleted
-      await db
-        .updateTable('event_log.event_types')
-        .set({ isDeleted: true })
-        .where('id', '=', created.id)
-        .execute();
+      await db.updateTable('event_log.event_types').set({ isDeleted: true }).where('id', '=', created.id).execute();
 
       // Should not find deleted event type
       const result = await repository.findById(created.id, testTenantId);
@@ -220,9 +216,7 @@ describe('KyselyEventTypeRepository', () => {
 
       expect(result.data).toHaveLength(3);
       expect(result.hasMore).toBe(false);
-      expect(
-        result.data.every(eventType => eventType.tenantId === testTenantId.attributes.value),
-      ).toBe(true);
+      expect(result.data.every(eventType => eventType.tenantId === testTenantId.attributes.value)).toBe(true);
     });
 
     it('should filter by service', async () => {

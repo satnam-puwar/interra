@@ -9,11 +9,7 @@ import type {
 } from '../entities/event-type.entity';
 
 export interface IEventTypeService {
-  createEventType(
-    request: CreateEventTypeRequest,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<EventType>;
+  createEventType(request: CreateEventTypeRequest, principal: Principal, tenantId?: UUID): Promise<EventType>;
 
   getEventTypes(
     criteria: EventTypeSearchCriteria,
@@ -21,12 +17,7 @@ export interface IEventTypeService {
     tenantId?: UUID,
   ): Promise<PaginatedResult<EventType>>;
 
-  updateEventType(
-    id: string,
-    updates: Partial<EventType>,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<EventType>;
+  updateEventType(id: string, updates: Partial<EventType>, principal: Principal, tenantId?: UUID): Promise<EventType>;
 
   deactivateEventType(id: string, principal: Principal, tenantId?: UUID): Promise<void>;
 }

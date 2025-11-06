@@ -76,10 +76,7 @@ const eventTypeListResponseSchema = Type.Object({
   }),
 });
 
-export function eventTypeRoutes(
-  fastify: FastifyInstance,
-  eventTypeService: IEventTypeService,
-): void {
+export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEventTypeService): void {
   // Create Event Type
   const createEventTypeRoute: RouteOptions = {
     url: '/event-types',
@@ -104,8 +101,7 @@ export function eventTypeRoutes(
         requires: [
           {
             action: 'event-type:create',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event-type', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event-type', SERVICE_NAME),
           },
         ],
       },
@@ -124,11 +120,7 @@ export function eventTypeRoutes(
         createdBy: principal.userId.attributes.value,
       };
 
-      const eventType = await eventTypeService.createEventType(
-        createRequest,
-        principal,
-        resolvedTenantId,
-      );
+      const eventType = await eventTypeService.createEventType(createRequest, principal, resolvedTenantId);
 
       reply.code(201);
       return {
@@ -169,8 +161,7 @@ export function eventTypeRoutes(
         requires: [
           {
             action: 'event-type:read',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event-type', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event-type', SERVICE_NAME),
           },
         ],
       },
@@ -235,8 +226,7 @@ export function eventTypeRoutes(
         requires: [
           {
             action: 'event-type:update',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event-type', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event-type', SERVICE_NAME),
           },
         ],
       },
@@ -252,12 +242,7 @@ export function eventTypeRoutes(
         updatedAt: new Date(),
       };
 
-      const eventType = await eventTypeService.updateEventType(
-        id,
-        updates,
-        principal,
-        resolvedTenantId,
-      );
+      const eventType = await eventTypeService.updateEventType(id, updates, principal, resolvedTenantId);
 
       return {
         success: true,
@@ -298,8 +283,7 @@ export function eventTypeRoutes(
         requires: [
           {
             action: 'event-type:delete',
-            resource: (req: FastifyRequest): Resource =>
-              describeResource(req, 'event-type', SERVICE_NAME),
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'event-type', SERVICE_NAME),
           },
         ],
       },

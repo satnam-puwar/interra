@@ -21,9 +21,7 @@ export function getServiceBusConfig(): ServiceBusEnvironmentConfig | null {
     topicName: process.env.AZURE_SERVICE_BUS_TOPIC_NAME ?? 'eventlog.createLogRequest',
     subscriptionName: process.env.AZURE_SERVICE_BUS_SUBSCRIPTION_NAME ?? 'event-log-svc',
     maxConcurrentCalls: parseInt(process.env.AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS ?? '5'),
-    maxAutoLockRenewalDurationMs: parseInt(
-      process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS ?? '30000',
-    ),
+    maxAutoLockRenewalDurationMs: parseInt(process.env.AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS ?? '30000'),
     autoCreateEntities: process.env.AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES === 'true',
   };
 }

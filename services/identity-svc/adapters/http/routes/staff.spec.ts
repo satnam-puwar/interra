@@ -102,20 +102,13 @@ describe('staff routes', () => {
     // set mocked getAuthenticatedUser return
     const { getAuthenticatedUser } = await import('@intterra/http');
     (getAuthenticatedUser as any).mockReturnValue(context.userPayload);
-    fastify = buildFastifyWithUserService(
-      userService,
-      entraUserService,
-      context.userPayload,
-      staffService,
-    );
+    fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload, staffService);
 
     await fastify.ready();
   });
 
   describe('POST /', () => {
-    it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({
-      userPayload,
-    }) => {
+    it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
 
       // Mock entraUserService to return no match

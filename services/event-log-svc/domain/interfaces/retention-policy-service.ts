@@ -9,11 +9,7 @@ import type {
 } from '../entities/retention-policy.entity';
 
 export interface IRetentionPolicyService {
-  createPolicy(
-    request: CreateRetentionPolicyRequest,
-    principal: Principal,
-    tenantId?: UUID,
-  ): Promise<RetentionPolicy>;
+  createPolicy(request: CreateRetentionPolicyRequest, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy>;
 
   getPolicyById(id: string, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null>;
 
