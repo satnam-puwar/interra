@@ -454,11 +454,7 @@ describe('user routes', () => {
   });
 
   describe('PATCH /extend-account-expiry', () => {
-    it('extends account expiry successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('extends account expiry successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -467,8 +463,8 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const payload = {
         userIds: [new UUID().attributes.value],
-        // route validates date-only format (YYYY-MM-DD)
-        newExpiryDate: new Date(Date.now() + 86400_000).toISOString().slice(0, 10),
+        // route expects an ISO date-time string
+        newExpiryDate: new Date(Date.now() + 86400_000).toISOString(),
       };
 
       const res = await fastify.inject({
@@ -486,6 +482,7 @@ describe('user routes', () => {
         expect.any(Array),
         expect.any(Date),
         expect.any(Object),
+        expect.any(UUID),
       );
     });
 
@@ -514,11 +511,7 @@ describe('user routes', () => {
     // Authorization is provided by the platform middleware; in the test server the auth
     // enforcement hook may not be active. We omit an explicit 403 test here.
 
-    it('returns 500 when service errors', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 500 when service errors', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -527,7 +520,7 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const payload = {
         userIds: [new UUID().attributes.value],
-        newExpiryDate: new Date().toISOString().slice(0, 10),
+        newExpiryDate: new Date().toISOString(),
       };
       const res = await fastify.inject({
         method: 'PATCH',

@@ -76,6 +76,8 @@ export class PgUserRepo implements IUserRepository {
             phoneNumber: user.attributes.phoneNumber,
             isActive: user.attributes.isActive,
             isDeleted: user.isDeleted,
+            accountExpiry: user.attributes.accountExpiry,
+            isEmailVerified: user.attributes.emailVerified,
             // preserve original createdBy, only update updatedBy/updatedAt on conflict
             updatedBy: user.updatedBy.attributes.value,
             updatedAt: new Date(),
@@ -618,18 +620,5 @@ export class PgUserRepo implements IUserRepository {
       .execute();
 
     return users.map(userData => reconstructUser(userData));
-  }
-
-  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, updatedBy: UUID): Promise<void> {
-    const ids = userIds.map(id => id.attributes.value);
-    await this._client
-      .updateTable('identity.users')
-      .set({
-        accountExpiry: newExpiry,
-        updatedBy: updatedBy.attributes.value,
-        updatedAt: new Date(),
-      })
-      .where('id', 'in', ids)
-      .execute();
   }
 }

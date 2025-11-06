@@ -147,7 +147,9 @@ describe('PgUserRepo', async () => {
       expect(savedUser).toBeInstanceOf(User);
       expect(savedUser.attributes.email).toBe(user.attributes.email);
       expect(savedUser.attributes.username).toBe(user.attributes.username);
-      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
+      expect(savedUser.attributes.authId.attributes.value).toBe(
+        user.attributes.authId.attributes.value,
+      );
       expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
       expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
       expect(savedUser.attributes.isActive).toBe(true);
@@ -543,7 +545,9 @@ describe('PgUserRepo', async () => {
       const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
+      expect(foundUser?.attributes.authId.attributes.value).toBe(
+        user.attributes.authId.attributes.value,
+      );
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -871,7 +875,11 @@ describe('PgUserRepo', async () => {
 
       const result3 = await userRepo.getUsers(query3);
       const emails = result3.users.map(u => u.email);
-      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
+      expect(emails).toEqual([
+        'active@example.com',
+        'inactive@example.com',
+        'john.searchable@example.com',
+      ]);
     });
 
     it('should filter by status', async () => {
@@ -1258,7 +1266,9 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
 
     const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7); // 7 days from now
 
-    await userRepo.extendAccountExpiry([saved.id], newExpiry, systemUserId);
+    // Update via entity and save because repo no longer exposes extendAccountExpiry
+    saved.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(saved);
 
     const row = await db
       .selectFrom('identity.users')
@@ -1289,7 +1299,11 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
 
     const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30); // 30 days
 
-    await userRepo.extendAccountExpiry([s1.id, s2.id], newExpiry, systemUserId);
+    // Update via entity and save for each user
+    s1.updateAccountExpiry(newExpiry, systemUserId);
+    s2.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(s1);
+    await userRepo.save(s2);
 
     const rows = await db
       .selectFrom('identity.users')

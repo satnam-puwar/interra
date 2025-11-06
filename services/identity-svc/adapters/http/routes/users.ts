@@ -5,6 +5,7 @@ import {
   describeResource,
   errorResponseSchemas,
   getAuthenticatedUser,
+  tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
@@ -100,9 +101,7 @@ const userListQuerySchema = Type.Object({
 
   // Filters
   status: Type.Optional(
-    Type.Array(
-      Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')]),
-    ),
+    Type.Array(Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')])),
   ),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -120,11 +119,7 @@ const userListItemSchema = Type.Object({
     firstName: Type.String(),
     lastName: Type.String(),
     email: Type.String({ format: 'email' }),
-    status: Type.Union([
-      Type.Literal('active'),
-      Type.Literal('suspended'),
-      Type.Literal('disabled'),
-    ]),
+    status: Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')]),
     isActive: Type.Boolean(),
     roles: Type.Array(
       Type.Object({
@@ -217,15 +212,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: [
-          'username',
-          'firstName',
-          'lastName',
-          'email',
-          'createdAt',
-          'updatedAt',
-          'isActive',
-        ],
+        allowedSortFields: ['username', 'firstName', 'lastName', 'email', 'createdAt', 'updatedAt', 'isActive'],
         allowedFilterFields: ['status', 'roleIds', 'groupIds', 'notInGroup'],
         defaultPage: 1,
         defaultLimit: 20,
@@ -440,11 +427,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         newPassword: string;
         confirmNewPassword: string;
       };
-      if (
-        currentPassword === undefined ||
-        newPassword === undefined ||
-        confirmNewPassword === undefined
-      ) {
+      if (currentPassword === undefined || newPassword === undefined || confirmNewPassword === undefined) {
         throw new BadValueError('validation_error: missing_fields');
       }
       if (newPassword !== confirmNewPassword) {
@@ -455,10 +438,7 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (internalUser == null) {
         throw new BadValueError('validation_error: user_not_found');
       }
-      const currentValid = await externalAuthRepo.verifyUserPassword(
-        internalUser.attributes.email,
-        currentPassword,
-      );
+      const currentValid = await externalAuthRepo.verifyUserPassword(internalUser.attributes.email, currentPassword);
       if (!Boolean(currentValid)) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');
       }
@@ -490,8 +470,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['Users'],
         body: Type.Object({
           userIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
-          newExpiryDate: Type.String({ format: 'date' }),
+          newExpiryDate: Type.String({ format: 'date-time', examples: ['2024-12-31T23:59:59Z'] }),
         }),
+        headers: tenantHeaderSchema,
         response: {
           200: Type.Object({ message: Type.String() }),
           400: errorResponseSchemas[400],
@@ -515,11 +496,12 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (req, reply) => {
       const { userIds, newExpiryDate } = req.body;
-      const { principal } = req;
+      const { principal, resolvedTenantId } = req;
       await userService.extendAccountExpiry(
         userIds.map(id => new UUID(id)),
         new Date(newExpiryDate),
         principal,
+        resolvedTenantId,
       );
       return reply.status(200).send({ message: 'Account expiry extended successfully.' });
     },

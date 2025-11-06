@@ -13,11 +13,7 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  NotFoundError,
-  UniqueConstraintViolationError,
-  UnprocessableEntityError,
-} from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
@@ -326,14 +322,14 @@ export class UserService implements IUserService {
     return await this.userRepo.save(existingUser);
   }
 
-  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal): Promise<void> {
+  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'user:update', {
       kind: 'user',
-      tenant: principal.tenantId,
+      tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/user/extend-account-expiry`,
+      uri: `tenant/${tenantId.attributes.value}/user/extend-account-expiry`,
     });
-    const userAccounts = await this.userRepo.getUsersByIds(userIds, principal.tenantId);
+    const userAccounts = await this.userRepo.getUsersByIds(userIds, tenantId);
     // Validate the user accounts
     if (userAccounts.length !== userIds.length) {
       throw new NotFoundError(`One or more users not found.`);
@@ -343,15 +339,20 @@ export class UserService implements IUserService {
       throw new UnprocessableEntityError('New expiry date must be in the future');
     }
 
+    const updateUserPromises = [];
     // Must restrict if any account's expiry is getting shortened
     for (const user of userAccounts) {
-      if (user.attributes.accountExpiry && user.attributes.accountExpiry >= newExpiry) {
-        throw new UnprocessableEntityError(
-          `Cannot shorten expiry for user ${user.attributes.username}`,
-        );
+      if (
+        user.attributes.accountExpiry !== null &&
+        user.attributes.accountExpiry !== undefined &&
+        user.attributes.accountExpiry >= newExpiry
+      ) {
+        throw new UnprocessableEntityError(`Cannot shorten expiry for user ${user.attributes.username}`);
       }
+      user.updateAccountExpiry(newExpiry, principal.userId);
+      updateUserPromises.push(this.userRepo.save(user));
     }
 
-    await this.userRepo.extendAccountExpiry(userIds, newExpiry, principal.userId);
+    await Promise.all(updateUserPromises);
   }
 }

@@ -232,4 +232,9 @@ export class User extends Entity<UserAttributes> {
     }
     this.touch(actorId);
   }
+
+  updateAccountExpiry(accountExpiry: Date, actorId: UUID): void {
+    this.attributes.accountExpiry = accountExpiry;
+    this.touch(actorId);
+  }
 }

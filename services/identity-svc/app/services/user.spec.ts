@@ -14,11 +14,7 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  NotFoundError,
-  UniqueConstraintViolationError,
-  UnprocessableEntityError,
-} from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
@@ -139,7 +135,6 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     delete: vi.fn(),
     getUsers: vi.fn(),
     getUsersByIds: vi.fn(),
-    extendAccountExpiry: vi.fn(),
   };
 }
 
@@ -216,14 +211,7 @@ describe('UserService', () => {
     externalAuthRepo = mockExternalAuthRepo();
     tenantRepo = mockTenantRepo();
     authzMock = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
-    service = new UserService(
-      userRepo,
-      roleRepo,
-      groupRepo,
-      externalAuthRepo,
-      authzMock,
-      tenantRepo,
-    );
+    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, authzMock, tenantRepo);
   });
 
   describe('getUserById', () => {
@@ -851,16 +839,13 @@ describe('UserService', () => {
         const newExpiry = new Date(Date.now() + 1000 * 60 * 60);
 
         userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
-        userRepo.extendAccountExpiry.mockResolvedValue(undefined as any);
-
-        await service.extendAccountExpiry([id], newExpiry, principal);
+        // service updates individual users and saves them; it does not call a repo-level extendAccountExpiry
+        await service.extendAccountExpiry([id], newExpiry, principal, principal.tenantId);
 
         expect(userRepo.getUsersByIds).toHaveBeenCalledWith([id], principal.tenantId);
-        expect(userRepo.extendAccountExpiry).toHaveBeenCalledWith(
-          [id],
-          newExpiry,
-          principal.userId,
-        );
+        expect(userRepo.save).toHaveBeenCalledTimes(1);
+        const [[savedUser]] = userRepo.save.mock.calls;
+        expect((savedUser as any).attributes.accountExpiry).toEqual(newExpiry);
       });
 
       it('throws NotFoundError when any user id is missing', async () => {
@@ -869,7 +854,7 @@ describe('UserService', () => {
         userRepo.getUsersByIds.mockResolvedValue([]);
 
         await expect(
-          service.extendAccountExpiry([id], new Date(Date.now() + 1000), principal),
+          service.extendAccountExpiry([id], new Date(Date.now() + 1000), principal, principal.tenantId),
         ).rejects.toThrow(NotFoundError);
       });
 
@@ -879,7 +864,7 @@ describe('UserService', () => {
         const past = new Date(Date.now() - 1000);
         userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
 
-        await expect(service.extendAccountExpiry([id], past, principal)).rejects.toThrow(
+        await expect(service.extendAccountExpiry([id], past, principal, principal.tenantId)).rejects.toThrow(
           UnprocessableEntityError,
         );
       });
@@ -896,7 +881,7 @@ describe('UserService', () => {
 
         userRepo.getUsersByIds.mockResolvedValue([userWithExpiry]);
 
-        await expect(service.extendAccountExpiry([id], currentExpiry, principal)).rejects.toThrow(
+        await expect(service.extendAccountExpiry([id], currentExpiry, principal, principal.tenantId)).rejects.toThrow(
           UnprocessableEntityError,
         );
       });

@@ -102,5 +102,5 @@ export interface IUserService {
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
   getUsers(query: UserListQuery): Promise<UserListResponse>;
   deleteUser(id: UUID, actorId: UUID): Promise<User>;
-  extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal): Promise<void>;
+  extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void>;
 }
