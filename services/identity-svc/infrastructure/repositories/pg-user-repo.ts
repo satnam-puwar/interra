@@ -619,6 +619,6 @@ export class PgUserRepo implements IUserRepository {
       .selectAll()
       .execute();
 
-    return users.map(userData => reconstructUser(userData));
+    return Promise.all(users.map(async userData => this.reconstructUserData(userData)));
   }
 }
