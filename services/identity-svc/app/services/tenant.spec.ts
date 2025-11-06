@@ -55,7 +55,6 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getUsersByIds: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
-    extendAccountExpiry: vi.fn(),
   };
 }
 

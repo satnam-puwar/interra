@@ -68,7 +68,6 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
-    extendAccountExpiry: vi.fn(),
     getUsersByIds: vi.fn(),
   };
 }
@@ -1414,7 +1413,6 @@ describe('GroupService', () => {
         delete: vi.fn(),
         getUsers: vi.fn(),
         getUsersByIds: vi.fn(),
-        extendAccountExpiry: vi.fn(),
       };
 
       authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
