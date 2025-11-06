@@ -33,6 +33,8 @@ on:
           - identity-service
           - incident-service
           - public-users
+          - attachment-service
+          - event-log-service
           - all
       image_tag:
         description: "The image tag to deploy (e.g. sha-abcdef123)"
@@ -92,8 +94,14 @@ jobs:
             "public-users")
               IMAGES="${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
               ;;
+            "attachment-service")
+              IMAGES="${ACR_REGISTRY}/attachment-service,${ACR_REGISTRY}/attachment-service-migrations"
+              ;;
+            "event-log-service")
+              IMAGES="${ACR_REGISTRY}/event-log-service,${ACR_REGISTRY}/event-log-service-migrations"
+              ;;
             "all")
-              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations,${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations,${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
+              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations,${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations,${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations,${ACR_REGISTRY}/attachment-service,${ACR_REGISTRY}/attachment-service-migrations,${ACR_REGISTRY}/event-log-service,${ACR_REGISTRY}/event-log-service-migrations"
               ;;
             *)
               echo "❌ Unknown app selection: ${{ inputs.apps }}"
