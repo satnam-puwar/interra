@@ -67,6 +67,16 @@ describe('AzureEventHubLocationPublisher', () => {
     it('should throw error for whitespace-only connection string', () => {
       expect(() => new AzureEventHubLocationPublisher('   ')).toThrow('Event Hub connection string is required');
     });
+
+    it('should throw error for empty event hub name', () => {
+      expect(() => new AzureEventHubLocationPublisher(validConnectionString, '')).toThrow('Event Hub name is required');
+    });
+
+    it('should throw error for whitespace-only event hub name', () => {
+      expect(() => new AzureEventHubLocationPublisher(validConnectionString, '   ')).toThrow(
+        'Event Hub name is required',
+      );
+    });
   });
 
   describe('setLogger', () => {

@@ -34,6 +34,10 @@ export class AzureEventHubLocationPublisher implements IEventPublisher<LocationE
       throw new Error('Event Hub connection string is required');
     }
 
+    if (!eventHubName || eventHubName.trim() === '') {
+      throw new Error('Event Hub name is required');
+    }
+
     this._eventHubName = eventHubName;
     this._producer = new EventHubProducerClient(connectionString, eventHubName, {
       retryOptions: {
