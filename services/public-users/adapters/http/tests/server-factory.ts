@@ -2,13 +2,7 @@ import type { TokenPayload } from '@domain/interfaces';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { buildAlwaysTrueAuthorizationService } from '@intterra/authz';
 import { UnauthorizedError } from '@intterra/errors';
-import {
-  type AppTokenPayload,
-  DEFAULT_UUID,
-  errorHandlerPlugin,
-  fastifyAuthn,
-  fastifyAuthz,
-} from '@intterra/http';
+import { type AppTokenPayload, DEFAULT_UUID, errorHandlerPlugin, fastifyAuthn, fastifyAuthz } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PublicUsersAPIDIContainer } from 'di';
 import type { FastifyInstance } from 'fastify';
@@ -76,9 +70,7 @@ export function buildFastifyWithAuth(): FastifyInstance {
 }
 
 /** Build fastify server with mocked DI container */
-export function buildFastifyWithMockDI(
-  mockContainer: Partial<PublicUsersAPIDIContainer>,
-): FastifyInstance {
+export function buildFastifyWithMockDI(mockContainer: Partial<PublicUsersAPIDIContainer>): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
   // Mock DI container

@@ -140,9 +140,7 @@ describe('LocationService', () => {
 
     it('throws NotFoundError when location does not exist', async () => {
       repo.getById.mockResolvedValue(null);
-      await expect(service.updateLocation(new UUID(), { name: 'Missing' })).rejects.toBeInstanceOf(
-        NotFoundError,
-      );
+      await expect(service.updateLocation(new UUID(), { name: 'Missing' })).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 

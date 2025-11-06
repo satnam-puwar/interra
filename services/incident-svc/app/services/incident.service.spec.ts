@@ -1,14 +1,7 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { IncidentService } from './incident.service';
-import {
-  Incident,
-  WildfireMetadata,
-  Perimeter,
-  CommandTeam,
-  County,
-  Agency,
-} from '@domain/entities';
+import { Incident, WildfireMetadata, Perimeter, CommandTeam, County, Agency } from '@domain/entities';
 import type { IncidentAttributes } from '@domain/entities/incident';
 import type {
   IIncidentRepository,
@@ -249,9 +242,7 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(BadValueError);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -265,9 +256,7 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(BadValueError);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -281,9 +270,7 @@ describe('IncidentService', () => {
         startedAt: new Date('2025-10-13T10:30:00.000Z'),
       };
 
-      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
-        BadValueError,
-      );
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(BadValueError);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
 
@@ -320,9 +307,7 @@ describe('IncidentService', () => {
 
       authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow(
-        'Unauthorized',
-      );
+      await expect(service.createIncident(payload, validTenantId, principal)).rejects.toThrow('Unauthorized');
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentRepo.save).not.toHaveBeenCalled();
     });
@@ -511,10 +496,7 @@ describe('IncidentService', () => {
       expect(countyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(agencyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(commandTeamRepo.getById).toHaveBeenCalledWith(commandTeamId, validTenantId);
-      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(
-        testIncidentId,
-        validTenantId,
-      );
+      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
       expect(perimeterRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
     });
 
@@ -570,21 +552,19 @@ describe('IncidentService', () => {
     it('should throw NotFoundError when incident is not found', async () => {
       incidentRepo.getById.mockResolvedValue(null);
 
-      await expect(
-        service.getIncidentDetails(testIncidentId, validTenantId, principal),
-      ).rejects.toThrow(NotFoundError);
+      await expect(service.getIncidentDetails(testIncidentId, validTenantId, principal)).rejects.toThrow(NotFoundError);
 
-      await expect(
-        service.getIncidentDetails(testIncidentId, validTenantId, principal),
-      ).rejects.toThrow('Incident with id');
+      await expect(service.getIncidentDetails(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Incident with id',
+      );
     });
 
     it('should handle authorization failure', async () => {
       authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
 
-      await expect(
-        service.getIncidentDetails(testIncidentId, validTenantId, principal),
-      ).rejects.toThrow('Unauthorized');
+      await expect(service.getIncidentDetails(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Unauthorized',
+      );
       expect(authzService.enforceOrThrow).toHaveBeenCalledTimes(1);
       expect(incidentRepo.getById).not.toHaveBeenCalled();
     });
@@ -592,9 +572,9 @@ describe('IncidentService', () => {
     it('should handle repository failure', async () => {
       incidentRepo.getById.mockRejectedValue(new Error('Database connection failed'));
 
-      await expect(
-        service.getIncidentDetails(testIncidentId, validTenantId, principal),
-      ).rejects.toThrow('Database connection failed');
+      await expect(service.getIncidentDetails(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Database connection failed',
+      );
       expect(incidentRepo.getById).toHaveBeenCalledTimes(1);
     });
 

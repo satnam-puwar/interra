@@ -6,9 +6,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 
 // Helper to build a valid base payload which individual tests can override
-function buildPayload(
-  overrides: Partial<UpdatePasswordPolicyPayload> = {},
-): UpdatePasswordPolicyPayload {
+function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
   return {
     id: new UUID().attributes.value,
     minLength: 8,
@@ -99,9 +97,7 @@ describe('PasswordPolicyService', () => {
 
     it('throws if maxLength < minLength', async () => {
       const payload = buildPayload({ minLength: 10, maxLength: 8 });
-      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(
-        /maximum length/i,
-      );
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(/maximum length/i);
     });
 
     it('throws if history is enabled but count missing or < 1', async () => {

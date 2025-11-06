@@ -1,4 +1,3 @@
-/* v8 ignore start */
 import { GenericContainer, Network } from 'testcontainers';
 import * as path from 'path';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';

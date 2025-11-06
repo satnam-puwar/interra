@@ -2,12 +2,7 @@ import type { MockedObject } from 'vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ExternalAuthService } from './external-auth';
 import { ValidationError } from '@intterra/errors';
-import type {
-  IFirebaseAuthService,
-  IGoogleAuthService,
-  IUserRepository,
-  TokenStore,
-} from '@domain/interfaces';
+import type { IFirebaseAuthService, IGoogleAuthService, IUserRepository, TokenStore } from '@domain/interfaces';
 import { User } from '@domain/entities';
 
 // Mock JWT
@@ -388,9 +383,7 @@ describe('ExternalAuthService', () => {
 
     it('should handle errors from Firebase auth service', async () => {
       // Arrange
-      mockFirebaseAuthService.verifyFirebaseToken.mockRejectedValue(
-        new Error('Invalid Firebase token'),
-      );
+      mockFirebaseAuthService.verifyFirebaseToken.mockRejectedValue(new Error('Invalid Firebase token'));
 
       const payload = {
         provider: 'apple' as const,
@@ -403,9 +396,7 @@ describe('ExternalAuthService', () => {
       };
 
       // Act & Assert
-      await expect(service.processExternalSignup(payload)).rejects.toThrow(
-        'Invalid Firebase token',
-      );
+      await expect(service.processExternalSignup(payload)).rejects.toThrow('Invalid Firebase token');
     });
   });
 

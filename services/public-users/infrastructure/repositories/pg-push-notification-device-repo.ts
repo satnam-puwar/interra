@@ -5,9 +5,7 @@ import { PushNotificationDevice } from '@domain/entities/push-notification-devic
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper: reconstruct entity from DB row
-export function reconstructPushNotificationDevice(
-  data: Record<string, unknown>,
-): PushNotificationDevice {
+export function reconstructPushNotificationDevice(data: Record<string, unknown>): PushNotificationDevice {
   if (typeof data !== 'object' || data === null) {
     throw new Error('Invalid PushNotificationDevice data from database');
   }
@@ -60,27 +58,17 @@ export function reconstructPushNotificationDevice(
   const registeredAt = new Date(registeredAtRaw as string | number | Date);
   const createdAt = new Date(createdAtRaw as string | number | Date);
   const updatedAt = new Date(updatedAtRaw as string | number | Date);
-  if (
-    Number.isNaN(registeredAt.getTime()) ||
-    Number.isNaN(createdAt.getTime()) ||
-    Number.isNaN(updatedAt.getTime())
-  ) {
+  if (Number.isNaN(registeredAt.getTime()) || Number.isNaN(createdAt.getTime()) || Number.isNaN(updatedAt.getTime())) {
     throw new Error('Invalid date values in push_notification_devices row');
   }
 
   // Defensive: always convert to string and trim for UUID/deviceId
-  const userIdStr =
-    typeof userIdRaw === 'string' || typeof userIdRaw === 'number' ? String(userIdRaw).trim() : '';
+  const userIdStr = typeof userIdRaw === 'string' || typeof userIdRaw === 'number' ? String(userIdRaw).trim() : '';
   const settingIdStr =
-    typeof settingIdRaw === 'string' || typeof settingIdRaw === 'number'
-      ? String(settingIdRaw).trim()
-      : '';
+    typeof settingIdRaw === 'string' || typeof settingIdRaw === 'number' ? String(settingIdRaw).trim() : '';
   const deviceIdStr =
-    typeof deviceIdRaw === 'string' || typeof deviceIdRaw === 'number'
-      ? String(deviceIdRaw).trim()
-      : '';
-  const idRawStr =
-    typeof idRaw === 'string' || typeof idRaw === 'number' ? String(idRaw).trim() : '';
+    typeof deviceIdRaw === 'string' || typeof deviceIdRaw === 'number' ? String(deviceIdRaw).trim() : '';
+  const idRawStr = typeof idRaw === 'string' || typeof idRaw === 'number' ? String(idRaw).trim() : '';
 
   return new PushNotificationDevice(
     {
@@ -154,10 +142,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
     return results.map(r => reconstructPushNotificationDevice(r));
   }
 
-  async findByUserAndDeviceId(
-    userId: UUID,
-    deviceId: string,
-  ): Promise<PushNotificationDevice | null> {
+  async findByUserAndDeviceId(userId: UUID, deviceId: string): Promise<PushNotificationDevice | null> {
     const result = await this.db
       .selectFrom('public_users.push_notification_devices')
       .selectAll()
@@ -169,10 +154,7 @@ export class PgPushNotificationDevicesRepository implements IPushNotificationDev
   }
 
   async deleteById(id: UUID): Promise<void> {
-    await this.db
-      .deleteFrom('public_users.push_notification_devices')
-      .where('id', '=', id.attributes.value)
-      .execute();
+    await this.db.deleteFrom('public_users.push_notification_devices').where('id', '=', id.attributes.value).execute();
   }
 
   async deleteByDeviceId(userId: UUID, deviceId: string): Promise<void> {

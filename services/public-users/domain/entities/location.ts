@@ -26,20 +26,12 @@ export class Location extends PublicEntity<LocationAttributes> {
       throw new BadValueError('Location name cannot be empty');
     }
 
-    if (
-      !Number.isFinite(attributes.latitude) ||
-      attributes.latitude < -90 ||
-      attributes.latitude > 90
-    ) {
+    if (!Number.isFinite(attributes.latitude) || attributes.latitude < -90 || attributes.latitude > 90) {
       throw new BadValueError('Latitude must be between -90 and 90');
     }
 
     if (attributes.longitude !== null && attributes.longitude !== undefined) {
-      if (
-        !Number.isFinite(attributes.longitude) ||
-        attributes.longitude < -180 ||
-        attributes.longitude > 180
-      ) {
+      if (!Number.isFinite(attributes.longitude) || attributes.longitude < -180 || attributes.longitude > 180) {
         throw new BadValueError('Longitude must be between -180 and 180');
       }
     }
