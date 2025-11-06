@@ -541,8 +541,8 @@ describe('fastifyEventsPlugin', () => {
       });
 
       expect(publishedEvents).toHaveLength(1);
-      expect(publishedEvents[0]?.userId.attributes.value).toBe('00000000-0000-0000-0000-000000000000');
-      expect(publishedEvents[0]?.tenantId.attributes.value).toBe('00000000-0000-0000-0000-000000000000');
+      expect(publishedEvents[0]?.userId).toBe('00000000-0000-0000-0000-000000000000');
+      expect(publishedEvents[0]?.tenantId).toBe('00000000-0000-0000-0000-000000000000');
     });
 
     it('should use request principal when available', async () => {
@@ -585,8 +585,8 @@ describe('fastifyEventsPlugin', () => {
       });
 
       expect(publishedEvents).toHaveLength(1);
-      expect(publishedEvents[0]?.userId.attributes.value).toBe(userId.attributes.value);
-      expect(publishedEvents[0]?.tenantId.attributes.value).toBe(tenantId.attributes.value);
+      expect(publishedEvents[0]?.userId).toBe(userId.attributes.value);
+      expect(publishedEvents[0]?.tenantId).toBe(tenantId.attributes.value);
     });
 
     it('should decorate request with eventPublishContext for manual publishing', async () => {

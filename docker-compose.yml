@@ -103,7 +103,7 @@ services:
       - ./services/identity-svc/.env
     # Expose app port + unique debug port
     ports:
-      - 3001:3000
+      - 3000:3000
       - 9229:9229
     command: >
       sh -c "

@@ -8,11 +8,7 @@ import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
-import {
-  createMockDiContainer,
-  createMockInvitationService,
-  createMockUserService,
-} from 'tests/fixtures';
+import { createMockDiContainer, createMockInvitationService, createMockUserService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
@@ -320,11 +316,7 @@ describe('user routes', () => {
   });
 
   describe('GET /', () => {
-    it('should return user list with default pagination', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should return user list with default pagination', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -372,11 +364,7 @@ describe('user routes', () => {
       });
     });
 
-    it('should handle pagination parameters', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle pagination parameters', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse([createMockUserListItem()], {
         total: 50,
         page: 2,
@@ -411,11 +399,7 @@ describe('user routes', () => {
       });
     });
 
-    it('should handle sorting parameters', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle sorting parameters', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -516,11 +500,7 @@ describe('user routes', () => {
       });
     });
 
-    it('should handle search parameter', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle search parameter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -544,11 +524,7 @@ describe('user routes', () => {
       });
     });
 
-    it('should handle all parameters combined', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle all parameters combined', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -593,9 +569,7 @@ describe('user routes', () => {
           firstName: 'John',
           lastName: 'Doe',
           status: 'active',
-          roles: [
-            { id: new UUID().attributes.value, name: 'Admin', description: null, source: 'direct' },
-          ],
+          roles: [{ id: new UUID().attributes.value, name: 'Admin', description: null, source: 'direct' }],
         }),
         createMockUserListItem({
           id: new UUID().attributes.value,
@@ -655,11 +629,7 @@ describe('user routes', () => {
       );
     });
 
-    it('should validate tenant ID format', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should validate tenant ID format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       // Since tenantId now comes from the authenticated user context,
       // this test validates that the service handles invalid tenantId from user payload
       createMockUserListResponse();
@@ -798,11 +768,7 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(500);
     });
 
-    it('should return empty list when no users found', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should return empty list when no users found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse([], { total: 0, page: 1, limit: 20 });
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -824,11 +790,7 @@ describe('user routes', () => {
       expect(response.pagination.total).toBe(0);
     });
 
-    it('should transform dates to ISO strings', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should transform dates to ISO strings', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockUser = createMockUserListItem();
       const mockResponse = createMockUserListResponse([mockUser]);
       userService.getUsers.mockResolvedValue(mockResponse);
@@ -851,11 +813,7 @@ describe('user routes', () => {
       expect(response.users[0].attributes).toBeDefined();
     });
 
-    it('should handle roles with different sources', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle roles with different sources', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockUser = createMockUserListItem({
         roles: [
           {
@@ -907,11 +865,7 @@ describe('user routes', () => {
       );
     });
 
-    it('should handle notInGroup filter', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle notInGroup filter', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const mockResponse = createMockUserListResponse();
       userService.getUsers.mockResolvedValue(mockResponse);
 
@@ -956,11 +910,7 @@ describe('user routes', () => {
       expect(body.attributes).toHaveProperty('email');
     });
 
-    it('returns 404 when user not found', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 404 when user not found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       userService.getUserById.mockResolvedValue(null as any);
 
       const id = new UUID().attributes.value;
@@ -987,11 +937,7 @@ describe('user routes', () => {
   });
 
   describe('PUT /:id', () => {
-    it('updates user profile successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('updates user profile successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1043,11 +989,7 @@ describe('user routes', () => {
       );
     });
 
-    it('validates update payload format', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('validates update payload format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1173,11 +1115,7 @@ describe('user routes', () => {
       expect(error).toHaveProperty('message');
     });
 
-    it('handles optional middleName field', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('handles optional middleName field', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1289,11 +1227,7 @@ describe('user routes', () => {
   });
 
   describe('DELETE /:id', () => {
-    it('should delete user successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should delete user successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const userIdToDelete = new UUID().attributes.value;
       const mockUser = createMockUser();
 
@@ -1319,16 +1253,10 @@ describe('user routes', () => {
       });
     });
 
-    it('should return 404 when user not found', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should return 404 when user not found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const userIdToDelete = new UUID().attributes.value;
 
-      userService.deleteUser.mockRejectedValue(
-        new NotFoundError(`User with ID ${userIdToDelete} not found`),
-      );
+      userService.deleteUser.mockRejectedValue(new NotFoundError(`User with ID ${userIdToDelete} not found`));
 
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
@@ -1349,11 +1277,7 @@ describe('user routes', () => {
       expect(error.message).toContain(`User with ID ${userIdToDelete} not found`);
     });
 
-    it('should validate user ID format', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should validate user ID format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const { userId } = userPayload;
       const token = generateAuthToken(userId);
 
@@ -1371,11 +1295,7 @@ describe('user routes', () => {
       expect(userService.deleteUser).not.toHaveBeenCalled();
     });
 
-    it('should handle service errors during deletion', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle service errors during deletion', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const userIdToDelete = new UUID().attributes.value;
 
       userService.deleteUser.mockRejectedValue(new Error('Database connection failed'));
@@ -1489,11 +1409,7 @@ describe('user routes', () => {
       expect(userService.deleteUser).toHaveBeenCalledWith(new UUID(userIdToDelete), userId);
     });
 
-    it('should handle concurrent deletion requests', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('should handle concurrent deletion requests', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       const userIdToDelete = new UUID().attributes.value;
       const mockUser = createMockUser();
 
@@ -1525,11 +1441,7 @@ describe('user routes', () => {
   });
 
   describe('POST /me/change-password', () => {
-    it('changes password successfully', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('changes password successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       // Ensure fastify instance has proper payload
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
@@ -1537,8 +1449,7 @@ describe('user routes', () => {
       const internalUser = createMockUser({ email: 'john.doe@example.com' });
       userService.getUserById.mockResolvedValue(internalUser);
 
-      const repo = fastify.diContainer
-        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
       repo.verifyUserPassword.mockResolvedValue(true);
       repo.changeUserPassword.mockResolvedValue(undefined as any);
 
@@ -1568,17 +1479,12 @@ describe('user routes', () => {
       );
     });
 
-    it('rejects when new and confirm passwords mismatch', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('rejects when new and confirm passwords mismatch', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       userService.getUserById.mockResolvedValue(createMockUser());
-      const repo = fastify.diContainer
-        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
       repo.verifyUserPassword.mockResolvedValue(true);
 
       const token = generateAuthToken(userPayload.userId);
@@ -1615,17 +1521,12 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('returns 409 when current password is incorrect', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 409 when current password is incorrect', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
-      const repo = fastify.diContainer
-        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
       repo.verifyUserPassword.mockResolvedValue(false);
 
       const token = generateAuthToken(userPayload.userId);
@@ -1646,11 +1547,7 @@ describe('user routes', () => {
       expect(repo.changeUserPassword).not.toHaveBeenCalled();
     });
 
-    it('returns 400 when user not found internally', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 400 when user not found internally', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1670,17 +1567,12 @@ describe('user routes', () => {
 
       expect(res.statusCode).toBe(400);
       // should not attempt to verify or change password
-      const repoInstance = fastify.diContainer
-        .externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
+      const repoInstance = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
       expect(repoInstance.verifyUserPassword).not.toHaveBeenCalled();
       expect(repoInstance.changeUserPassword).not.toHaveBeenCalled();
     });
 
-    it('validates newPassword minimum length', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('validates newPassword minimum length', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1699,11 +1591,7 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('returns 400 when confirmNewPassword is missing', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 400 when confirmNewPassword is missing', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1724,11 +1612,7 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('returns 400 when newPassword is missing', async ({
-      userPayload,
-    }: {
-      userPayload: AppTokenPayload;
-    }) => {
+    it('returns 400 when newPassword is missing', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 

@@ -22,18 +22,19 @@ export function createLoggingMiddleware<
   return async (ctx, key, _req, next) => {
     const started = Date.now();
     const { principal, logger } = ctx;
+    const useCase = key;
 
     const userId = principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
     const tenantId = principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
 
-    logger.info('[mediator] Starting', { key, userId, tenantId });
+    logger.info('[mediator] Starting', { useCase, userId, tenantId });
 
     try {
       const result = await next();
       const elapsedMs = Date.now() - started;
 
       logger.info('[mediator] Completed', {
-        key,
+        useCase,
         userId,
         tenantId,
         elapsedMs,
@@ -45,7 +46,7 @@ export function createLoggingMiddleware<
       const elapsedMs = Date.now() - started;
 
       logger.error('[mediator] Failed', {
-        key,
+        useCase,
         userId,
         tenantId,
         elapsedMs,
@@ -86,6 +87,7 @@ export function createTimingMiddleware<
   M extends { [P in K]: KeyedUseCase<Ctx, P, any, any> },
 >(opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 }): Middleware<Ctx, K, M> {
   return async (ctx, key, _req, next) => {
+    const useCase = key;
     const started = Date.now();
     const result = await next();
     const elapsedMs = Date.now() - started;
@@ -98,7 +100,7 @@ export function createTimingMiddleware<
 
     if (elapsedMs > slowRequestThresholdMs) {
       logger.warn('[mediator] Slow request detected', {
-        key,
+        useCase,
         userId,
         tenantId,
         elapsedMs,

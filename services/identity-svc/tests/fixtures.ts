@@ -375,9 +375,7 @@ export function createMockPermissionService(): MockedObject<IPermissionService> 
   };
 }
 
-export function createMockDiContainer(
-  overrides: Partial<IdentityServiceDIContainer> = {},
-): IdentityServiceDIContainer {
+export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
   return {
     externalUserService: createMockOauth2Service(),
     externalAuthRepo: createMockOauth2Repository(),

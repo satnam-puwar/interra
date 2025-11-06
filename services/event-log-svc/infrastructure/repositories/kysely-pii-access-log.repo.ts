@@ -45,11 +45,26 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
         tenantId: request.tenantId,
         accessType: request.accessType,
         piiFields: JSON.stringify(request.piiFields),
-        accessReason: request.accessReason ?? null,
-        ipAddress: request.ipAddress ?? null,
-        userAgent: request.userAgent ?? null,
-        sessionId: request.sessionId ?? null,
-        correlationId: request.correlationId ?? null,
+        accessReason:
+          request.accessReason !== null && request.accessReason !== undefined && request.accessReason.trim() !== ''
+            ? request.accessReason
+            : null,
+        ipAddress:
+          request.ipAddress !== null && request.ipAddress !== undefined && request.ipAddress.trim() !== ''
+            ? request.ipAddress
+            : null,
+        userAgent:
+          request.userAgent !== null && request.userAgent !== undefined && request.userAgent.trim() !== ''
+            ? request.userAgent
+            : null,
+        sessionId:
+          request.sessionId !== null && request.sessionId !== undefined && request.sessionId.trim() !== ''
+            ? request.sessionId
+            : null,
+        correlationId:
+          request.correlationId !== null && request.correlationId !== undefined && request.correlationId.trim() !== ''
+            ? request.correlationId
+            : null,
         accessedAt: now,
         riskScore: request.riskScore ?? null,
         complianceFlags: request.complianceFlags ?? null,

@@ -26,8 +26,8 @@ describe('Event Log Client', () => {
         })
         .build();
 
-      expect(event.userId).toBe(userId);
-      expect(event.tenantId).toBe(tenantId);
+      expect(event.userId).toBe(userId.attributes.value);
+      expect(event.tenantId).toBe(tenantId.attributes.value);
       expect(event.service).toBe('test-service');
       expect(event.eventType).toBe('test.event');
       expect(event.eventData).toBeDefined();
@@ -229,8 +229,8 @@ describe('Event Log Client', () => {
         },
       });
 
-      expect(event.userId).toBe(context.userId);
-      expect(event.tenantId).toBe(context.tenantId);
+      expect(event.userId).toBe(context.userId.attributes.value);
+      expect(event.tenantId).toBe(context.tenantId.attributes.value);
       expect(event.service).toBe('test-service');
       expect(event.eventType).toBe('test.event');
       expect(event.eventData?.message).toBe('Hello');
@@ -249,7 +249,7 @@ describe('Event Log Client', () => {
         eventType: 'user.logout',
       });
 
-      expect(event.userId).toBe(context.userId);
+      expect(event.userId).toBe(context.userId.attributes.value);
       expect(event.eventType).toBe('user.logout');
       expect(event.eventData).toBeUndefined();
     });
@@ -353,8 +353,8 @@ describe('Event Log Client', () => {
         eventData: { method: 'password' },
       });
 
-      expect(event.userId).toBe(context.userId);
-      expect(event.tenantId).toBe(context.tenantId);
+      expect(event.userId).toBe(context.userId.attributes.value);
+      expect(event.tenantId).toBe(context.tenantId.attributes.value);
       expect(event.service).toBe('test-service');
       expect(event.eventType).toBe('user.login');
       expect(event.eventData?.method).toBe('password');
@@ -373,7 +373,7 @@ describe('Event Log Client', () => {
         eventType: 'user.logout',
       });
 
-      expect(event.userId).toBe(context.userId);
+      expect(event.userId).toBe(context.userId.attributes.value);
       expect(event.eventType).toBe('user.logout');
       expect(event.eventData).toBeUndefined();
     });

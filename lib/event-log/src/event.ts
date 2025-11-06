@@ -11,10 +11,10 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
  * @template T The type of the event details object
  */
 export interface Event<T extends Record<string, unknown> = Record<string, unknown>> {
-  /** UUID of the user who triggered the event */
-  userId: UUID;
-  /** UUID of the tenant the event belongs to */
-  tenantId: UUID;
+  /** UUID string of the user who triggered the event */
+  userId: string;
+  /** UUID string of the tenant the event belongs to */
+  tenantId: string;
   /** Service name that generated the event (e.g., 'identity-svc', 'incident-svc') */
   service: string;
   /** Event type identifier (e.g., 'user.login', 'incident.created') */
@@ -38,8 +38,8 @@ export interface Event<T extends Record<string, unknown> = Record<string, unknow
  * @template T The type of the event details object
  */
 export class EventBuilder<T extends Record<string, unknown> = Record<string, unknown>> {
-  private userId?: UUID;
-  private tenantId?: UUID;
+  private userId?: string;
+  private tenantId?: string;
   private service?: string;
   private eventType?: string;
   private eventData?: T;
@@ -52,16 +52,16 @@ export class EventBuilder<T extends Record<string, unknown> = Record<string, unk
   /**
    * Set the user ID who triggered the event
    */
-  withUserId(userId: UUID): this {
-    this.userId = userId;
+  withUserId(userId: string | UUID): this {
+    this.userId = typeof userId === 'string' ? userId : userId.attributes.value;
     return this;
   }
 
   /**
    * Set the tenant ID the event belongs to
    */
-  withTenantId(tenantId: UUID): this {
-    this.tenantId = tenantId;
+  withTenantId(tenantId: string | UUID): this {
+    this.tenantId = typeof tenantId === 'string' ? tenantId : tenantId.attributes.value;
     return this;
   }
 
@@ -181,10 +181,10 @@ export class EventBuilder<T extends Record<string, unknown> = Record<string, unk
  * These are typically derived from authentication, headers, and request metadata.
  */
 export interface EventContext {
-  /** UUID of the user who triggered the event (required) */
-  userId: UUID;
-  /** UUID of the tenant the event belongs to (required) */
-  tenantId: UUID;
+  /** UUID string of the user who triggered the event (required) */
+  userId: string | UUID;
+  /** UUID string of the tenant the event belongs to (required) */
+  tenantId: string | UUID;
   /** Service name that generated the event (required) */
   service: string;
   /** Optional correlation ID for tracing related events */
@@ -257,8 +257,8 @@ export function buildEvent<T extends Record<string, unknown> = Record<string, un
   details: EventDetails<T>,
 ): Event<T> {
   const event: Event<T> = {
-    userId: context.userId,
-    tenantId: context.tenantId,
+    userId: typeof context.userId === 'string' ? context.userId : context.userId.attributes.value,
+    tenantId: typeof context.tenantId === 'string' ? context.tenantId : context.tenantId.attributes.value,
     service: context.service,
     eventType: details.eventType,
     occurredAt: context.occurredAt ?? new Date().toISOString(),

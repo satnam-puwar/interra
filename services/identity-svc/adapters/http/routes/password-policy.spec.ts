@@ -1,8 +1,5 @@
 import type { PasswordPolicyDTO } from '@app/dtos/passwordPolicy';
-import type {
-  IPasswordPolicyService,
-  UpdatePasswordPolicyPayload,
-} from '@domain/interfaces/password-service';
+import type { IPasswordPolicyService, UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
@@ -78,9 +75,7 @@ describe('password policy routes', () => {
     roles: ['administrator'],
   };
 
-  function buildPayload(
-    overrides: Partial<UpdatePasswordPolicyPayload> = {},
-  ): UpdatePasswordPolicyPayload {
+  function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
     return {
       id: '550e8400-e29b-41d4-a716-446655440022',
       minLength: 8,
@@ -234,9 +229,7 @@ describe('password policy routes', () => {
     });
 
     it('maps domain NotFoundError to 404', async () => {
-      passwordPolicyService.getPasswordPoliciesByTenantId.mockRejectedValue(
-        new NotFoundError('not found'),
-      );
+      passwordPolicyService.getPasswordPoliciesByTenantId.mockRejectedValue(new NotFoundError('not found'));
 
       const res = await fastify.inject({
         method: 'GET',
