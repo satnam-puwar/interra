@@ -108,8 +108,7 @@ describe('userProfileManagementRoutes', () => {
       url: '/user/profile/email/verify',
       payload: { email: 'new@example.com', otp: '123456' },
     });
-    if (res.statusCode !== 200)
-      console.error('POST /user/profile/email/verify payload:', res.payload);
+    if (res.statusCode !== 200) console.error('POST /user/profile/email/verify payload:', res.payload);
     expect(res.statusCode).toBe(200);
   });
 

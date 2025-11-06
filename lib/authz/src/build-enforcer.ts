@@ -144,10 +144,7 @@ const enforcerPromiseMap: Map<string, Promise<Enforcer>> = new Map();
  * @returns A string representing the unique cache key for the enforcer instance.
  * @throws {ConfigurationError} If the options are invalid or the driver is unknown.
  */
-function getEnforcerCacheKey(
-  driver: EnforcerDriver,
-  options: PGEnforcerOptions | CSVEnforcerOptions,
-): string {
+function getEnforcerCacheKey(driver: EnforcerDriver, options: PGEnforcerOptions | CSVEnforcerOptions): string {
   driver ??= 'csv';
 
   switch (driver) {
@@ -168,9 +165,7 @@ function getEnforcerCacheKey(
         typeof (options as CSVEnforcerOptions).modelPath === 'string' &&
         typeof (options as CSVEnforcerOptions).policyPath === 'string'
       ) {
-        return `csv:${(options as CSVEnforcerOptions).modelPath}:${
-          (options as CSVEnforcerOptions).policyPath
-        }`;
+        return `csv:${(options as CSVEnforcerOptions).modelPath}:${(options as CSVEnforcerOptions).policyPath}`;
       }
       throw new ConfigurationError('Invalid CSV enforcer options');
 

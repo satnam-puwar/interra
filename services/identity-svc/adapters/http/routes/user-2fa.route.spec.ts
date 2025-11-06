@@ -103,8 +103,7 @@ describe('user2Fa routes', () => {
     it('sends a 2FA activation code', async () => {
       mockUser2FaService.send2FaCode.mockResolvedValue('ok');
       const payload: User2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         email: 'user@example.com',
@@ -118,10 +117,7 @@ describe('user2Fa routes', () => {
       expect(JSON.parse(res.body)).toEqual({
         message: '2FA code sent successfully. Please check your email.',
       });
-      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining(payload),
-      );
+      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
     });
   });
 
@@ -129,8 +125,7 @@ describe('user2Fa routes', () => {
     it('activates 2FA for user', async () => {
       mockUser2FaService.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
       const payload: UserActivate2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         email: 'user@example.com',
@@ -143,10 +138,7 @@ describe('user2Fa routes', () => {
       });
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body)).toEqual({ recoveryCodes: ['abc', 'def'] });
-      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining(payload),
-      );
+      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
     });
   });
 
@@ -154,8 +146,7 @@ describe('user2Fa routes', () => {
     it('deactivates 2FA for user', async () => {
       mockUser2FaService.deactivate2Fa.mockResolvedValue('Deactivated');
       const payload: UserDeactivate2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         code: '123456',

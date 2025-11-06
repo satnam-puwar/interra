@@ -104,11 +104,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
 /**
  * Error handler middleware for Fastify
  */
-export function errorHandlerPlugin(
-  error: FastifyError,
-  request: FastifyRequest,
-  reply: FastifyReply,
-): void {
+export function errorHandlerPlugin(error: FastifyError, request: FastifyRequest, reply: FastifyReply): void {
   request.log.error(error);
 
   if (error.validation) {

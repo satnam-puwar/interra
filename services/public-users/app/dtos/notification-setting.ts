@@ -14,9 +14,7 @@ export interface NotificationSettingDTO {
   updatedAt: string;
 }
 
-export function transformNotificationSettingToDTO(
-  setting: NotificationSetting,
-): NotificationSettingDTO {
+export function transformNotificationSettingToDTO(setting: NotificationSetting): NotificationSettingDTO {
   return {
     id: setting.id.attributes.value,
     userId: setting.userId.attributes.value,

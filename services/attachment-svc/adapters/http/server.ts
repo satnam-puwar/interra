@@ -1,20 +1,23 @@
-/* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
+import { buildAttachmentRoutes } from '@src/features/attachments';
+import { entityRoutes } from '@src/features/entities/routes';
+import { healthRoutes } from '@src/features/health/routes';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createAttachmentServiceContainer } from '@src/di';
-import { getEnvironment } from '@src/infrastructure/config/environment';
-import { healthRoutes } from './routes/health.route';
-import { attachmentRoutes } from './routes/attachment.route';
-import { attachmentLinkRoutes } from './routes/attachment-link.route';
-import { entityRoutes } from './routes/entity.route';
+import type { ServiceConfig } from '@src/config';
 
 // Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  const env = getEnvironment();
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: AttachmentServiceDIContainer;
+  mediator: AttachmentServiceMediator;
+}): Promise<FastifyInstance> {
+  const { config: env } = opts;
 
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -47,7 +50,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (env.nodeEnv !== 'production') {
+  if (env.server.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -73,19 +76,16 @@ export async function buildServer(): Promise<FastifyInstance> {
   // Register multipart for file uploads
   await fastify.register(import('@fastify/multipart'), {
     limits: {
-      fileSize: env.maxFileSize,
+      fileSize: env.fileUploads.maxFileSize,
       files: 1, // One file at a time
     },
   });
-
-  // Create dependency injection container
-  const diContainer = await createAttachmentServiceContainer();
 
   // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  if (env.allowedOrigins.length === 0) {
+  if (env.cors.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
     // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
@@ -94,10 +94,12 @@ export async function buildServer(): Promise<FastifyInstance> {
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: env.allowedOrigins,
+      origin: env.cors.allowedOrigins,
       credentials: true,
     });
   }
+
+  const { diContainer, mediator } = opts;
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
@@ -112,17 +114,35 @@ export async function buildServer(): Promise<FastifyInstance> {
     authorizationService: diContainer.authorizationService,
   });
 
-  // Register application routes - pass services as parameters
-  healthRoutes(fastify, diContainer.db, diContainer.storageClient);
-
-  // Register attachment routes
-  attachmentRoutes(fastify, diContainer.attachmentService);
+  // Register health routes
+  fastify.register(healthRoutes, {
+    mediator,
+    prefix: '/health',
+  });
 
   // Register attachment link routes
-  attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
+  fastify.register(attachmentLinkRoutes, {
+    mediator,
+    prefix: '/attachments/:attachmentId/links',
+  });
+
+  // Register attachment routes
+  fastify.register(buildAttachmentRoutes, {
+    mediator,
+    urlGenerator: diContainer.urlGenerator,
+    prefix: '/attachments',
+  });
 
   // Register entity routes
-  entityRoutes(fastify, diContainer.attachmentService, diContainer.attachmentLinkService);
+  fastify.register(entityRoutes, {
+    mediator,
+    urlGenerator: diContainer.urlGenerator,
+    prefix: '/entities',
+  });
+
+  fastify.addHook('onClose', async () => {
+    await diContainer.dbService?.close();
+  });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

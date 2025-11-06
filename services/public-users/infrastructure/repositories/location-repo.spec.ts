@@ -31,10 +31,7 @@ function buildLocation(
   return Location.create(base);
 }
 
-async function insertUser(
-  db: Kysely<PublicUsersDB>,
-  opts: Partial<{ id: UUID; email: string }> = {},
-): Promise<UUID> {
+async function insertUser(db: Kysely<PublicUsersDB>, opts: Partial<{ id: UUID; email: string }> = {}): Promise<UUID> {
   const id = opts.id ?? new UUID();
   const email = opts.email ?? `loc-user-${new UUID().attributes.value}@example.com`;
   await db

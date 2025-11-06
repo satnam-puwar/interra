@@ -167,10 +167,7 @@ describe('userMfa routes', () => {
         isEnabled: false,
       });
 
-      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(
-        fixedUserId.attributes.value,
-        expect.anything(),
-      );
+      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(fixedUserId.attributes.value, expect.anything());
     });
   });
 });

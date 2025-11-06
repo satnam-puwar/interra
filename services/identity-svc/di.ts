@@ -24,13 +24,7 @@ import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import {
-  PgGroupRepo,
-  PgModuleRepo,
-  PgUserRepo,
-  PgPasswordRepo,
-} from '@infrastructure/repositories';
-import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
+import { PgGroupRepo, PgModuleRepo, PgUserRepo, PgPasswordRepo } from '@infrastructure/repositories';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
@@ -185,21 +179,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(
-    userRepo,
-    roleRepo,
-    groupRepo,
-    externalAuthRepository,
-    tenantRepo,
-  );
+  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository, tenantRepo);
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
-  const tenantService = new TenantService(
-    authorizationService,
-    tenantRepo,
-    userRepo,
-    externalAuthRepository,
-    roleRepo,
-  );
+  const tenantService = new TenantService(authorizationService, tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
@@ -242,11 +224,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     );
   }
 
-  const emailService = new NodemailerEmailService(
-    nodemailerService,
-    nodemailerEmail,
-    nodemailerPassword,
-  );
+  const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,
