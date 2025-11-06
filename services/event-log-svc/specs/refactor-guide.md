@@ -419,21 +419,18 @@ export interface Deps {
 /** Create and configure the DI container */
 export async function createEventLogServiceContainer(
   logger: BaseLogger,
+  config: ServiceConfig,
 ): Promise<EventLogServiceDIContainer> {
   // Database setup
-  const dbConfig = getDatabaseConfig();
   const db = new Kysely<EventLogDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        host: dbConfig.host,
-        port: dbConfig.port,
-        user: dbConfig.user,
-        password: dbConfig.password,
-        database: dbConfig.database,
-        max: dbConfig.maxConnections,
+        connectionString: config.db.pgConnectionString,
       }),
     }),
-    plugins: [new CamelCasePlugin()],
+    plugins: [
+      new CamelCasePlugin(), // Convert snake_case to camelCase automatically
+    ],
   });
 
   // Test database connection

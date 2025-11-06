@@ -1,9 +1,9 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { ConfigurationError } from '@intterra/errors';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import type { EventLogServiceDIContainer } from '../../di';
@@ -11,16 +11,17 @@ import { registerEventLogRoutes } from './routes';
 import { healthRoutes } from './routes/health.route';
 
 // Function to build and configure the Fastify server
-export async function buildServer(container?: EventLogServiceDIContainer): Promise<FastifyInstance> {
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (jwtSecret == null) {
-    throw new ConfigurationError('JWT_SECRET must be set');
-  }
-
+export async function buildServer({
+  config,
+  container,
+}: {
+  config: ServiceConfig;
+  container: EventLogServiceDIContainer;
+}): Promise<FastifyInstance> {
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
     logger: {
-      level: process.env.LOG_LEVEL ?? 'info',
+      level: config.logging.logLevel,
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
 
@@ -49,7 +50,7 @@ export async function buildServer(container?: EventLogServiceDIContainer): Promi
     },
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (config.server.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -76,7 +77,7 @@ export async function buildServer(container?: EventLogServiceDIContainer): Promi
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env.ALLOWED_ORIGINS?.split(',') ?? [];
+  const corsOrigins = config.cors.allowedOrigins ?? [];
   if (corsOrigins.length > 0) {
     fastify.log.info(`CORS origins configured: ${corsOrigins.join(', ')}`);
     await fastify.register(import('@fastify/cors'), {
@@ -95,12 +96,10 @@ export async function buildServer(container?: EventLogServiceDIContainer): Promi
     },
   });
 
-  if (container) {
-    // Apply authorization middleware
-    fastify.register(fastifyAuthz, {
-      authorizationService: container.authorizationService,
-    });
-  }
+  // Apply authorization middleware
+  fastify.register(fastifyAuthz, {
+    authorizationService: container.authorizationService,
+  });
 
   // Register health routes
   await fastify.register(fastify => {
@@ -108,15 +107,13 @@ export async function buildServer(container?: EventLogServiceDIContainer): Promi
   });
 
   // Register application routes if DI container is provided
-  if (container) {
-    await registerEventLogRoutes(fastify, {
-      retentionPolicyService: container.retentionPolicyService,
-      piiAccessLogService: container.piiAccessLogService,
-      piiClassificationService: container.piiClassificationService,
-      eventTypeService: container.eventTypeService,
-      eventService: container.eventService,
-    });
-  }
+  await registerEventLogRoutes(fastify, {
+    retentionPolicyService: container.retentionPolicyService,
+    piiAccessLogService: container.piiAccessLogService,
+    piiClassificationService: container.piiClassificationService,
+    eventTypeService: container.eventTypeService,
+    eventService: container.eventService,
+  });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

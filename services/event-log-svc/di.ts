@@ -1,35 +1,34 @@
 /* v8 ignore start */
-import type { IAuthorizationService } from '@intterra/authz';
-import type { BaseLogger } from 'pino';
 import type { IEventService } from '@domain/interfaces/event-service';
 import type { IEventTypeService } from '@domain/interfaces/event-type-service';
-import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
 import type { IPIIAccessLogService } from '@domain/interfaces/pii-access-log-service';
 import type { IPIIClassificationService } from '@domain/interfaces/pii-classification-service';
+import type { IRetentionPolicyService } from '@domain/interfaces/retention-policy-service';
+import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
-import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
+import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
+import { EventLogAuthorizationClient as AuthClient } from '@infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from '@infrastructure/database/database';
-
+import { KyselyEventLogProcessingRepository } from '@infrastructure/repositories/kysely-event-log-processing.repo';
+import { KyselyEventLogRepository } from '@infrastructure/repositories/kysely-event-log.repo';
+import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-event-type.repo';
+import { KyselyPIIAccessLogRepository } from '@infrastructure/repositories/kysely-pii-access-log.repo';
+import { KyselyPIIClassificationRuleRepository } from '@infrastructure/repositories/kysely-pii-classification-rule.repo';
+import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/kysely-retention-policy.repo';
+import type { IAuthorizationService } from '@intterra/authz';
+import type { BaseLogger } from 'pino';
 import { CreateLogMessageHandler } from './adapters/messaging/handlers/create-log.handler';
 import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './adapters/messaging/service-bus-consumer';
 import { EventTypeService } from './app/services/event-type.service';
 import { EventService } from './app/services/event.service';
-import { RetentionPolicyService } from './app/services/retention-policy.service';
 import { PIIAccessLogService } from './app/services/pii-access-log.service';
 import { PIIClassificationService } from './app/services/pii-classification.service';
-import { getDatabaseConfig, getServiceBusConfig, getSystemUserConfig } from './config/environment';
-import { EventLogAuthorizationClient as AuthClient } from '@infrastructure/authorization/authorization-client';
-import { KyselyEventLogRepository } from '@infrastructure/repositories/kysely-event-log.repo';
-import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-event-type.repo';
-import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/kysely-retention-policy.repo';
-import { KyselyPIIAccessLogRepository } from '@infrastructure/repositories/kysely-pii-access-log.repo';
-import { KyselyPIIClassificationRuleRepository } from '@infrastructure/repositories/kysely-pii-classification-rule.repo';
-import { KyselyEventLogProcessingRepository } from '@infrastructure/repositories/kysely-event-log-processing.repo';
+import { RetentionPolicyService } from './app/services/retention-policy.service';
+import type { ServiceConfig } from './config/environment';
 
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -64,18 +63,20 @@ export interface EventLogServiceDIContainer {
 }
 
 // Create and configure the DI container
-export async function createEventLogServiceContainer(logger: BaseLogger): Promise<EventLogServiceDIContainer> {
+export async function createEventLogServiceContainer({
+  logger,
+  config,
+}: {
+  logger: BaseLogger;
+  config: ServiceConfig;
+}): Promise<EventLogServiceDIContainer> {
   // Database setup
-  const dbConfig = getDatabaseConfig();
+  const { auth: authConfig, db: dbConfig, systemUser: systemUserConfig, serviceBus: serviceBusConfig } = config;
+
   const db = new Kysely<EventLogDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        host: dbConfig.host,
-        port: dbConfig.port,
-        user: dbConfig.user,
-        password: dbConfig.password,
-        database: dbConfig.database,
-        max: dbConfig.maxConnections,
+        connectionString: dbConfig.pgConnectionString,
       }),
     }),
     plugins: [
@@ -93,18 +94,20 @@ export async function createEventLogServiceContainer(logger: BaseLogger): Promis
   }
 
   // Authorization setup
-  const ignoreAuthorization = (process.env.AUTHZ_IGNORE_AUTHORIZATION ?? 'true') === 'true';
+  // Create authorization service
   let authorizationService: IAuthorizationService;
-  if (ignoreAuthorization) {
-    logger.warn('[authz] CASBIN authorization is DISABLED (AUTHZ_IGNORE_AUTHORIZATION=true)');
+  if (authConfig.casbinIgnoreAuthorization === true) {
+    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
-    // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrlRaw = process.env.CASBIN_REDIS;
+    authorizationService = await buildCasbinAuthorizationService(enforcer);
+
+    // Setup Redis watcher if configured
+    const redisUrlRaw = authConfig.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+    if (redisUrl !== '' && config.server.nodeEnv !== 'test') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
@@ -112,10 +115,8 @@ export async function createEventLogServiceContainer(logger: BaseLogger): Promis
         logger.warn('[authz] Redis watcher init failed; continuing without it.', err);
       }
     }
-    authorizationService = await buildCasbinAuthorizationService(enforcer);
   }
 
-  const systemUserConfig = getSystemUserConfig();
   const authorizationClient = new AuthClient(authorizationService);
 
   // Create repositories
@@ -138,7 +139,6 @@ export async function createEventLogServiceContainer(logger: BaseLogger): Promis
 
   // Create Service Bus Consumer if configuration is provided
   let serviceBusConsumer: ServiceBusConsumer | undefined;
-  const serviceBusConfig = getServiceBusConfig();
 
   if (serviceBusConfig) {
     try {

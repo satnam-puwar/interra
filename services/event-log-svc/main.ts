@@ -2,16 +2,16 @@
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import type { FastifyInstance } from 'fastify';
+import { pino, type BaseLogger } from 'pino';
+import { buildServer } from './adapters/http/server';
+import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './di';
+import { getConfigFromEnvironment } from 'config/environment';
 
 // Load environment variables from the .env file located in the current directory.
 const currentFilename = fileURLToPath(import.meta.url);
 const currentDirname = path.dirname(currentFilename);
 dotenv.config({ path: path.resolve(currentDirname, './.env') });
-
-import type { FastifyInstance } from 'fastify';
-import type { BaseLogger } from 'pino';
-import { buildServer } from './adapters/http/server';
-import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './di';
 
 // Main function to start the server.
 async function startServer(): Promise<void> {
@@ -20,15 +20,16 @@ async function startServer(): Promise<void> {
 
   try {
     // Build the Fastify server instance first to get the logger
-    const tempFastify = await buildServer();
-    const logger: BaseLogger = tempFastify.log;
-    await tempFastify.close(); // Close temporary instance
+    const logger: BaseLogger = pino();
+
+    // Load and validate environment configuration
+    const config = getConfigFromEnvironment();
 
     // Create DI container with logger
-    container = await createEventLogServiceContainer(logger);
+    container = await createEventLogServiceContainer({ logger, config });
 
     // Build the final Fastify server instance using the container
-    fastify = await buildServer(container);
+    fastify = await buildServer({ config, container });
 
     // Start Service Bus Consumer if available
     if (container.serviceBusConsumer !== undefined && container.serviceBusConsumer !== null) {
@@ -79,7 +80,7 @@ async function startServer(): Promise<void> {
     // Start the server and listen on the specified port and host.
     void fastify.listen(
       {
-        port: parseInt(process.env.PORT ?? '3003'), // Port is retrieved from environment variables or defaults to 3003.
+        port: config.server.port,
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
       (err: Error | null, address: string) => {
@@ -94,7 +95,8 @@ async function startServer(): Promise<void> {
     );
   } catch (error) {
     // Handle unexpected errors during server initialization.
-    console.error('Error starting server:', error); // Log the error to the console.
+    // Log the error to the console.
+    console.error('Error starting server:', error);
 
     // Cleanup if needed
     if (container?.serviceBusConsumer?.started === true) {
@@ -105,7 +107,8 @@ async function startServer(): Promise<void> {
       }
     }
 
-    process.exit(1); // Exit the process with a failure code.
+    // Exit the process with a failure code.
+    process.exit(1);
   }
 }
 

@@ -36,22 +36,26 @@ The Event Log Service provides centralized event logging capabilities with compr
 ## API Endpoints
 
 ### Health Endpoints
+
 - `GET /health` - Basic health check
 - `GET /health/ready` - Readiness probe for Kubernetes
 - `GET /health/live` - Liveness probe for Kubernetes
 
 ### Event Endpoints
+
 - `GET /events` - Search and retrieve events with filtering
 - `GET /events/{id}` - Retrieve specific event by ID
 - `GET /events/aggregate` - Get event aggregations and analytics
 
 ### Event Type Management
+
 - `POST /event-types` - Register new event type
 - `GET /event-types` - List registered event types
 - `PUT /event-types/{id}` - Update event type definition
 - `DELETE /event-types/{id}` - Deactivate event type
 
 ### Data Retention Policy Management
+
 - `POST /retention-policies` - Create new retention policy
 - `GET /retention-policies` - List retention policies
 - `GET /retention-policies/{id}` - Get specific retention policy
@@ -60,6 +64,7 @@ The Event Log Service provides centralized event logging capabilities with compr
 - `DELETE /retention-policies/{id}` - Delete retention policy
 
 ### PII Management and Compliance
+
 - `POST /pii/erasure-request` - Process GDPR Article 17 data erasure requests
 - `POST /pii/data-export` - Export personal data for data portability (GDPR Article 20)
 - `GET /pii/audit-log` - Retrieve PII access audit trail
@@ -68,12 +73,14 @@ The Event Log Service provides centralized event logging capabilities with compr
 - `GET /pii/classification` - Retrieve PII classification rules and status
 
 ### PII Classification Management
+
 - `POST /pii/classification-rules` - Create PII classification rule
 - `GET /pii/classification-rules` - List classification rules
 - `PUT /pii/classification-rules/{id}` - Update classification rule
 - `DELETE /pii/classification-rules/{id}` - Delete classification rule
 
 ### Message Processing Monitoring
+
 - `GET /processing/status` - Get message processing status and statistics
 - `GET /processing/failed` - List failed message processing attempts
 - `POST /processing/retry/{id}` - Retry failed message processing
@@ -83,6 +90,7 @@ All endpoints support the `X-Tenant-Id` header for multi-tenant operations.
 ## Quick Start
 
 ### Prerequisites
+
 - Node.js 20+
 - PostgreSQL 15+
 - Docker (optional)
@@ -90,17 +98,20 @@ All endpoints support the `X-Tenant-Id` header for multi-tenant operations.
 ### Local Development
 
 1. **Install dependencies**:
+
    ```bash
    pnpm install
    ```
 
 2. **Set up environment**:
+
    ```bash
    cp services/event-log-svc/.env.sample services/event-log-svc/.env
    # Edit .env with your database configuration
    ```
 
 3. **Run database migrations**:
+
    ```bash
    # Apply migrations using your preferred migration tool
    # Migrations are located in infrastructure/database/migrations/
@@ -116,6 +127,7 @@ The service will be available at `http://localhost:3003`.
 ### Docker Development
 
 1. **Build the Docker image**:
+
    ```bash
    pnpm build:event-log-svc
    docker build -t event-log-svc services/event-log-svc/
@@ -124,8 +136,7 @@ The service will be available at `http://localhost:3003`.
 2. **Run with Docker Compose** (assuming database is configured):
    ```bash
    docker run -p 3003:3003 \
-     -e DB_HOST=localhost \
-     -e DB_NAME=event_log \
+     -e PG_CONNECTION_STRING=postgresql://local-admin:local-dev@dev-pg-1:5432/attachment \
      event-log-svc
    ```
 
@@ -133,41 +144,47 @@ The service will be available at `http://localhost:3003`.
 
 ### Environment Variables
 
-| Variable | Description | Default |
-|----------|-------------|---------|
-| **Server Configuration** |
-| `PORT` | Server port | `3003` |
-| `LOG_LEVEL` | Logging level | `info` |
-| **Database Configuration** |
-| `DB_HOST` | Database host | `localhost` |
-| `DB_PORT` | Database port | `5432` |
-| `DB_USER` | Database user | `postgres` |
-| `DB_PASSWORD` | Database password | `password` |
-| `DB_NAME` | Database name | `event_log` |
-| **Authorization Configuration** |
-| `AUTHZ_IGNORE_AUTHORIZATION` | Disable authorization (dev only) | `true` |
-| `JWT_SECRET` | JWT validation secret | Required in production |
-| **PII Protection Configuration** |
-| `PII_CLASSIFICATION_ENABLED` | Enable automatic PII classification | `true` |
-| `PII_AUTO_CLASSIFICATION` | Enable real-time PII classification | `true` |
-| `PII_HIGH_RISK_THRESHOLD` | Risk score threshold for alerts | `70` |
-| `AZURE_KEY_VAULT_URL` | Azure Key Vault URL for PII encryption | Required for production |
-| **Compliance Configuration** |
-| `GDPR_MODE_ENABLED` | Enable GDPR compliance features | `true` |
-| `CCPA_MODE_ENABLED` | Enable CCPA compliance features | `true` |
-| `DEFAULT_RETENTION_DAYS` | Default data retention period | `2555` (7 years) |
-| `DEFAULT_PII_RETENTION_DAYS` | Default PII retention period | `1095` (3 years) |
-| `AUTO_DELETE_EXPIRED_DATA` | Enable automatic data deletion | `true` |
-| **Message Processing Configuration** |
-| `MESSAGE_PROCESSING_TRACKING_ENABLED` | Track message processing | `true` |
-| `MESSAGE_RETRY_MAX_ATTEMPTS` | Max retry attempts for failed messages | `5` |
-| **System User Configuration** |
-| `SYSTEM_USER_ID` | UUID of system user for message processing operations | Required for production |
-| `SYSTEM_TENANT_ID` | UUID of system tenant for message processing operations | Required for production |
-| **Analytics Configuration** |
-| `AGGREGATION_ENABLED` | Enable pre-computed aggregations | `true` |
-| `AGGREGATION_SCHEDULE_DAILY` | Enable daily aggregations | `true` |
-| `AGGREGATION_RETENTION_DAYS` | Aggregation data retention | `365` |
+| Variable                                     | Description                                                  | Default                     |
+| -------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
+| **Server Configuration**                     |                                                              |                             |
+| `PORT`                                       | Server port                                                  | `3004`                      |
+| `LOG_LEVEL`                                  | Logging level                                                | `info`                      |
+| `ALLOWED_ORIGINS`                            | Comma-separated list of allowed origins for CORS (optional)  |                             |
+| **Database Configuration**                   |                                                              |                             |
+| `PG_CONNECTION_STRING`                       | Database connection string                                   |                             |
+| **Authorization Configuration**              |                                                              |                             |
+| `CASBIN_IGNORE_AUTHORIZATION`                | Disable authorization (dev only)                             | `true`                      |
+| `CASBIN_REDIS`                               | Redis connection string for Casbin policy caching (optional) |                             |
+| `CASBIN_PG_CONNECTION_STRING`                | Postgres Connection string for Casbin policy database        |                             |
+| `JWT_SECRET`                                 | JWT validation secret                                        | Required in production      |
+| **PII Protection Configuration**             |                                                              |                             |
+| `PII_CLASSIFICATION_ENABLED`                 | Enable automatic PII classification                          | `true`                      |
+| `PII_AUTO_CLASSIFICATION`                    | Enable real-time PII classification                          | `true`                      |
+| `PII_HIGH_RISK_THRESHOLD`                    | Risk score threshold for alerts                              | `70`                        |
+| `AZURE_KEY_VAULT_URL`                        | Azure Key Vault URL for PII encryption                       | Required for production     |
+| **Compliance Configuration**                 |                                                              |                             |
+| `GDPR_MODE_ENABLED`                          | Enable GDPR compliance features                              | `true`                      |
+| `CCPA_MODE_ENABLED`                          | Enable CCPA compliance features                              | `true`                      |
+| `DEFAULT_RETENTION_DAYS`                     | Default data retention period                                | `2555` (7 years)            |
+| `DEFAULT_PII_RETENTION_DAYS`                 | Default PII retention period                                 | `1095` (3 years)            |
+| `AUTO_DELETE_EXPIRED_DATA`                   | Enable automatic data deletion                               | `true`                      |
+| **Message Processing Configuration**         |                                                              |                             |
+| `MESSAGE_PROCESSING_TRACKING_ENABLED`        | Track message processing                                     | `true`                      |
+| `MESSAGE_RETRY_MAX_ATTEMPTS`                 | Max retry attempts for failed messages                       | `5`                         |
+| **System User Configuration**                |                                                              |                             |
+| `SYSTEM_USER_ID`                             | UUID of system user for message processing operations        | Required for production     |
+| `SYSTEM_TENANT_ID`                           | UUID of system tenant for message processing operations      | Required for production     |
+| **Analytics Configuration**                  |                                                              |                             |
+| `AGGREGATION_ENABLED`                        | Enable pre-computed aggregations                             | `true`                      |
+| `AGGREGATION_SCHEDULE_DAILY`                 | Enable daily aggregations                                    | `true`                      |
+| `AGGREGATION_RETENTION_DAYS`                 | Aggregation data retention                                   | `365`                       |
+| **Service Bus Configuration**                |                                                              |                             |
+| `AZURE_SERVICE_BUS_CONNECTION_STRING`        | Azure Service Bus connection string (optional)               |                             |
+| `AZURE_SERVICE_BUS_TOPIC_NAME`               | Azure Service Bus topic name                                 | `eventlog.createLogRequest` |
+| `AZURE_SERVICE_BUS_SUBSCRIPTION_NAME`        | Azure Service Bus subscription name                          | `event-log-svc`             |
+| `AZURE_SERVICE_BUS_MAX_CONCURRENT_CALLS`     | Max concurrent calls for Service Bus message processing      | `5`                         |
+| `AZURE_SERVICE_BUS_MAX_AUTO_LOCK_RENEWAL_MS` | Max auto lock renewal duration in ms                         | `30000`                     |
+| `AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES`     | Auto-create Service Bus entities if they do not exist        | `false`                     |
 
 ### Database Schema
 
@@ -209,11 +226,13 @@ services/event-log-svc/
 The service provides comprehensive multi-tenant capabilities:
 
 ### Tenant Isolation
+
 - All data is scoped by `tenant_id`
 - Database queries enforce tenant boundaries
 - Authorization validates tenant access
 
 ### Cross-tenant Access
+
 - `X-Tenant-Id` header allows tenant switching
 - Subject to authorization validation
 - Audit trails for cross-tenant operations
@@ -268,6 +287,7 @@ AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES=true
 ### Topic: `eventlog.createLogRequest`
 
 **Message Format**:
+
 ```json
 {
   "userId": "uuid",
@@ -284,6 +304,7 @@ AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES=true
 ```
 
 **Features**:
+
 - **Automatic startup**: ServiceBusConsumer starts with the web server
 - **Graceful shutdown**: Proper cleanup on service termination
 - **Automatic retry**: Exponential backoff with abandon/retry logic
@@ -295,12 +316,15 @@ AZURE_SERVICE_BUS_AUTO_CREATE_ENTITIES=true
 ## Testing
 
 ### Unit Tests
+
 ```bash
 pnpm test services/event-log-svc
 ```
 
 ### Integration Tests
+
 Integration tests require a test database:
+
 ```bash
 # Set up test database
 export TEST_DB_NAME=test_event_log
@@ -308,6 +332,7 @@ pnpm test:integration services/event-log-svc
 ```
 
 ### Coverage
+
 ```bash
 pnpm test:coverage services/event-log-svc
 ```
@@ -315,34 +340,41 @@ pnpm test:coverage services/event-log-svc
 ## Security
 
 ### Authentication & Authorization
+
 - JWT-based authentication on all protected endpoints
 - Integration with `@intterra/authz` for fine-grained permissions
 - Tenant isolation enforcement at database level
 
 ### Data Protection
+
 - Field-level encryption for PII (planned)
 - Audit trails for all data access
 - GDPR/CCPA compliance automation (planned)
 
 ### Rate Limiting
+
 - 1000 requests per minute per user
 - Burst allowance for high-traffic scenarios
 
 ## Monitoring
 
 ### Health Checks
+
 - `/health` - Basic service status
 - `/health/ready` - Database connectivity check
 - `/health/live` - Process liveness check
 
 ### Metrics (Planned)
+
 - Request/response metrics
 - Database performance metrics
 - PII access audit metrics
 - Compliance reporting metrics
 
 ### Logging
+
 Structured JSON logging with correlation IDs:
+
 ```json
 {
   "level": "info",
@@ -365,29 +397,34 @@ Structured JSON logging with correlation IDs:
 ## Roadmap
 
 ### Phase 1: Core Infrastructure ✅
+
 - [x] Service scaffolding and basic APIs
 - [x] Database schema and repositories
 - [x] Authorization integration
 - [x] Multi-tenant support
 
 ### Phase 2: Message Processing ✅
+
 - [x] Azure Service Bus integration
 - [x] Message validation and handling
 - [x] Error handling and retry logic
 
 ### Phase 3: PII Protection 🚧
+
 - [ ] Azure Key Vault integration
 - [ ] Field-level encryption
 - [ ] PII classification automation
 - [ ] Data masking strategies
 
 ### Phase 4: Compliance Automation 🚧
+
 - [ ] GDPR data subject rights
 - [ ] CCPA compliance endpoints
 - [ ] Automated data retention
 - [ ] Breach detection and reporting
 
 ### Phase 5: Performance & Analytics 🚧
+
 - [ ] Advanced aggregations
 - [ ] Caching layer
 - [ ] Read replicas support

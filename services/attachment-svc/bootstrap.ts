@@ -4,16 +4,19 @@ import { AzureStorageUrlGenerator } from '@infrastructure/services/url-generator
 import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
+  addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationService,
   buildEnforcer,
+  buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
+import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 import {
   Mediator,
+  createEventPublisherMiddleware,
   createLoggingMiddleware,
   createTimingMiddleware,
-  createEventPublisherMiddleware,
 } from '@intterra/shared-domain/mediator';
 import type { ServiceConfig } from '@src/config';
 import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
@@ -21,6 +24,7 @@ import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachm
 import { FileValidationService } from '@src/infrastructure/services/validation/file-validator';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
+import type { BaseLogger } from 'pino';
 import {
   runtimeUseCases,
   type Ctx,
@@ -29,7 +33,6 @@ import {
   type UseCaseMap,
 } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
-import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 
 /** Concrete mediator type for this service. */
 export type AttachmentServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
@@ -61,14 +64,18 @@ export interface AttachmentServiceDIContainer extends Deps {
 // Create and configure the DI container
 export async function createAttachmentServiceContainer({
   config,
+  logger,
 }: {
   config: ServiceConfig;
+  logger: BaseLogger;
 }): Promise<AttachmentServiceDIContainer> {
+  const { auth: authConfig, db: dbConfig, storage: storageConfig } = config;
+
   // Create database connection with PostgreSQL
   const db = new Kysely<AttachmentDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: config.db.pgConnectionString,
+        connectionString: dbConfig.pgConnectionString,
       }),
     }),
     plugins: [
@@ -96,14 +103,14 @@ export async function createAttachmentServiceContainer({
 
   // Create infrastructure services
   let storageClient: IStorageClient;
-  if (config.storage.azure == null) {
+  if (storageConfig.azure == null) {
     storageClient = new MockStorageClient();
     console.info('Using mock storage client');
   } else {
     storageClient = new AzureBlobStorageClient(
-      config.storage.azure.azureStorageContainerName,
-      config.storage.azure.azureStorageAccountName,
-      config.storage.azure.azureStorageConnectionString,
+      storageConfig.azure.azureStorageContainerName,
+      storageConfig.azure.azureStorageAccountName,
+      storageConfig.azure.azureStorageConnectionString,
     );
   }
   const fileValidationService = new FileValidationService();
@@ -117,6 +124,18 @@ export async function createAttachmentServiceContainer({
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
     authorizationService = await buildCasbinAuthorizationService(enforcer);
+
+    // Setup Redis watcher if configured
+    const redisUrlRaw = authConfig.casbinRedis;
+    const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
+    if (redisUrl !== '' && config.server.nodeEnv !== 'test') {
+      try {
+        const watcher = await buildRedisWatcher(redisUrl);
+        addWatcherToEnforcer(enforcer, watcher);
+      } catch (err) {
+        logger.warn('[authz] Redis watcher init failed; continuing without it.', err);
+      }
+    }
   }
 
   const urlGenerator = new AzureStorageUrlGenerator(attachmentRepository, storageClient, authorizationService);
