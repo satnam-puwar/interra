@@ -55,7 +55,7 @@ services:
   dev-redis-1:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles: ['db', 'identity', 'users', 'event-log', 'attachment']
+    profiles: ['db', 'identity', 'incident', 'users', 'event-log', 'attachment']
     restart: unless-stopped
     ports:
       - 6379:6379
@@ -327,7 +327,7 @@ services:
       - ./services/attachment-svc/.env
     # Expose app port + unique debug port
     ports:
-      - 3005:3000
+      - 3006:3000
       - 9227:9227
     command: >
       sh -c "
