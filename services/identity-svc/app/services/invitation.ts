@@ -636,7 +636,7 @@ export class InvitationService implements IInvitationService {
   }
 
   async exportInvitationsToExcel(tenantId: UUID, principal: Principal): Promise<Buffer> {
-    await this.authz.enforceOrThrow(principal, 'invitations:read', {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
       kind: 'invitation',
       tenant: tenantId,
       service: SERVICE_NAME,
