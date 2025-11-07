@@ -314,9 +314,7 @@ describe('staff routes', () => {
       );
     });
 
-    it<CustomTestContext>('returns 404 when staffService reports Entra email missing', async ({
-      userPayload,
-    }) => {
+    it<CustomTestContext>('returns 404 when staffService reports Entra email missing', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
       // Mock service to throw NotFoundError as it would when Entra check fails
       staffService.createStaff.mockRejectedValue(
@@ -345,9 +343,7 @@ describe('staff routes', () => {
       // Ensure staffService.createStaff was called
       expect(staffService.createStaff).toHaveBeenCalledTimes(1);
     });
-    it<CustomTestContext>('returns 404 if staffService rejects for missing Entra email', async ({
-      userPayload,
-    }) => {
+    it<CustomTestContext>('returns 404 if staffService rejects for missing Entra email', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
 
       staffService.createStaff.mockRejectedValue(

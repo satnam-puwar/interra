@@ -36,8 +36,5 @@ export interface IStaffTenantRepository {
     defaultTenantId: string,
     assignAll: boolean,
   ): Promise<string[]>;
-  saveUserWithTenants(payload: {
-    user: User;
-    tenants: Tenant[];
-  }): Promise<{ user: User; tenants: Tenant[] }>;
+  saveUserWithTenants(payload: { user: User; tenants: Tenant[] }): Promise<{ user: User; tenants: Tenant[] }>;
 }

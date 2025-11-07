@@ -82,9 +82,9 @@ export interface CreateTenantStaffPayload {
   selectAll: boolean;
 }
 
-export type UpdateStaffPayload = Partial<Omit<CreateStaffRequest, 'authId' | 'email' | 'username' | 'tenantId'>>;
+export type UpdateStaffPayload = Partial<Omit<CreateStaffPayload, 'email' | 'selectAll' | 'createdBy' | 'updatedBy'>>;
 
 export interface IStaffService {
-  createStaff(payload: CreateStaffRequest): Promise<User>;
+  createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User>;
   assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]>;
 }

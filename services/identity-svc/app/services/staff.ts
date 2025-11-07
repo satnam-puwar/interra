@@ -1,17 +1,11 @@
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { CreateStaffRequest, CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
-import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
+import type { IOauth2Repository, ITenantRepository, IEntraService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
-import {
-  NotFoundError,
-  UniqueConstraintViolationError,
-  ConfigurationError,
-  BadValueError,
-} from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, ConfigurationError, BadValueError } from '@intterra/errors';
 import type { Role } from '@domain/entities';
 import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -37,36 +31,26 @@ export class StaffService implements IStaffService {
     });
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
-    if (existingUser) {
+    if (existingUser !== null) {
       throw new UniqueConstraintViolationError(`User with email already exists`);
     }
 
-    // Fetch roles if roleIds are provided
-    const roles: Role[] = [];
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roleResults = await Promise.all(payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)));
-
-      // Check for missing roles
-      const missingRoleIds: string[] = [];
-      roleResults.forEach((role, index) => {
-        if (!role) {
-          missingRoleIds.push(payload.roleIds![index].attributes.value);
-        } else {
-          roles.push(role);
-        }
-      });
-
-      if (missingRoleIds.length > 0) {
-        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
-      }
+    // Check if user exists in Entra
+    const entraLookup = await this.entraUserService.checkUserExists(payload.email);
+    if (entraLookup.exists !== true || entraLookup.id === undefined) {
+      throw new NotFoundError(
+        `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
+      );
     }
 
     const authId = entraLookup.id;
     // Ensure names are present in Entra profile (no fallback to payload names)
     const missingName =
-      entraLookup.firstname == null ||
+      entraLookup.firstname === null ||
+      entraLookup.firstname === undefined ||
       entraLookup.firstname.trim() === '' ||
-      entraLookup.lastname == null ||
+      entraLookup.lastname === null ||
+      entraLookup.lastname === undefined ||
       entraLookup.lastname.trim() === '';
     if (missingName) {
       throw new BadValueError('User missing first or last name in Microsoft Entra ID');
@@ -74,7 +58,7 @@ export class StaffService implements IStaffService {
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
-    if (Array.isArray(payload.roleIds)) {
+    if (Array.isArray(payload.roleIds) && payload.roleIds.length > 0) {
       // Only keep valid and active roles, ignore missing or inactive ones
       const rolePromises = payload.roleIds.map(async roleId =>
         this.roleRepo.getRoleById(principal.tenantId, roleId),
@@ -82,9 +66,7 @@ export class StaffService implements IStaffService {
       const roleResults = await Promise.all(rolePromises);
       // Only keep valid and active roles, ignore missing or inactive ones
       roles.push(
-        ...roleResults
-          .filter((result): result is { role: Role } => result !== null)
-          .map(result => result.role),
+        ...roleResults.filter((result): result is { role: Role } => result !== null).map(result => result.role),
       );
     }
 
@@ -107,10 +89,10 @@ export class StaffService implements IStaffService {
 
     if (payload.selectAll === true) {
       tenantsData = await this.tenantRepo.getAllTenants();
-    } else if (!payload.selectAll && payload.tenantIds && payload.tenantIds.length > 0) {
-      tenantsData = (
-        await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))
-      ).filter((t): t is Tenant => t !== null);
+    } else if (payload.selectAll === false && Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
+      tenantsData = (await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))).filter(
+        (t): t is Tenant => t !== null,
+      );
     } else {
       throw new BadValueError('Tenants not selected');
     }
@@ -121,9 +103,9 @@ export class StaffService implements IStaffService {
       {
         authId: new UUID(authId),
         tenantId: principal.tenantId,
-        firstName: firstname!,
+        firstName: entraLookup.firstname!,
         middleName: normalizedMiddleName,
-        lastName: lastname!,
+        lastName: entraLookup.lastname!,
         email: payload.email,
         username: normalizedUsername,
         isActive: true,
@@ -134,19 +116,18 @@ export class StaffService implements IStaffService {
     );
 
     // Save user and staff-tenant relationships in a single transaction
-    const { user: savedUser, tenants: assignedTenants } =
-      await this.staffTenantRepo.saveUserWithTenants({
-        user,
-        tenants: tenantsData,
-      });
+    const { user: savedUser, tenants: assignedTenants } = await this.staffTenantRepo.saveUserWithTenants({
+      user,
+      tenants: tenantsData,
+    });
 
     // Check if data was saved successfully
-    if (savedUser.id == null || !Array.isArray(assignedTenants)) {
+    if (savedUser.id === null || savedUser.id === undefined || !Array.isArray(assignedTenants)) {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
 
     // Send magic login email (firstname and lastname are guaranteed non-empty due to validation above)
-    await this.oAuthRepo.sendMagicLoginEmail(authId, firstname!, lastname!);
+    await this.oAuthRepo.sendMagicLoginEmail(authId, entraLookup.firstname!, entraLookup.lastname!);
 
     // Attach tenants to the user object for the response
     const userWithTenants = Object.assign(savedUser, {

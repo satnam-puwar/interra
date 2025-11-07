@@ -1,12 +1,17 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema, describeResource } from '@intterra/http';
-import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
-import { NotFoundError } from '@intterra/errors';
+import {
+  getAuthenticatedUser,
+  errorResponseSchemas,
+  createEntitySchema,
+  describeResource,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateStaffRequest, CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
@@ -97,8 +102,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'staff:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'staff:create', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'staff:create', SERVICE_NAME),
             },
           ],
         },
@@ -115,9 +119,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           selectAll: payload.selectAll,
           createdBy: new UUID(userPayload.userId.attributes.value),
           updatedBy: new UUID(userPayload.userId.attributes.value),
-          ...(payload.roleIds !== undefined
-            ? { roleIds: payload.roleIds.map(id => new UUID(id)) }
-            : {}),
+          ...(payload.roleIds !== undefined ? { roleIds: payload.roleIds.map(id => new UUID(id)) } : {}),
           ...(payload.tenantIds !== undefined && payload.tenantIds.length > 0
             ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
             : {}),

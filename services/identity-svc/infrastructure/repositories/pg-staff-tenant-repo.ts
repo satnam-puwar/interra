@@ -15,10 +15,7 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     this._client = client;
   }
 
-  async saveUserWithTenants(payload: {
-    user: User;
-    tenants: Tenant[];
-  }): Promise<{ user: User; tenants: Tenant[] }> {
+  async saveUserWithTenants(payload: { user: User; tenants: Tenant[] }): Promise<{ user: User; tenants: Tenant[] }> {
     try {
       const result = await this._client.transaction().execute(async trx => {
         const { user, tenants } = payload;
@@ -100,9 +97,7 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
       });
       return result;
     } catch (error) {
-      throw new Error(
-        `Failed to save staff tenant: ${error instanceof Error ? error.message : 'Unknown error'}`,
-      );
+      throw new Error(`Failed to save staff tenant: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   }
 

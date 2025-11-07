@@ -1224,9 +1224,7 @@ describe('ExternalAuthRepository', () => {
         text: vi.fn().mockResolvedValue(''),
       } as unknown as Response);
 
-      await expect(
-        repository.sendMagicLoginEmail(authId, firstName, lastName),
-      ).resolves.toBeUndefined();
+      await expect(repository.sendMagicLoginEmail(authId, firstName, lastName)).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/api/email/send/tmpl-123',
@@ -1291,10 +1289,7 @@ describe('ExternalAuthRepository', () => {
 
       await repository.sendMagicLoginEmail(authId, firstName, lastName);
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('/tmpl-123'),
-        expect.any(Object),
-      );
+      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/tmpl-123'), expect.any(Object));
     });
 
     it('should use authId in userIds array', async () => {

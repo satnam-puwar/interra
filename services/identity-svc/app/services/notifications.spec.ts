@@ -311,9 +311,7 @@ describe('NotificationService', () => {
       smsEnabled: false,
       inAppEnabled: true,
     });
-    notificationRepo.saveUserNotificationCategoryPrefs.mockRejectedValue(
-      new Error('category save failed'),
-    );
+    notificationRepo.saveUserNotificationCategoryPrefs.mockRejectedValue(new Error('category save failed'));
     const result = await service.updateNotificationPreferences(data, principal);
     expect(result).toBeNull();
   });

@@ -533,9 +533,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unable to read response');
-        console.error(
-          `Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`,
-        );
+        console.error(`Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`);
         throw new Error('Failed to send magic login email');
       }
     } catch (error) {
