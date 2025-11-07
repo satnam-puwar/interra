@@ -1,6 +1,8 @@
+import { buildServer } from '@adapters/http/server';
+import { getConfigFromEnvironment } from '@src/config';
 import * as dotenv from 'dotenv';
 import path from 'path';
-import { buildServer } from '@adapters/http/server';
+import { buildMediator, createCadServiceContainer } from './bootstrap';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
@@ -8,13 +10,22 @@ dotenv.config({ path: path.resolve(__dirname, './.env') });
 // Main function to start the server.
 async function startServer(): Promise<void> {
   try {
+    // Load and validate environment configuration
+    const config = getConfigFromEnvironment();
+    const diContainer = await createCadServiceContainer({ config });
+    const mediator = buildMediator(diContainer);
+
     // Build the Fastify server instance using the buildServer function.
-    const fastify = await buildServer();
+    const fastify = await buildServer({
+      config,
+      diContainer,
+      mediator,
+    });
 
     // Start the server and listen on the specified port and host.
     fastify.listen(
       {
-        port: parseInt(process.env.PORT ?? '3005', 10),
+        port: config.server.port,
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
       (err, address) => {
@@ -24,7 +35,7 @@ async function startServer(): Promise<void> {
           process.exit(1); // Exit the process with a failure code.
         }
         // Log the server's listening address.
-        fastify.log.info(`Stations & Units Service is now listening on ${address}`);
+        fastify.log.info(`Cad Service is now listening on ${address}`);
       },
     );
 

@@ -1,7 +1,7 @@
 {
   "name": "@intterra/cad-svc",
   "version": "1.0.0",
-  "description": "CAD service",
+  "description": "CAD Service for Horizon Platform",
   "main": "index.js",
   "scripts": {
     "test": "vitest --config vitest.config.ts --run",
@@ -18,8 +18,8 @@
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
-    "fastify": "^5.5.0",
     "dotenv": "^17.2.1",
+    "fastify": "^5.5.0",
     "kysely": "^0.28.5",
     "pg": "^8.16.3"
   },

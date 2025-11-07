@@ -6,5 +6,5 @@ export interface EntityTable {
   updatedAt: Generated<Date>;
   createdBy: string;
   updatedBy: string;
-  deletedAt: Date | null;
+  isDeleted: Generated<boolean>;
 }

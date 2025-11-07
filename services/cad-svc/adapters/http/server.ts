@@ -2,15 +2,19 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { CadServiceDIContainer, CadServiceMediator } from '@src/bootstrap';
 import { healthRoutes } from '@src/features/health/routes';
-import { getEnvironment } from '@src/infrastructure/config/environment';
-import { createStationUnitServiceContainer } from '@src/infrastructure/di';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
+import type { ServiceConfig } from '@src/config';
 
 // Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  const env = getEnvironment();
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: CadServiceDIContainer;
+  mediator: CadServiceMediator;
+}): Promise<FastifyInstance> {
+  const { config: env } = opts;
 
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -22,9 +26,9 @@ export async function buildServer(): Promise<FastifyInstance> {
     openapi: {
       openapi: '3.1.0',
       info: {
-        title: 'Stations and units Service API',
+        title: 'Cad Service API',
         version: '1.0.0',
-        description: 'Manages stations and units for the Horizon Platform',
+        description: 'Cad service for the Horizon Platform',
       },
       components: {
         securitySchemes: {
@@ -43,7 +47,7 @@ export async function buildServer(): Promise<FastifyInstance> {
     },
   });
 
-  if (env.nodeEnv !== 'production') {
+  if (env.server.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -70,7 +74,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
   // Register CORS plugin to handle cross-origin requests
-  if (env.allowedOrigins.length === 0) {
+  if (env.cors.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
     // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
@@ -79,13 +83,12 @@ export async function buildServer(): Promise<FastifyInstance> {
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: env.allowedOrigins,
+      origin: env.cors.allowedOrigins,
       credentials: true,
     });
   }
 
-  // Create dependency injection container
-  const diContainer = await createStationUnitServiceContainer();
+  const { diContainer, mediator } = opts;
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
@@ -102,12 +105,12 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Register health routes
   fastify.register(healthRoutes, {
-    db: diContainer.db,
+    mediator,
     prefix: '/health',
   });
 
   fastify.addHook('onClose', async () => {
-    await diContainer.db.destroy();
+    await diContainer.dbService?.close();
   });
 
   // Ensure the server is fully ready before returning
