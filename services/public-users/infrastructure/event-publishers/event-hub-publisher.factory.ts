@@ -1,5 +1,5 @@
 import { AzureEventHubLocationPublisher } from './azure-eventhub-location-publisher';
-import { NoOpEventPublisher } from './noop-event-publisher';
+import { NoOpEventPublisher } from './event-publisher.noop';
 import { ConfigurationError } from '@intterra/errors';
 import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
 import type { EventHubProducerClient } from '@azure/event-hubs';
@@ -7,7 +7,7 @@ import type { EventHubProducerClient } from '@azure/event-hubs';
 /**
  * Logger interface matching Fastify/Pino
  */
-interface Logger {
+export interface Logger {
   info: (obj: Record<string, unknown>, msg?: string) => void;
   warn: (obj: Record<string, unknown>, msg?: string) => void;
   error: (obj: Record<string, unknown>, msg?: string) => void;
@@ -198,16 +198,21 @@ async function performWarmup(producer: EventHubProducerClient, eventHubName: str
  * This encapsulates startup logic to keep DI container clean
  *
  * @param logger - Optional logger for startup messages
- * @returns Initialized and warmed-up Event Hub publisher (or NoOp if disabled)
- * @throws {ConfigurationError} If EH_CONN environment variable is not set when Event Hub is enabled
+ * @returns Initialized and warmed-up Event Hub publisher (or NoOp if mock enabled)
+ * @throws {ConfigurationError} If EH_CONN environment variable is not set when Event Hub is enabled, or if EH_USE_MOCK is true in production
  * @throws {Error} If connection verification or warmup fails
  */
 export async function createEventHubPublisher(logger?: Logger): Promise<IEventPublisher<LocationEvent>> {
-  // Check if Event Hub is disabled (useful for local development)
-  const isDisabled = (process.env.EH_DISABLED ?? 'false').toLowerCase() === 'true';
+  // Check if mock Event Hub is enabled (useful for local development)
+  const useMock = (process.env.EH_USE_MOCK ?? 'false').toLowerCase() === 'true';
 
-  if (isDisabled) {
-    logger?.warn({}, '[Event Hub] Event Hub is DISABLED (EH_DISABLED=true) - using NoOp publisher');
+  // Prevent mock publisher from being used in production
+  if (useMock && process.env.NODE_ENV === 'production') {
+    throw new ConfigurationError('EH_USE_MOCK cannot be true in production environment');
+  }
+
+  if (useMock) {
+    logger?.warn({}, '[Event Hub] Using MOCK Event Hub publisher (EH_USE_MOCK=true)');
 
     const noOpPublisher = new NoOpEventPublisher();
     if (logger) {
@@ -220,7 +225,7 @@ export async function createEventHubPublisher(logger?: Logger): Promise<IEventPu
   // Event Hub is enabled - proceed with real Azure Event Hub connection
   const eventHubConnectionString = process.env.EH_CONN;
   if (eventHubConnectionString == null) {
-    throw new ConfigurationError('EH_CONN must be set when EH_DISABLED is not true');
+    throw new ConfigurationError('EH_CONN must be set when EH_USE_MOCK is not true');
   }
 
   const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
