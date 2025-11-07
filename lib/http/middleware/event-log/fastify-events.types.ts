@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { IEventLogPublisher } from '../publisher.interface';
+import type { IEventLogPublisher } from '@intterra/event-log';
 
 /**
  * Event stage types for documenting when events should be published

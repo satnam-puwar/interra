@@ -35,7 +35,6 @@
     "@types/node": "^22.0.0",
     "@testcontainers/postgresql": "^11.5.1",
     "dotenv": "^16.4.5",
-    "testcontainers": "^11.5.1",
-    "vitest": "^2.0.0"
+    "testcontainers": "^11.5.1"
   }
 }

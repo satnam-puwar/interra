@@ -4,10 +4,12 @@
     "composite": true,
     "rootDir": ".",
     "outDir": "./dist",
-    "baseUrl": "."
+    "baseUrl": ".",
+    "declaration": true
   },
   "include": [
-    "**/*.ts"
+    "**/*.ts",
+    "*.ts"
   ],
   "exclude": [
     "node_modules",

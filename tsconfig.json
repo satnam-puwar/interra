@@ -2,19 +2,25 @@
   "files": [],
   "references": [
     {
-      "path": "services/identity-svc/tsconfig.json"
+      "path": "services/attachment-svc/tsconfig.json"
     },
     {
-      "path": "services/public-users/tsconfig.json"
+      "path": "services/event-log-svc/tsconfig.json"
+    },
+    {
+      "path": "services/identity-svc/tsconfig.json"
     },
     {
       "path": "services/incident-svc/tsconfig.json"
     },
     {
-      "path": "services/attachment-svc/tsconfig.json"
+      "path": "services/public-users/tsconfig.json"
     },
     {
       "path": "lib/tsconfig.json"
+    },
+    {
+      "path": "lib/tsconfig.root.json"
     }
   ]
 }

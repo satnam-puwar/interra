@@ -4,7 +4,8 @@
     "composite": true,
     "rootDir": ".",
     "outDir": "./dist",
-    "baseUrl": "."
+    "baseUrl": ".",
+    "declaration": true
   },
   "include": [
     "**/*.ts"
@@ -12,5 +13,12 @@
   "exclude": [
     "node_modules",
     "dist",
+  ],
+  "references": [
+    { "path": "../errors" },
+    { "path": "../shared-domain" },
+    { "path": "../authz" },
+    { "path": "../event-log" },
+    { "path": "../mediator" }
   ]
 }

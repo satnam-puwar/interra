@@ -1,6 +1,7 @@
 import type { Attachment, AttachmentLink } from '@domain/entities';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@src/domain/repositories';
 import { SERVICE_NAME } from '@src/service-name';

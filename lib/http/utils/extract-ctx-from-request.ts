@@ -1,10 +1,13 @@
-import {
-  createEventLoggingContext,
-  type Ctx,
-  type IdentityContext,
-  type LoggingContext,
-} from '@intterra/shared-domain/mediator';
+import { createEventLoggingContext } from '@intterra/event-log';
+import { type IdentityContext, type LoggingContext } from '@intterra/mediator';
+import type { Ctx, EventContext } from '@intterra/event-log';
 import type { FastifyRequest } from 'fastify';
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    eventPublishContext: EventContext;
+  }
+}
 
 /**
  * Extracts a Ctx from a Fastify request.

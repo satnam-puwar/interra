@@ -1,16 +1,11 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "composite": true,
-    "declaration": true,
-    "outDir": "dist",
-    "rootDir": "."
-  },
-  "include": [
-    ".",
-  ],
-  "exclude": [
-    "dist",
-    "node_modules"
+  "files": [],
+  "references": [
+    { "path": "./errors" },
+    { "path": "./shared-domain" },
+    { "path": "./authz" },
+    { "path": "./mediator" },
+    { "path": "./event-log" },
+    { "path": "./http" }
   ]
 }

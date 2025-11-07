@@ -1,9 +1,8 @@
+import type { Event, EventContext, IEventLogPublisher } from '@intterra/event-log';
+import { buildEvent } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Event, EventContext } from '../event';
-import { buildEvent } from '../event';
-import type { IEventLogPublisher } from '../publisher.interface';
 import fastifyEventsPlugin from './fastify-events';
 import type { FastifyEventsPluginOptions } from './fastify-events.types';
 

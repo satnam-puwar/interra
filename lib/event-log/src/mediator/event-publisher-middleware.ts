@@ -1,7 +1,6 @@
-import type { IEventLogPublisher } from '../../event-log';
+import type { KeyedUseCase, Middleware } from '@intterra/mediator';
 import type { Ctx } from './context';
-import type { Middleware } from './middleware';
-import type { KeyedUseCase } from './use-case';
+import type { IEventLogPublisher } from '../publisher.interface';
 
 export interface EventPublisherMiddlewareOptions {
   /**

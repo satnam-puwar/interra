@@ -20,6 +20,7 @@
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
     "@intterra/http": "workspace:*",
+    "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
     "dotenv": "^17.2.1",

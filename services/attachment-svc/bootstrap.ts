@@ -11,13 +11,14 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 import {
-  Mediator,
+  createEventLogPublisher,
   createEventPublisherMiddleware,
-  createLoggingMiddleware,
-  createTimingMiddleware,
-} from '@intterra/shared-domain/mediator';
+  getEventLogClientConfig,
+  type IEventLogPublisher,
+  type Ctx,
+} from '@intterra/event-log';
+import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config';
 import { PgAttachmentLinkRepository } from '@src/infrastructure/repositories/attachment-link.repo.pg';
 import { PgAttachmentRepository } from '@src/infrastructure/repositories/attachment.repo.pg';
@@ -25,13 +26,7 @@ import { FileValidationService } from '@src/infrastructure/services/validation/f
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
-import {
-  runtimeUseCases,
-  type Ctx,
-  type Deps as UseCaseDeps,
-  type UseCaseKey,
-  type UseCaseMap,
-} from './features/use-cases';
+import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
 
 /** Concrete mediator type for this service. */

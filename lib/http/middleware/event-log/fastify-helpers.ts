@@ -4,7 +4,7 @@
  */
 
 import type { FastifyRequest } from 'fastify';
-import type { EventContext } from '../event';
+import type { EventContext } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 // System UUID constant for system-generated events

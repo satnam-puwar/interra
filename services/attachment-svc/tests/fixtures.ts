@@ -3,14 +3,10 @@ import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@dom
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { EventContext, IEventLogPublisher } from '@intterra/event-log';
+import { createEventLoggingContext, type Ctx } from '@intterra/event-log';
 import type { AppTokenPayload } from '@intterra/http';
+import { createPinoLoggingContext, Mediator } from '@intterra/mediator';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
-import {
-  createEventLoggingContext,
-  createPinoLoggingContext,
-  Mediator,
-  type Ctx,
-} from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
 import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';

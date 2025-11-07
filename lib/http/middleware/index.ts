@@ -1,5 +1,16 @@
 export * from './authn';
-export * from './authz';
 export { default as authnPlugin } from './authn';
+export * from './authz';
 export { default as authzPlugin } from './authz';
-export { tenantResolutionMiddleware, tenantHeaderSchema } from './tenants';
+export { tenantHeaderSchema, tenantResolutionMiddleware } from './tenants';
+
+// Event log
+export { extractEventContext } from './event-log';
+export type {
+  EventDataCallback,
+  EventStage,
+  EventStageConfig,
+  FastifyEventsPluginOptions,
+  RouteEventConfig,
+} from './event-log';
+export { default as fastifyEventsPlugin } from './event-log/fastify-events';

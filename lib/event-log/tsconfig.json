@@ -4,12 +4,7 @@
     "composite": true,
     "rootDir": "./",
     "outDir": "./dist",
-    "declaration": true,
-    "paths": {
-      "@intterra/errors": [
-        "../../lib/errors"
-      ]
-    }
+    "declaration": true
   },
   "include": [
     "**/*.ts"
@@ -19,11 +14,8 @@
     "dist",
   ],
   "references": [
-    {
-      "path": "../errors",
-    },
-    {
-      "path": "../shared-domain"
-    }
+    { "path": "../errors" },
+    { "path": "../shared-domain" },
+    { "path": "../mediator" }
   ]
 }

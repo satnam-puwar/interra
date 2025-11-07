@@ -15,10 +15,11 @@ import type { KeyedUseCase } from './use-case';
  * ```
  */
 export function createLoggingMiddleware<
+  C extends Ctx,
   K extends string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  M extends { [P in K]: KeyedUseCase<Ctx, P, any, any> },
->(): Middleware<Ctx, K, M> {
+  M extends { [P in K]: KeyedUseCase<C, P, any, any> },
+>(): Middleware<C, K, M> {
   return async (ctx, key, _req, next) => {
     const started = Date.now();
     const { principal, logger } = ctx;
@@ -82,10 +83,11 @@ export function createLoggingMiddleware<
  * ```
  */
 export function createTimingMiddleware<
+  C extends Ctx,
   K extends string,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  M extends { [P in K]: KeyedUseCase<Ctx, P, any, any> },
->(opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 }): Middleware<Ctx, K, M> {
+  M extends { [P in K]: KeyedUseCase<C, P, any, any> },
+>(opts: { slowRequestThresholdMs: number } = { slowRequestThresholdMs: 400 }): Middleware<C, K, M> {
   return async (ctx, key, _req, next) => {
     const useCase = key;
     const started = Date.now();

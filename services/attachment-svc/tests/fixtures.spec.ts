@@ -1,5 +1,5 @@
 import { NotFoundError } from '@intterra/errors';
-import type { Ctx } from '@intterra/shared-domain/mediator';
+import type { Ctx } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

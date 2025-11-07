@@ -21,16 +21,8 @@ export { MockEventLogPublisher } from './src/mock-publisher';
 // Factory
 export { createEventLogPublisher } from './src/factory';
 
-// Fastify integration
-export { extractEventContext } from './src/fastify/fastify-helpers';
-export { default as fastifyEventsPlugin } from './src/fastify/fastify-events';
-export type {
-  FastifyEventsPluginOptions,
-  RouteEventConfig,
-  EventStageConfig,
-  EventDataCallback,
-  EventStage,
-} from './src/fastify/fastify-events.types';
-
 // Utils
 export { publishLogEvent as logEvent } from './src/utils/publish-event';
+
+// Mediator Plugins
+export * from './src/mediator';

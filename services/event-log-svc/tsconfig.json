@@ -20,9 +20,11 @@
     "dist",
   ],
   "references": [
-    { "path": "../../lib/authz" },
     { "path": "../../lib/errors" },
     { "path": "../../lib/shared-domain" },
+    { "path": "../../lib/authz" },
+    { "path": "../../lib/mediator" },
+    { "path": "../../lib/event-log" },
     { "path": "../../lib/http" }
   ]
 }

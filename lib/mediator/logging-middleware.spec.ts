@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type EventContext } from '../../event-log';
-import { UUID } from '../value-objects';
-import { createEventLoggingContext, type Ctx } from './context';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { type Ctx } from './context';
 import { createLoggingMiddleware, createTimingMiddleware } from './logging-middleware';
 import { Mediator } from './mediator';
 import type { KeyedUseCase } from './use-case';
@@ -10,13 +9,6 @@ describe('Logging Middleware', () => {
   const userId = new UUID();
   const tenantId = new UUID();
   const createMockCtx = (): Ctx => {
-    const eventCtx: EventContext = {
-      service: 'attachment-svc',
-      userId: userId,
-      tenantId: tenantId,
-      occurredAt: new Date().toISOString(),
-    };
-
     return {
       principal: {
         authenticated: true,
@@ -30,7 +22,6 @@ describe('Logging Middleware', () => {
         trace: vi.fn(),
       },
       resolvedTenantId: tenantId,
-      ...createEventLoggingContext(eventCtx),
     };
   };
 

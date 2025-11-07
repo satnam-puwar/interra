@@ -1,5 +1,5 @@
 // ---- Import your use case factories (each returns a KeyedUseCase when given deps)
-import type { Ctx as CommonContext } from '@intterra/shared-domain/mediator';
+import type { Ctx as CommonContext } from '@intterra/event-log';
 import {
   makeCreateAttachmentLink,
   type Deps as CreateAttachmentLinkDeps,

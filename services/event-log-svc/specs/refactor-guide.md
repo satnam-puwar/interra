@@ -341,7 +341,7 @@ import {
   Mediator,
   createLoggingMiddleware,
   createTimingMiddleware,
-} from '@intterra/shared-domain/mediator';
+} from '@intterra/mediator';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';

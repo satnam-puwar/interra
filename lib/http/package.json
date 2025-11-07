@@ -9,6 +9,7 @@
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
+    "@intterra/mediator": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
     "casbin": "^5.38.0",
     "fastify-plugin": "^5.0.1",

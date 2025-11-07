@@ -2,7 +2,6 @@
  * Strongly typed Event wrapper for event-log-svc publishing.
  * Provides type safety for event details across services.
  */
-
 import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 

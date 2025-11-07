@@ -14,7 +14,7 @@ export default [
       '**/coverage/',
       '.vscode',
       'pnpm*',
-      './dist',
+      '**/dist/**',
       './pnpm-store',
     ],
   },

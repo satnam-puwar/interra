@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createEventPublisherMiddleware, type EventPublisherMiddlewareOptions } from './event-publisher-middleware';
-import type { IEventLogPublisher } from '../../event-log';
-import { UUID } from '../value-objects';
+import type { IEventLogPublisher } from '../..';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { createEventLoggingContext, type Ctx } from './context';
 
 describe('createEventPublisherMiddleware', () => {
