@@ -14,7 +14,7 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
@@ -134,6 +134,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     // removed getFusionAuthTenantId
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 
@@ -202,6 +203,7 @@ describe('UserService', () => {
   let groupRepo: MockedObject<IGroupRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let tenantRepo: MockedObject<ITenantRepository>;
+  let authzMock: any;
   let service: UserService;
 
   beforeEach(() => {
@@ -210,7 +212,8 @@ describe('UserService', () => {
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
     tenantRepo = mockTenantRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo);
+    authzMock = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
+    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, authzMock, tenantRepo);
   });
 
   describe('getUserById', () => {
@@ -278,10 +281,7 @@ describe('UserService', () => {
 
       expect(result.attributes.isActive).toBe(true);
       expect(userRepo.save).toHaveBeenCalled();
-      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
-        inactiveUser.attributes.authId,
-        true,
-      );
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(inactiveUser.attributes.authId, true);
     });
   });
 
@@ -318,10 +318,7 @@ describe('UserService', () => {
 
       expect(result.attributes.isActive).toBe(false);
       expect(userRepo.save).toHaveBeenCalled();
-      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(
-        activeUser.attributes.authId,
-        false,
-      );
+      expect(externalAuthRepo.sendAccountStatusEmail).toHaveBeenCalledWith(activeUser.attributes.authId, false);
     });
   });
 
@@ -384,9 +381,7 @@ describe('UserService', () => {
 
       userRepo.getByEmail.mockResolvedValue(existingUser);
 
-      await expect(service.createUser(validPayload)).rejects.toThrow(
-        UniqueConstraintViolationError,
-      );
+      await expect(service.createUser(validPayload)).rejects.toThrow(UniqueConstraintViolationError);
       await expect(service.createUser(validPayload)).rejects.toThrow(
         `User with email ${validPayload.email} already exists`,
       );
@@ -402,9 +397,7 @@ describe('UserService', () => {
       userRepo.getByEmail.mockResolvedValue(null);
       userRepo.getByUsername.mockResolvedValue(existingUser);
 
-      await expect(service.createUser(validPayload)).rejects.toThrow(
-        UniqueConstraintViolationError,
-      );
+      await expect(service.createUser(validPayload)).rejects.toThrow(UniqueConstraintViolationError);
       await expect(service.createUser(validPayload)).rejects.toThrow(
         `User with username ${validPayload.username} already exists`,
       );
@@ -714,9 +707,7 @@ describe('UserService', () => {
         filters: { roleIds: ['invalid-uuid-1', 'invalid-uuid-2'] },
       };
 
-      await expect(service.getUsers(query)).rejects.toThrow(
-        'Invalid role IDs: invalid-uuid-1, invalid-uuid-2',
-      );
+      await expect(service.getUsers(query)).rejects.toThrow('Invalid role IDs: invalid-uuid-1, invalid-uuid-2');
     });
 
     it('should pass valid UUIDs through validation', async () => {
@@ -843,6 +834,60 @@ describe('UserService', () => {
   });
 
   describe('deleteUser', () => {
+    describe('extendAccountExpiry', () => {
+      it('extends expiry when users found and newExpiry is valid', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const newExpiry = new Date(Date.now() + 1000 * 60 * 60);
+
+        userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
+        // service updates individual users and saves them; it does not call a repo-level extendAccountExpiry
+        await service.extendAccountExpiry([id], newExpiry, principal, principal.tenantId);
+
+        expect(userRepo.getUsersByIds).toHaveBeenCalledWith([id], principal.tenantId);
+        expect(userRepo.save).toHaveBeenCalledTimes(1);
+        const [[savedUser]] = userRepo.save.mock.calls;
+        expect((savedUser as any).attributes.accountExpiry).toEqual(newExpiry);
+      });
+
+      it('throws NotFoundError when any user id is missing', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        userRepo.getUsersByIds.mockResolvedValue([]);
+
+        await expect(
+          service.extendAccountExpiry([id], new Date(Date.now() + 1000), principal, principal.tenantId),
+        ).rejects.toThrow(NotFoundError);
+      });
+
+      it('throws when new expiry is not in the future', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const past = new Date(Date.now() - 1000);
+        userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
+
+        await expect(service.extendAccountExpiry([id], past, principal, principal.tenantId)).rejects.toThrow(
+          UnprocessableEntityError,
+        );
+      });
+
+      it('throws when account expiry would be shortened by new date', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const currentExpiry = new Date(Date.now() + 1000 * 60 * 10); // 10min
+        const newExpiry = new Date(Date.now() + 1000 * 60 * 20); // 20min (per current impl this triggers)
+
+        const userWithExpiry = createMockUser({});
+        // attach accountExpiry property expected by service
+        (userWithExpiry as any).attributes.accountExpiry = newExpiry;
+
+        userRepo.getUsersByIds.mockResolvedValue([userWithExpiry]);
+
+        await expect(service.extendAccountExpiry([id], currentExpiry, principal, principal.tenantId)).rejects.toThrow(
+          UnprocessableEntityError,
+        );
+      });
+    });
     it('should delete user successfully', async () => {
       const userToDelete = createMockUser({
         email: 'user@example.com',
@@ -862,9 +907,7 @@ describe('UserService', () => {
 
       expect(result).toBe(userToDelete);
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
-      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-      );
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(userToDelete.attributes.authId);
       expect(deleteSpy).toHaveBeenCalledWith(actorId);
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
     });
@@ -896,9 +939,7 @@ describe('UserService', () => {
       await expect(service.deleteUser(userId, actorId)).rejects.toThrow('Database save failed');
 
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
-      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-      );
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(userToDelete.attributes.authId);
       expect(userRepo.save).toHaveBeenCalledWith(userToDelete);
     });
 
@@ -908,18 +949,12 @@ describe('UserService', () => {
       const actorId = new UUID();
 
       userRepo.getById.mockResolvedValue(userToDelete);
-      externalAuthRepo.deleteAuthExternalUser.mockRejectedValue(
-        new Error('External auth service unavailable'),
-      );
+      externalAuthRepo.deleteAuthExternalUser.mockRejectedValue(new Error('External auth service unavailable'));
 
-      await expect(service.deleteUser(userId, actorId)).rejects.toThrow(
-        'External auth service unavailable',
-      );
+      await expect(service.deleteUser(userId, actorId)).rejects.toThrow('External auth service unavailable');
 
       expect(userRepo.getById).toHaveBeenCalledWith(userId);
-      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-      );
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(userToDelete.attributes.authId);
     });
 
     it('should use actor ID for delete method call', async () => {
@@ -935,9 +970,7 @@ describe('UserService', () => {
 
       await service.deleteUser(userId, actorId);
 
-      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(
-        userToDelete.attributes.authId,
-      );
+      expect(externalAuthRepo.deleteAuthExternalUser).toHaveBeenCalledWith(userToDelete.attributes.authId);
       expect(deleteSpy).toHaveBeenCalledWith(actorId);
     });
   });

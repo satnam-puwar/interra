@@ -1,12 +1,9 @@
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type {
-  CreateStaffPayload,
-  CreateTenantStaffPayload,
-  IStaffService,
-} from '@domain/interfaces/staff-service';
-import type { IEntraService, IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { CreateStaffRequest, CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
 import {
@@ -44,17 +41,24 @@ export class StaffService implements IStaffService {
       throw new UniqueConstraintViolationError(`User with email already exists`);
     }
 
-    // #region Check Email exist in Entra
-    const entraLookup = await this.entraUserService.checkUserExists(payload.email);
-    if (
-      entraLookup.exists === false ||
-      entraLookup.id === null ||
-      entraLookup.id === undefined ||
-      entraLookup.id.trim() === ''
-    ) {
-      throw new NotFoundError(
-        `User with email not found in Microsoft Entra ID or missing external ID`,
-      );
+    // Fetch roles if roleIds are provided
+    const roles: Role[] = [];
+    if (payload.roleIds && payload.roleIds.length > 0) {
+      const roleResults = await Promise.all(payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)));
+
+      // Check for missing roles
+      const missingRoleIds: string[] = [];
+      roleResults.forEach((role, index) => {
+        if (!role) {
+          missingRoleIds.push(payload.roleIds![index].attributes.value);
+        } else {
+          roles.push(role);
+        }
+      });
+
+      if (missingRoleIds.length > 0) {
+        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
+      }
     }
 
     const authId = entraLookup.id;
@@ -152,10 +156,7 @@ export class StaffService implements IStaffService {
     return userWithTenants;
   }
 
-  async assignTenantsToStaff(
-    payload: CreateTenantStaffPayload,
-    principal: Principal,
-  ): Promise<StaffTenantData[]> {
+  async assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]> {
     const { userId, tenantIds = [], selectAll: assignAll } = payload;
     await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
       kind: 'user',
@@ -176,12 +177,9 @@ export class StaffService implements IStaffService {
     if (Boolean(assignAll)) {
       desiredTenantIds = [];
     } else {
-      desiredTenantIds = [...new Set(tenantIds)].filter(
-        id => id.attributes.value !== defaultTenantId,
-      );
-      const tenants = await Promise.all(
-        desiredTenantIds.map(async id => this.tenantRepo.getById(id)),
-      );
+      // Normalize UUID value objects to string ids
+      desiredTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(id => id !== defaultTenantId);
+      const tenants = await Promise.all(desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))));
       const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
       if (tenantsNotFound.length > 0) {
         throw new NotFoundError('Tenants not found');

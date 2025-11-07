@@ -21,9 +21,7 @@ export class ExternalAuthService implements IExternalAuthService {
     private readonly tokenStore: TokenStore,
   ) {}
 
-  public async processExternalSignup(
-    payload: ExternalSignupPayload,
-  ): Promise<ExternalAuthResponse> {
+  public async processExternalSignup(payload: ExternalSignupPayload): Promise<ExternalAuthResponse> {
     // Validate supported providers
     if (!['google', 'apple'].includes(payload.provider)) {
       throw new ValidationError('Provider not supported');
@@ -57,9 +55,7 @@ export class ExternalAuthService implements IExternalAuthService {
       picture = googlePicture ?? null;
     } else if (payload.provider === 'apple') {
       // For Apple, assume the providerToken is a Firebase ID token
-      const firebaseProfile = await this.firebaseAuthService.verifyFirebaseToken(
-        payload.providerToken,
-      );
+      const firebaseProfile = await this.firebaseAuthService.verifyFirebaseToken(payload.providerToken);
 
       // Validate that it's actually from Apple
       if (firebaseProfile.provider !== 'apple.com') {
@@ -77,8 +73,7 @@ export class ExternalAuthService implements IExternalAuthService {
 
       email = appleEmail;
       firstName = appleFirstName ?? payload.providerUserData?.name?.split(' ')[0] ?? '';
-      lastName =
-        appleLastName ?? payload.providerUserData?.name?.split(' ').slice(1).join(' ') ?? '';
+      lastName = appleLastName ?? payload.providerUserData?.name?.split(' ').slice(1).join(' ') ?? '';
 
       providerId = appleProviderId;
       picture = applePicture ?? null;
@@ -162,11 +157,7 @@ export class ExternalAuthService implements IExternalAuthService {
     const accessTokenTTL = ExternalAuthService.calculateTokenTTL(accessToken);
 
     // Store both tokens in the cache
-    await this.tokenStore.storeRefreshToken(
-      refreshToken,
-      user.id.attributes.value,
-      refreshTokenTTL,
-    );
+    await this.tokenStore.storeRefreshToken(refreshToken, user.id.attributes.value, refreshTokenTTL);
     await this.tokenStore.storeAccessToken(accessToken, user.id.attributes.value, accessTokenTTL);
 
     return {

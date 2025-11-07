@@ -28,10 +28,7 @@ export interface InvitationDTO {
   };
 }
 
-export function transformInvitationToDTO(
-  invitation: InvitationData,
-  invitationUrl: string,
-): InvitationDTO {
+export function transformInvitationToDTO(invitation: InvitationData, invitationUrl: string): InvitationDTO {
   return {
     id: invitation.id,
     createdAt: invitation.createdAt.toISOString(),
@@ -86,16 +83,12 @@ const getOptionalDate = (dateField: Date | undefined | null): string | undefined
   return dateField ? dateField.toISOString() : undefined;
 };
 
-const getOptionalId = (
-  idField: { attributes: { value: string } } | undefined | null,
-): string | undefined => {
+const getOptionalId = (idField: { attributes: { value: string } } | undefined | null): string | undefined => {
   return idField ? idField.attributes.value : undefined;
 };
 
 // New Transformer Function
-export function transformGuestInvitationToDTO(
-  guestInvitation: GuestInvitationData,
-): GuestInvitationDTO {
+export function transformGuestInvitationToDTO(guestInvitation: GuestInvitationData): GuestInvitationDTO {
   const purpose = guestInvitation.purpose ?? undefined;
   const acceptedAt = getOptionalDate(guestInvitation.acceptedAt);
   const revokedAt = getOptionalDate(guestInvitation.revokedAt);
@@ -130,9 +123,7 @@ export function transformGuestInvitationToDTO(
   };
 }
 
-export function transformGuestInvitationResponseToDTO(
-  response: GuestInvitationResponse,
-): GuestInvitationResponseDTO {
+export function transformGuestInvitationResponseToDTO(response: GuestInvitationResponse): GuestInvitationResponseDTO {
   return {
     guestInvitations: response.guestInvitations.map(transformGuestInvitationToDTO),
     invitationUrls: response.invitationUrls,
@@ -161,6 +152,7 @@ export interface GuestInvitationListItemDTO {
       name: string;
       description: string | null;
     }>;
+    link: string;
   };
 }
 
@@ -230,6 +222,7 @@ export interface UserInvitationsDTO {
       name: string;
       description: string | null;
     }[];
+    link: string;
   };
 }
 
@@ -272,6 +265,7 @@ export function transformGuestInvitationListToDTO(
           email: invitation.email,
           purpose: invitation.purpose,
           linkExpiresAt: invitation.linkExpiresAt.toISOString(),
+          link: `${process.env.INVITATION_BASE_URL}/guest-invite/${invitation.token}`,
           accountExpiresAt: invitation.accountExpiresAt.toISOString(),
           status,
           acceptedAt: invitation.acceptedAt?.toISOString() ?? null,
@@ -323,6 +317,7 @@ export function transformUserInvitationListToDTO(
             name: group.name,
             description: group.description,
           })),
+          link: `${process.env.INVITATION_BASE_URL}/invite/${invitation.token}`,
         },
       };
     }),
@@ -355,9 +350,7 @@ export interface InvitationDetailsDTO {
   };
 }
 
-export function transformIntoInvitationDetailsDTO(
-  invitation: UserInvitationDetails,
-): InvitationDetailsDTO {
+export function transformIntoInvitationDetailsDTO(invitation: UserInvitationDetails): InvitationDetailsDTO {
   return {
     id: invitation.invitationDetails.id.attributes.value,
     createdAt: new Date(invitation.invitationDetails.createdAt).toISOString(),
@@ -389,9 +382,7 @@ export function transformIntoInvitationDetailsDTO(
       analytics: {
         totalUsage: invitation.analytics.totalUsage,
         lastUsedAt:
-          invitation.analytics.lastUsedAt != null
-            ? new Date(invitation.analytics.lastUsedAt).toISOString()
-            : null,
+          invitation.analytics.lastUsedAt != null ? new Date(invitation.analytics.lastUsedAt).toISOString() : null,
         daysLeftToExpire: invitation.analytics.daysLeftToExpire,
       },
       recentUsages: invitation.recentUsages.map(u => ({
@@ -403,9 +394,7 @@ export function transformIntoInvitationDetailsDTO(
   };
 }
 
-export function transformGuestInvitationToDetailsDTO(
-  guestInvitation: GuestInvitationData,
-): GuestInvitationDetailsDTO {
+export function transformGuestInvitationToDetailsDTO(guestInvitation: GuestInvitationData): GuestInvitationDetailsDTO {
   return {
     id: guestInvitation.id.attributes.value,
     createdAt: guestInvitation.createdAt.toISOString(),

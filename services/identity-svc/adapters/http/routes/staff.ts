@@ -1,18 +1,13 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import {
-  getAuthenticatedUser,
-  errorResponseSchemas,
-  createEntitySchema,
-  tenantResolutionMiddleware,
-  describeResource,
-} from '@intterra/http';
-import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema, describeResource } from '@intterra/http';
+import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
+import { NotFoundError } from '@intterra/errors';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import type { CreateStaffRequest, CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
 export const createStaffSchema = Type.Object({
@@ -163,8 +158,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'tenant-staff:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'user', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'user', SERVICE_NAME),
             },
           ],
         },
@@ -182,10 +176,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tenantIds: body.tenantIds.map(id => new UUID(id)),
         selectAll: body.selectAll,
       };
-      const result = await staffService.assignTenantsToStaff(
-        payload as CreateTenantStaffPayload,
-        principal,
-      );
+      const result = await staffService.assignTenantsToStaff(payload as CreateTenantStaffPayload, principal);
       return reply.status(200).send(result.map(transformTenantStaffToDTO));
     },
   );

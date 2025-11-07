@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
+import type { EntityTable } from './entity-table';
 
-export interface AttachmentsTable {
-  id: Generated<string>;
+export interface AttachmentsTable extends EntityTable {
   tenantId: string;
   storageUri: string;
   fileName: string;
@@ -9,10 +9,5 @@ export interface AttachmentsTable {
   fileSize: number;
   fileHash: string;
   contentType: string;
-  createdAt: Generated<Date>;
-  createdBy: string;
-  updatedAt: Generated<Date>;
-  updatedBy: string;
   version: Generated<number>;
-  isDeleted: Generated<boolean>;
 }

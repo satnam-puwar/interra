@@ -123,14 +123,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
       throw new ConfigurationError('Resource service is missing or empty');
     }
 
-    const result = await this.enforcer.enforce(
-      ctx,
-      tenantId,
-      userId,
-      { ...obj, tenant: tenantId },
-      act,
-      obj.service,
-    );
+    const result = await this.enforcer.enforce(ctx, tenantId, userId, { ...obj, tenant: tenantId }, act, obj.service);
     return result ?? false;
   }
 
@@ -145,12 +138,7 @@ export class CasbinAuthorizationService implements IAuthorizationService {
    * @returns A promise that resolves to `true` if the principal is authorized, or `false` otherwise.
    * @throws {ConfigurationError} If an unknown authorization level is provided.
    */
-  async can(
-    principal: Principal,
-    act: string,
-    obj: Resource,
-    level?: AuthorizationGranularity,
-  ): Promise<boolean> {
+  async can(principal: Principal, act: string, obj: Resource, level?: AuthorizationGranularity): Promise<boolean> {
     const effectiveLevel = level ?? 'fine';
     // Coarse checks are for the roles associated with the principal
     if (effectiveLevel === 'coarse') {

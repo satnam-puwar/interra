@@ -75,26 +75,19 @@ export class QueryBuilder {
 
   private buildPagination(queryParams: QueryOptions): { page: number; limit: number } {
     const page = queryParams.page ?? this.config.defaultPage ?? 1;
-    const limit = Math.min(
-      queryParams.limit ?? this.config.defaultLimit ?? 20,
-      this.config.maxLimit ?? 100,
-    );
+    const limit = Math.min(queryParams.limit ?? this.config.defaultLimit ?? 20, this.config.maxLimit ?? 100);
 
     return { page, limit };
   }
 
-  private buildSort(
-    queryParams: QueryOptions,
-  ): { field: string; direction: 'asc' | 'desc' } | undefined {
+  private buildSort(queryParams: QueryOptions): { field: string; direction: 'asc' | 'desc' } | undefined {
     if (queryParams.sortBy == null || queryParams.sortBy === '') {
       return undefined;
     }
 
     if (!this.config.allowedSortFields.includes(queryParams.sortBy)) {
       throw new Error(
-        `Invalid sort field: ${
-          queryParams.sortBy
-        }. Allowed fields: ${this.config.allowedSortFields.join(', ')}`,
+        `Invalid sort field: ${queryParams.sortBy}. Allowed fields: ${this.config.allowedSortFields.join(', ')}`,
       );
     }
 
@@ -118,11 +111,7 @@ export class QueryBuilder {
   }
 
   private static buildSearch(queryParams: QueryOptions, query: ProcessedQuery): void {
-    if (
-      queryParams.search !== undefined &&
-      queryParams.search !== null &&
-      queryParams.search.trim() !== ''
-    ) {
+    if (queryParams.search !== undefined && queryParams.search !== null && queryParams.search.trim() !== '') {
       query.filters.search = queryParams.search.trim();
     }
   }

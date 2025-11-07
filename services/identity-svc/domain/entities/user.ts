@@ -17,6 +17,7 @@ export interface UserAttributes {
   phoneNumber?: string | undefined;
   isActive: boolean;
   emailVerified: boolean;
+  accountExpiry?: Date | null;
 }
 
 export class User extends Entity<UserAttributes> {
@@ -54,9 +55,7 @@ export class User extends Entity<UserAttributes> {
     for (const role of roles) {
       const roleIdStr = role.id.attributes.value; // Use the UUID's value property
       if (roleIds.has(roleIdStr)) {
-        throw new UniqueConstraintViolationError(
-          `Duplicate role detected: ${role.attributes.name}`,
-        );
+        throw new UniqueConstraintViolationError(`Duplicate role detected: ${role.attributes.name}`);
       }
       roleIds.add(roleIdStr);
 
@@ -73,9 +72,7 @@ export class User extends Entity<UserAttributes> {
     for (const group of groups) {
       const groupIdStr = group.id.attributes.value;
       if (groupIds.has(groupIdStr)) {
-        throw new UniqueConstraintViolationError(
-          `Duplicate group detected: ${group.attributes.name}`,
-        );
+        throw new UniqueConstraintViolationError(`Duplicate group detected: ${group.attributes.name}`);
       }
       // Check if group is active
       if (!group.attributes.isActive) {
@@ -99,6 +96,7 @@ export class User extends Entity<UserAttributes> {
       phoneNumber?: string;
       isActive?: boolean;
       emailVerified?: boolean;
+      accountExpiry?: Date | null;
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
@@ -130,6 +128,7 @@ export class User extends Entity<UserAttributes> {
         ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
         emailVerified: attributes.emailVerified ?? true,
+        accountExpiry: attributes.accountExpiry ?? null,
       },
       {
         createdBy,
@@ -231,6 +230,11 @@ export class User extends Entity<UserAttributes> {
     } else {
       delete this.attributes.phoneNumber;
     }
+    this.touch(actorId);
+  }
+
+  updateAccountExpiry(accountExpiry: Date, actorId: UUID): void {
+    this.attributes.accountExpiry = accountExpiry;
     this.touch(actorId);
   }
 }

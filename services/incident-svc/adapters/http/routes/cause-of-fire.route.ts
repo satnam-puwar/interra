@@ -32,8 +32,7 @@ const causeOfFireRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'cause-of-fire:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'cause-of-fire', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'cause-of-fire', SERVICE_NAME),
             },
           ],
         },

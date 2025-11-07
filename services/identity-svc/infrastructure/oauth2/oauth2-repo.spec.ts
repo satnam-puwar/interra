@@ -176,18 +176,14 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValueOnce({ ok: false, status: 400 } as unknown as Response);
 
       await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow(
-        'Failed to exchange code for tokens',
-      );
+      await expect(repository.exchangeCodeForTokens('bad')).rejects.toThrow('Failed to exchange code for tokens');
     });
 
     it('should throw UnauthorizedError when fetch throws', async () => {
       mockFetch.mockRejectedValue(new Error('Network error'));
 
       await expect(repository.exchangeCodeForTokens('err')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('err')).rejects.toThrow(
-        'Failed to exchange code for tokens',
-      );
+      await expect(repository.exchangeCodeForTokens('err')).rejects.toThrow('Failed to exchange code for tokens');
     });
   });
 
@@ -267,25 +263,19 @@ describe('ExternalAuthRepository', () => {
           passwordChangeRequired: true,
         }),
       );
-      expect(body.registration).toEqual(
-        expect.objectContaining({ applicationId: 'test-client-id', verified: true }),
-      );
+      expect(body.registration).toEqual(expect.objectContaining({ applicationId: 'test-client-id', verified: true }));
     });
 
     it('should throw when fetch returns non-ok', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
-        'Failed to create external auth user',
-      );
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow('Failed to create external auth user');
     });
 
     it('should throw when fetch throws', async () => {
       mockFetch.mockRejectedValue(new Error('Network'));
       await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow(
-        'Failed to create external auth user',
-      );
+      await expect(repository.createAuthExternalUser(payload)).rejects.toThrow('Failed to create external auth user');
     });
   });
 
@@ -320,9 +310,7 @@ describe('ExternalAuthRepository', () => {
     it('throws UnauthorizedError when API fails', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 500 } as any);
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(
-        'Failed to create external auth tenant',
-      );
+      await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow('Failed to create external auth tenant');
     });
   });
 
@@ -350,9 +338,7 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
       await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(
-        'Failed to delete external auth tenant',
-      );
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -364,9 +350,7 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
       await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(
-        'Failed to delete external auth tenant',
-      );
+      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -413,9 +397,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await expect(
-        repository.updateAuthExternalUserEmail(authId, newEmail),
-      ).resolves.toBeUndefined();
+      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/user/${authId.attributes.value}`,
@@ -440,9 +422,7 @@ describe('ExternalAuthRepository', () => {
         status: 400,
       } as unknown as Response);
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
+      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(UnauthorizedError);
       await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
         'Failed to update external auth user email',
       );
@@ -456,9 +436,7 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch throws network error', async () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
-      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
-        UnauthorizedError,
-      );
+      await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(UnauthorizedError);
       await expect(repository.updateAuthExternalUserEmail(authId, newEmail)).rejects.toThrow(
         'Failed to update external auth user email',
       );
@@ -623,9 +601,7 @@ describe('ExternalAuthRepository', () => {
       } as unknown as Response);
 
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'Failed to delete external auth user',
-      );
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow('Failed to delete external auth user');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/user/${authId.attributes.value}?hardDelete=true`,
@@ -637,9 +613,7 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'Failed to delete external auth user',
-      );
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow('Failed to delete external auth user');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/user/${authId.attributes.value}?hardDelete=true`,
@@ -660,9 +634,7 @@ describe('ExternalAuthRepository', () => {
         } as unknown as Response);
 
         await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-        await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-          'Failed to delete external auth user',
-        );
+        await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow('Failed to delete external auth user');
       }
 
       // Each loop iteration makes 2 calls (one for each expect)
@@ -734,19 +706,14 @@ describe('ExternalAuthRepository', () => {
 
       await repository.deleteAuthExternalUser(authId);
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        expect.stringContaining('hardDelete=true'),
-        expect.any(Object),
-      );
+      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('hardDelete=true'), expect.any(Object));
     });
   });
 
   describe('verifyUserPassword', () => {
     it('returns true when login succeeds', async () => {
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(
-        true,
-      );
+      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(true);
       expect(mockFetch).toHaveBeenCalledWith(
         'https://test-auth.example.com/api/login',
         expect.objectContaining({
@@ -1046,9 +1013,7 @@ describe('ExternalAuthRepository', () => {
     it('exchangeCodeForTokens should throw UnauthorizedError', async () => {
       mockFetch.mockRejectedValue(new Error('fail'));
       await expect(repository.exchangeCodeForTokens('x')).rejects.toThrow(UnauthorizedError);
-      await expect(repository.exchangeCodeForTokens('x')).rejects.toThrow(
-        'Failed to exchange code for tokens',
-      );
+      await expect(repository.exchangeCodeForTokens('x')).rejects.toThrow('Failed to exchange code for tokens');
     });
 
     it('decodeIdToken should throw UnauthorizedError on decode error', async () => {
@@ -1063,18 +1028,14 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockRejectedValue(new Error('err'));
       const p: any = { email: 'a@b', password: 'pw', firstName: 'J', lastName: 'D' };
       await expect(repository.createAuthExternalUser(p)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.createAuthExternalUser(p)).rejects.toThrow(
-        'Failed to create external auth user',
-      );
+      await expect(repository.createAuthExternalUser(p)).rejects.toThrow('Failed to create external auth user');
     });
 
     it('deleteAuthExternalUser should throw UnauthorizedError on network error', async () => {
       mockFetch.mockRejectedValue(new Error('Network error'));
       const authId = new UUID();
       await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow(
-        'Failed to delete external auth user',
-      );
+      await expect(repository.deleteAuthExternalUser(authId)).rejects.toThrow('Failed to delete external auth user');
     });
   });
   describe('createAuthExternalStaff', () => {
@@ -1248,9 +1209,7 @@ describe('ExternalAuthRepository', () => {
       } as unknown as Response);
 
       await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(Error);
-      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow(
-        'Failed to send forgot password email',
-      );
+      await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow('Failed to send forgot password email');
     });
   });
 

@@ -123,9 +123,7 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      await expect(
-        notificationRepo.saveUserNotificationCategoryPrefs(badData as any),
-      ).rejects.toThrow();
+      await expect(notificationRepo.saveUserNotificationCategoryPrefs(badData as any)).rejects.toThrow();
     });
 
     it('throws error when saving global prefs with missing required fields', async () => {
@@ -137,9 +135,7 @@ describe('PgNotificationRepo', () => {
         updatedAt: now,
         createdAt: now,
       };
-      await expect(
-        notificationRepo.saveUserNotificationGlobalPrefs(badData as any),
-      ).rejects.toThrow();
+      await expect(notificationRepo.saveUserNotificationGlobalPrefs(badData as any)).rejects.toThrow();
     });
 
     it('allows idempotent upsert when saving duplicate category prefs', async () => {
@@ -153,9 +149,7 @@ describe('PgNotificationRepo', () => {
         createdAt: now,
       };
       await notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData);
-      await expect(
-        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
-      ).resolves.toBeDefined(); // upsert should succeed, not throw
+      await expect(notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData)).resolves.toBeDefined(); // upsert should succeed, not throw
     });
 
     it('throws error when saving duplicate global prefs', async () => {
@@ -168,9 +162,7 @@ describe('PgNotificationRepo', () => {
         createdAt: now,
       };
       await notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData);
-      await expect(
-        notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData),
-      ).resolves.toBeDefined(); // upsert should succeed, not throw
+      await expect(notificationRepo.saveUserNotificationGlobalPrefs(globalPrefsData)).resolves.toBeDefined(); // upsert should succeed, not throw
     });
   });
   describe('getUserNotificationCategoryPrefs', () => {
@@ -314,9 +306,9 @@ describe('PgNotificationRepo', () => {
         createdAt: now,
       };
       // Do not insert a category for zeroCategoryId, so FK constraint will fail
-      await expect(
-        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
-      ).rejects.toThrow(/violates foreign key constraint|category_id_fkey/);
+      await expect(notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData)).rejects.toThrow(
+        /violates foreign key constraint|category_id_fkey/,
+      );
     });
 
     it('returns null if category details not found', async () => {
@@ -331,9 +323,9 @@ describe('PgNotificationRepo', () => {
         createdAt: now,
       };
       // Do not insert a category for missingCategoryId, so FK constraint will fail
-      await expect(
-        notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData),
-      ).rejects.toThrow(/violates foreign key constraint|category_id_fkey/);
+      await expect(notificationRepo.saveUserNotificationCategoryPrefs(categoryPrefsData)).rejects.toThrow(
+        /violates foreign key constraint|category_id_fkey/,
+      );
     });
   });
 });

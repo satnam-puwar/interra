@@ -33,6 +33,9 @@ import {
 } from '@intterra/authz';
 import pg from 'pg';
 import { ConfigurationError } from '@intterra/errors';
+import { createEventHubPublisher } from '@infrastructure/event-publishers/event-hub-publisher.factory';
+import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
+import { LocationUpdateService } from '@app/services/location-update.service';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -50,6 +53,8 @@ export interface PublicUsersAPIDIContainer {
   notificationSettingsService: INotificationSettingsService;
   pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
+  locationEventPublisher: IEventPublisher<LocationEvent>;
+  locationUpdateService: LocationUpdateService;
 }
 
 // Create and configure the DI container
@@ -100,12 +105,7 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userService = new UserService(userRepo, tokenStore, emailService, otpService);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
-  const externalAuthService = new ExternalAuthService(
-    userRepo,
-    googleAuthService,
-    firebaseAuthService,
-    tokenStore,
-  );
+  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService, tokenStore);
   const policiesService = new PoliciesService(policiesRepo);
 
   // Initialize the authentication service and user service.
@@ -159,42 +159,78 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   const locationService = new LocationService(locationRepo);
 
-  // Create use cases
-  const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+  // Initialize Azure Event Hub publisher for location updates
+  // Declare before initialization to enable cleanup in catch block
+  let locationEventPublisher: IEventPublisher<LocationEvent> | undefined;
 
-  // Initialize notification settings service
-  const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
-  const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
-  // Initialize push notification device service
-  const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
-  const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
-  const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
-    pushNotificationDevicesRepo,
-    pushNotificationSettingsRepository,
-  );
+  try {
+    // Use factory to create and initialize Event Hub publisher
+    locationEventPublisher = await createEventHubPublisher();
 
-  // Return configured container
-  // Provide the initialized services in the DI container.
-  return {
-    userService,
-    otpService,
-    googleAuthService,
-    firebaseAuthService,
-    externalAuthService,
-    policiesService,
-    locationService,
+    // Create location update service
+    const locationUpdateService = new LocationUpdateService(locationEventPublisher);
 
-    registerUserUseCase,
-    cacheService,
-    notificationSettingsService,
-    pushNotificationDeviceService,
-    authorizationService,
-  };
+    // Create use cases
+    const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+
+    // Initialize notification settings service
+    const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
+    const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
+    // Initialize push notification device service
+    const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+    const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
+    const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
+      pushNotificationDevicesRepo,
+      pushNotificationSettingsRepository,
+    );
+
+    // Return configured container only after successful initialization
+    // Provide the initialized services in the DI container.
+    return {
+      userService,
+      otpService,
+      googleAuthService,
+      firebaseAuthService,
+      externalAuthService,
+      policiesService,
+      locationService,
+
+      registerUserUseCase,
+      cacheService,
+      notificationSettingsService,
+      pushNotificationDeviceService,
+      authorizationService,
+      locationEventPublisher,
+      locationUpdateService,
+    };
+  } catch (error) {
+    // Cleanup partially-initialized resources on error
+    console.error('❌ DI container initialization failed, cleaning up resources...');
+
+    // Close long-lived resources in reverse order of creation
+    if (locationEventPublisher != null) {
+      try {
+        await locationEventPublisher.close();
+        console.log('✅ Event Hub publisher closed');
+      } catch (closeError) {
+        console.error('⚠️ Failed to close Event Hub publisher:', closeError);
+      }
+    }
+
+    try {
+      await cacheService.disconnect();
+      console.log('✅ Cache service disconnected');
+    } catch (closeError) {
+      console.error('⚠️ Failed to disconnect cache service:', closeError);
+    }
+
+    // Rethrow the original error after cleanup
+    throw error;
+  }
 }
 
 // Graceful shutdown function
-export async function closePublicUsersAPIContainer(
-  container: PublicUsersAPIDIContainer,
-): Promise<void> {
+export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
   await container.cacheService.disconnect();
+  await container.locationEventPublisher.close();
 }

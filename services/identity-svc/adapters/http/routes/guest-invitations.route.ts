@@ -4,12 +4,7 @@ import {
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
 } from '@app/dtos/invitation';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateGuestUserDTO } from '@app/dtos';
@@ -94,12 +89,7 @@ const guestInvitationApiQuerySchema = Type.Object({
   // Filters
   status: Type.Optional(
     Type.Array(
-      Type.Union([
-        Type.Literal('pending'),
-        Type.Literal('accepted'),
-        Type.Literal('revoked'),
-        Type.Literal('expired'),
-      ]),
+      Type.Union([Type.Literal('pending'), Type.Literal('accepted'), Type.Literal('revoked'), Type.Literal('expired')]),
     ),
   ),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
@@ -141,6 +131,7 @@ const guestInvitationApiItemSchema = Type.Object({
         description: Type.Union([Type.String(), Type.Null()]),
       }),
     ),
+    link: Type.String({ format: 'uri' }),
   }),
 });
 
@@ -169,6 +160,20 @@ const guestUserSignupSchema = Type.Object({
   username: Type.String({ minLength: 1 }),
   phoneNumber: Type.Optional(Type.String({ minLength: 1 })),
   title: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+// Guest invitation extend expiry
+const extendExpirySchema = Type.Object({
+  invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+    minItems: 1,
+    uniqueItems: true,
+  }),
+  // Accept either date-only (YYYY-MM-DD) or datetime (YYYY-MM-DD HH:MM:SS or ISO)
+  newExpiry: Type.String({
+    format: 'date-time',
+    description: 'New expiry as ISO 8601. Time-only values without timezone are treated as UTC.',
+    examples: ['2025-12-31T10:00:00Z'],
+  }),
 });
 
 // Single guest invitation details response schema for GET /invitations/guests/:id
@@ -262,8 +267,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         groupIds: payload.groupIds.map((id: string) => new UUID(id)),
       };
 
-      const guestInvitationResponse =
-        await invitationService.createGuestInvitations(guestInvitationPayload);
+      const guestInvitationResponse = await invitationService.createGuestInvitations(guestInvitationPayload);
 
       const responseDTO = transformGuestInvitationResponseToDTO(guestInvitationResponse);
 
@@ -309,22 +313,14 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
-        allowedSortFields: [
-          'email',
-          'createdAt',
-          'linkExpiresAt',
-          'accountExpiresAt',
-          'acceptedAt',
-        ],
+        allowedSortFields: ['email', 'createdAt', 'linkExpiresAt', 'accountExpiresAt', 'acceptedAt'],
         allowedFilterFields: ['status', 'roleIds', 'groupIds', 'email'],
         defaultPage: 1,
         defaultLimit: 20,
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder
-        .addRequiredField('tenantId', tenantId.attributes.value)
-        .build(queryParams);
+      const processedQuery = queryBuilder.addRequiredField('tenantId', tenantId.attributes.value).build(queryParams);
 
       const serviceQuery: GuestInvitationServiceQuery = {
         tenantId: tenantId.attributes.value,
@@ -386,9 +382,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const invitation = await invitationService.getGuestInvitationByToken(token);
 
       if (invitation === null) {
-        throw new NotFoundError(
-          'The invitation link you clicked is not valid or has been corrupted.',
-        );
+        throw new NotFoundError('The invitation link you clicked is not valid or has been corrupted.');
       }
 
       return reply.status(200).send(invitation);
@@ -479,11 +473,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { id } = req.params;
       const { principal } = req;
       const { resolvedTenantId } = req;
-      const invitation = await invitationService.getGuestInvitationById(
-        new UUID(id),
-        principal,
-        resolvedTenantId,
-      );
+      const invitation = await invitationService.getGuestInvitationById(new UUID(id), principal, resolvedTenantId);
       if (invitation === null) {
         throw new NotFoundError('Guest Invitation not found');
       }
@@ -543,6 +533,107 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       );
       const response = result.map(data => transformGuestInvitationToDetailsDTO(data));
       return reply.status(200).send(response);
+    },
+  );
+
+  // Route to extend expiry of guest invitation link
+  fastify.patch<{
+    Body: Static<typeof extendExpirySchema>;
+    Reply: { message: string };
+  }>(
+    '/extend-expiry',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Guest Invitations'],
+        summary: 'Extend expiry of a guest user invitation link',
+        description: 'Extend the expiry date of a guest user invitation link.',
+        headers: tenantHeaderSchema,
+        body: extendExpirySchema,
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'guest-invitation:update',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { invitationIds, newExpiry } = req.body;
+      const { principal, resolvedTenantId } = req;
+
+      await invitationService.extendGuestInvitationExpiry(
+        invitationIds.map(id => new UUID(id)),
+        new Date(newExpiry),
+        principal,
+        resolvedTenantId,
+      );
+
+      return reply.status(200).send({ message: 'Expiry extended successfully' });
+    },
+  );
+
+  // Route to delete a guest invitation by ID
+  fastify.delete<{
+    Params: { id: string };
+    Reply: { message: string };
+  }>(
+    '/:id',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Guest Invitations'],
+        summary: 'Delete a guest user invitation',
+        description:
+          'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+        headers: tenantHeaderSchema,
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'guest-invitation:delete',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const { principal, resolvedTenantId } = req;
+
+      await invitationService.deleteGuestInvitation(new UUID(id), principal, resolvedTenantId);
+
+      return reply.status(200).send({ message: `Guest invitation deleted successfully` });
     },
   );
 };

@@ -5,14 +5,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type StaffStatus = 'active' | 'suspended' | 'disabled';
 export type SortStaffDirection = 'asc' | 'desc';
-export type StaffSortField =
-  | 'username'
-  | 'firstName'
-  | 'lastName'
-  | 'email'
-  | 'phoneNumber'
-  | 'createdAt'
-  | 'isActive';
+export type StaffSortField = 'username' | 'firstName' | 'lastName' | 'email' | 'phoneNumber' | 'createdAt' | 'isActive';
 
 export interface StaffListFilters {
   status?: StaffStatus[];
@@ -89,10 +82,9 @@ export interface CreateTenantStaffPayload {
   selectAll: boolean;
 }
 
+export type UpdateStaffPayload = Partial<Omit<CreateStaffRequest, 'authId' | 'email' | 'username' | 'tenantId'>>;
+
 export interface IStaffService {
-  createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User>;
-  assignTenantsToStaff(
-    payload: CreateTenantStaffPayload,
-    principal: Principal,
-  ): Promise<StaffTenantData[]>;
+  createStaff(payload: CreateStaffRequest): Promise<User>;
+  assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]>;
 }

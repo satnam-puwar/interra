@@ -193,6 +193,7 @@ describe('staff routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+      extendAccountExpiry: vi.fn(),
     };
     entraUserService = {
       checkUserExists: vi.fn(),
@@ -206,19 +207,13 @@ describe('staff routes', () => {
     // Mock getAuthenticatedUser to return the userPayload
     const { getAuthenticatedUser } = await import('@intterra/http');
     (getAuthenticatedUser as any).mockReturnValue(context.userPayload);
-
-    fastify = buildFastifyWithUserService(
-      userService,
-      entraUserService,
-      context.userPayload,
-      staffService,
-    );
+    fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload, staffService);
 
     await fastify.ready();
   });
 
   describe('POST /', () => {
-    it<CustomTestContext>('creates staff with selectAll true', async ({ userPayload }) => {
+    it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
       const now = new Date();
       const mockUser = {

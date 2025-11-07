@@ -378,9 +378,7 @@ describe('RegisterUserUseCase', () => {
       const result = await useCase.execute(request);
 
       // Assert
-      expect(result.message).toBe(
-        'Registration successful. Please check your email for OTP verification code.',
-      );
+      expect(result.message).toBe('Registration successful. Please check your email for OTP verification code.');
       expect(result.message).toContain('Registration successful');
       expect(result.message).toContain('OTP verification code');
     });
@@ -396,9 +394,7 @@ describe('RegisterUserUseCase', () => {
       const result = await useCase.execute(request);
 
       // Assert
-      expect(result.message).toBe(
-        'User already exists. Please login or request a new OTP if needed.',
-      );
+      expect(result.message).toBe('User already exists. Please login or request a new OTP if needed.');
       expect(result.message).toContain('User already exists');
       expect(result.message).toContain('login or request');
     });
@@ -407,11 +403,7 @@ describe('RegisterUserUseCase', () => {
   describe('integration scenarios', () => {
     it('should handle concurrent registrations', async () => {
       // Arrange
-      const requests = [
-        { email: 'user1@example.com' },
-        { email: 'user2@example.com' },
-        { email: 'user3@example.com' },
-      ];
+      const requests = [{ email: 'user1@example.com' }, { email: 'user2@example.com' }, { email: 'user3@example.com' }];
 
       const users = requests.map(req => createMockUser({ email: req.email }));
       const registrationResults = users.map(user => ({ user, requiresVerification: true }));

@@ -147,9 +147,7 @@ describe('PgUserRepo', async () => {
       expect(savedUser).toBeInstanceOf(User);
       expect(savedUser.attributes.email).toBe(user.attributes.email);
       expect(savedUser.attributes.username).toBe(user.attributes.username);
-      expect(savedUser.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(savedUser.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(savedUser.attributes.firstName).toBe(user.attributes.firstName);
       expect(savedUser.attributes.lastName).toBe(user.attributes.lastName);
       expect(savedUser.attributes.isActive).toBe(true);
@@ -545,9 +543,7 @@ describe('PgUserRepo', async () => {
       const foundUser = await userRepo.getByAuthId(user.attributes.authId);
 
       expect(foundUser).not.toBeNull();
-      expect(foundUser?.attributes.authId.attributes.value).toBe(
-        user.attributes.authId.attributes.value,
-      );
+      expect(foundUser?.attributes.authId.attributes.value).toBe(user.attributes.authId.attributes.value);
       expect(foundUser?.id.attributes.value).toBe(addedUser.id.attributes.value);
     });
 
@@ -875,11 +871,7 @@ describe('PgUserRepo', async () => {
 
       const result3 = await userRepo.getUsers(query3);
       const emails = result3.users.map(u => u.email);
-      expect(emails).toEqual([
-        'active@example.com',
-        'inactive@example.com',
-        'john.searchable@example.com',
-      ]);
+      expect(emails).toEqual(['active@example.com', 'inactive@example.com', 'john.searchable@example.com']);
     });
 
     it('should filter by status', async () => {
@@ -1359,4 +1351,147 @@ describe('PgUserRepo', async () => {
   });
 
   // getFusionAuthTenantId removed from repository; tests moved to service layer
+});
+
+describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
+  let db: Kysely<IdentityDatabase>;
+  let userRepo: PgUserRepo;
+  const snapshotPromise = setupDatabaseSnapshot();
+  let snapshotRef: Awaited<ReturnType<typeof setupDatabaseSnapshot>> | null = null;
+
+  beforeEach(async () => {
+    const snapshot = await snapshotPromise;
+    snapshotRef = snapshot;
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
+      plugins: [new CamelCasePlugin()],
+    });
+    userRepo = new PgUserRepo(db);
+
+    // Ensure base tenant/module records exist for these focused tests
+    await db
+      .insertInto('identity.tenants')
+      .values({
+        id: tenantId.attributes.value,
+        name: 'Test Tenant',
+        contactEmail: 'tenant@example.com',
+        contactNumber: null,
+        address: null,
+        externalAuthId: new UUID().attributes.value,
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value,
+      })
+      .onConflict(oc => oc.columns(['id']).doNothing())
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  afterAll(async () => {
+    if (snapshotRef) {
+      await snapshotRef.pgContainer.stop();
+      snapshotRef = null;
+    }
+  });
+
+  it('getUsersByIds should return users for the specified tenant and ids', async () => {
+    const u1 = createMockUser({
+      email: 'a@example.com',
+      username: `ua-${new UUID().attributes.value}`,
+    });
+    const u2 = createMockUser({
+      authId: new UUID(),
+      email: 'b@example.com',
+      username: `ub-${new UUID().attributes.value}`,
+    });
+
+    const saved1 = await userRepo.save(u1);
+    const saved2 = await userRepo.save(u2);
+
+    const results = await userRepo.getUsersByIds([saved1.id, saved2.id], tenantId);
+
+    expect(results).toHaveLength(2);
+    const emails = results.map(r => r.attributes.email).sort();
+    expect(emails).toEqual(['a@example.com', 'b@example.com']);
+  });
+
+  it('getUsersByIds should not return deleted users', async () => {
+    const user = createMockUser({
+      email: 'delete@example.com',
+      username: `deleted-${new UUID().attributes.value}`,
+    });
+    const saved = await userRepo.save(user);
+
+    // mark deleted and save
+    saved.delete(systemUserId);
+    await userRepo.save(saved);
+
+    const results = await userRepo.getUsersByIds([saved.id], tenantId);
+    expect(results).toHaveLength(0);
+  });
+
+  it('extendAccountExpiry should update accountExpiry and updatedBy for given users', async () => {
+    const user = createMockUser({
+      email: 'expiry@example.com',
+      username: `expiry-${new UUID().attributes.value}`,
+    });
+    const saved = await userRepo.save(user);
+
+    const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7); // 7 days from now
+
+    // Update via entity and save because repo no longer exposes extendAccountExpiry
+    saved.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(saved);
+
+    const row = await db
+      .selectFrom('identity.users')
+      .select(['accountExpiry', 'updatedBy'])
+      .where('id', '=', saved.id.attributes.value)
+      .executeTakeFirst();
+
+    // accountExpiry should be set and updatedBy should equal the system user
+    expect(row).toBeDefined();
+    // Kysely/pg maps timestamptz to Date
+    expect(row?.accountExpiry).toBeInstanceOf(Date);
+    expect(new Date(row!.accountExpiry!).toISOString()).toBe(newExpiry.toISOString());
+    expect(row?.updatedBy).toBe(systemUserId.attributes.value);
+  });
+
+  it('extendAccountExpiry should update multiple users', async () => {
+    const u1 = createMockUser({
+      email: 'm1@example.com',
+      username: `m1-${new UUID().attributes.value}`,
+    });
+    const u2 = createMockUser({
+      authId: new UUID(),
+      email: 'm2@example.com',
+      username: `m2-${new UUID().attributes.value}`,
+    });
+    const s1 = await userRepo.save(u1);
+    const s2 = await userRepo.save(u2);
+
+    const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30); // 30 days
+
+    // Update via entity and save for each user
+    s1.updateAccountExpiry(newExpiry, systemUserId);
+    s2.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(s1);
+    await userRepo.save(s2);
+
+    const rows = await db
+      .selectFrom('identity.users')
+      .select(['id', 'accountExpiry'])
+      .where('id', 'in', [s1.id.attributes.value, s2.id.attributes.value])
+      .execute();
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.accountExpiry).toBeInstanceOf(Date);
+      expect(new Date(row.accountExpiry!).toISOString()).toBe(newExpiry.toISOString());
+    }
+  });
 });

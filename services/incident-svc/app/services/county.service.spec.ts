@@ -208,10 +208,7 @@ describe('CountyService', () => {
 
       countyRepo.getAll.mockResolvedValue(mockCounties);
 
-      const [result1, result2] = await Promise.all([
-        service.getCounties(principal),
-        service.getCounties(principal),
-      ]);
+      const [result1, result2] = await Promise.all([service.getCounties(principal), service.getCounties(principal)]);
 
       expect(result1).toHaveLength(1);
       expect(result2).toHaveLength(1);
