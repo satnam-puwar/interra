@@ -17,7 +17,7 @@ describe('GET /ready readiness route', () => {
     const mediator = {
       execute: (_action: string, _ctx: any) => ({
         ready: true,
-        checks: { database: 'ok', storage: 'ok' },
+        checks: { database: 'ok' },
       }),
     } as any;
 
@@ -30,7 +30,7 @@ describe('GET /ready readiness route', () => {
     const body = JSON.parse(res.payload);
     expect(body).toHaveProperty('status', 'ready');
     expect(body).toHaveProperty('checks');
-    expect(body.checks).toEqual({ database: 'ok', storage: 'ok' });
+    expect(body.checks).toEqual({ database: 'ok' });
     expect(typeof body.timestamp).toBe('string');
     const ts = Date.parse(body.timestamp);
     expect(Number.isFinite(ts)).toBe(true);
@@ -41,7 +41,7 @@ describe('GET /ready readiness route', () => {
     const mediator = {
       execute: (_action: string, _ctx: any) => ({
         ready: false,
-        checks: { database: 'down', storage: 'ok' },
+        checks: { database: 'down' },
       }),
     } as any;
 
@@ -54,7 +54,7 @@ describe('GET /ready readiness route', () => {
     const body = JSON.parse(res.payload);
     expect(body).toHaveProperty('status', 'not_ready');
     expect(body).toHaveProperty('checks');
-    expect(body.checks).toEqual({ database: 'down', storage: 'ok' });
+    expect(body.checks).toEqual({ database: 'down' });
     expect(typeof body.timestamp).toBe('string');
     const ts = Date.parse(body.timestamp);
     expect(Number.isFinite(ts)).toBe(true);

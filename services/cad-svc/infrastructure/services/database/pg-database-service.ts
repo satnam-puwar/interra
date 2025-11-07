@@ -1,16 +1,27 @@
 import type { IDatabaseService } from '@domain/interfaces/database-service';
-// import type { Cad } from '@infrastructure/database/database';
-// import type { Kysely } from 'kysely';
+import type { CadDatabase } from '@infrastructure/database/database';
+import type { Kysely } from 'kysely';
 
 export class PgDatabaseService implements IDatabaseService {
-  //   constructor(private readonly db: Kysely<CadDatabase>) {}
-  constructor(private readonly db: true) {}
+  constructor(private readonly db: Kysely<CadDatabase>) {}
 
   async isHealthy(): Promise<boolean> {
-    return await Promise.resolve(this.db);
+    try {
+      // Later this can be replaced with a lightweight query specific to the CAD service schema
+      await this.db.connection().execute(async () => {
+        return Promise.resolve(true);
+      });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async close(): Promise<void> {
-    await Promise.resolve(this.db);
+    try {
+      await this.db.destroy();
+    } catch {
+      // swallow errors on shutdown
+    }
   }
 }

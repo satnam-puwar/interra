@@ -8,7 +8,6 @@ const readinessSchema = Type.Object({
   status: Type.Literal('ready'),
   checks: Type.Object({
     database: Type.String(),
-    storage: Type.String(),
   }),
   timestamp: Type.String({ format: 'date-time' }),
 });
@@ -18,7 +17,6 @@ const notReadySchema = Type.Object({
   status: Type.Literal('not_ready'),
   checks: Type.Object({
     database: Type.String(),
-    storage: Type.String(),
   }),
   timestamp: Type.String({ format: 'date-time' }),
 });
@@ -35,7 +33,7 @@ export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, op
     {
       schema: {
         summary: 'Readiness probe endpoint',
-        description: 'Checks database connectivity and Azure Blob Storage',
+        description: 'Checks database connectivity and overall service readiness.',
         tags: ['Health'],
         security: [],
         response: {

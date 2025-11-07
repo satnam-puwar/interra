@@ -11,7 +11,7 @@ import { ConfigurationError } from '@intterra/errors';
  */
 export interface EnvironmentVariables {
   // Server Configuration
-  /** Server port (default: 3004) */
+  /** Server port (default: 3005) */
   PORT?: string;
   /** Node environment: development, production, test (default: development) */
   NODE_ENV?: string;
