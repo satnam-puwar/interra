@@ -235,7 +235,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/',
+        url: '/staff/',
         payload,
         headers: { authorization: `Bearer ${token}` },
       });
@@ -265,7 +265,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/',
+        url: '/staff/',
         payload,
         headers: { authorization: `Bearer ${token}` },
       });
@@ -301,7 +301,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}/tenant`,
+        url: `/staff/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
         payload: { selectAll: false, tenantIds },
       });
@@ -332,7 +332,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}/tenant`,
+        url: `/staff/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
         payload: { selectAll: false, tenantIds },
       });
@@ -348,7 +348,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'PUT',
-        url: `/${userId}/tenant`,
+        url: `/staff/${userId}/tenant`,
         headers: { authorization: `Bearer ${token}` },
         payload: { selectAll: false, tenantIds: [] },
       });
