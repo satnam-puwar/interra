@@ -513,11 +513,14 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   async sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void> {
+    const templateId = this.config.magicLoginTemplateId;
+    if (!templateId) {
+      throw new ConfigurationError('Magic login template ID is not configured');
+    }
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       Authorization: this.config.apiKey!,
     };
-    const templateId = this.config.magicLoginTemplateId;
     try {
       const response = await fetch(`${this.config.baseUrl}/api/email/send/${templateId}`, {
         method: 'POST',

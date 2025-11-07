@@ -62,7 +62,6 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
   } as unknown as MockedObject<IRoleRepository>;
 }
 
-
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
@@ -130,9 +129,17 @@ describe('StaffService', () => {
     it('creates staff successfully without roles or tenant assignments', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -179,6 +186,14 @@ describe('StaffService', () => {
     it('attaches roles when valid roleIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
       const faTenantUUID = new UUID();
       tenantRepo.getById.mockResolvedValue({
         attributes: { externalAuthId: faTenantUUID.attributes.value },
@@ -196,7 +211,7 @@ describe('StaffService', () => {
 
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -223,6 +238,14 @@ describe('StaffService', () => {
     it('silently filters out missing roles (does not throw error)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       roleRepo.getRoleById.mockResolvedValue(null);
 
@@ -230,7 +253,7 @@ describe('StaffService', () => {
 
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -258,6 +281,14 @@ describe('StaffService', () => {
     it('silently filters out inactive roles', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       const activeRoleId = new UUID();
       const inactiveRoleId = new UUID();
@@ -283,7 +314,7 @@ describe('StaffService', () => {
 
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -310,6 +341,14 @@ describe('StaffService', () => {
 
     it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       const mockTenant1 = {
         id: new UUID(),
@@ -335,7 +374,7 @@ describe('StaffService', () => {
 
       const savedUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -366,6 +405,14 @@ describe('StaffService', () => {
 
     it('fetches all tenants when selectAll is true and assigns', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       const mockTenant1 = { id: new UUID(), attributes: { name: 'Tenant 1' } } as any;
       const mockTenant2 = { id: new UUID(), attributes: { name: 'Tenant 2' } } as any;
@@ -373,7 +420,7 @@ describe('StaffService', () => {
 
       const savedUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -405,10 +452,18 @@ describe('StaffService', () => {
     it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -435,10 +490,18 @@ describe('StaffService', () => {
     it('throws ConfigurationError if magicLoginTemplateId is missing', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
       tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
       const mockUser = User.create(
         {
-          authId: new UUID(),
+          authId,
           tenantId: principal.tenantId,
           firstName: 'John',
           middleName: null,
@@ -504,7 +567,7 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([tenantId]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([tenantId.attributes.value]);
 
       await service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [tenantId], selectAll: false }, principal);
 
@@ -572,7 +635,10 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([t1, t2]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
+        t1.attributes.value,
+        t2.attributes.value,
+      ]);
 
       const result = await service.assignTenantsToStaff({ userId: baseUserId, tenantIds, selectAll: false }, principal);
 

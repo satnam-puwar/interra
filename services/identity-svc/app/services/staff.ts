@@ -1,7 +1,7 @@
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
+import type { CreateStaffPayload, CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
 import type { IOauth2Repository, ITenantRepository, IEntraService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
@@ -60,9 +60,7 @@ export class StaffService implements IStaffService {
     const roles: Role[] = [];
     if (Array.isArray(payload.roleIds) && payload.roleIds.length > 0) {
       // Only keep valid and active roles, ignore missing or inactive ones
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getRoleById(principal.tenantId, roleId),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getRoleById(principal.tenantId, roleId));
       const roleResults = await Promise.all(rolePromises);
       // Only keep valid and active roles, ignore missing or inactive ones
       roles.push(
@@ -70,7 +68,7 @@ export class StaffService implements IStaffService {
       );
     }
 
-    const { firstname, lastname, middlename, username } = entraLookup;
+    const { middlename, username } = entraLookup;
 
     // Normalize optional middle name: empty string -> null
     const normalizedMiddleName =
