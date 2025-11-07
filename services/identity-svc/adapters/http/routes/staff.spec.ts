@@ -186,6 +186,7 @@ describe('staff routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+      extendAccountExpiry: vi.fn(),
     };
     entraUserService = {
       checkUserExists: vi.fn(),
