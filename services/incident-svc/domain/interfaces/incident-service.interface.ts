@@ -84,21 +84,9 @@ export interface IncidentListQuery {
 }
 
 export interface IncidentListServiceItem {
-  id: UUID;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: UUID;
-  updatedBy: UUID;
-  name: string;
-  description: string | null;
+  incident: Incident;
   incidentStatus: IncidentStatus;
   incidentType: IncidentType;
-  state: string;
-  startedAt: Date;
-  endedAt: Date | null;
-  isPublic: boolean;
-  locationDescription: string | null;
-  geom: unknown | null;
   agencies: Agency[];
 }
 

@@ -55,26 +55,8 @@ export interface IncidentListRepoQuery {
   pagination?: IncidentListRepoPagination;
 }
 
-export interface IncidentListRepoItem {
-  id: UUID;
-  createdAt: Date;
-  updatedAt: Date;
-  createdBy: UUID;
-  updatedBy: UUID;
-  name: string;
-  description: string | null;
-  incidentStatusId: UUID;
-  incidentTypeId: UUID;
-  state: string;
-  startedAt: Date;
-  endedAt: Date | null;
-  isPublic: boolean;
-  locationDescription: string | null;
-  geom: unknown | null;
-}
-
 export interface IncidentListRepoResponse {
-  incidents: IncidentListRepoItem[];
+  incidents: Incident[];
   pagination: {
     total: number;
     page: number;

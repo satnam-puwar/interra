@@ -862,22 +862,25 @@ describe('Incident Routes', () => {
         { id: new UUID(), createdBy: testUserId, updatedBy: testUserId },
       );
 
+      const incident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'List Incident',
+          incidentTypeId: type.id,
+          incidentStatus: status.id,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        testUserId,
+        testUserId,
+      );
+
       const incidentItem = {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: testUserId,
-        updatedBy: testUserId,
-        name: 'List Incident',
-        description: null,
+        incident,
         incidentStatus: status,
         incidentType: type,
-        state: '06',
-        startedAt: new Date(),
-        endedAt: null,
-        isPublic: false,
-        locationDescription: null,
-        geom: null,
         agencies: [agency],
       };
 

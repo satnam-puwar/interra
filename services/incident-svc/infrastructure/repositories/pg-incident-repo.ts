@@ -213,9 +213,7 @@ export class PgIncidentRepo implements IIncidentRepository {
     // Apply sorting
     if (sort) {
       const sortColumn = PgIncidentRepo.mapSortField(sort.field);
-      // Required for Kysely's type-safe orderBy with dynamic columns
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      baseQuery = baseQuery.orderBy(sql.ref(sortColumn) as any, sort.direction);
+      baseQuery = baseQuery.orderBy(sql.ref(sortColumn), sort.direction);
     } else {
       // Default sort by startedAt descending (most recent first)
       baseQuery = baseQuery.orderBy('core.incidents.startedAt', 'desc');
@@ -225,15 +223,24 @@ export class PgIncidentRepo implements IIncidentRepository {
     const incidents = await baseQuery
       .select([
         'core.incidents.id',
+        'core.incidents.tenantId',
         'core.incidents.name',
         'core.incidents.description',
-        'core.incidents.incidentStatus',
         'core.incidents.incidentTypeId',
+        'core.incidents.incidentSubTypeId',
+        'core.incidents.incidentStatus',
         'core.incidents.state',
+        'core.incidents.counties',
         'core.incidents.startedAt',
         'core.incidents.endedAt',
-        'core.incidents.isPublic',
+        'core.incidents.workspaceId',
+        'core.incidents.incidentCommandTeam',
+        'core.incidents.adminUnits',
         'core.incidents.locationDescription',
+        'core.incidents.isPublic',
+        'core.incidents.hasAttachments',
+        'core.incidents.parentIncidentId',
+        'core.incidents.hyperlinks',
         sql<Point | null>`ST_AsGeoJSON("core"."incidents"."geom")::json`.as('geom'),
         'core.incidents.createdAt',
         'core.incidents.updatedAt',
@@ -244,27 +251,44 @@ export class PgIncidentRepo implements IIncidentRepository {
       .offset(offset)
       .execute();
 
-    // Map to repository items (status, type, and agencies will be fetched in service layer)
-    const incidentListItems = incidents.map(incident => ({
-      id: new UUID(incident.id),
-      createdAt: incident.createdAt,
-      updatedAt: incident.updatedAt,
-      createdBy: new UUID(incident.createdBy),
-      updatedBy: new UUID(incident.updatedBy),
-      name: incident.name,
-      description: incident.description ?? null,
-      incidentStatusId: new UUID(incident.incidentStatus),
-      incidentTypeId: new UUID(incident.incidentTypeId),
-      state: incident.state,
-      startedAt: incident.startedAt,
-      endedAt: incident.endedAt ?? null,
-      isPublic: incident.isPublic,
-      locationDescription: incident.locationDescription ?? null,
-      geom: incident.geom ?? null,
-    }));
+    // Map to Incident entities (status, type, and agencies will be fetched in service layer)
+    const incidentEntities = incidents.map(incident => {
+      // Build incident attributes with required fields
+      const attributes: IncidentAttributes = {
+        tenantId: new UUID(incident.tenantId),
+        name: incident.name,
+        incidentTypeId: new UUID(incident.incidentTypeId),
+        incidentStatus: new UUID(incident.incidentStatus),
+        state: incident.state,
+        startedAt: incident.startedAt,
+        isPublic: incident.isPublic,
+        hasAttachments: incident.hasAttachments,
+      };
+
+      // Add optional fields only if defined
+      if (incident.description != null) attributes.description = incident.description;
+      if (incident.incidentSubTypeId != null) attributes.incidentSubTypeId = new UUID(incident.incidentSubTypeId);
+      if (incident.counties != null) attributes.counties = incident.counties;
+      if (incident.endedAt != null) attributes.endedAt = incident.endedAt;
+      if (incident.workspaceId != null) attributes.workspaceId = new UUID(incident.workspaceId);
+      if (incident.incidentCommandTeam != null) attributes.incidentCommandTeam = new UUID(incident.incidentCommandTeam);
+      if (incident.adminUnits != null) attributes.adminUnits = incident.adminUnits;
+      if (incident.locationDescription != null) attributes.locationDescription = incident.locationDescription;
+      if (incident.geom != null) attributes.geom = incident.geom;
+      if (incident.parentIncidentId != null) attributes.parentIncidentId = new UUID(incident.parentIncidentId);
+      if (incident.hyperlinks != null) attributes.hyperlinks = incident.hyperlinks;
+
+      return new Incident(attributes, {
+        id: new UUID(incident.id),
+        createdAt: incident.createdAt,
+        updatedAt: incident.updatedAt,
+        createdBy: new UUID(incident.createdBy),
+        updatedBy: new UUID(incident.updatedBy),
+      });
+    });
 
     return {
-      incidents: incidentListItems,
+      incidents: incidentEntities,
       pagination: {
         total,
         page: pagination.page,

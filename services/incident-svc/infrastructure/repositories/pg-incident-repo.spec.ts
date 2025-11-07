@@ -769,7 +769,8 @@ describe('PgIncidentRepo', () => {
       // Only saved3 should match search + agencyA
       expect(result.incidents.some(i => i.id.attributes.value === saved3.id.attributes.value)).toBe(true);
       // Ensure ordering by startedAt desc: since only one match, it's fine; also ensure returned fields exist
-      expect(result.incidents[0]).toHaveProperty('startedAt');
+      expect(result.incidents[0]).toBeInstanceOf(Incident);
+      expect(result.incidents[0].attributes.startedAt).toBeInstanceOf(Date);
     });
 
     it('should respect pagination limits and default sort when none provided', async () => {
@@ -796,8 +797,8 @@ describe('PgIncidentRepo', () => {
       expect(result.incidents.length).toBeGreaterThanOrEqual(0);
       // Default sort is by startedAt desc
       if (result.incidents.length >= 2) {
-        const first = result.incidents[0].startedAt.getTime();
-        const second = result.incidents[1].startedAt.getTime();
+        const first = result.incidents[0].attributes.startedAt.getTime();
+        const second = result.incidents[1].attributes.startedAt.getTime();
         expect(first).toBeGreaterThanOrEqual(second);
       }
     });

@@ -166,35 +166,27 @@ export class IncidentService implements IIncidentService {
     const incidentsWithDetails = await Promise.all(
       incidentListResult.incidents.map(async incident => {
         const [incidentStatusDetails, incidentTypeDetails, agencyDetails] = await Promise.all([
-          this.incidentStatusRepo.getById(incident.incidentStatusId),
-          this.incidentTypeRepo.getById(incident.incidentTypeId),
+          this.incidentStatusRepo.getById(incident.attributes.incidentStatus),
+          this.incidentTypeRepo.getById(incident.attributes.incidentTypeId),
           this.agencyRepo.getByIncidentId(incident.id, query.tenantId),
         ]);
 
         if (!incidentStatusDetails) {
-          throw new NotFoundError(`Incident status with id ${incident.incidentStatusId.attributes.value} not found`);
+          throw new NotFoundError(
+            `Incident status with id ${incident.attributes.incidentStatus.attributes.value} not found`,
+          );
         }
 
         if (!incidentTypeDetails) {
-          throw new NotFoundError(`Incident type with id ${incident.incidentTypeId.attributes.value} not found`);
+          throw new NotFoundError(
+            `Incident type with id ${incident.attributes.incidentTypeId.attributes.value} not found`,
+          );
         }
 
         return {
-          id: incident.id,
-          createdAt: incident.createdAt,
-          updatedAt: incident.updatedAt,
-          createdBy: incident.createdBy,
-          updatedBy: incident.updatedBy,
-          name: incident.name,
-          description: incident.description,
+          incident,
           incidentStatus: incidentStatusDetails,
           incidentType: incidentTypeDetails,
-          state: incident.state,
-          startedAt: incident.startedAt,
-          endedAt: incident.endedAt,
-          isPublic: incident.isPublic,
-          locationDescription: incident.locationDescription,
-          geom: incident.geom,
           agencies: agencyDetails,
         };
       }),

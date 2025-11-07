@@ -732,26 +732,25 @@ describe('IncidentService', () => {
 
   describe('getIncidentList', () => {
     it('should return incidents with status/type/agencies populated', async () => {
-      const incidentRepoItem = {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-        name: 'List Incident',
-        description: null,
-        incidentStatusId: new UUID(),
-        incidentTypeId: new UUID(),
-        state: '06',
-        startedAt: new Date(),
-        endedAt: null,
-        isPublic: false,
-        locationDescription: null,
-        geom: null,
-      };
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
 
       const incidentListResult = {
-        incidents: [incidentRepoItem],
+        incidents: [incident],
         pagination: { total: 1, page: 1, limit: 20 },
       };
 
@@ -796,26 +795,25 @@ describe('IncidentService', () => {
     });
 
     it('should throw NotFoundError when incident status is missing', async () => {
-      const incidentRepoItem = {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-        name: 'List Incident Missing Status',
-        description: null,
-        incidentStatusId: new UUID(),
-        incidentTypeId: new UUID(),
-        state: '06',
-        startedAt: new Date(),
-        endedAt: null,
-        isPublic: false,
-        locationDescription: null,
-        geom: null,
-      };
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident Missing Status',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
 
       (incidentRepo.getIncidentList as any).mockResolvedValue({
-        incidents: [incidentRepoItem],
+        incidents: [incident],
         pagination: { total: 1, page: 1, limit: 20 },
       });
       incidentStatusRepo.getById.mockResolvedValue(null as any);
@@ -839,26 +837,25 @@ describe('IncidentService', () => {
     });
 
     it('should throw NotFoundError when incident type is missing', async () => {
-      const incidentRepoItem = {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: new UUID(),
-        updatedBy: new UUID(),
-        name: 'List Incident Missing Type',
-        description: null,
-        incidentStatusId: new UUID(),
-        incidentTypeId: new UUID(),
-        state: '06',
-        startedAt: new Date(),
-        endedAt: null,
-        isPublic: false,
-        locationDescription: null,
-        geom: null,
-      };
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident Missing Type',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
 
       (incidentRepo.getIncidentList as any).mockResolvedValue({
-        incidents: [incidentRepoItem],
+        incidents: [incident],
         pagination: { total: 1, page: 1, limit: 20 },
       });
       incidentStatusRepo.getById.mockResolvedValue({
