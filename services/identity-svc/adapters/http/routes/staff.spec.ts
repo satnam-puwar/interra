@@ -158,7 +158,7 @@ function buildFastifyWithUserService(
       tenantId: userPayload.tenantId,
     }),
   });
-  fastify.register(staffRoutes);
+  fastify.register(staffRoutes, { prefix: '/staff' });
   return fastify;
 }
 
@@ -661,6 +661,10 @@ describe('staff routes', () => {
           filters: {
             isActive: true,
             search: searchQuery,
+          },
+          sort: {
+            field: 'createdAt',
+            direction: 'desc',
           },
         },
         expect.objectContaining({

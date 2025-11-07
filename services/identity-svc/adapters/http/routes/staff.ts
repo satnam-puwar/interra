@@ -91,6 +91,9 @@ const staffTenantsQuerySchema = Type.Object({
   isActive: Type.Optional(Type.Boolean()),
   // Search
   search: Type.Optional(Type.String({ minLength: 1 })),
+  // Sorting
+  sortBy: Type.Optional(Type.String({ enum: ['createdAt'] })),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 });
 
 // User tenant list item schema (without modules)
@@ -304,10 +307,17 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       };
 
+      // Handle sorting: if sortDir is provided but sortBy is not, default to 'createdAt'
       if (processedQuery.sort) {
         query.sort = {
           field: processedQuery.sort.field as TenantListSort['field'],
           direction: processedQuery.sort.direction,
+        };
+      } else if (queryParams.sortDir !== undefined && queryParams.sortDir !== null) {
+        // sortDir provided without sortBy, default to createdAt
+        query.sort = {
+          field: 'createdAt',
+          direction: queryParams.sortDir,
         };
       }
 
