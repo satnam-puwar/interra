@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createEvent, buildEvent } from './event';
-import { MockEventLogPublisher } from './mock-publisher';
+import { MockEventLogPublisher } from './publisher.mock';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 describe('Event Log Client', () => {

@@ -1,17 +1,31 @@
 import type { EventLogClientConfig } from './config';
-import { MockEventLogPublisher } from './mock-publisher';
+import { MockEventLogPublisher } from './publisher.mock';
 import type { IEventLogPublisher } from './publisher.interface';
-import { ServiceBusEventLogPublisher } from './service-bus-publisher';
+import { ServiceBusEventLogPublisher } from './publisher.service-bus';
+import { ConfigurationError } from '@intterra/errors';
 
 /**
- * Factory function to create an event log publisher based on configuration.
- * Returns a MockEventLogPublisher if event logging is disabled or in test environment.
- * Otherwise returns a ServiceBusEventLogPublisher.
+ * Creates an event log publisher instance based on the provided configuration.
+ *
+ * If `useMock` is enabled in the configuration, a mock event log publisher is returned,
+ * unless the environment is production, in which case an error is thrown.
+ * Otherwise, a Service Bus event log publisher is created using the provided Service Bus configuration.
+ *
+ * @param config - The configuration object for the event log client.
+ * @returns An instance of `IEventLogPublisher` based on the configuration.
+ * @throws {ConfigurationError} If mock publisher is used in production or Service Bus configuration is missing.
  */
 export function createEventLogPublisher(config: EventLogClientConfig): IEventLogPublisher {
-  // Use mock publisher if disabled or in test environment
-  if (!config.enabled || process.env.NODE_ENV === 'test') {
+  if (config.useMock) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new ConfigurationError('Mock event log publisher cannot be used in production environment');
+    }
     return new MockEventLogPublisher();
+  }
+
+  // Ensure Service Bus configuration is provided when not using mock
+  if (!config.serviceBus) {
+    throw new ConfigurationError('Service Bus configuration is required when not using mock publisher');
   }
 
   // Create Service Bus publisher

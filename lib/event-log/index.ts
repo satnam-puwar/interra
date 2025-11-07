@@ -15,8 +15,8 @@ export { type Event, type EventContext, type EventDetails, EventBuilder, createE
 
 // Publisher interface and implementations
 export { type IEventLogPublisher, type PublishResult } from './src/publisher.interface';
-export { ServiceBusEventLogPublisher, type ServiceBusPublisherConfig } from './src/service-bus-publisher';
-export { MockEventLogPublisher } from './src/mock-publisher';
+export { ServiceBusEventLogPublisher, type ServiceBusPublisherConfig } from './src/publisher.service-bus';
+export { MockEventLogPublisher } from './src/publisher.mock';
 
 // Factory
 export { createEventLogPublisher } from './src/factory';

@@ -9,12 +9,12 @@ import { ConfigurationError } from '@intterra/errors';
  * Strongly typed interface for Event Log Client environment variables.
  */
 export interface EventLogClientEnvironmentVariables {
-  /** Azure Service Bus connection string (required) */
-  EVENT_LOG_SERVICE_BUS_CONNECTION_STRING: string;
+  /** Azure Service Bus connection string (optional) */
+  EVENT_LOG_SERVICE_BUS_CONNECTION_STRING?: string;
   /** Azure Service Bus topic name (default: eventlog.createLogRequest) */
   EVENT_LOG_SERVICE_BUS_TOPIC_NAME?: string;
-  /** Enable event log publishing (default: true) */
-  EVENT_LOG_ENABLED?: string;
+  /** Use mock publisher instead of Service Bus (default: false) */
+  EVENT_LOG_USE_MOCK?: string;
   /** Default retry attempts for failed publishes (default: 3) */
   EVENT_LOG_MAX_RETRIES?: string;
   /** Retry delay in milliseconds (default: 1000) */
@@ -59,10 +59,10 @@ export type BatchConfiguration = {
  * Complete Event Log Client configuration
  */
 export interface EventLogClientConfig {
-  /** Whether event log publishing is enabled */
-  enabled: boolean;
-  /** Service Bus connection details */
-  serviceBus: ServiceBusConfiguration;
+  /** Whether to use mock publisher instead of Service Bus */
+  useMock: boolean;
+  /** Service Bus connection details (optional, not needed when useMock is true) */
+  serviceBus?: ServiceBusConfiguration;
   /** Retry configuration */
   retry: RetryConfiguration;
   /** Batch publishing configuration */
@@ -76,17 +76,18 @@ export interface EventLogClientConfig {
 export function loadEventLogClientConfig(): EventLogClientConfig {
   const env = process.env as unknown as Partial<EventLogClientEnvironmentVariables>;
 
-  // Check if event log is enabled
-  const enabled = (env.EVENT_LOG_ENABLED?.trim() ?? 'true') === 'true';
+  // Check if mock publisher should be used
+  const useMock = (env.EVENT_LOG_USE_MOCK?.trim() ?? 'false') === 'true';
 
-  // Required variables (only if enabled)
+  // Service Bus configuration (only required if not using mock)
   const connectionString = env.EVENT_LOG_SERVICE_BUS_CONNECTION_STRING?.trim() ?? '';
-  if (enabled && connectionString === '') {
-    throw new ConfigurationError('EVENT_LOG_SERVICE_BUS_CONNECTION_STRING must be set when event logging is enabled');
+  const topicName = env.EVENT_LOG_SERVICE_BUS_TOPIC_NAME?.trim() ?? 'eventlog.createLogRequest';
+
+  if (!useMock && connectionString === '') {
+    throw new ConfigurationError('EVENT_LOG_SERVICE_BUS_CONNECTION_STRING must be set when not using mock publisher');
   }
 
-  const topicName = env.EVENT_LOG_SERVICE_BUS_TOPIC_NAME?.trim() ?? 'eventlog.createLogRequest';
-  if (topicName === '') {
+  if (!useMock && topicName === '') {
     throw new ConfigurationError('EVENT_LOG_SERVICE_BUS_TOPIC_NAME cannot be empty');
   }
 
@@ -120,11 +121,15 @@ export function loadEventLogClientConfig(): EventLogClientConfig {
   }
 
   return {
-    enabled,
-    serviceBus: {
-      connectionString,
-      topicName,
-    },
+    useMock,
+    ...(useMock
+      ? {}
+      : {
+          serviceBus: {
+            connectionString,
+            topicName,
+          },
+        }),
     retry: {
       maxRetries,
       retryDelayMs,

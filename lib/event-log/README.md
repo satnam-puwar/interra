@@ -37,12 +37,12 @@ pnpm install
 Add these environment variables to your service:
 
 ```bash
-# Required when EVENT_LOG_ENABLED=true
+# Optional - only required when EVENT_LOG_USE_MOCK=false (default)
 EVENT_LOG_SERVICE_BUS_CONNECTION_STRING=Endpoint=sb://...
 
 # Optional configuration
 EVENT_LOG_SERVICE_BUS_TOPIC_NAME=eventlog.createLogRequest  # Default: eventlog.createLogRequest
-EVENT_LOG_ENABLED=true                                      # Default: true
+EVENT_LOG_USE_MOCK=false                                    # Default: false (use Service Bus in production)
 EVENT_LOG_MAX_RETRIES=3                                     # Default: 3
 EVENT_LOG_RETRY_DELAY_MS=1000                               # Default: 1000
 EVENT_LOG_MAX_RETRY_DELAY_MS=30000                          # Default: 30000
