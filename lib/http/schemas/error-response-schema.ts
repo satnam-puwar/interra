@@ -50,4 +50,10 @@ export const errorResponseSchemas = {
     error: Type.Literal('Internal Server Error'),
     message: Type.String(),
   }),
+
+  502: Type.Object({
+    statusCode: Type.Literal(502),
+    error: Type.Literal('Bad Gateway'),
+    message: Type.String(),
+  }),
 };

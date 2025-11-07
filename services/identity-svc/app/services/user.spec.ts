@@ -14,7 +14,7 @@ import type {
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { UserListQuery, CreateUserPayload } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces';
 
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
@@ -134,6 +134,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     // removed getFusionAuthTenantId
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 
@@ -200,6 +201,7 @@ describe('UserService', () => {
   let groupRepo: MockedObject<IGroupRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let tenantRepo: MockedObject<ITenantRepository>;
+  let authzMock: any;
   let service: UserService;
 
   beforeEach(() => {
@@ -208,7 +210,8 @@ describe('UserService', () => {
     groupRepo = mockGroupRepo();
     externalAuthRepo = mockExternalAuthRepo();
     tenantRepo = mockTenantRepo();
-    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo);
+    authzMock = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
+    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, authzMock, tenantRepo);
   });
 
   describe('getUserById', () => {
@@ -829,6 +832,60 @@ describe('UserService', () => {
   });
 
   describe('deleteUser', () => {
+    describe('extendAccountExpiry', () => {
+      it('extends expiry when users found and newExpiry is valid', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const newExpiry = new Date(Date.now() + 1000 * 60 * 60);
+
+        userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
+        // service updates individual users and saves them; it does not call a repo-level extendAccountExpiry
+        await service.extendAccountExpiry([id], newExpiry, principal, principal.tenantId);
+
+        expect(userRepo.getUsersByIds).toHaveBeenCalledWith([id], principal.tenantId);
+        expect(userRepo.save).toHaveBeenCalledTimes(1);
+        const [[savedUser]] = userRepo.save.mock.calls;
+        expect((savedUser as any).attributes.accountExpiry).toEqual(newExpiry);
+      });
+
+      it('throws NotFoundError when any user id is missing', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        userRepo.getUsersByIds.mockResolvedValue([]);
+
+        await expect(
+          service.extendAccountExpiry([id], new Date(Date.now() + 1000), principal, principal.tenantId),
+        ).rejects.toThrow(NotFoundError);
+      });
+
+      it('throws when new expiry is not in the future', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const past = new Date(Date.now() - 1000);
+        userRepo.getUsersByIds.mockResolvedValue([createMockUser()]);
+
+        await expect(service.extendAccountExpiry([id], past, principal, principal.tenantId)).rejects.toThrow(
+          UnprocessableEntityError,
+        );
+      });
+
+      it('throws when account expiry would be shortened by new date', async () => {
+        const id = new UUID();
+        const principal = { tenantId: new UUID(), userId: new UUID() } as any;
+        const currentExpiry = new Date(Date.now() + 1000 * 60 * 10); // 10min
+        const newExpiry = new Date(Date.now() + 1000 * 60 * 20); // 20min (per current impl this triggers)
+
+        const userWithExpiry = createMockUser({});
+        // attach accountExpiry property expected by service
+        (userWithExpiry as any).attributes.accountExpiry = newExpiry;
+
+        userRepo.getUsersByIds.mockResolvedValue([userWithExpiry]);
+
+        await expect(service.extendAccountExpiry([id], currentExpiry, principal, principal.tenantId)).rejects.toThrow(
+          UnprocessableEntityError,
+        );
+      });
+    });
     it('should delete user successfully', async () => {
       const userToDelete = createMockUser({
         email: 'user@example.com',

@@ -13,10 +13,12 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class UserService implements IUserService {
   constructor(
@@ -24,6 +26,7 @@ export class UserService implements IUserService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly authz: IAuthorizationService,
     private readonly tenantRepo: ITenantRepository,
   ) {}
 
@@ -317,5 +320,39 @@ export class UserService implements IUserService {
     existingUser.delete(actorId);
 
     return await this.userRepo.save(existingUser);
+  }
+
+  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:update', {
+      kind: 'user',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/user/extend-account-expiry`,
+    });
+    const userAccounts = await this.userRepo.getUsersByIds(userIds, tenantId);
+    // Validate the user accounts
+    if (userAccounts.length !== userIds.length) {
+      throw new NotFoundError(`One or more users not found.`);
+    }
+
+    if (newExpiry <= new Date()) {
+      throw new UnprocessableEntityError('New expiry date must be in the future');
+    }
+
+    const updateUserPromises = [];
+    // Must restrict if any account's expiry is getting shortened
+    for (const user of userAccounts) {
+      if (
+        user.attributes.accountExpiry !== null &&
+        user.attributes.accountExpiry !== undefined &&
+        user.attributes.accountExpiry >= newExpiry
+      ) {
+        throw new UnprocessableEntityError(`Cannot shorten expiry for user ${user.attributes.username}`);
+      }
+      user.updateAccountExpiry(newExpiry, principal.userId);
+      updateUserPromises.push(this.userRepo.save(user));
+    }
+
+    await Promise.all(updateUserPromises);
   }
 }
