@@ -180,7 +180,14 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const entraUserService = new EntraUserService(entraAuthRepository);
 
   // Other services
-  const userService = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepository, tenantRepo);
+  const userService = new UserService(
+    userRepo,
+    roleRepo,
+    groupRepo,
+    externalAuthRepository,
+    authorizationService,
+    tenantRepo,
+  );
   const groupService = new GroupService(authorizationService, groupRepo, userRepo);
   const tenantService = new TenantService(authorizationService, tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);

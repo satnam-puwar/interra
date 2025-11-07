@@ -276,6 +276,7 @@ describe('user routes', () => {
       setUserStatus: vi.fn(),
       getUsers: vi.fn(),
       deleteUser: vi.fn(),
+      extendAccountExpiry: vi.fn(),
     };
 
     invitationService = {
@@ -450,6 +451,85 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(400);
       const error = JSON.parse(res.body);
       expect(error).toHaveProperty('message');
+    });
+  });
+
+  describe('PATCH /extend-account-expiry', () => {
+    it('extends account expiry successfully', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.extendAccountExpiry.mockResolvedValue(undefined as any);
+
+      const token = generateAuthToken(userPayload.userId);
+      const payload = {
+        userIds: [new UUID().attributes.value],
+        // route expects an ISO date-time string
+        newExpiryDate: new Date(Date.now() + 86400_000).toISOString(),
+      };
+
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: '/extend-account-expiry',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('message');
+      expect(userService.extendAccountExpiry).toHaveBeenCalledTimes(1);
+      expect(userService.extendAccountExpiry).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.any(Date),
+        expect.any(Object),
+        expect.any(UUID),
+      );
+    });
+
+    it('returns 400 for invalid payload (empty userIds)', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: '/extend-account-expiry',
+        payload: { userIds: [], newExpiryDate: new Date().toISOString() },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 for invalid date format', async () => {
+      const token = generateAuthToken(new UUID());
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: '/extend-account-expiry',
+        payload: { userIds: [new UUID().attributes.value], newExpiryDate: 'not-a-date' },
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    // Authorization is provided by the platform middleware; in the test server the auth
+    // enforcement hook may not be active. We omit an explicit 403 test here.
+
+    it('returns 500 when service errors', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      userService.extendAccountExpiry.mockRejectedValue(new Error('DB error'));
+
+      const token = generateAuthToken(userPayload.userId);
+      const payload = {
+        userIds: [new UUID().attributes.value],
+        newExpiryDate: new Date().toISOString(),
+      };
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: '/extend-account-expiry',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(res.statusCode).toBe(500);
     });
   });
 
