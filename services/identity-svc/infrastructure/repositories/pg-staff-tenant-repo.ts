@@ -55,43 +55,50 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
             }),
           )
           .execute();
-        await trx
-          .insertInto('identity.user_roles')
-          .values(
-            roles.map(role => ({
-              userId: user.id.attributes.value,
-              roleId: role.id.attributes.value,
-              isActive: true,
-              createdBy: user.createdBy.attributes.value,
-              createdAt: new Date(),
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            })),
-          )
-          .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
-          .execute();
 
-        await trx
-          .insertInto('identity.staff_tenants')
-          .values(
-            tenants.map(t => ({
-              userId: user.id.attributes.value,
-              tenantId: t.id.attributes.value,
-              isActive: true,
-              createdBy: user.createdBy.attributes.value,
-              createdAt: new Date(),
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            })),
-          )
-          .onConflict(oc =>
-            oc.columns(['userId', 'tenantId']).doUpdateSet({
-              isActive: true,
-              updatedBy: user.updatedBy.attributes.value,
-              updatedAt: new Date(),
-            }),
-          )
-          .execute();
+        // Only insert roles if there are any
+        if (roles.length > 0) {
+          await trx
+            .insertInto('identity.user_roles')
+            .values(
+              roles.map(role => ({
+                userId: user.id.attributes.value,
+                roleId: role.id.attributes.value,
+                isActive: true,
+                createdBy: user.createdBy.attributes.value,
+                createdAt: new Date(),
+                updatedBy: user.updatedBy.attributes.value,
+                updatedAt: new Date(),
+              })),
+            )
+            .onConflict(oc => oc.columns(['userId', 'roleId']).doNothing())
+            .execute();
+        }
+
+        // Only insert tenant assignments if there are any
+        if (tenants.length > 0) {
+          await trx
+            .insertInto('identity.staff_tenants')
+            .values(
+              tenants.map(t => ({
+                userId: user.id.attributes.value,
+                tenantId: t.id.attributes.value,
+                isActive: true,
+                createdBy: user.createdBy.attributes.value,
+                createdAt: new Date(),
+                updatedBy: user.updatedBy.attributes.value,
+                updatedAt: new Date(),
+              })),
+            )
+            .onConflict(oc =>
+              oc.columns(['userId', 'tenantId']).doUpdateSet({
+                isActive: true,
+                updatedBy: user.updatedBy.attributes.value,
+                updatedAt: new Date(),
+              }),
+            )
+            .execute();
+        }
 
         return { user, tenants };
       });
