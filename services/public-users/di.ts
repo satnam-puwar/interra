@@ -165,7 +165,13 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   try {
     // Use factory to create and initialize Event Hub publisher
-    locationEventPublisher = await createEventHubPublisher();
+    // Pass console logger for startup visibility
+    const consoleLogger = {
+      info: (obj: Record<string, unknown>, msg?: string): void => console.log(msg ?? '', obj),
+      warn: (obj: Record<string, unknown>, msg?: string): void => console.warn(msg ?? '', obj),
+      error: (obj: Record<string, unknown>, msg?: string): void => console.error(msg ?? '', obj),
+    };
+    locationEventPublisher = await createEventHubPublisher(consoleLogger);
 
     // Create location update service
     const locationUpdateService = new LocationUpdateService(locationEventPublisher);

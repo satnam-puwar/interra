@@ -1,4 +1,5 @@
 import { AzureEventHubLocationPublisher } from './azure-eventhub-location-publisher';
+import { NoOpEventPublisher } from './noop-event-publisher';
 import { ConfigurationError } from '@intterra/errors';
 import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
 import type { EventHubProducerClient } from '@azure/event-hubs';
@@ -197,14 +198,29 @@ async function performWarmup(producer: EventHubProducerClient, eventHubName: str
  * This encapsulates startup logic to keep DI container clean
  *
  * @param logger - Optional logger for startup messages
- * @returns Initialized and warmed-up Event Hub publisher
- * @throws {ConfigurationError} If EH_CONN environment variable is not set
+ * @returns Initialized and warmed-up Event Hub publisher (or NoOp if disabled)
+ * @throws {ConfigurationError} If EH_CONN environment variable is not set when Event Hub is enabled
  * @throws {Error} If connection verification or warmup fails
  */
 export async function createEventHubPublisher(logger?: Logger): Promise<IEventPublisher<LocationEvent>> {
+  // Check if Event Hub is disabled (useful for local development)
+  const isDisabled = (process.env.EH_DISABLED ?? 'false').toLowerCase() === 'true';
+
+  if (isDisabled) {
+    logger?.warn({}, '[Event Hub] Event Hub is DISABLED (EH_DISABLED=true) - using NoOp publisher');
+
+    const noOpPublisher = new NoOpEventPublisher();
+    if (logger) {
+      noOpPublisher.setLogger(logger);
+    }
+
+    return noOpPublisher;
+  }
+
+  // Event Hub is enabled - proceed with real Azure Event Hub connection
   const eventHubConnectionString = process.env.EH_CONN;
   if (eventHubConnectionString == null) {
-    throw new ConfigurationError('EH_CONN must be set');
+    throw new ConfigurationError('EH_CONN must be set when EH_DISABLED is not true');
   }
 
   const eventHubName = process.env.EH_LOCATIONS ?? 'locations-eh';
