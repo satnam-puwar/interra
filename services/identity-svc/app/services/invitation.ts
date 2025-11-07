@@ -628,12 +628,10 @@ export class InvitationService implements IInvitationService {
 
     // Now we need to assign roles and groups to the user
     if (invitation.roleIds !== null && invitation.roleIds.length > 0) {
-      const roleIds = invitation.roleIds.map(role => role);
-      await this.invitationRepo.assignRolesToUser(principal.userId, roleIds);
+      await this.invitationRepo.assignRolesToUser(principal.userId, invitation.roleIds);
     }
     if (invitation.groupIds !== null && invitation.groupIds.length > 0) {
-      const groupIds = invitation.groupIds.map(group => group);
-      await this.invitationRepo.assignGroupsToUser(principal.userId, groupIds);
+      await this.invitationRepo.assignGroupsToUser(principal.userId, invitation.groupIds);
     }
   }
 
