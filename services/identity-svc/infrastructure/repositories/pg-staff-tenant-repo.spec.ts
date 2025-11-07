@@ -6,7 +6,7 @@ import type { IdentityDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 
 describe('PgStaffTenantRepo', () => {
-  let db: Kysely<IdentityDatabase>;
+  let db: Kysely<IdentityDatabase> | undefined;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
@@ -22,7 +22,7 @@ describe('PgStaffTenantRepo', () => {
   });
 
   afterEach(async () => {
-    if (db) {
+    if (db !== undefined) {
       await db.destroy();
     }
   });
