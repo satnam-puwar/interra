@@ -1,5 +1,5 @@
 {
-  "name": "@event-log-svc/service",
+  "name": "@intterra/event-log-svc",
   "version": "1.0.0",
   "description": "Event Log Service for audit trail and compliance",
   "main": "main.ts",
@@ -10,7 +10,7 @@
     "test": "vitest --config ../../vitest.config.ts --run",
     "test:watch": "vitest --config ../../vitest.config.ts --watch",
     "lint": "eslint . --config ../../eslint.config.ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc -b"
   },
   "dependencies": {
     "@azure/service-bus": "^7.9.4",

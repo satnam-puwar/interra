@@ -8,7 +8,7 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
-    "type-check": "tsc -b --noEmit",
+    "type-check": "tsc -b",
     "lint": "eslint . && pnpm type-check",
     "lint:fix": "eslint . --fix",
     "prepare": "husky",
