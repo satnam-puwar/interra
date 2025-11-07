@@ -160,9 +160,7 @@ export class StaffService implements IStaffService {
       desiredTenantIds = [];
     } else {
       // Normalize UUID value objects, deduplicate and exclude default tenant
-      const uniqueTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(
-        id => id !== defaultTenantId,
-      );
+      const uniqueTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(id => id !== defaultTenantId);
       desiredTenantIds = uniqueTenantIds.map(id => new UUID(id));
       const tenants = await Promise.all(desiredTenantIds.map(async id => this.tenantRepo.getById(id)));
       const tenantsNotFound = desiredTenantIds.filter((_, i) => tenants[i] === null);
