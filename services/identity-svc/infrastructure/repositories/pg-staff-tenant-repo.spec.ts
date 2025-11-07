@@ -1,16 +1,16 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import type { Kysely } from 'kysely';
 import type { IdentityDatabase } from '@infrastructure/database/database';
-import type { setupDatabaseSnapshot } from '../database/db-testcontainer';
+import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 
 describe('PgStaffTenantRepo', () => {
-  let db: Kysely<IdentityDatabase>;
+  let db: Kysely<IdentityDatabase> | undefined;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
-    ({ pgContainer } = snapshot);
+    ({ pgContainer, db } = snapshot);
   }, 60000);
 
   afterAll(async () => {
@@ -20,7 +20,7 @@ describe('PgStaffTenantRepo', () => {
   });
 
   afterEach(async () => {
-    if (db) {
+    if (db !== undefined) {
       await db.destroy();
     }
   });

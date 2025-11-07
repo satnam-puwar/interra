@@ -567,7 +567,9 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([tenantId.attributes.value]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
+        tenantId.attributes.value,
+      ]);
 
       await service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [tenantId], selectAll: false }, principal);
 
@@ -650,7 +652,7 @@ describe('StaffService', () => {
       result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId.attributes.value));
       expect(staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable).toHaveBeenCalledWith(
         expect.any(UUID),
-        expect.arrayContaining([expect.any(UUID)]),
+        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
         defaultTenant.attributes.value,
         false,
       );

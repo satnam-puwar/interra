@@ -129,12 +129,12 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
 
   async getAllTenantsAndUpdateStaffTenantTable(
     userId: UUID,
-    tenants: UUID[],
+    tenantIdsToKeep: UUID[],
     defaultTenantId: string,
     assignAll: boolean,
   ): Promise<string[]> {
     let tenantIdsArray: string[];
-    tenantIdsArray = tenants.map(t => t.attributes.value);
+    tenantIdsArray = tenantIdsToKeep.map(t => t.attributes.value);
     //For all tenants, fetch all except default
     if (Boolean(assignAll) && tenantIdsArray.length === 0) {
       const rows = await this._client
