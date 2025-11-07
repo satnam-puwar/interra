@@ -1,4 +1,4 @@
-import { Attachment, type CreateAttachmentRequest } from '@domain/entities/attachment.entity';
+import { Attachment, type CreateAttachmentRequest } from '@domain/entities';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import type { Principal } from '@intterra/authz';
@@ -23,7 +23,7 @@ describe('PgAttachmentRepository ', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {
@@ -49,9 +49,7 @@ describe('PgAttachmentRepository ', () => {
     } as Principal;
   }
 
-  function createMockAttachmentRequest(
-    overrides?: Partial<CreateAttachmentRequest & { storageUri: string; fileHash: string }>,
-  ): CreateAttachmentRequest & { storageUri: string; fileHash: string } {
+  function createMockAttachmentRequest(overrides?: Partial<CreateAttachmentRequest>): CreateAttachmentRequest {
     const buffer = Buffer.from('test file content');
     return {
       tenantId: new UUID(testTenantId),
@@ -207,6 +205,111 @@ describe('PgAttachmentRepository ', () => {
       expect(found?.updatedBy).toBeInstanceOf(UUID);
       expect(found?.createdAt).toBeInstanceOf(Date);
       expect(found?.updatedAt).toBeInstanceOf(Date);
+    });
+  });
+
+  describe('findByIds', () => {
+    it('should return empty array when given empty array', async () => {
+      const principal = createMockPrincipal();
+
+      const result = await attachmentRepo.findByIds([], principal.tenantId);
+
+      expect(result).toEqual([]);
+    });
+
+    it('should find single attachment by id', async () => {
+      const principal = createMockPrincipal();
+      const request = createMockAttachmentRequest();
+      const created = await attachmentRepo.create(request);
+
+      const result = await attachmentRepo.findByIds([created.id], principal.tenantId);
+
+      expect(result.length).toBe(1);
+      expect(result[0].id.attributes.value).toBe(created.id.attributes.value);
+      expect(result[0].attributes.fileName).toBe(created.attributes.fileName);
+    });
+
+    it('should find multiple attachments by ids', async () => {
+      const principal = createMockPrincipal();
+      const request1 = createMockAttachmentRequest({ fileHash: 'hash1', fileName: 'file1.pdf' });
+      const request2 = createMockAttachmentRequest({ fileHash: 'hash2', fileName: 'file2.pdf' });
+      const request3 = createMockAttachmentRequest({ fileHash: 'hash3', fileName: 'file3.pdf' });
+
+      const created1 = await attachmentRepo.create(request1);
+      const created2 = await attachmentRepo.create(request2);
+      const created3 = await attachmentRepo.create(request3);
+
+      const result = await attachmentRepo.findByIds([created1.id, created2.id, created3.id], principal.tenantId);
+
+      expect(result.length).toBe(3);
+      const ids = result.map(a => a.id.attributes.value);
+      expect(ids).toContain(created1.id.attributes.value);
+      expect(ids).toContain(created2.id.attributes.value);
+      expect(ids).toContain(created3.id.attributes.value);
+    });
+
+    it('should only return attachments that exist', async () => {
+      const principal = createMockPrincipal();
+      const request = createMockAttachmentRequest();
+      const created = await attachmentRepo.create(request);
+      const nonExistentId = new UUID();
+
+      const result = await attachmentRepo.findByIds([created.id, nonExistentId], principal.tenantId);
+
+      expect(result.length).toBe(1);
+      expect(result[0].id.attributes.value).toBe(created.id.attributes.value);
+    });
+
+    it('should not return deleted attachments', async () => {
+      const principal = createMockPrincipal();
+      const request1 = createMockAttachmentRequest({ fileHash: 'hash1' });
+      const request2 = createMockAttachmentRequest({ fileHash: 'hash2' });
+
+      const created1 = await attachmentRepo.create(request1);
+      const created2 = await attachmentRepo.create(request2);
+
+      await attachmentRepo.delete(created2.id, principal, principal.tenantId);
+
+      const result = await attachmentRepo.findByIds([created1.id, created2.id], principal.tenantId);
+
+      expect(result.length).toBe(1);
+      expect(result[0].id.attributes.value).toBe(created1.id.attributes.value);
+    });
+
+    it('should filter by tenant id', async () => {
+      const request = createMockAttachmentRequest();
+      const created = await attachmentRepo.create(request);
+      const differentTenantId = new UUID();
+
+      const result = await attachmentRepo.findByIds([created.id], differentTenantId);
+
+      expect(result.length).toBe(0);
+    });
+
+    it('should handle duplicate ids in input', async () => {
+      const principal = createMockPrincipal();
+      const request = createMockAttachmentRequest();
+      const created = await attachmentRepo.create(request);
+
+      const result = await attachmentRepo.findByIds([created.id, created.id, created.id], principal.tenantId);
+
+      expect(result.length).toBe(1);
+      expect(result[0].id.attributes.value).toBe(created.id.attributes.value);
+    });
+
+    it('should return correct instance types', async () => {
+      const principal = createMockPrincipal();
+      const request = createMockAttachmentRequest();
+      const created = await attachmentRepo.create(request);
+
+      const result = await attachmentRepo.findByIds([created.id], principal.tenantId);
+
+      expect(result[0].id).toBeInstanceOf(UUID);
+      expect(result[0].attributes.tenantId).toBeInstanceOf(UUID);
+      expect(result[0].createdBy).toBeInstanceOf(UUID);
+      expect(result[0].updatedBy).toBeInstanceOf(UUID);
+      expect(result[0].createdAt).toBeInstanceOf(Date);
+      expect(result[0].updatedAt).toBeInstanceOf(Date);
     });
   });
 

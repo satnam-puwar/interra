@@ -67,11 +67,13 @@ describe('location routes', () => {
       externalAuthService: {} as any,
       policiesService: {} as any,
       locationService,
+      locationUpdateService: {} as any,
       registerUserUseCase: {} as any,
       cacheService: { disconnect: vi.fn() } as any,
       notificationSettingsService: {} as any,
       pushNotificationDeviceService: {} as any,
       authorizationService: {} as any,
+      locationEventPublisher: {} as any,
     };
     fastify.decorate('diContainer', diContainer as any);
     fastify.decorateRequest('diContainer', { getter: () => diContainer } as any);

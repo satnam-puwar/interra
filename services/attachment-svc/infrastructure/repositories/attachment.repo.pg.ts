@@ -1,10 +1,6 @@
-import {
-  Attachment,
-  type AttachmentSearchCriteria,
-  type CreateAttachmentRequest,
-} from '@domain/entities/attachment.entity';
+import { Attachment, type AttachmentSearchCriteria, type CreateAttachmentRequest } from '@domain/entities';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 import type { Principal } from '@intterra/authz';
@@ -28,11 +24,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .values({
         id: id.attributes.value,
         tenantId: request.tenantId.attributes.value,
-        storageUri: (request as CreateAttachmentRequest & { storageUri: string }).storageUri,
+        storageUri: request.storageUri,
         fileName: request.fileName,
         fileDescription: request.fileDescription ?? null,
         fileSize: request.fileBuffer.length,
-        fileHash: (request as CreateAttachmentRequest & { fileHash: string }).fileHash,
+        fileHash: request.fileHash,
         contentType: request.contentType,
         createdBy: request.createdBy.attributes.value,
         updatedBy: request.createdBy.attributes.value,
@@ -55,6 +51,25 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .executeTakeFirst();
 
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
+  }
+
+  async findByIds(ids: UUID[], tenantId: UUID): Promise<Attachment[]> {
+    // Return empty array if no IDs provided
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const idStrings = ids.map(id => id.attributes.value);
+
+    const results = await this.db
+      .selectFrom('attachment.attachments')
+      .selectAll()
+      .where('id', 'in', idStrings)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .execute();
+
+    return results.map(result => PgAttachmentRepository.mapToEntity(result));
   }
 
   async findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>> {

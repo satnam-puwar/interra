@@ -1,0 +1,2 @@
+ALTER TABLE "identity"."users"
+ADD COLUMN IF NOT EXISTS account_expiry TIMESTAMPTZ NULL;
