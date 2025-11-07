@@ -417,6 +417,9 @@ importers:
 
   services/public-users:
     dependencies:
+      '@azure/event-hubs':
+        specifier: ^5.12.2
+        version: 5.12.2
       '@fastify/cors':
         specifier: ^11.1.0
         version: 11.1.0

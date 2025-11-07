@@ -17,6 +17,7 @@ export interface UserAttributes {
   phoneNumber?: string | undefined;
   isActive: boolean;
   emailVerified: boolean;
+  accountExpiry?: Date | null;
 }
 
 export class User extends Entity<UserAttributes> {
@@ -95,6 +96,7 @@ export class User extends Entity<UserAttributes> {
       phoneNumber?: string;
       isActive?: boolean;
       emailVerified?: boolean;
+      accountExpiry?: Date | null;
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
@@ -126,6 +128,7 @@ export class User extends Entity<UserAttributes> {
         ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
         emailVerified: attributes.emailVerified ?? true,
+        accountExpiry: attributes.accountExpiry ?? null,
       },
       {
         createdBy,
@@ -227,6 +230,11 @@ export class User extends Entity<UserAttributes> {
     } else {
       delete this.attributes.phoneNumber;
     }
+    this.touch(actorId);
+  }
+
+  updateAccountExpiry(accountExpiry: Date, actorId: UUID): void {
+    this.attributes.accountExpiry = accountExpiry;
     this.touch(actorId);
   }
 }
