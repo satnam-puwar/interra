@@ -877,7 +877,9 @@ describe('tenant routes', () => {
     });
   });
 
-  describe('GET /user-tenants', () => {
+  // GET /user-tenants endpoint moved to staff.ts as GET /staff/:userId/tenants
+  // Tests are now in staff.spec.ts
+  describe.skip('GET /user-tenants (moved to staff.ts)', () => {
     it('returns tenants for a specific user', async () => {
       const userId = new UUID();
       const mockResponse = {

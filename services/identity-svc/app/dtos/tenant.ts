@@ -130,7 +130,7 @@ export interface UserTenantListResponseDTO {
 
 /**
  * Transforms a UserTenantListResponse to a UserTenantListResponseDTO (without modules).
- * Used specifically for the /user-tenants endpoint where module information is not needed.
+ * Used specifically for the /staff/:userId/tenants endpoint where module information is not needed.
  *
  * @param response - The user tenant list response from the service layer
  * @returns Transformed DTO without modules field

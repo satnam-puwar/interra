@@ -72,21 +72,21 @@ export class TenantService implements ITenantService {
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
     const existingTenant = await this.tenantRepository.getByName(payload.name);
-    if (existingTenant) {
+    if (existingTenant !== null && existingTenant !== undefined) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
     }
 
     const existAgencyAdmin = await this.userRepository.getByEmail(payload.initialAdmin.email);
-    if (existAgencyAdmin) {
+    if (existAgencyAdmin !== null && existAgencyAdmin !== undefined) {
       throw new UniqueConstraintViolationError('Agency admin with this email already exists');
     }
 
     const existUsername = await this.userRepository.getByUsername(payload.initialAdmin.username);
-    if (existUsername) {
+    if (existUsername !== null && existUsername !== undefined) {
       throw new UniqueConstraintViolationError('Username already exists');
     }
 
-    if (!payload.name || payload.name.trim() === '') {
+    if (payload.name === null || payload.name === undefined || payload.name.trim() === '') {
       throw new UnprocessableEntityError('Tenant name is required');
     }
 
@@ -218,7 +218,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(updates.updatedBy);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -252,7 +252,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(actorId);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -270,7 +270,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(actorId);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -324,11 +324,12 @@ export class TenantService implements ITenantService {
     query: TenantListQuery,
     principal: Principal,
   ): Promise<UserTenantListResponse> {
-    await this.authz.enforceOrThrow(principal, 'tenants-by-userId:read', {
+    await this.authz.enforceOrThrow(principal, 'tenants:read', {
       kind: 'tenants-by-userId',
-      id: principal.userId.attributes.value,
+      tenant: principal.tenantId,
+      id: userId.attributes.value,
       service: SERVICE_NAME,
-      uri: `user/${principal.userId.attributes.value}/user-tenants/`,
+      uri: `user/${userId.attributes.value}/tenants`,
     });
     validatePagination(query.pagination);
     const repoQuery: TenantListQueryData = {

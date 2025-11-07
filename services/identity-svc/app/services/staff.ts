@@ -32,13 +32,13 @@ export class StaffService implements IStaffService {
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
-    if (payload.roleIds && payload.roleIds.length > 0) {
+    if (payload.roleIds !== undefined && payload.roleIds !== null && payload.roleIds.length > 0) {
       const roleResults = await Promise.all(payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)));
 
       // Check for missing roles
       const missingRoleIds: string[] = [];
       roleResults.forEach((role, index) => {
-        if (!role) {
+        if (role === null || role === undefined) {
           missingRoleIds.push(payload.roleIds![index].attributes.value);
         } else {
           roles.push(role);
@@ -52,14 +52,14 @@ export class StaffService implements IStaffService {
 
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
-    if (payload.groupIds && payload.groupIds.length > 0) {
+    if (payload.groupIds !== undefined && payload.groupIds !== null && payload.groupIds.length > 0) {
       const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
       const missingGroupIds: string[] = [];
       groupResults.forEach((group, index) => {
-        if (!group) {
+        if (group === null || group === undefined) {
           missingGroupIds.push(payload.groupIds![index].attributes.value);
         } else {
           groups.push(group);

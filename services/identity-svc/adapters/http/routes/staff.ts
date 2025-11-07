@@ -1,13 +1,22 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
-import { getAuthenticatedUser, errorResponseSchemas, createEntitySchema, describeResource } from '@intterra/http';
-import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
+import {
+  getAuthenticatedUser,
+  errorResponseSchemas,
+  createEntitySchema,
+  describeResource,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { transformUserToDTO, transformTenantStaffToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
 import { NotFoundError } from '@intterra/errors';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateStaffRequest, CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
+import type { QueryOptions } from '@intterra/http/filters/filter';
+import { QueryBuilder } from '@intterra/http/filters/filter';
 
 //=== SCHEMAS ===
 export const createUserSchema = Type.Object({
@@ -73,6 +82,41 @@ export const assignTenantParamsSchema = Type.Object({
   userId: Type.String({ format: 'uuid' }),
 });
 
+// Schema for staff tenants query (userId comes from path param, not query)
+const staffTenantsQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+  // Filters
+  isActive: Type.Optional(Type.Boolean()),
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+// User tenant list item schema (without modules)
+const userTenantListItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+  attributes: Type.Object({
+    name: Type.String(),
+    contactEmail: Type.String({ format: 'email' }),
+    contactNumber: Type.Union([Type.String(), Type.Null()]),
+    address: Type.Union([Type.String(), Type.Null()]),
+    isActive: Type.Boolean(),
+    isPublic: Type.Boolean(),
+  }),
+});
+
+const userTenantListResponseSchema = Type.Object({
+  tenants: Type.Array(userTenantListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
+});
+
 const staffTenantAttributes = Type.Object({
   userId: Type.String({ format: 'uuid' }),
   tenantId: Type.String({ format: 'uuid' }),
@@ -87,7 +131,7 @@ export const staffTenantSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { entraUserService, staffService } = fastify.diContainer;
+  const { entraUserService, staffService, tenantService } = fastify.diContainer;
   // create user route
   fastify.post<{
     Body: Static<typeof createUserSchema>;
@@ -199,6 +243,78 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       };
       const result = await staffService.assignTenantsToStaff(payload as CreateTenantStaffPayload, principal);
       return reply.status(200).send(result.map(transformTenantStaffToDTO));
+    },
+  );
+
+  // Get tenants for a specific staff user
+  fastify.get<{
+    Params: Static<typeof assignTenantParamsSchema>;
+    Querystring: Static<typeof staffTenantsQuerySchema>;
+    Reply: Static<typeof userTenantListResponseSchema>;
+  }>(
+    '/:userId/tenants',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Get tenants for a staff user',
+        description:
+          'Retrieves the list of tenants assigned to a specific staff user with pagination, filtering, and search support.',
+        tags: ['Staff'],
+        security: [{ bearerAuth: [] }],
+        params: assignTenantParamsSchema,
+        querystring: staffTenantsQuerySchema,
+        response: {
+          200: userTenantListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'tenants:read',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'tenants', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async req => {
+      const { principal, params } = req;
+      const queryParams = req.query as QueryOptions & { search?: string };
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['createdAt'],
+        allowedFilterFields: ['isActive'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+      const processedQuery = queryBuilder.build(queryParams);
+
+      // Build the query with search parameter
+      const query: TenantListQuery = {
+        pagination: processedQuery.pagination,
+        filters: {
+          ...processedQuery.filters,
+          ...(queryParams.search != null && queryParams.search.trim() !== '' && { search: queryParams.search }),
+        },
+      };
+
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as TenantListSort['field'],
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      // Get tenants for specific user
+      const response = await tenantService.getTenantsByUserId(new UUID(params.userId), query, principal);
+
+      return transformUserTenantListResponseToDTO(response);
     },
   );
 };
