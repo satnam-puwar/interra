@@ -25,18 +25,21 @@ async function resolveEventDetails<T extends Record<string, unknown>>(
     eventType: config.eventType,
   };
 
+  // Exit early if eventData is undefined
+  if (config.eventData === undefined) {
+    return details;
+  }
+
   // Check if eventData is a function (callback) or a static value
-  if (config.eventData !== undefined) {
-    if (typeof config.eventData === 'function') {
-      // Dynamic callback - invoke it to get the data
-      const result = await config.eventData(request, reply, error);
-      if (result !== undefined) {
-        details.eventData = result;
-      }
-    } else {
-      // Static value
-      details.eventData = config.eventData;
+  if (typeof config.eventData === 'function') {
+    // Dynamic callback - invoke it to get the data
+    const result = await config.eventData(request, reply, error);
+    if (result !== undefined) {
+      details.eventData = result;
     }
+  } else {
+    // Static value
+    details.eventData = config.eventData;
   }
 
   return details;
@@ -179,39 +182,37 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
     const eventConfig: RouteEventConfig | undefined = request.routeOptions.config.events;
 
     // Skip if no config or disabled
-    if (!eventConfig || eventConfig.disabled === true) {
+    if (!eventConfig || eventConfig.disabled === true || !eventConfig.attempt) {
       return;
     }
 
     // Publish attempt event if configured
     // Note: context will be extracted in preHandler, so for attempt events
     // we need to extract it here since preHandler hasn't run yet
-    if (eventConfig.attempt) {
-      const context = extractEventContext(request, options.serviceName);
-      await publishStageEvent(
-        options.publisher,
-        eventConfig.attempt,
-        context,
-        request,
-        reply,
-        undefined,
-        options.logPublishErrors,
-        options.throwOnPublishError,
-      );
-    }
+    const context = extractEventContext(request, options.serviceName);
+    await publishStageEvent(
+      options.publisher,
+      eventConfig.attempt,
+      context,
+      request,
+      reply,
+      undefined,
+      options.logPublishErrors,
+      options.throwOnPublishError,
+    );
   });
 
   // Hook for "success" stage - fires after successful response
   fastify.addHook('onResponse', async (request, reply) => {
     const eventConfig: RouteEventConfig | undefined = request.routeOptions.config.events;
 
-    // Skip if no config or disabled
-    if (!eventConfig || eventConfig.disabled === true) {
+    // Skip if no config or disabled or no success config or non-successful response
+    if (!eventConfig || eventConfig.disabled === true || !eventConfig.success || reply.statusCode >= 400) {
       return;
     }
 
-    // Only publish success if the response was successful (2xx status)
-    if (reply.statusCode >= 200 && reply.statusCode < 300 && eventConfig.success) {
+    // Only publish success if the response was successful (2xx status or 3xx status)
+    if (reply.statusCode >= 200 && reply.statusCode < 400) {
       const context = request.eventPublishContext;
       await publishStageEvent(
         options.publisher,
@@ -230,25 +231,23 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
   fastify.addHook('onError', async (request, reply, error) => {
     const eventConfig: RouteEventConfig | undefined = request.routeOptions.config.events;
 
-    // Skip if no config or disabled
-    if (!eventConfig || eventConfig.disabled === true) {
+    // Skip if no config, disabled, or no failure
+    if (!eventConfig || eventConfig.disabled === true || !eventConfig.failure) {
       return;
     }
 
     // Publish failure event if configured
-    if (eventConfig.failure) {
-      const context = request.eventPublishContext;
-      await publishStageEvent(
-        options.publisher,
-        eventConfig.failure,
-        context,
-        request,
-        reply,
-        error,
-        options.logPublishErrors,
-        options.throwOnPublishError,
-      );
-    }
+    const context = request.eventPublishContext;
+    await publishStageEvent(
+      options.publisher,
+      eventConfig.failure,
+      context,
+      request,
+      reply,
+      error,
+      options.logPublishErrors,
+      options.throwOnPublishError,
+    );
   });
 
   // Return a resolved promise to satisfy async requirement

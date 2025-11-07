@@ -24,11 +24,11 @@ export interface PublisherOptions<TData extends Record<string, unknown>> {
  * This function acts as a shim to allow older, non use-case based service methods
  * to publish events to the event log system.
  *
- * TODO - Deprecate this function once all services have been converted to use-cases.
  *
  * @template TData - The type of the event data.
  * @param opts - Options for publishing the event, including context, event type, event data, and publisher.
  * @returns A promise that resolves when the event has been published.
+ * @deprecated once all services have migrated to use-cases, this function will be removed.
  */
 export async function publishLogEvent<TData extends Record<string, unknown>>(
   opts: PublisherOptions<TData>,
