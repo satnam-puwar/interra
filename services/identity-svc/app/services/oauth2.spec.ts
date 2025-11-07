@@ -74,6 +74,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 
