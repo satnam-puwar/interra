@@ -86,6 +86,10 @@ export type MockStorageConfiguration = {
   isMock: boolean;
 };
 
+export type StorageConfiguration =
+  | { azure: AzureStorageConfiguration; mock?: never }
+  | { azure?: never; mock: MockStorageConfiguration };
+
 export type AuthorizationConfiguration = {
   casbinIgnoreAuthorization: boolean;
   casbinRedis?: string | undefined;
@@ -123,7 +127,7 @@ export interface ServiceConfig {
   // JWT Configuration
   jwt: JwtConfiguration;
 
-  storage: { azure: AzureStorageConfiguration; mock?: never } | { azure?: never; mock: MockStorageConfiguration };
+  storage: StorageConfiguration;
 
   // Authorization Configuration
   auth: AuthorizationConfiguration;

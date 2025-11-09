@@ -1,6 +1,6 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MockStorageClient } from './mock-storage';
+import { MockStorageClient } from './storage.mock';
 
 describe('MockStorageClient', () => {
   const containerName = 'test-container';

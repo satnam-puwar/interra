@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError } from '@intterra/errors';
-import { AzureBlobStorageClient } from './azure-blob-storage';
-import { MockStorageClient } from './mock-storage';
+import { AzureBlobStorageClient } from './storage.azure-blob';
+import { MockStorageClient } from './storage.mock';
 import { DefaultAzureCredential } from '@azure/identity';
 import { BlobServiceClient } from '@azure/storage-blob';
 

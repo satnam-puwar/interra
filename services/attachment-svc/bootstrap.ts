@@ -1,7 +1,6 @@
-import type { IStorageClient, IUrlGenerator } from '@domain/interfaces';
+import type { IUrlGenerator } from '@domain/interfaces';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import { AzureStorageUrlGenerator } from '@infrastructure/services/url-generator/azure-storage-url-generator';
-import { AzureBlobStorageClient, MockStorageClient } from '@infrastructure/storage';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
   addWatcherToEnforcer,
@@ -15,8 +14,8 @@ import {
   createEventLogPublisher,
   createEventPublisherMiddleware,
   getEventLogClientConfig,
-  type IEventLogPublisher,
   type Ctx,
+  type IEventLogPublisher,
 } from '@intterra/event-log';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config';
@@ -28,6 +27,7 @@ import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
+import { createStorageClient } from './infrastructure/storage/factory';
 
 /** Concrete mediator type for this service. */
 export type AttachmentServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
@@ -64,7 +64,7 @@ export async function createAttachmentServiceContainer({
   config: ServiceConfig;
   logger: BaseLogger;
 }): Promise<AttachmentServiceDIContainer> {
-  const { auth: authConfig, db: dbConfig, storage: storageConfig } = config;
+  const { auth: authConfig, db: dbConfig, storage, server } = config;
 
   // Create database connection with PostgreSQL
   const db = new Kysely<AttachmentDatabase>({
@@ -97,17 +97,7 @@ export async function createAttachmentServiceContainer({
   const dbService = new PgDatabaseService(db);
 
   // Create infrastructure services
-  let storageClient: IStorageClient;
-  if (storageConfig.azure == null) {
-    storageClient = new MockStorageClient();
-    console.info('Using mock storage client');
-  } else {
-    storageClient = new AzureBlobStorageClient(
-      storageConfig.azure.azureStorageContainerName,
-      storageConfig.azure.azureStorageAccountName,
-      storageConfig.azure.azureStorageConnectionString,
-    );
-  }
+  const storageClient = createStorageClient({ storage, server });
   const fileValidationService = new FileValidationService();
 
   // Create authorization service
@@ -123,7 +113,7 @@ export async function createAttachmentServiceContainer({
     // Setup Redis watcher if configured
     const redisUrlRaw = authConfig.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && config.server.nodeEnv !== 'test') {
+    if (redisUrl !== '') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);

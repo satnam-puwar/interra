@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/class-methods-use-this */
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { DownloadUrlOptions, IStorageClient, UploadResult } from 'domain/interfaces';
-import { AzureBlobStorageClient } from './azure-blob-storage';
+import { AzureBlobStorageClient } from './storage.azure-blob';
 import crypto from 'crypto';
 
 export class MockStorageClient implements IStorageClient {
