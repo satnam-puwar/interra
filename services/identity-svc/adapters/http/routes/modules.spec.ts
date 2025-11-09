@@ -117,6 +117,7 @@ function buildFastifyWithModuleService(
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
     createExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -163,6 +164,7 @@ function buildFastifyWithModuleService(
     authorizationManagementService: {} as any,
     authorizationService: {} as any,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     invitationService: {} as any,
     notificationService: {} as any,
     staffTenantRepo: {} as any,
