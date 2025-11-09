@@ -5,7 +5,7 @@ export { default as authzPlugin } from './authz';
 export { tenantHeaderSchema, tenantResolutionMiddleware } from './tenants';
 
 // Event log
-export { extractEventContext } from './event-log';
+export { extractEventPublishContext } from './event-log';
 export type {
   EventDataCallback,
   EventStage,

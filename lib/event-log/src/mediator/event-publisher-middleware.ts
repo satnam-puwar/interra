@@ -43,6 +43,7 @@ export function createEventPublisherMiddleware<
   return async (ctx, key, _req, next) => {
     const { publisher, logPublishErrors, throwOnPublishError } = opts;
     const { principal, logger, events } = ctx;
+    const useCase = key;
 
     const userId = principal.authenticated == true ? principal.userId.attributes.value : 'anonymous';
     const tenantId = principal.authenticated == true ? principal.tenantId.attributes.value : 'unknown-tenant';
@@ -55,7 +56,7 @@ export function createEventPublisherMiddleware<
         const { recordedEvents } = events;
         if (recordedEvents.length === 0) {
           logger.trace('no events to publish', {
-            key,
+            useCase,
             userId,
             tenantId,
             success: true,
@@ -68,7 +69,7 @@ export function createEventPublisherMiddleware<
       } catch (error) {
         if (logPublishErrors ?? true) {
           logger.error('failed to publish events', {
-            key,
+            useCase,
             userId,
             tenantId,
             success: false,
@@ -83,7 +84,7 @@ export function createEventPublisherMiddleware<
       return result;
     } catch (error) {
       logger.error('event publish skipped due to error before use case completed', {
-        key,
+        useCase,
         userId,
         tenantId,
         success: false,

@@ -37,7 +37,7 @@ export type Deps = {
   fileValidationService: IFileValidationService;
 };
 
-type EventDetails = {
+type EventLogDetails = {
   attachmentId: string;
   tenantId: string;
   createdBy: string;
@@ -131,7 +131,7 @@ export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, 
     }
 
     // publish the event log
-    const eventDetails: EventDetails = {
+    const eventDetails: EventLogDetails = {
       attachmentId: attachment.id.attributes.value,
       tenantId: resolvedTenantId.attributes.value,
       createdBy: request.createdBy.attributes.value,

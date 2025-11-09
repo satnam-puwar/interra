@@ -15,7 +15,7 @@ import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { BaseLogger } from 'pino';
-import { vi } from 'vitest';
+import { type MockedObject, vi } from 'vitest';
 import type { IServiceBusConsumer } from '../adapters/messaging/service-bus-consumer.interface';
 import type { EventLogServiceDIContainer } from '../di';
 
@@ -32,6 +32,30 @@ export function createMockLogger(): BaseLogger {
   } as BaseLogger;
 }
 
+export function createMockEventLogRepository(): MockedObject<IEventLogRepository> {
+  return {
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    aggregate: vi.fn().mockResolvedValue({ results: [] }),
+  };
+}
+
+export function createMockAuthorizationClient(): MockedObject<IEventLogAuthorizationClient> {
+  return {
+    enforceEventRead: vi.fn().mockResolvedValue(undefined),
+    enforceEventCreate: vi.fn().mockResolvedValue(undefined),
+    enforceEventTypeManagement: vi.fn().mockResolvedValue(undefined),
+    enforceAggregateAccess: vi.fn().mockResolvedValue(undefined),
+    enforceRetentionPolicyRead: vi.fn().mockResolvedValue(undefined),
+    enforceRetentionPolicyWrite: vi.fn().mockResolvedValue(undefined),
+    enforcePIIAuditRead: vi.fn().mockResolvedValue(undefined),
+    enforcePIIClassificationRead: vi.fn().mockResolvedValue(undefined),
+    enforcePIIClassificationClassify: vi.fn().mockResolvedValue(undefined),
+    enforcePIIClassificationWrite: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
 /**
  * Creates a mock DI container with all services and repositories mocked.
  * Useful for unit testing without real dependencies.
@@ -39,123 +63,121 @@ export function createMockLogger(): BaseLogger {
 export function createMockDIContainer(): EventLogServiceDIContainer {
   // Mock authorization service
   const mockAuthorizationService: IAuthorizationService = {
-    enforce: vi.fn().mockResolvedValue(true),
-    batchEnforce: vi.fn().mockResolvedValue([true]),
-  } as unknown as IAuthorizationService;
+    can: vi.fn().mockResolvedValue(true),
+    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+  };
 
   // Mock authorization client
-  const mockAuthorizationClient = {
-    enforceEventRead: vi.fn(),
-    enforceEventCreate: vi.fn(),
-    enforceEventTypeManagement: vi.fn(),
-    enforceAggregateAccess: vi.fn(),
-    enforcePIIAccessLogRead: vi.fn(),
-    enforcePIIAccessLogWrite: vi.fn(),
-    enforcePIIClassificationRuleRead: vi.fn(),
-    enforcePIIClassificationRuleWrite: vi.fn(),
-    enforceRetentionPolicyRead: vi.fn(),
-    enforceRetentionPolicyWrite: vi.fn(),
-  } as unknown as IEventLogAuthorizationClient;
+  const mockAuthorizationClient = createMockAuthorizationClient();
 
   // Mock repositories
-  const mockEventLogRepository: IEventLogRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    search: vi.fn(),
-  } as unknown as IEventLogRepository;
+  const mockEventLogRepository = createMockEventLogRepository();
 
   const mockEventTypeRepository: IEventTypeRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-    findByName: vi.fn(),
-  } as unknown as IEventTypeRepository;
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    update: vi.fn().mockResolvedValue(undefined),
+    deactivate: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockRetentionPolicyRepository: IRetentionPolicyRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  } as unknown as IRetentionPolicyRepository;
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    findDefaultPolicy: vi.fn().mockResolvedValue(null),
+    findApplicablePolicy: vi.fn().mockResolvedValue(null),
+    update: vi.fn().mockResolvedValue(undefined),
+    setAsDefault: vi.fn().mockResolvedValue(undefined),
+    deactivate: vi.fn().mockResolvedValue(undefined),
+    softDelete: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockPIIAccessLogRepository: IPIIAccessLogRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  } as unknown as IPIIAccessLogRepository;
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    findByEventLogId: vi.fn().mockResolvedValue([]),
+    findByPrincipalId: vi.fn().mockResolvedValue([]),
+    findHighRiskAccesses: vi.fn().mockResolvedValue([]),
+    getAccessStats: vi
+      .fn()
+      .mockResolvedValue({ totalAccesses: 0, uniqueEvents: 0, averageRiskScore: 0, highRiskAccesses: 0 }),
+  };
 
   const mockPIIClassificationRuleRepository: IPIIClassificationRuleRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
-  } as unknown as IPIIClassificationRuleRepository;
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    findApplicableRules: vi.fn().mockResolvedValue([]),
+    update: vi.fn().mockResolvedValue(undefined),
+    deactivate: vi.fn().mockResolvedValue(undefined),
+    softDelete: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockEventLogProcessingRepository: IEventLogProcessingRepository = {
-    findById: vi.fn(),
-    findByIdWithTenant: vi.fn(),
-    findAll: vi.fn(),
-    create: vi.fn(),
-    update: vi.fn(),
-    delete: vi.fn(),
+    create: vi.fn().mockResolvedValue(undefined),
+    findByMessageId: vi.fn().mockResolvedValue(null),
+    update: vi.fn().mockResolvedValue(undefined),
     isMessageProcessed: vi.fn().mockResolvedValue(false),
-  } as unknown as IEventLogProcessingRepository;
+    findReadyForRetry: vi.fn().mockResolvedValue([]),
+    cleanupOldRecords: vi.fn().mockResolvedValue(0),
+  };
 
   // Mock services
   const mockEventService: IEventService = {
-    createEvent: vi.fn(),
-    getEvent: vi.fn(),
-    listEvents: vi.fn(),
-    updateEvent: vi.fn(),
-    deleteEvent: vi.fn(),
-    searchEvents: vi.fn(),
-  } as unknown as IEventService;
+    getEvents: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    getEventById: vi.fn().mockResolvedValue(null),
+    getAggregations: vi.fn().mockResolvedValue({ results: [] }),
+    createEventLog: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockEventTypeService: IEventTypeService = {
-    createEventType: vi.fn(),
-    getEventType: vi.fn(),
-    listEventTypes: vi.fn(),
-    updateEventType: vi.fn(),
-    deleteEventType: vi.fn(),
-  } as unknown as IEventTypeService;
+    createEventType: vi.fn().mockResolvedValue(undefined),
+    getEventTypes: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    updateEventType: vi.fn().mockResolvedValue(undefined),
+    deactivateEventType: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockRetentionPolicyService: IRetentionPolicyService = {
-    createRetentionPolicy: vi.fn(),
-    getRetentionPolicy: vi.fn(),
-    listRetentionPolicies: vi.fn(),
-    updateRetentionPolicy: vi.fn(),
-    deleteRetentionPolicy: vi.fn(),
-  } as unknown as IRetentionPolicyService;
+    createPolicy: vi.fn().mockResolvedValue(undefined),
+    getPolicyById: vi.fn().mockResolvedValue(null),
+    getPolicies: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    getDefaultPolicy: vi.fn().mockResolvedValue(null),
+    getApplicablePolicy: vi.fn().mockResolvedValue(null),
+    updatePolicy: vi.fn().mockResolvedValue(undefined),
+    setAsDefault: vi.fn().mockResolvedValue(undefined),
+    deactivatePolicy: vi.fn().mockResolvedValue(undefined),
+    deletePolicy: vi.fn().mockResolvedValue(undefined),
+  };
 
   const mockPIIAccessLogService: IPIIAccessLogService = {
-    logAccess: vi.fn(),
-    getAccessLog: vi.fn(),
-    listAccessLogs: vi.fn(),
-  } as unknown as IPIIAccessLogService;
+    logAccess: vi.fn().mockResolvedValue(undefined),
+    getAccessLogs: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    getAccessLogById: vi.fn().mockResolvedValue(null),
+    getAccessLogsByEvent: vi.fn().mockResolvedValue([]),
+    getHighRiskAccesses: vi.fn().mockResolvedValue([]),
+    getUserAccessStats: vi
+      .fn()
+      .mockResolvedValue({ totalAccesses: 0, uniqueEvents: 0, averageRiskScore: 0, highRiskAccesses: 0 }),
+    generateComplianceReport: vi.fn().mockResolvedValue({
+      reportId: '',
+      generatedAt: '',
+      period: { startDate: '', endDate: '' },
+      summary: { totalAccesses: 0, highRiskAccesses: 0, complianceViolations: 0, averageRiskScore: 0 },
+    }),
+    getAuditTrail: vi.fn().mockResolvedValue([]),
+  };
 
   const mockPIIClassificationService: IPIIClassificationService = {
-    createRule: vi.fn(),
-    getRule: vi.fn(),
-    listRules: vi.fn(),
-    updateRule: vi.fn(),
-    deleteRule: vi.fn(),
-    classifyData: vi.fn(),
-  } as unknown as IPIIClassificationService;
-
+    createRule: vi.fn().mockResolvedValue(undefined),
+    getRuleById: vi.fn().mockResolvedValue(null),
+    getRules: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    updateRule: vi.fn().mockResolvedValue(undefined),
+    deleteRule: vi.fn().mockResolvedValue(undefined),
+    classifyEventData: vi.fn().mockResolvedValue({ piiFields: [], overallRisk: 0, complianceRequirements: [] }),
+    classifyData: vi.fn().mockResolvedValue({ piiFields: [], overallRisk: 0, complianceRequirements: [] }),
+  };
   // Mock Service Bus Consumer
   const mockServiceBusConsumer: IServiceBusConsumer = {
     start: vi.fn().mockResolvedValue(undefined),

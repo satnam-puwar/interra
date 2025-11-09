@@ -161,7 +161,7 @@ For **each route** in `adapters/http/routes/*.route.ts`:
 2. **Use Mediator Pattern** for invoking use cases in routes
    - Routes receive `EventLogServiceMediator` as a dependency via options
    - Execute use cases via `mediator.execute('use-case-key', ctx, params)`
-   - Extract context from request using `extractCtxFromRequest(req)`
+   - Extract context from request using `extractCtxFromRequest(req, SERVICE_NAME)`
    - **Pattern Reference**: `attachment-svc/features/attachment-links/create-attachment-link/create-attachment-link.route.ts`
 
 3. **Route Structure with Mediator**:
@@ -170,6 +170,7 @@ For **each route** in `adapters/http/routes/*.route.ts`:
    import { extractCtxFromRequest } from '@intterra/http';
    import type { EventLogServiceMediator } from '@src/bootstrap';
    import type { FastifyPluginCallback } from 'fastify';
+   import { SERVICE_NAME } from '@src/service-name';
 
    export interface GetEventOptions {
      mediator: EventLogServiceMediator;
@@ -189,7 +190,7 @@ For **each route** in `adapters/http/routes/*.route.ts`:
        handler: async (req, reply) => {
          const { id } = req.params;
          const { mediator } = opts;
-         const ctx = extractCtxFromRequest(req);
+         const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
          const event = await mediator.execute('event.get', ctx, {
            id,

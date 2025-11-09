@@ -125,7 +125,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
 
     if (criteria.piiField !== undefined && criteria.piiField !== null) {
       // Use JSONB containment operator for searching within the JSON array
-      query = query.where('piiFields', '@>', JSON.stringify([criteria.piiField]) as unknown as string);
+      query = query.where('piiFields', '@>', JSON.stringify([criteria.piiField]));
     }
 
     if (criteria.dateFrom !== undefined && criteria.dateFrom !== null) {

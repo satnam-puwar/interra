@@ -109,7 +109,7 @@ export function createTimingMiddleware<
         threshold: slowRequestThresholdMs,
       });
     } else {
-      logger.info('[mediator] Timing', { userId, tenantId, elapsedMs, key });
+      logger.info('[mediator] Timing', { userId, tenantId, elapsedMs, useCase });
     }
 
     return result;

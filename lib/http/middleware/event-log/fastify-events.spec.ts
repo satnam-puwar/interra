@@ -1,5 +1,4 @@
-import type { Event, EventContext, IEventLogPublisher } from '@intterra/event-log';
-import { buildEvent } from '@intterra/event-log';
+import type { Event, IEventLogPublisher } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -586,60 +585,6 @@ describe('fastifyEventsPlugin', () => {
       expect(publishedEvents).toHaveLength(1);
       expect(publishedEvents[0]?.userId).toBe(userId.attributes.value);
       expect(publishedEvents[0]?.tenantId).toBe(tenantId.attributes.value);
-    });
-
-    it('should decorate request with eventPublishContext for manual publishing', async () => {
-      await fastify.register(fastifyEventsPlugin, {
-        publisher: mockPublisher,
-        serviceName: 'test-service',
-      });
-
-      let capturedContext: EventContext | undefined;
-
-      fastify.get(
-        '/test',
-        {
-          config: {
-            events: {
-              // Configure only success event (no attempt)
-              success: {
-                eventType: 'test.success',
-              },
-            },
-          },
-        },
-        async request => {
-          // Access the decorated context (available after plugin extracts it)
-          capturedContext = request.eventPublishContext;
-
-          // Use it for additional manual publishing
-          if (capturedContext !== undefined) {
-            await mockPublisher.publish(
-              buildEvent(capturedContext, {
-                eventType: 'manual.event',
-                eventData: { test: 'data' },
-              }),
-            );
-          }
-
-          return { success: true };
-        },
-      );
-
-      await fastify.inject({
-        method: 'GET',
-        url: '/test',
-      });
-
-      expect(capturedContext).toBeDefined();
-      expect(capturedContext?.service).toBe('test-service');
-      // Should have 2 events: manual event (from handler) + automatic success event
-      expect(publishedEvents.length).toBeGreaterThanOrEqual(2);
-      // Find the events we care about
-      const manualEvent = publishedEvents.find(e => e.eventType === 'manual.event');
-      const successEvent = publishedEvents.find(e => e.eventType === 'test.success');
-      expect(manualEvent).toBeDefined();
-      expect(successEvent).toBeDefined();
     });
   });
 

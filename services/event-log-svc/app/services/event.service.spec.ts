@@ -3,8 +3,9 @@ import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { EventService } from './event.service';
+import { createMockAuthorizationClient, createMockEventLogRepository } from 'tests/fixtures';
 
 describe('EventService', () => {
   let service: EventService;
@@ -18,19 +19,8 @@ describe('EventService', () => {
   };
 
   beforeEach(() => {
-    mockRepository = {
-      create: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-      aggregate: vi.fn(),
-    };
-
-    mockAuthClient = {
-      enforceEventRead: vi.fn(),
-      enforceEventCreate: vi.fn(),
-      enforceEventTypeManagement: vi.fn(),
-      enforceAggregateAccess: vi.fn(),
-    } as unknown as MockedObject<IEventLogAuthorizationClient>;
+    mockRepository = createMockEventLogRepository();
+    mockAuthClient = createMockAuthorizationClient();
 
     service = new EventService(mockRepository, mockAuthClient);
   });

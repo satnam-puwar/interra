@@ -100,7 +100,7 @@ export function createMockAttachmentRepository(): MockedObject<IAttachmentReposi
     update: vi.fn(),
     delete: vi.fn(),
     findMany: vi.fn(),
-  } as unknown as MockedObject<IAttachmentRepository>;
+  };
 }
 
 export function createMockAttachmentLinkRepository(): MockedObject<IAttachmentLinkRepository> {
@@ -110,14 +110,14 @@ export function createMockAttachmentLinkRepository(): MockedObject<IAttachmentLi
     findByEntity: vi.fn(),
     findByAttachment: vi.fn(),
     delete: vi.fn(),
-  } as unknown as MockedObject<IAttachmentLinkRepository>;
+  };
 }
 
 export function createMockAuthorizationService(): MockedObject<IAuthorizationService> {
   return {
     can: vi.fn(),
     enforceOrThrow: vi.fn(),
-  } as unknown as MockedObject<IAuthorizationService>;
+  };
 }
 
 export function createMockStorageClient(): MockedObject<IStorageClient> {
@@ -127,26 +127,26 @@ export function createMockStorageClient(): MockedObject<IStorageClient> {
     deleteFile: vi.fn(),
     uploadFile: vi.fn(),
     generateDownloadUrl: vi.fn(),
-  } as unknown as MockedObject<IStorageClient>;
+  };
 }
 
 export function createMockFileValidationService(): MockedObject<IFileValidationService> {
   return {
     validateFile: vi.fn(),
-  } as unknown as MockedObject<IFileValidationService>;
+  };
 }
 
 export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
   return {
     generateAttachmentDownloadUrl: vi.fn(),
-  } as unknown as MockedObject<IUrlGenerator>;
+  };
 }
 
 export function createMockDatabaseService(): MockedObject<IDatabaseService> {
   return {
     isHealthy: vi.fn().mockResolvedValue(true),
     close: vi.fn().mockResolvedValue(undefined),
-  } as unknown as MockedObject<IDatabaseService>;
+  };
 }
 
 export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {

@@ -1,16 +1,15 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MockedObject } from 'vitest';
-import jwt from 'jsonwebtoken';
 import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import invitationsRoutes from './invitations.route';
 
 // Shared types from service/lib
-import type { IdentityServiceDIContainer } from 'di';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
 import { buildFastifyTestServer } from '../tests/server-factory';
-import { createMockInvitationService } from 'tests/fixtures';
 
 // Keep jwt secret consistent with the test server helper
 const jwtSecret =
@@ -52,10 +51,10 @@ function buildFastifyWithInvitations(
     enforceOrThrow: vi.fn().mockResolvedValue(undefined),
   };
 
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     invitationService,
     authorizationService: mockAuthorizationService,
-  } as unknown as IdentityServiceDIContainer;
+  });
 
   // Inject DI and identity context expected by middlewares/routes
   fastify.decorate('diContainer', diContainer);

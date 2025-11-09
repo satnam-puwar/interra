@@ -4,6 +4,7 @@ import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
+import { createMockPasswordPolicyRepository } from 'tests/fixtures';
 
 // Helper to build a valid base payload which individual tests can override
 function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
@@ -31,10 +32,7 @@ describe('PasswordPolicyService', () => {
   let tenantId: UUID;
 
   beforeEach(() => {
-    repo = {
-      save: vi.fn(),
-      getByTenantId: vi.fn(),
-    } as unknown as IPasswordRepository;
+    repo = createMockPasswordPolicyRepository();
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
     service = new PasswordPolicyService(repo, authz as any);
     principal = {

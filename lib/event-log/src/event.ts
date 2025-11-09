@@ -237,7 +237,7 @@ export function createEvent<T extends Record<string, unknown> = Record<string, u
  *
  * @example
  * // Extract context from request
- * const context = extractEventContext(request, 'identity-svc');
+ * const context = extractEventPublishContext(request, 'identity-svc');
  *
  * // Create event with context and details
  * const event = buildEvent(context, {

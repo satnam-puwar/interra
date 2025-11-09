@@ -70,7 +70,7 @@ export const searchAttachmentsRoute: FastifyPluginCallback<SearchAttachmentsRout
     },
     handler: async req => {
       const { contentType, fromDate, toDate, includeDeleted, limit, cursor, sortOrder } = req.query;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const result = await mediator.execute('attachment.search', ctx, {
         criteria: {
           contentType: contentType,

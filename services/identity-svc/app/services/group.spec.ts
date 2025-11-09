@@ -13,7 +13,7 @@ import {
   createMockGroupRepository,
   createMockUserRepository,
 } from 'tests/fixtures';
-import type { Mock, MockedObject } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GroupService } from './group';
 
@@ -411,8 +411,8 @@ describe('GroupService', () => {
 
       // const getByNameOrder = (groupRepo.getByName as any).mock.invocationCallOrder?.[0];
       // const saveOrder = (groupRepo.save as any).mock.invocationCallOrder?.[0];
-      const getByNameOrder = (groupRepo.getByName as unknown as Mock).mock.invocationCallOrder?.[0];
-      const saveOrder = (groupRepo.save as unknown as Mock).mock.invocationCallOrder?.[0];
+      const getByNameOrder = vi.mocked(groupRepo.getByName).mock.invocationCallOrder?.[0];
+      const saveOrder = vi.mocked(groupRepo.save).mock.invocationCallOrder?.[0];
       expect(getByNameOrder).toBeDefined();
       expect(saveOrder).toBeDefined();
       expect(getByNameOrder).toBeLessThan(saveOrder);
@@ -662,7 +662,7 @@ describe('GroupService', () => {
 
       const result = await service.getGroupById(validGroupId, principal);
       expect(authService.enforceOrThrow).toHaveBeenCalled();
-      const [[firstCall]] = (authService.enforceOrThrow as unknown as Mock).mock.calls;
+      const [[firstCall]] = vi.mocked(authService.enforceOrThrow).mock.calls;
       expect(firstCall).toBe(principal);
 
       expect(result).toBe(mockGroup);
@@ -944,7 +944,7 @@ describe('GroupService', () => {
       const updatePayload = { name: 'Updated Name' };
       const result = await service.updateGroup(validGroupId, updatePayload, principal);
       expect(authService.enforceOrThrow).toHaveBeenCalled();
-      const [[firstCall]] = (authService.enforceOrThrow as unknown as Mock).mock.calls;
+      const [[firstCall]] = vi.mocked(authService.enforceOrThrow).mock.calls;
       expect(firstCall).toBe(principal);
 
       expect(result).toBe(updatedGroup);

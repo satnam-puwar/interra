@@ -4,13 +4,7 @@ import { buildEvent } from '@intterra/event-log';
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { EventStageConfig, FastifyEventsPluginOptions, RouteEventConfig } from './fastify-events.types';
-import { extractEventContext } from './fastify-helpers';
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    eventPublishContext: EventContext;
-  }
-}
+import { extractEventPublishContext } from './fastify-helpers';
 
 /**
  * Resolves event details from configuration
@@ -91,11 +85,7 @@ async function publishStageEvent(
  * This plugin allows routes to declare events that should be published at different
  * stages of request processing: attempt (onRequest), success (onResponse), or
  * failure (onError).
- *
- * The plugin decorates the FastifyRequest with `eventPublishContext` in the preHandler
- * hook, making it available in all route handlers for manual event publishing. The context
- * is extracted after authentication and tenant resolution middleware have run.
- *
+ * *
  * @example
  * ```typescript
  * // Register the plugin
@@ -143,14 +133,14 @@ async function publishStageEvent(
  *   },
  * }, handler);
  *
- * // Access event context in handler for manual publishing
- * // The eventPublishContext is always available after preHandler
+ * // Build an event publishing context context in handler for manual publishing
  * fastify.post('/users', async (request, reply) => {
  *   const user = await createUser(request.body);
  *
- *   // Use request.eventPublishContext for manual event publishing
+ *   // Use event publisher for manual event publishing
+ *   const eventPublishCtx = extractEventPublishContext(request, 'identity-svc');
  *   await eventLogPublisher.publish(
- *     buildEvent(request.eventPublishContext, {
+ *     buildEvent(eventPublishCtx, {
  *       eventType: 'user.profile.created',
  *       eventData: { userId: user.id },
  *     })
@@ -170,13 +160,6 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
     throw new ConfigurationError('FastifyEventsPlugin requires a serviceName');
   }
 
-  // Extract and decorate request with event context in preHandler
-  // This ensures it's available after authentication/tenant resolution middleware
-  // and before route handlers execute
-  fastify.addHook('preHandler', async (request, _reply) => {
-    request.eventPublishContext = extractEventContext(request, options.serviceName);
-  });
-
   // Hook for "attempt" stage - fires before route handler
   fastify.addHook('onRequest', async (request, reply) => {
     const eventConfig: RouteEventConfig | undefined = request.routeOptions.config.events;
@@ -187,9 +170,7 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
     }
 
     // Publish attempt event if configured
-    // Note: context will be extracted in preHandler, so for attempt events
-    // we need to extract it here since preHandler hasn't run yet
-    const context = extractEventContext(request, options.serviceName);
+    const context = extractEventPublishContext(request, options.serviceName);
     await publishStageEvent(
       options.publisher,
       eventConfig.attempt,
@@ -213,7 +194,7 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
 
     // Only publish success if the response was successful (2xx status or 3xx status)
     if (reply.statusCode >= 200 && reply.statusCode < 400) {
-      const context = request.eventPublishContext;
+      const context = extractEventPublishContext(request, options.serviceName);
       await publishStageEvent(
         options.publisher,
         eventConfig.success,
@@ -237,7 +218,7 @@ const fastifyEventsPlugin: FastifyPluginAsync<FastifyEventsPluginOptions> = asyn
     }
 
     // Publish failure event if configured
-    const context = request.eventPublishContext;
+    const context = extractEventPublishContext(request, options.serviceName);
     await publishStageEvent(
       options.publisher,
       eventConfig.failure,

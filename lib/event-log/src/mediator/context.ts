@@ -23,7 +23,7 @@ export function createEventLoggingContext(ctx: EventContext): EventLoggingContex
           eventData: details,
         });
         // put it into the recorded events
-        recordedEvents.push(event as Event<Record<string, unknown>>);
+        recordedEvents.push(event);
       },
       get recordedEvents(): ReadonlyArray<Event<Record<string, unknown>>> {
         return recordedEvents;
