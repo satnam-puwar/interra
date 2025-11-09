@@ -163,6 +163,7 @@ function buildFastifyWithTenantService(
     user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
     staffService: mockStaffService,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any, // <-- Add this line to satisfy the DI contract
@@ -186,6 +187,7 @@ function buildFastifyWithTenantService(
       user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
       staffService: mockStaffService,
       passwordPolicy: {} as any,
+      defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any, // <-- Add this line to satisfy the DI contract

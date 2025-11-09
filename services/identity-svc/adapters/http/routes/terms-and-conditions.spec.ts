@@ -210,6 +210,7 @@ function buildFastifyWithTermsService(
     staffService: mockStaffService,
     invitationService: mockInvitationService,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     notificationService: mockNotificationService,
     staffTenantRepo: {} as any,
     user2FaService: {} as any,

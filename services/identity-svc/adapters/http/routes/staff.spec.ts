@@ -151,6 +151,7 @@ function buildFastifyWithUserService(
     authorizationService: {} as any,
     authorizationManagementService: {} as any,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any,
