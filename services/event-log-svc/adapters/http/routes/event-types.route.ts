@@ -2,11 +2,10 @@ import type { IEventTypeService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 const eventTypeIdParamsSchema = Type.Object({
   id: Type.String({
@@ -75,9 +74,15 @@ const eventTypeListResponseSchema = Type.Object({
   }),
 });
 
-export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEventTypeService): void {
-  // Create Event Type
-  const createEventTypeRoute: RouteOptions = {
+export interface EventTypeRoutesOptions {
+  eventTypeService: IEventTypeService;
+}
+
+export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (fastify, opts, done) => {
+  // POST /event-types - Create Event Type
+  fastify.route<{
+    Body: typeof createEventTypeSchema.static;
+  }>({
     url: '/event-types',
     method: 'POST',
     preHandler: [tenantResolutionMiddleware],
@@ -106,8 +111,8 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof createEventTypeSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
       const createRequest = {
         tenantId: resolvedTenantId.attributes.value,
@@ -119,10 +124,9 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
         createdBy: principal.userId.attributes.value,
       };
 
-      const eventType = await eventTypeService.createEventType(createRequest, principal, resolvedTenantId);
+      const eventType = await opts.eventTypeService.createEventType(createRequest, principal, resolvedTenantId);
 
-      reply.code(201);
-      return {
+      return reply.code(201).send({
         success: true,
         data: {
           ...eventType,
@@ -133,12 +137,14 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  // Get Event Types
-  const getEventTypesRoute: RouteOptions = {
+  // GET /event-types - Get Event Types
+  fastify.route<{
+    Querystring: typeof eventTypeQuerySchema.static;
+  }>({
     url: '/event-types',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
@@ -165,9 +171,9 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
         ],
       },
     },
-    handler: async request => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const query = request.query as typeof eventTypeQuerySchema.static;
+    handler: async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { query } = request;
 
       const criteria = {
         tenantId: resolvedTenantId.attributes.value,
@@ -177,9 +183,9 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
         cursor: query.cursor,
       };
 
-      const result = await eventTypeService.getEventTypes(criteria, principal, resolvedTenantId);
+      const result = await opts.eventTypeService.getEventTypes(criteria, principal, resolvedTenantId);
 
-      return {
+      return reply.send({
         success: true,
         data: result.data.map(eventType => ({
           ...eventType,
@@ -195,12 +201,15 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  // Update event type
-  const updateEventTypeRoute: RouteOptions = {
+  // PUT /event-types/:id - Update event type
+  fastify.route<{
+    Params: typeof eventTypeIdParamsSchema.static;
+    Body: typeof updateEventTypeSchema.static;
+  }>({
     url: '/event-types/:id',
     method: 'PUT',
     preHandler: [tenantResolutionMiddleware],
@@ -230,10 +239,10 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
         ],
       },
     },
-    handler: async request => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof updateEventTypeSchema.static;
-      const { id } = request.params as { id: string };
+    handler: async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
+      const { id } = request.params;
 
       const updates = {
         ...body,
@@ -241,9 +250,9 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
         updatedAt: new Date(),
       };
 
-      const eventType = await eventTypeService.updateEventType(id, updates, principal, resolvedTenantId);
+      const eventType = await opts.eventTypeService.updateEventType(id, updates, principal, resolvedTenantId);
 
-      return {
+      return reply.send({
         success: true,
         data: {
           ...eventType,
@@ -254,12 +263,14 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  // delete event type
-  const deleteEventTypeRoute: RouteOptions = {
+  // DELETE /event-types/:id - Delete event type
+  fastify.route<{
+    Params: typeof eventTypeIdParamsSchema.static;
+  }>({
     url: '/event-types/:id',
     method: 'DELETE',
     preHandler: [tenantResolutionMiddleware],
@@ -288,18 +299,14 @@ export function eventTypeRoutes(fastify: FastifyInstance, eventTypeService: IEve
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { id } = request.params;
 
-      await eventTypeService.deactivateEventType(id, principal, resolvedTenantId);
+      await opts.eventTypeService.deactivateEventType(id, principal, resolvedTenantId);
 
-      reply.code(204).send();
+      return reply.code(204).send();
     },
-  };
+  });
 
-  // register routes
-  fastify.route(createEventTypeRoute);
-  fastify.route(getEventTypesRoute);
-  fastify.route(updateEventTypeRoute);
-  fastify.route(deleteEventTypeRoute);
-}
+  done();
+};

@@ -23,12 +23,14 @@ export interface RouteServices {
 export async function registerEventLogRoutes(fastify: FastifyInstance, services: RouteServices): Promise<void> {
   // Register all route groups with /api/v1 prefix
   await fastify.register(
-    fastify => {
-      eventRoutes(fastify, services.eventService);
-      eventTypeRoutes(fastify, services.eventTypeService);
-      retentionPoliciesRoutes(fastify, services.retentionPolicyService);
-      piiAccessLogRoutes(fastify, services.piiAccessLogService);
-      piiClassificationRoutes(fastify, services.piiClassificationService);
+    async fastify => {
+      await fastify.register(eventRoutes, { eventService: services.eventService });
+      await fastify.register(eventTypeRoutes, { eventTypeService: services.eventTypeService });
+      await fastify.register(retentionPoliciesRoutes, { retentionPolicyService: services.retentionPolicyService });
+      await fastify.register(piiAccessLogRoutes, { piiAccessLogService: services.piiAccessLogService });
+      await fastify.register(piiClassificationRoutes, {
+        piiClassificationService: services.piiClassificationService,
+      });
     },
     { prefix: '/api/v1' },
   );

@@ -3,10 +3,9 @@ import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 // Request/Response schemas
 const logPIIAccessSchema = Type.Object({
@@ -69,9 +68,15 @@ const complianceReportSchema = Type.Object({
   ),
 });
 
-export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService: IPIIAccessLogService): void {
+export interface PIIAccessLogRoutesOptions {
+  piiAccessLogService: IPIIAccessLogService;
+}
+
+export const piiAccessLogRoutes: FastifyPluginCallback<PIIAccessLogRoutesOptions> = (fastify, opts, done) => {
+  const { piiAccessLogService } = opts;
+
   // Log PII access
-  const logPIIAccessRoute: RouteOptions = {
+  fastify.route<{ Body: typeof logPIIAccessSchema.static }>({
     method: 'POST',
     url: '/pii-access-logs',
     preHandler: [tenantResolutionMiddleware],
@@ -105,8 +110,8 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof logPIIAccessSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
       const accessLog = await piiAccessLogService.logAccess(
         {
@@ -122,10 +127,10 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
 
       return reply.code(201).send(accessLog);
     },
-  };
+  });
 
   // Get PII access logs
-  const getPIIAccessLogsRoute: RouteOptions = {
+  fastify.route<{ Querystring: typeof getPIIAccessLogsSchema.static }>({
     method: 'GET',
     url: '/pii-access-logs',
     preHandler: [tenantResolutionMiddleware],
@@ -192,8 +197,8 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const queryParams = request.query as typeof getPIIAccessLogsSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { query: queryParams } = request;
 
       // Convert date strings to Date objects if present
       const searchCriteria: Record<string, unknown> = {};
@@ -220,10 +225,10 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
 
       return reply.send(result);
     },
-  };
+  });
 
   // Get PII access log by ID
-  const getPIIAccessLogByIdRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'GET',
     url: '/pii-access-logs/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -248,21 +253,21 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      const accessLog = await piiAccessLogService.getAccessLogById(id, principal, resolvedTenantId);
+      const accessLog = await piiAccessLogService.getAccessLogById(params.id, principal, resolvedTenantId);
 
       if (!accessLog) {
-        throw new NotFoundError(`PII access log not found with id: ${id}`);
+        throw new NotFoundError(`PII access log not found with id: ${params.id}`);
       }
 
       return reply.send(accessLog);
     },
-  };
+  });
 
   // Generate compliance report
-  const generateComplianceReportRoute: RouteOptions = {
+  fastify.route<{ Body: typeof complianceReportSchema.static }>({
     method: 'POST',
     url: '/pii-access-logs/compliance-report',
     preHandler: [tenantResolutionMiddleware],
@@ -314,17 +319,20 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof complianceReportSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
       const report = await piiAccessLogService.generateComplianceReport(body, principal, resolvedTenantId);
 
       return reply.send(report);
     },
-  };
+  });
 
   // Get audit trail for specific event log
-  const getAuditTrailRoute: RouteOptions = {
+  fastify.route<{
+    Params: { eventLogId: string };
+    Querystring: { includeSystemAccess?: boolean; sortOrder?: 'asc' | 'desc' };
+  }>({
     method: 'GET',
     url: '/event-logs/:eventLogId/pii-audit-trail',
     preHandler: [tenantResolutionMiddleware],
@@ -353,20 +361,14 @@ export function piiAccessLogRoutes(fastify: FastifyInstance, piiAccessLogService
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { eventLogId } = request.params as { eventLogId: string };
-      const query = request.query as { includeSystemAccess?: boolean; sortOrder?: 'asc' | 'desc' };
+      const { principal, resolvedTenantId } = request;
+      const { params, query } = request;
 
-      const auditTrail = await piiAccessLogService.getAuditTrail(eventLogId, query, principal, resolvedTenantId);
+      const auditTrail = await piiAccessLogService.getAuditTrail(params.eventLogId, query, principal, resolvedTenantId);
 
       return reply.send(auditTrail);
     },
-  };
+  });
 
-  // Register routes
-  fastify.route(logPIIAccessRoute);
-  fastify.route(getPIIAccessLogsRoute);
-  fastify.route(getPIIAccessLogByIdRoute);
-  fastify.route(generateComplianceReportRoute);
-  fastify.route(getAuditTrailRoute);
-}
+  done();
+};

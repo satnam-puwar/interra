@@ -3,10 +3,9 @@ import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 // Request/Response schemas
 const createRetentionPolicySchema = Type.Object({
@@ -44,12 +43,15 @@ const searchRetentionPoliciesSchema = Type.Object({
   sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 });
 
-export function retentionPoliciesRoutes(
-  fastify: FastifyInstance,
-  retentionPolicyService: IRetentionPolicyService,
-): void {
+export interface RetentionPoliciesRoutesOptions {
+  retentionPolicyService: IRetentionPolicyService;
+}
+
+export const retentionPoliciesRoutes: FastifyPluginCallback<RetentionPoliciesRoutesOptions> = (fastify, opts, done) => {
+  const { retentionPolicyService } = opts;
+
   // Create retention policy
-  const createRetentionPolicyRoute: RouteOptions = {
+  fastify.route<{ Body: typeof createRetentionPolicySchema.static }>({
     method: 'POST',
     url: '/retention-policies',
     preHandler: [tenantResolutionMiddleware],
@@ -83,8 +85,8 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof createRetentionPolicySchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
       const policy = await retentionPolicyService.createPolicy(
         {
@@ -98,10 +100,10 @@ export function retentionPoliciesRoutes(
 
       return reply.code(201).send(policy);
     },
-  };
+  });
 
   // Get retention policies
-  const getRetentionPoliciesRoute: RouteOptions = {
+  fastify.route<{ Querystring: typeof searchRetentionPoliciesSchema.static }>({
     method: 'GET',
     url: '/retention-policies',
     preHandler: [tenantResolutionMiddleware],
@@ -142,17 +144,17 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const query = request.query as typeof searchRetentionPoliciesSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { query } = request;
 
       const result = await retentionPolicyService.getPolicies(query, principal, resolvedTenantId);
 
       return reply.send(result);
     },
-  };
+  });
 
   // Get retention policy by ID
-  const getRetentionPolicyByIdRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'GET',
     url: '/retention-policies/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -177,21 +179,21 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      const policy = await retentionPolicyService.getPolicyById(id, principal, resolvedTenantId);
+      const policy = await retentionPolicyService.getPolicyById(params.id, principal, resolvedTenantId);
 
       if (!policy) {
-        throw new NotFoundError(`Retention policy not found with id: ${id}`);
+        throw new NotFoundError(`Retention policy not found with id: ${params.id}`);
       }
 
       return reply.send(policy);
     },
-  };
+  });
 
   // Update retention policy
-  const updateRetentionPolicyRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string }; Body: typeof updateRetentionPolicySchema.static }>({
     method: 'PUT',
     url: '/retention-policies/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -217,12 +219,11 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
-      const body = request.body as typeof updateRetentionPolicySchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { params, body } = request;
 
       const policy = await retentionPolicyService.updatePolicy(
-        id,
+        params.id,
         {
           ...body,
           updatedBy: principal.userId.attributes.value,
@@ -233,10 +234,10 @@ export function retentionPoliciesRoutes(
 
       return reply.send(policy);
     },
-  };
+  });
 
   // Set as default policy
-  const setAsDefaultRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'PUT',
     url: '/retention-policies/:id/set-default',
     preHandler: [tenantResolutionMiddleware],
@@ -261,17 +262,17 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      await retentionPolicyService.setAsDefault(id, principal, resolvedTenantId);
+      await retentionPolicyService.setAsDefault(params.id, principal, resolvedTenantId);
 
       return reply.code(204).send();
     },
-  };
+  });
 
   // Delete retention policy
-  const deleteRetentionPolicyRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'DELETE',
     url: '/retention-policies/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -296,20 +297,14 @@ export function retentionPoliciesRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      await retentionPolicyService.deletePolicy(id, principal, resolvedTenantId);
+      await retentionPolicyService.deletePolicy(params.id, principal, resolvedTenantId);
 
       return reply.code(204).send();
     },
-  };
+  });
 
-  // Register routes
-  fastify.route(createRetentionPolicyRoute);
-  fastify.route(getRetentionPoliciesRoute);
-  fastify.route(getRetentionPolicyByIdRoute);
-  fastify.route(updateRetentionPolicyRoute);
-  fastify.route(setAsDefaultRoute);
-  fastify.route(deleteRetentionPolicyRoute);
-}
+  done();
+};

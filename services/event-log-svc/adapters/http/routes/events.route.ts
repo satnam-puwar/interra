@@ -4,11 +4,10 @@ import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 const eventIdParamsSchema = Type.Object({
   id: Type.String({
@@ -118,8 +117,15 @@ const aggregationResponseSchema = Type.Object({
   }),
 });
 
-export function eventRoutes(fastify: FastifyInstance, eventService: IEventService): void {
-  const getEvents: RouteOptions = {
+export interface EventRoutesOptions {
+  eventService: IEventService;
+}
+
+export const eventRoutes: FastifyPluginCallback<EventRoutesOptions> = (fastify, opts, done) => {
+  // GET /events - List events
+  fastify.route<{
+    Querystring: typeof eventSearchQuerySchema.static;
+  }>({
     url: '/events',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
@@ -147,9 +153,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ],
       },
     },
-    handler: async request => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const query = request.query as typeof eventSearchQuerySchema.static;
+    handler: async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { query } = request;
 
       const criteria: EventSearchCriteria = {
         tenantId: resolvedTenantId.attributes.value,
@@ -164,9 +170,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ...(query.cursor != null && { cursor: query.cursor }),
       };
 
-      const result = await eventService.getEvents(criteria, principal, resolvedTenantId);
+      const result = await opts.eventService.getEvents(criteria, principal, resolvedTenantId);
 
-      return {
+      return reply.send({
         success: true,
         data: result.data.map(event => ({
           ...event,
@@ -183,11 +189,14 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  const getEventById: RouteOptions = {
+  // GET /events/:id - Get event by ID
+  fastify.route<{
+    Params: typeof eventIdParamsSchema.static;
+  }>({
     url: '/events/:id',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
@@ -215,17 +224,17 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ],
       },
     },
-    handler: async request => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+    handler: async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { id } = request.params;
 
-      const event = await eventService.getEventById(id, principal, resolvedTenantId);
+      const event = await opts.eventService.getEventById(id, principal, resolvedTenantId);
 
       if (!event) {
         throw new NotFoundError(`Event with ID ${id} not found`);
       }
 
-      return {
+      return reply.send({
         success: true,
         data: {
           ...event,
@@ -236,11 +245,14 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  const getEventAggregations: RouteOptions = {
+  // GET /events/aggregate - Get event aggregations
+  fastify.route<{
+    Querystring: typeof aggregationQuerySchema.static;
+  }>({
     url: '/events/aggregate',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
@@ -268,9 +280,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ],
       },
     },
-    handler: async request => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const query = request.query as typeof aggregationQuerySchema.static;
+    handler: async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { query } = request;
 
       const criteria: AggregationCriteria = {
         tenantId: resolvedTenantId.attributes.value,
@@ -282,9 +294,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
         ...(query.groupBy != null && { groupBy: query.groupBy }),
       };
 
-      const result = await eventService.getAggregations(criteria, principal, resolvedTenantId);
+      const result = await opts.eventService.getAggregations(criteria, principal, resolvedTenantId);
 
-      return {
+      return reply.send({
         success: true,
         data: {
           ...result,
@@ -297,11 +309,9 @@ export function eventRoutes(fastify: FastifyInstance, eventService: IEventServic
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
         },
-      };
+      });
     },
-  };
+  });
 
-  fastify.route(getEvents);
-  fastify.route(getEventById);
-  fastify.route(getEventAggregations);
-}
+  done();
+};

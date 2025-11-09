@@ -102,8 +102,9 @@ export async function buildServer({
   });
 
   // Register health routes
-  await fastify.register(fastify => {
-    healthRoutes(fastify, container.databaseService, container.serviceBusConsumer);
+  await fastify.register(healthRoutes, {
+    databaseService: container.databaseService,
+    ...(container.serviceBusConsumer != null && { serviceBusConsumer: container.serviceBusConsumer }),
   });
 
   // Register application routes if DI container is provided

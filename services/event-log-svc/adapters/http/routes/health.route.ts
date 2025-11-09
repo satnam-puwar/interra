@@ -1,15 +1,17 @@
 import type { IDatabaseService } from '@domain/interfaces';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback } from 'fastify';
 import type { IServiceBusConsumer } from '../../messaging/service-bus-consumer.interface';
 
-export function healthRoutes(
-  fastify: FastifyInstance,
-  databaseService: IDatabaseService,
-  serviceBusConsumer?: IServiceBusConsumer,
-): void {
+export interface HealthRoutesOptions {
+  databaseService: IDatabaseService;
+  serviceBusConsumer?: IServiceBusConsumer;
+}
+
+export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (fastify, opts, done) => {
+  const { databaseService, serviceBusConsumer } = opts;
   // Basic health check
-  const healthCheck: RouteOptions = {
+  fastify.route({
     url: '/health',
     method: 'GET',
     schema: {
@@ -34,9 +36,9 @@ export function healthRoutes(
         timestamp: new Date().toISOString(),
       };
     },
-  };
+  });
 
-  const readyRoute: RouteOptions = {
+  fastify.route({
     url: '/health/ready',
     method: 'GET',
     schema: {
@@ -115,9 +117,9 @@ export function healthRoutes(
 
       return response;
     },
-  };
+  });
 
-  const liveRoute: RouteOptions = {
+  fastify.route({
     url: '/health/live',
     method: 'GET',
     schema: {
@@ -141,9 +143,7 @@ export function healthRoutes(
         timestamp: new Date().toISOString(),
       };
     },
-  };
+  });
 
-  fastify.route(healthCheck);
-  fastify.route(readyRoute);
-  fastify.route(liveRoute);
-}
+  done();
+};

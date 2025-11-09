@@ -3,10 +3,9 @@ import type { Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { describeResource, tenantResolutionMiddleware } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyInstance, FastifyRequest, RouteOptions } from 'fastify';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { tenantHeaderSchema } from '../schemas/header.schema';
-import type { AuthenticatedRequest } from '../schemas/request.schema';
 
 // Request/Response schemas
 const createClassificationRuleSchema = Type.Object({
@@ -100,12 +99,15 @@ const classifyDataSchema = Type.Object({
   source: Type.Optional(Type.String()),
 });
 
-export function piiClassificationRoutes(
-  fastify: FastifyInstance,
-  piiClassificationService: IPIIClassificationService,
-): void {
+export interface PIIClassificationRoutesOptions {
+  piiClassificationService: IPIIClassificationService;
+}
+
+export const piiClassificationRoutes: FastifyPluginCallback<PIIClassificationRoutesOptions> = (fastify, opts, done) => {
+  const { piiClassificationService } = opts;
+
   // Create classification rule
-  const createClassificationRuleRoute: RouteOptions = {
+  fastify.route<{ Body: typeof createClassificationRuleSchema.static }>({
     method: 'POST',
     url: '/pii-classification-rules',
     preHandler: [tenantResolutionMiddleware],
@@ -140,8 +142,8 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof createClassificationRuleSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
       const rule = await piiClassificationService.createRule(
         {
@@ -155,10 +157,10 @@ export function piiClassificationRoutes(
 
       return reply.code(201).send(rule);
     },
-  };
+  });
 
   // Get classification rules
-  const getClassificationRulesRoute: RouteOptions = {
+  fastify.route<{ Querystring: typeof searchClassificationRulesSchema.static }>({
     method: 'GET',
     url: '/pii-classification-rules',
     preHandler: [tenantResolutionMiddleware],
@@ -204,17 +206,17 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const query = request.query as typeof searchClassificationRulesSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { query } = request;
 
       const result = await piiClassificationService.getRules(query, principal, resolvedTenantId);
 
       return reply.send(result);
     },
-  };
+  });
 
   // Get classification rule by ID
-  const getClassificationRuleByIdRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'GET',
     url: '/pii-classification-rules/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -239,21 +241,21 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      const rule = await piiClassificationService.getRuleById(id, principal, resolvedTenantId);
+      const rule = await piiClassificationService.getRuleById(params.id, principal, resolvedTenantId);
 
       if (!rule) {
-        throw new NotFoundError(`Classification rule not found with id: ${id}`);
+        throw new NotFoundError(`PII classification rule not found with id: ${params.id}`);
       }
 
       return reply.send(rule);
     },
-  };
+  });
 
   // Update classification rule
-  const updateClassificationRuleRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string }; Body: typeof updateClassificationRuleSchema.static }>({
     method: 'PUT',
     url: '/pii-classification-rules/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -279,12 +281,11 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
-      const body = request.body as typeof updateClassificationRuleSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { params, body } = request;
 
       const rule = await piiClassificationService.updateRule(
-        id,
+        params.id,
         {
           ...body,
           updatedBy: principal.userId.attributes.value,
@@ -295,10 +296,10 @@ export function piiClassificationRoutes(
 
       return reply.send(rule);
     },
-  };
+  });
 
   // Delete classification rule
-  const deleteClassificationRuleRoute: RouteOptions = {
+  fastify.route<{ Params: { id: string } }>({
     method: 'DELETE',
     url: '/pii-classification-rules/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -323,17 +324,17 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { id } = request.params as { id: string };
+      const { principal, resolvedTenantId } = request;
+      const { params } = request;
 
-      await piiClassificationService.deleteRule(id, principal, resolvedTenantId);
+      await piiClassificationService.deleteRule(params.id, principal, resolvedTenantId);
 
       return reply.code(204).send();
     },
-  };
+  });
 
   // Classify data using rules
-  const classifyDataRoute: RouteOptions = {
+  fastify.route<{ Body: typeof classifyDataSchema.static }>({
     method: 'POST',
     url: '/pii-classification/classify',
     preHandler: [tenantResolutionMiddleware],
@@ -373,37 +374,37 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const body = request.body as typeof classifyDataSchema.static;
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
-      const context: {
-        eventType?: string;
-        source?: string;
-        tenantId: string;
-      } = {
+      const context: { eventType?: string; source?: string; tenantId: string } = {
         tenantId: resolvedTenantId.attributes.value,
       };
+      if (body.eventType != null) context.eventType = body.eventType;
+      if (body.source != null) context.source = body.source;
 
-      if (body.eventType != null) {
-        context.eventType = body.eventType;
-      }
-      if (body.source != null) {
-        context.source = body.source;
-      }
+      const result = await piiClassificationService.classifyData(body.data, context, principal, resolvedTenantId);
 
-      const classification = await piiClassificationService.classifyData(
-        body.data,
-        context,
-        principal,
-        resolvedTenantId,
-      );
-
-      return reply.send(classification);
+      return reply.send({
+        piiFields: result.piiFields,
+        overallRisk: result.overallRisk,
+        recommendedRetentionPolicyId: result.recommendedRetentionPolicyId,
+        complianceRequirements: result.complianceRequirements,
+      });
     },
-  };
+  });
 
   // Bulk classify multiple data sets
-  const bulkClassifyRoute: RouteOptions = {
+  fastify.route<{
+    Body: {
+      datasets: Array<{
+        id: string;
+        data: Record<string, unknown>;
+        eventType?: string;
+        source?: string;
+      }>;
+    };
+  }>({
     method: 'POST',
     url: '/pii-classification/bulk-classify',
     preHandler: [tenantResolutionMiddleware],
@@ -463,75 +464,46 @@ export function piiClassificationRoutes(
       },
     },
     handler: async (request, reply) => {
-      const { principal, resolvedTenantId } = request as AuthenticatedRequest;
-      const { datasets } = request.body as {
-        datasets: Array<{
-          id: string;
-          data: Record<string, unknown>;
-          eventType?: string;
-          source?: string;
-        }>;
-      };
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
 
-      const results = [];
-      let datasetsWithPII = 0;
-      let highRiskDatasets = 0;
-      let totalRisk = 0;
+      const results = await Promise.all(
+        body.datasets.map(async dataset => {
+          const context: { eventType?: string; source?: string; tenantId: string } = {
+            tenantId: resolvedTenantId.attributes.value,
+          };
+          if (dataset.eventType != null) context.eventType = dataset.eventType;
+          if (dataset.source != null) context.source = dataset.source;
 
-      for (const dataset of datasets) {
-        const datasetContext: {
-          eventType?: string;
-          source?: string;
-          tenantId: string;
-        } = {
-          tenantId: resolvedTenantId.attributes.value,
-        };
+          const classificationResult = await piiClassificationService.classifyData(
+            dataset.data,
+            context,
+            principal,
+            resolvedTenantId,
+          );
 
-        if (dataset.eventType != null) {
-          datasetContext.eventType = dataset.eventType;
-        }
-        if (dataset.source != null) {
-          datasetContext.source = dataset.source;
-        }
+          return {
+            id: dataset.id,
+            ...classificationResult,
+          };
+        }),
+      );
 
-        const classification = await piiClassificationService.classifyData(
-          dataset.data,
-          datasetContext,
-          principal,
-          resolvedTenantId,
-        );
+      const datasetsWithPII = results.filter(r => r.piiFields.length > 0).length;
+      const highRiskDatasets = results.filter(r => r.overallRisk >= 70).length;
+      const averageRiskScore = results.reduce((sum, r) => sum + r.overallRisk, 0) / results.length;
 
-        results.push({
-          id: dataset.id,
-          ...classification,
-        });
-
-        if (classification.piiFields.length > 0) {
-          datasetsWithPII++;
-        }
-        if (classification.overallRisk >= 70) {
-          highRiskDatasets++;
-        }
-        totalRisk += classification.overallRisk;
-      }
-
-      const summary = {
-        totalDatasets: datasets.length,
-        datasetsWithPII,
-        highRiskDatasets,
-        averageRiskScore: datasets.length > 0 ? totalRisk / datasets.length : 0,
-      };
-
-      return reply.send({ results, summary });
+      return reply.send({
+        results,
+        summary: {
+          totalDatasets: body.datasets.length,
+          datasetsWithPII,
+          highRiskDatasets,
+          averageRiskScore,
+        },
+      });
     },
-  };
+  });
 
-  // Register routes
-  fastify.route(createClassificationRuleRoute);
-  fastify.route(getClassificationRulesRoute);
-  fastify.route(getClassificationRuleByIdRoute);
-  fastify.route(updateClassificationRuleRoute);
-  fastify.route(deleteClassificationRuleRoute);
-  fastify.route(classifyDataRoute);
-  fastify.route(bulkClassifyRoute);
-}
+  done();
+};
