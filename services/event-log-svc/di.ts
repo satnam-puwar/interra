@@ -16,12 +16,12 @@ import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import { EventLogAuthorizationClient as AuthClient } from '@infrastructure/authorization/authorization-client';
 import type { EventLogDatabase } from '@infrastructure/database/database';
-import { KyselyEventLogProcessingRepository } from '@infrastructure/repositories/kysely-event-log-processing.repo';
-import { KyselyEventLogRepository } from '@infrastructure/repositories/kysely-event-log.repo';
-import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-event-type.repo';
-import { KyselyPIIAccessLogRepository } from '@infrastructure/repositories/kysely-pii-access-log.repo';
-import { KyselyPIIClassificationRuleRepository } from '@infrastructure/repositories/kysely-pii-classification-rule.repo';
-import { KyselyRetentionPolicyRepository } from '@infrastructure/repositories/kysely-retention-policy.repo';
+import { PgEventLogProcessingRepository } from '@infrastructure/repositories/event-log-processing.repo.pg';
+import { PgEventLogRepository } from '@infrastructure/repositories/event-log.repo.pg';
+import { PgEventTypeRepository } from '@infrastructure/repositories/event-type.repo.pg';
+import { PgPIIAccessLogRepository } from '@infrastructure/repositories/pii-access-log.repo.pg';
+import { PgPIIClassificationRuleRepository } from '@infrastructure/repositories/pii-classification-rule.repo.pg';
+import { PgRetentionPolicyRepository } from '@infrastructure/repositories/retention-policy.repo.pg';
 import { PgDatabaseService } from '@infrastructure/services/database/pg-database-service';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
@@ -123,15 +123,15 @@ export async function createEventLogServiceContainer({
   const authorizationClient = new AuthClient(authorizationService);
 
   // Create repositories
-  const eventLogRepository = new KyselyEventLogRepository(db);
-  const eventTypeRepository = new KyselyEventTypeRepository(db);
-  const retentionPolicyRepository = new KyselyRetentionPolicyRepository(db);
-  const piiAccessLogRepository = new KyselyPIIAccessLogRepository(db);
-  const piiClassificationRuleRepository = new KyselyPIIClassificationRuleRepository(
+  const eventLogRepository = new PgEventLogRepository(db);
+  const eventTypeRepository = new PgEventTypeRepository(db);
+  const retentionPolicyRepository = new PgRetentionPolicyRepository(db);
+  const piiAccessLogRepository = new PgPIIAccessLogRepository(db);
+  const piiClassificationRuleRepository = new PgPIIClassificationRuleRepository(
     db,
     new UUID(systemUserConfig.tenantId),
   );
-  const eventLogProcessingRepository = new KyselyEventLogProcessingRepository(db);
+  const eventLogProcessingRepository = new PgEventLogProcessingRepository(db);
 
   // Create services
   const eventService = new EventService(eventLogRepository, authorizationClient);

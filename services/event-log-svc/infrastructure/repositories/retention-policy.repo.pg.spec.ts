@@ -7,12 +7,12 @@ import type {
   CreateRetentionPolicyRequest,
   UpdateRetentionPolicyRequest,
 } from '../../domain/entities/retention-policy.entity';
-import type { EventLogDatabase } from '../../infrastructure/database/database';
-import { KyselyRetentionPolicyRepository } from '../../infrastructure/repositories/kysely-retention-policy.repo';
+import type { EventLogDatabase } from '../database/database';
+import { PgRetentionPolicyRepository } from './retention-policy.repo.pg';
 
-describe('KyselyRetentionPolicyRepository', () => {
+describe('PgRetentionPolicyRepository', () => {
   let db: Kysely<EventLogDatabase>;
-  let repository: KyselyRetentionPolicyRepository;
+  let repository: PgRetentionPolicyRepository;
   let testTenantId: UUID;
 
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
@@ -42,7 +42,7 @@ describe('KyselyRetentionPolicyRepository', () => {
         }),
         plugins: [new CamelCasePlugin()],
       });
-      repository = new KyselyRetentionPolicyRepository(db);
+      repository = new PgRetentionPolicyRepository(db);
       testTenantId = new UUID();
     }
   });

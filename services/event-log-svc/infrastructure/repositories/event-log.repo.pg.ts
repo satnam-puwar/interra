@@ -13,7 +13,7 @@ import type {
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { EventLogDatabase } from '../database/database';
 
-export class KyselyEventLogRepository implements IEventLogRepository {
+export class PgEventLogRepository implements IEventLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreateEventLogRequest): Promise<EventLog> {
@@ -192,7 +192,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
 
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
-      const cursor = KyselyEventLogRepository.decodeCursor(criteria.cursor);
+      const cursor = PgEventLogRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
         query = query.where('createdAt', '>', cursor.createdAt);
       } else {
@@ -207,7 +207,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     const data = hasMore ? results.slice(0, criteria.limit) : results;
 
     const nextCursor = hasMore
-      ? KyselyEventLogRepository.encodeCursor({
+      ? PgEventLogRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
@@ -284,13 +284,13 @@ export class KyselyEventLogRepository implements IEventLogRepository {
 
     switch (criteria.aggregationType) {
       case 'daily_counts':
-        return KyselyEventLogRepository.getDailyCounts(query, criteria);
+        return PgEventLogRepository.getDailyCounts(query, criteria);
       case 'hourly_counts':
-        return KyselyEventLogRepository.getHourlyCounts(query, criteria);
+        return PgEventLogRepository.getHourlyCounts(query, criteria);
       case 'service_summary':
-        return KyselyEventLogRepository.getServiceSummary(query, criteria);
+        return PgEventLogRepository.getServiceSummary(query, criteria);
       case 'event_type_summary':
-        return KyselyEventLogRepository.getEventTypeSummary(query, criteria);
+        return PgEventLogRepository.getEventTypeSummary(query, criteria);
       default:
         throw new Error(
           `Unsupported aggregation type: ${
@@ -345,7 +345,7 @@ export class KyselyEventLogRepository implements IEventLogRepository {
     criteria: AggregationCriteria,
   ): Promise<AggregationResult> {
     // Placeholder implementation
-    return KyselyEventLogRepository.getDailyCounts(query, criteria);
+    return PgEventLogRepository.getDailyCounts(query, criteria);
   }
 
   private static async getServiceSummary(

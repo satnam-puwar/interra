@@ -14,7 +14,7 @@ import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import type { EventLogDatabase } from '../database/database';
 
-export class KyselyPIIClassificationRuleRepository implements IPIIClassificationRuleRepository {
+export class PgPIIClassificationRuleRepository implements IPIIClassificationRuleRepository {
   constructor(
     private readonly db: Kysely<EventLogDatabase>,
     private readonly systemTenantId: UUID,
@@ -72,7 +72,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyPIIClassificationRuleRepository.mapToEntity(result);
+    return PgPIIClassificationRuleRepository.mapToEntity(result);
   }
 
   async findById(id: string, tenantId: UUID): Promise<PIIClassificationRule | null> {
@@ -84,7 +84,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result != null ? KyselyPIIClassificationRuleRepository.mapToEntity(result) : null;
+    return result != null ? PgPIIClassificationRuleRepository.mapToEntity(result) : null;
   }
 
   async findMany(
@@ -154,7 +154,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
     query = query.limit(limit + 1); // Get one extra to check if there are more results
 
     const results = await query.execute();
-    const rules = results.slice(0, limit).map(KyselyPIIClassificationRuleRepository.mapToEntity);
+    const rules = results.slice(0, limit).map(PgPIIClassificationRuleRepository.mapToEntity);
     const hasNextPage = results.length > limit;
     const nextCursor = hasNextPage && rules.length > 0 ? rules[rules.length - 1].id : '';
 
@@ -219,7 +219,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       .orderBy('createdAt', 'asc')
       .execute();
 
-    return results.map(KyselyPIIClassificationRuleRepository.mapToEntity);
+    return results.map(PgPIIClassificationRuleRepository.mapToEntity);
   }
 
   async update(
@@ -289,7 +289,7 @@ export class KyselyPIIClassificationRuleRepository implements IPIIClassification
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyPIIClassificationRuleRepository.mapToEntity(result);
+    return PgPIIClassificationRuleRepository.mapToEntity(result);
   }
 
   async softDelete(id: string, tenantId: UUID, deletedBy: string): Promise<void> {

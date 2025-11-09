@@ -4,15 +4,15 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { NotFoundError, ValidationError } from '../../../../lib/errors';
+import { NotFoundError, ValidationError } from '@intterra/errors';
 import type { CreateEventLogProcessingRequest } from '../../domain/repositories/event-log-processing.repo';
 import type { EventLogDatabase } from '../database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { KyselyEventLogProcessingRepository } from './kysely-event-log-processing.repo';
+import { PgEventLogProcessingRepository } from './event-log-processing.repo.pg';
 
-describe('KyselyEventLogProcessingRepository', () => {
+describe('PgEventLogProcessingRepository', () => {
   let db: Kysely<EventLogDatabase>;
-  let repository: KyselyEventLogProcessingRepository;
+  let repository: PgEventLogProcessingRepository;
 
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let testPgContainer: (typeof snapshot)['pgContainer'];
@@ -48,7 +48,7 @@ describe('KyselyEventLogProcessingRepository', () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-    repository = new KyselyEventLogProcessingRepository(db);
+    repository = new PgEventLogProcessingRepository(db);
   });
 
   describe('create', () => {

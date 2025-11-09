@@ -257,8 +257,8 @@ WHERE event_data @> '{"status": "success"}';
 - `domain/entities/event-log.entity.ts` - Optional eventData in EventLog, CreateEventLogRequest
 - `domain/entities/pii-classification.entity.ts` - Optional eventData in PIIClassificationRequest
 - `infrastructure/database/schemas/event-logs-table.ts` - Nullable eventData column
-- `infrastructure/repositories/kysely-event-log.repo.ts` - Null ↔ undefined conversion
-- `infrastructure/repositories/kysely-event-log.repo.spec.ts` - Added test
+- `infrastructure/repositories/-event-log.repo.pg.ts` - Null ↔ undefined conversion
+- `infrastructure/repositories/-event-log.repo.pg.spec.ts` - Added test
 - `infrastructure/database/migrations/V008__make_event_data_nullable.sql` - New migration
 
 ### Documentation

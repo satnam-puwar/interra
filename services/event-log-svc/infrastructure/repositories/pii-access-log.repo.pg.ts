@@ -29,7 +29,7 @@ type PIIAccessLogRow = {
   createdAt: Date;
 };
 
-export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
+export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog> {
@@ -89,7 +89,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyPIIAccessLogRepository.mapRowToEntity(result);
+    return PgPIIAccessLogRepository.mapRowToEntity(result);
   }
 
   async findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null> {
@@ -100,7 +100,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
-    return result ? KyselyPIIAccessLogRepository.mapRowToEntity(result) : null;
+    return result ? PgPIIAccessLogRepository.mapRowToEntity(result) : null;
   }
 
   async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult> {
@@ -164,7 +164,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
 
     const hasNextPage = results.length > limit;
     const items = (hasNextPage ? results.slice(0, -1) : results).map(row =>
-      KyselyPIIAccessLogRepository.mapRowToEntity(row),
+      PgPIIAccessLogRepository.mapRowToEntity(row),
     );
 
     const nextCursor: string | undefined =
@@ -199,7 +199,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .orderBy('accessedAt', 'desc')
       .execute();
 
-    return results.map(row => KyselyPIIAccessLogRepository.mapRowToEntity(row));
+    return results.map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
   }
 
   async findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
@@ -212,7 +212,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .limit(100) // Limit for performance
       .execute();
 
-    return results.map(row => KyselyPIIAccessLogRepository.mapRowToEntity(row));
+    return results.map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
   }
 
   async findHighRiskAccesses(minRiskScore: number, tenantId: UUID, limit = 50): Promise<PIIAccessLog[]> {
@@ -226,7 +226,7 @@ export class KyselyPIIAccessLogRepository implements IPIIAccessLogRepository {
       .limit(Math.min(limit, 100))
       .execute();
 
-    return results.map(row => KyselyPIIAccessLogRepository.mapRowToEntity(row));
+    return results.map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
   }
 
   async getAccessStats(

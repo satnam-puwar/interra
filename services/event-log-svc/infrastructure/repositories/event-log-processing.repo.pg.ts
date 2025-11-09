@@ -12,7 +12,7 @@ import type {
   UpdateEventLogProcessingRequest,
 } from '../../domain/repositories/event-log-processing.repo';
 
-export class KyselyEventLogProcessingRepository implements IEventLogProcessingRepository {
+export class PgEventLogProcessingRepository implements IEventLogProcessingRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(
@@ -48,7 +48,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    return KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result);
+    return PgEventLogProcessingRepository.mapToEventLogProcessingRecord(result);
   }
 
   async findByMessageId(
@@ -63,7 +63,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
-    return result ? KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result) : null;
+    return result ? PgEventLogProcessingRepository.mapToEventLogProcessingRecord(result) : null;
   }
 
   async update(
@@ -103,7 +103,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
       throw new NotFoundError(`Event log processing record with ID ${id} not found`);
     }
 
-    return KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result);
+    return PgEventLogProcessingRepository.mapToEventLogProcessingRecord(result);
   }
 
   async isMessageProcessed(messageId: string, principal: Principal, tenantId: UUID): Promise<boolean> {
@@ -124,7 +124,7 @@ export class KyselyEventLogProcessingRepository implements IEventLogProcessingRe
       .limit(limit)
       .execute();
 
-    return results.map(result => KyselyEventLogProcessingRepository.mapToEventLogProcessingRecord(result));
+    return results.map(result => PgEventLogProcessingRepository.mapToEventLogProcessingRecord(result));
   }
 
   async cleanupOldRecords(olderThanDays: number): Promise<number> {

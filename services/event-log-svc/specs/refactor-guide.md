@@ -364,8 +364,8 @@ import {
 
 // Import repositories, services, clients
 import type { EventLogDatabase } from '@infrastructure/database/database';
-import { KyselyEventLogRepository } from '@infrastructure/repositories/kysely-event-log.repo';
-import { KyselyEventTypeRepository } from '@infrastructure/repositories/kysely-event-type.repo';
+import { PgEventLogRepository } from '@infrastructure/repositories/-event-log.repo.pg';
+import { PgEventTypeRepository } from '@infrastructure/repositories/-event-type.repo.pg';
 import { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import { PiiHandlerService } from '@infrastructure/services/pii-handler/pii-handler.service';
 // ... other imports
@@ -458,12 +458,12 @@ export async function createEventLogServiceContainer(
   const authorizationClient = new EventLogAuthorizationClient(authorizationService);
 
   // Create repositories
-  const eventLogRepository = new KyselyEventLogRepository(db);
-  const eventTypeRepository = new KyselyEventTypeRepository(db);
-  const retentionPolicyRepository = new KyselyRetentionPolicyRepository(db);
-  const piiAccessLogRepository = new KyselyPIIAccessLogRepository(db);
-  const piiClassificationRuleRepository = new KyselyPIIClassificationRuleRepository(db);
-  const eventLogProcessingRepository = new KyselyEventLogProcessingRepository(db);
+  const eventLogRepository = new PgEventLogRepository(db);
+  const eventTypeRepository = new PgEventTypeRepository(db);
+  const retentionPolicyRepository = new PgRetentionPolicyRepository(db);
+  const piiAccessLogRepository = new PgPIIAccessLogRepository(db);
+  const piiClassificationRuleRepository = new PgPIIClassificationRuleRepository(db);
+  const eventLogProcessingRepository = new PgEventLogProcessingRepository(db);
 
   // Create shared infrastructure services
   const piiHandler = new PiiHandlerService();

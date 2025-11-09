@@ -287,14 +287,14 @@ services/event-log-svc/
 │   │   ├── breach-detection.service.ts
 │   │   └── breach-detection.service.spec.ts
 │   └── repositories/
-│       ├── kysely-event-log.repo.ts
-│       ├── kysely-event-log.repo.spec.ts
-│       ├── kysely-event-type.repo.ts
-│       ├── kysely-event-type.repo.spec.ts
-│       ├── kysely-resource-permission.repo.ts
-│       ├── kysely-resource-permission.repo.spec.ts
-│       ├── kysely-pii-access-log.repo.ts
-│       └── kysely-pii-access-log.repo.spec.ts
+│       ├── -event-log.repo.pg.ts
+│       ├── -event-log.repo.pg.spec.ts
+│       ├── -event-type.repo.pg.ts
+│       ├── -event-type.repo.pg.spec.ts
+│       ├── -resource-permission.repo.pg.ts
+│       ├── -resource-permission.repo.pg.spec.ts
+│       ├── -pii-access-log.repo.pg.ts
+│       └── -pii-access-log.repo.pg.spec.ts
 └── tests/
     ├── integration/
     │   ├── api.integration.spec.ts
@@ -1347,17 +1347,17 @@ describe('EventService', () => {
   });
 });
 
-// infrastructure/repositories/kysely-event-log.repo.spec.ts
-import { KyselyEventLogRepository } from './kysely-event-log.repo';
+// infrastructure/repositories/-event-log.repo.pg.spec.ts
+import { PgEventLogRepository } from './-event-log.repo.pg';
 import { createTestDatabase } from '../../tests/fixtures/database.fixtures';
 
-describe('KyselyEventLogRepository', () => {
-  let repository: KyselyEventLogRepository;
+describe('PgEventLogRepository', () => {
+  let repository: PgEventLogRepository;
   let testDb: TestDatabase;
   
   beforeEach(async () => {
     testDb = await createTestDatabase();
-    repository = new KyselyEventLogRepository(testDb.client);
+    repository = new PgEventLogRepository(testDb.client);
   });
   
   it('should enforce tenant isolation in queries', async () => {

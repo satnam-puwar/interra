@@ -5,11 +5,11 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { EventLogDatabase } from '../database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
-import { KyselyEventLogRepository } from './kysely-event-log.repo';
+import { PgEventLogRepository } from './event-log.repo.pg';
 
-describe('KyselyEventLogRepository', () => {
+describe('PgEventLogRepository', () => {
   let db: Kysely<EventLogDatabase>;
-  let repository: KyselyEventLogRepository;
+  let repository: PgEventLogRepository;
 
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let testPgContainer: (typeof snapshot)['pgContainer'];
@@ -44,7 +44,7 @@ describe('KyselyEventLogRepository', () => {
       }),
       plugins: [new CamelCasePlugin()],
     });
-    repository = new KyselyEventLogRepository(db);
+    repository = new PgEventLogRepository(db);
   });
 
   describe('create', () => {

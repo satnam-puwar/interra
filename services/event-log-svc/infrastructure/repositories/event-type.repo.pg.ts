@@ -25,7 +25,7 @@ type EventTypeRow = {
   updatedBy: string;
 };
 
-export class KyselyEventTypeRepository implements IEventTypeRepository {
+export class PgEventTypeRepository implements IEventTypeRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreateEventTypeRequest): Promise<EventType> {
@@ -65,7 +65,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyEventTypeRepository.mapToEventType(result);
+    return PgEventTypeRepository.mapToEventType(result);
   }
 
   async findById(id: string, tenantId: UUID): Promise<EventType | null> {
@@ -77,7 +77,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyEventTypeRepository.mapToEventType(result) : null;
+    return result ? PgEventTypeRepository.mapToEventType(result) : null;
   }
 
   async findMany(criteria: EventTypeSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventType>> {
@@ -99,7 +99,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
 
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
-      const cursor = KyselyEventTypeRepository.decodeCursor(criteria.cursor);
+      const cursor = PgEventTypeRepository.decodeCursor(criteria.cursor);
       query = query.where('createdAt', '<', cursor.createdAt);
     }
 
@@ -110,14 +110,14 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
     const data = hasMore ? results.slice(0, criteria.limit) : results;
 
     const nextCursor = hasMore
-      ? KyselyEventTypeRepository.encodeCursor({
+      ? PgEventTypeRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
       : '';
 
     return {
-      data: data.map(result => KyselyEventTypeRepository.mapToEventType(result)),
+      data: data.map(result => PgEventTypeRepository.mapToEventType(result)),
       hasMore,
       nextCursor,
     };
@@ -154,7 +154,7 @@ export class KyselyEventTypeRepository implements IEventTypeRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyEventTypeRepository.mapToEventType(result);
+    return PgEventTypeRepository.mapToEventType(result);
   }
 
   async deactivate(id: string, tenantId: UUID, userId: UUID): Promise<void> {

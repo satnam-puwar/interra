@@ -34,7 +34,7 @@ type RetentionPolicyRow = {
   isDeleted: boolean;
 };
 
-export class KyselyRetentionPolicyRepository implements IRetentionPolicyRepository {
+export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
   async create(request: CreateRetentionPolicyRequest): Promise<RetentionPolicy> {
@@ -100,7 +100,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyRetentionPolicyRepository.mapRowToEntity(result);
+    return PgRetentionPolicyRepository.mapRowToEntity(result);
   }
 
   async findById(id: string, tenantId: UUID): Promise<RetentionPolicy | null> {
@@ -112,7 +112,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
+    return result ? PgRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
   async findMany(criteria: RetentionPolicySearchCriteria, tenantId: UUID): Promise<PaginatedRetentionPolicyResult> {
@@ -155,7 +155,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
 
     const hasNextPage = results.length > limit;
     const items = (hasNextPage ? results.slice(0, -1) : results).map(row =>
-      KyselyRetentionPolicyRepository.mapRowToEntity(row),
+      PgRetentionPolicyRepository.mapRowToEntity(row),
     );
 
     const nextCursor: string | undefined =
@@ -192,7 +192,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
+    return result ? PgRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
   async findApplicablePolicy(tenantId: UUID, service?: string, eventType?: string): Promise<RetentionPolicy | null> {
@@ -227,7 +227,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
       .orderBy('createdAt', 'desc') // Most recent first within same specificity
       .executeTakeFirst();
 
-    return result ? KyselyRetentionPolicyRepository.mapRowToEntity(result) : null;
+    return result ? PgRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
   async update(id: string, updates: UpdateRetentionPolicyRequest, tenantId: UUID): Promise<RetentionPolicy> {
@@ -304,7 +304,7 @@ export class KyselyRetentionPolicyRepository implements IRetentionPolicyReposito
       ])
       .executeTakeFirstOrThrow();
 
-    return KyselyRetentionPolicyRepository.mapRowToEntity(result);
+    return PgRetentionPolicyRepository.mapRowToEntity(result);
   }
 
   async setAsDefault(id: string, tenantId: UUID, updatedBy: string): Promise<void> {
