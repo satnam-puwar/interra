@@ -2,7 +2,6 @@
 
 import type { User } from '@domain/entities/user';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-// import type { UserListQueryData, UserListData } from './user-service';
 
 export type Status = 'active' | 'suspended' | 'disabled';
 export type SortDir = 'asc' | 'desc';

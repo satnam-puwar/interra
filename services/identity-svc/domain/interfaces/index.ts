@@ -17,6 +17,7 @@ export type * from './module-service';
 export type * from './user-mfa-repo';
 export type * from './user-mfa-service';
 export type * from './staff-service';
+export type * from './staff-tenant-repo';
 export type * from './password-repo';
 export type * from './password-service';
 export type * from './terms-and-conditions-service';
@@ -27,7 +28,6 @@ export type * from './notification-repo';
 export type * from './notification-service';
 export type * from './email-service';
 export type * from './permission-repo';
-export type * from './staff-tenant-repo';
 export type * from './user-2fa-repo';
 export type * from './user-2fa-service';
 /* v8 ignore end */

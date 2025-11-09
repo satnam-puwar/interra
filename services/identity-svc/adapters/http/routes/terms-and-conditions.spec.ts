@@ -102,6 +102,7 @@ function buildFastifyWithTermsService(
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
     createExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 
   const mockTenantService: MockedObject<ITenantService> = {
