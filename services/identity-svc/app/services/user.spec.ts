@@ -146,7 +146,7 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRoleById: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
-  };
+  } as unknown as MockedObject<IRoleRepository>;
 }
 
 function mockGroupRepo(): MockedObject<IGroupRepository> {
@@ -179,6 +179,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 
@@ -192,6 +193,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     delete: vi.fn(),
     searchTenantsWithModules: vi.fn(),
     getByName: vi.fn(),
+    getAllTenants: vi.fn(),
   };
 }
 

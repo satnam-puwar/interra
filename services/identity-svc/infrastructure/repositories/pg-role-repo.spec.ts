@@ -531,7 +531,6 @@ describe('PgRoleRepo', async () => {
       expect(foundRole).toBeNull();
     });
   });
-
   describe('getRolesByModules', () => {
     it('returns only active roles for modules linked to the tenant', async () => {
       // Create another module linked to the same tenant
