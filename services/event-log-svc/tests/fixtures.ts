@@ -13,11 +13,24 @@ import type { IEventTypeRepository } from '@domain/repositories/event-type.repo'
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { BaseLogger } from 'pino';
 import { type MockedObject, vi } from 'vitest';
 import type { IServiceBusConsumer } from '../adapters/messaging/service-bus-consumer.interface';
 import type { EventLogServiceDIContainer } from '../di';
+import { UUID } from '@intterra/shared-domain/value-objects';
+
+export const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+
+export function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
+  return {
+    authenticated: true,
+    userId: user1Id,
+    tenantId: tenant1Id,
+    ...overrides,
+  };
+}
 
 export function createMockLogger(): BaseLogger {
   return {
@@ -56,6 +69,20 @@ export function createMockAuthorizationClient(): MockedObject<IEventLogAuthoriza
   };
 }
 
+export function createMockRetentionPolicyRepository(): MockedObject<IRetentionPolicyRepository> {
+  return {
+    create: vi.fn().mockResolvedValue(undefined),
+    findById: vi.fn().mockResolvedValue(null),
+    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
+    findDefaultPolicy: vi.fn().mockResolvedValue(null),
+    findApplicablePolicy: vi.fn().mockResolvedValue(null),
+    update: vi.fn().mockResolvedValue(undefined),
+    setAsDefault: vi.fn().mockResolvedValue(undefined),
+    deactivate: vi.fn().mockResolvedValue(undefined),
+    softDelete: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
 /**
  * Creates a mock DI container with all services and repositories mocked.
  * Useful for unit testing without real dependencies.
@@ -81,17 +108,7 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
     deactivate: vi.fn().mockResolvedValue(undefined),
   };
 
-  const mockRetentionPolicyRepository: IRetentionPolicyRepository = {
-    create: vi.fn().mockResolvedValue(undefined),
-    findById: vi.fn().mockResolvedValue(null),
-    findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
-    findDefaultPolicy: vi.fn().mockResolvedValue(null),
-    findApplicablePolicy: vi.fn().mockResolvedValue(null),
-    update: vi.fn().mockResolvedValue(undefined),
-    setAsDefault: vi.fn().mockResolvedValue(undefined),
-    deactivate: vi.fn().mockResolvedValue(undefined),
-    softDelete: vi.fn().mockResolvedValue(undefined),
-  };
+  const mockRetentionPolicyRepository = createMockRetentionPolicyRepository();
 
   const mockPIIAccessLogRepository: IPIIAccessLogRepository = {
     create: vi.fn().mockResolvedValue(undefined),

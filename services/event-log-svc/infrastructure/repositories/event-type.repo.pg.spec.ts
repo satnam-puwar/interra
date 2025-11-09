@@ -52,24 +52,30 @@ describe('PgEventTypeRepository', () => {
 
   describe('create', () => {
     it('should create an event type', async () => {
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.created',
         description: 'Test event type for creation',
         schemaVersion: '1.0',
-        createdBy: testUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const result = await repository.create(request);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
+
+      const result = await repository.create(attributes, metadata);
 
       expect(result.id).toBeDefined();
-      expect(result.tenantId).toBe(request.tenantId);
-      expect(result.service).toBe(request.service);
-      expect(result.eventType).toBe(request.eventType);
-      expect(result.description).toBe(request.description);
-      expect(result.schemaVersion).toBe(request.schemaVersion);
-      expect(result.isActive).toBe(true);
+      expect(result.attributes.tenantId.attributes.value).toBe(testTenantId.attributes.value);
+      expect(result.attributes.service).toBe(attributes.service);
+      expect(result.attributes.eventType).toBe(attributes.eventType);
+      expect(result.attributes.description).toBe(attributes.description);
+      expect(result.attributes.schemaVersion).toBe(attributes.schemaVersion);
+      expect(result.attributes.isActive).toBe(true);
       expect(result.createdAt).toBeInstanceOf(Date);
       expect(result.updatedAt).toBeInstanceOf(Date);
     });
@@ -84,66 +90,78 @@ describe('PgEventTypeRepository', () => {
         required: ['userId', 'action'],
       };
 
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.with-schema',
         description: 'Test event type with schema',
         schemaVersion: '2.0',
         jsonSchema,
-        createdBy: testUserId.attributes.value,
+        isActive: true,
       };
 
-      const result = await repository.create(request);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
 
-      expect(result.jsonSchema).toEqual(jsonSchema);
-      expect(result.schemaVersion).toBe('2.0');
+      const result = await repository.create(attributes, metadata);
+
+      expect(result.attributes.jsonSchema).toEqual(jsonSchema);
+      expect(result.attributes.schemaVersion).toBe('2.0');
     });
   });
 
   describe('findById', () => {
     it('should find event type by id with tenant isolation', async () => {
-      // Create test event type
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.findable',
         description: 'Test event type for finding',
         schemaVersion: '1.0',
-        createdBy: testUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Find the event type
       const found = await repository.findById(created.id, testTenantId);
 
       expect(found).toBeDefined();
-      expect(found!.id).toBe(created.id);
-      expect(found!.tenantId).toBe(testTenantId.attributes.value);
-      expect(found!.eventType).toBe(request.eventType);
+      expect(found!.id.attributes.value).toBe(created.id.attributes.value);
+      expect(found!.attributes.tenantId.attributes.value).toBe(testTenantId.attributes.value);
+      expect(found!.attributes.eventType).toBe(attributes.eventType);
     });
 
     it('should return null for non-existent event type', async () => {
-      const result = await repository.findById(new UUID().attributes.value, testTenantId);
+      const result = await repository.findById(new UUID(), testTenantId);
       expect(result).toBeNull();
     });
 
     it('should enforce tenant isolation', async () => {
-      const otherTenantId = new UUID();
-      const otherUserId = new UUID();
-
-      // Create event type with different tenant
-      const request = {
-        tenantId: otherTenantId.attributes.value,
+      const attributes = {
+        tenantId: otherTenantId,
         service: 'test-service',
         eventType: 'test.isolated',
         description: 'Test event type for isolation',
         schemaVersion: '1.0',
-        createdBy: otherUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: otherUserId,
+        updatedBy: otherUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Try to find with different tenant - should return null
       const result = await repository.findById(created.id, testTenantId);
@@ -151,19 +169,29 @@ describe('PgEventTypeRepository', () => {
     });
 
     it('should not return deleted event types', async () => {
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.to-delete',
         description: 'Test event type for soft delete',
         schemaVersion: '1.0',
-        createdBy: testUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Manually mark as deleted
-      await db.updateTable('event_log.event_types').set({ isDeleted: true }).where('id', '=', created.id).execute();
+      await db
+        .updateTable('event_log.event_types')
+        .set({ isDeleted: true })
+        .where('id', '=', created.id.attributes.value)
+        .execute();
 
       // Should not find deleted event type
       const result = await repository.findById(created.id, testTenantId);
@@ -176,39 +204,60 @@ describe('PgEventTypeRepository', () => {
       // Create some test event types
       const eventTypes = [
         {
-          tenantId: testTenantId.attributes.value,
-          service: 'service-1',
-          eventType: 'service1.event1',
-          description: 'Service 1 Event 1',
-          schemaVersion: '1.0',
-          createdBy: testUserId.attributes.value,
+          attributes: {
+            tenantId: testTenantId,
+            service: 'service-1',
+            eventType: 'service1.event1',
+            description: 'Service 1 Event 1',
+            schemaVersion: '1.0',
+            isActive: true,
+            jsonSchema: null,
+          },
+          metadata: {
+            createdBy: testUserId,
+            updatedBy: testUserId,
+          },
         },
         {
-          tenantId: testTenantId.attributes.value,
-          service: 'service-2',
-          eventType: 'service2.event1',
-          description: 'Service 2 Event 1',
-          schemaVersion: '1.0',
-          createdBy: testUserId.attributes.value,
+          attributes: {
+            tenantId: testTenantId,
+            service: 'service-2',
+            eventType: 'service2.event1',
+            description: 'Service 2 Event 1',
+            schemaVersion: '1.0',
+            isActive: true,
+            jsonSchema: null,
+          },
+          metadata: {
+            createdBy: testUserId,
+            updatedBy: testUserId,
+          },
         },
         {
-          tenantId: testTenantId.attributes.value,
-          service: 'service-1',
-          eventType: 'service1.event2',
-          description: 'Service 1 Event 2',
-          schemaVersion: '2.0',
-          createdBy: testUserId.attributes.value,
+          attributes: {
+            tenantId: testTenantId,
+            service: 'service-1',
+            eventType: 'service1.event2',
+            description: 'Service 1 Event 2',
+            schemaVersion: '2.0',
+            isActive: true,
+            jsonSchema: null,
+          },
+          metadata: {
+            createdBy: testUserId,
+            updatedBy: testUserId,
+          },
         },
       ];
 
       for (const eventType of eventTypes) {
-        await repository.create(eventType);
+        await repository.create(eventType.attributes, eventType.metadata);
       }
     });
 
     it('should find event types with basic criteria', async () => {
       const criteria = {
-        tenantId: testTenantId.attributes.value,
+        tenantId: testTenantId,
         limit: 10,
       };
 
@@ -216,12 +265,16 @@ describe('PgEventTypeRepository', () => {
 
       expect(result.data).toHaveLength(3);
       expect(result.hasMore).toBe(false);
-      expect(result.data.every(eventType => eventType.tenantId === testTenantId.attributes.value)).toBe(true);
+      expect(
+        result.data.every(
+          eventType => eventType.attributes.tenantId.attributes.value === testTenantId.attributes.value,
+        ),
+      ).toBe(true);
     });
 
     it('should filter by service', async () => {
       const criteria = {
-        tenantId: testTenantId.attributes.value,
+        tenantId: testTenantId,
         service: 'service-1',
         limit: 10,
       };
@@ -229,19 +282,16 @@ describe('PgEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(2);
-      expect(result.data.every(eventType => eventType.service === 'service-1')).toBe(true);
+      expect(result.data.every(eventType => eventType.attributes.service === 'service-1')).toBe(true);
     });
 
     it('should filter by active status', async () => {
       // Deactivate one event type
-      const allEventTypes = await repository.findMany(
-        { tenantId: testTenantId.attributes.value, limit: 10 },
-        testTenantId,
-      );
+      const allEventTypes = await repository.findMany({ tenantId: testTenantId, limit: 10 }, testTenantId);
       await repository.deactivate(allEventTypes.data[0].id, testTenantId, testUserId);
 
       const criteria = {
-        tenantId: testTenantId.attributes.value,
+        tenantId: testTenantId,
         isActive: true,
         limit: 10,
       };
@@ -249,12 +299,12 @@ describe('PgEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(2);
-      expect(result.data.every(eventType => eventType.isActive === true)).toBe(true);
+      expect(result.data.every(eventType => eventType.attributes.isActive === true)).toBe(true);
     });
 
     it('should handle pagination with limit', async () => {
       const criteria = {
-        tenantId: testTenantId.attributes.value,
+        tenantId: testTenantId,
         limit: 2,
       };
 
@@ -268,17 +318,22 @@ describe('PgEventTypeRepository', () => {
 
   describe('update', () => {
     it('should update event type properties', async () => {
-      // Create event type to update
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.updatable',
         description: 'Original description',
         schemaVersion: '1.0',
-        createdBy: testUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Update the event type
       const updates = {
@@ -292,25 +347,30 @@ describe('PgEventTypeRepository', () => {
 
       const updated = await repository.update(created.id, updates, testTenantId, testUserId);
 
-      expect(updated.description).toBe(updates.description);
-      expect(updated.schemaVersion).toBe(updates.schemaVersion);
-      expect(updated.jsonSchema).toEqual(updates.jsonSchema);
+      expect(updated.attributes.description).toBe(updates.description);
+      expect(updated.attributes.schemaVersion).toBe(updates.schemaVersion);
+      expect(updated.attributes.jsonSchema).toEqual(updates.jsonSchema);
       expect(updated.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
-      expect(updated.updatedBy).toBe(testUserId.attributes.value);
+      expect(updated.updatedBy.attributes.value).toBe(testUserId.attributes.value);
     });
 
     it('should enforce tenant isolation for updates', async () => {
-      // Create event type with different tenant
-      const request = {
-        tenantId: otherTenantId.attributes.value,
+      const attributes = {
+        tenantId: otherTenantId,
         service: 'test-service',
         eventType: 'test.other-tenant',
         description: 'Other tenant event type',
         schemaVersion: '1.0',
-        createdBy: otherUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: otherUserId,
+        updatedBy: otherUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Try to update with different tenant - should throw error
       await expect(
@@ -321,40 +381,50 @@ describe('PgEventTypeRepository', () => {
 
   describe('deactivate', () => {
     it('should deactivate event type', async () => {
-      // Create event type to deactivate
-      const request = {
-        tenantId: testTenantId.attributes.value,
+      const attributes = {
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.deactivatable',
         description: 'Event type to deactivate',
         schemaVersion: '1.0',
-        createdBy: testUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
-      expect(created.isActive).toBe(true);
+      const metadata = {
+        createdBy: testUserId,
+        updatedBy: testUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
+      expect(created.attributes.isActive).toBe(true);
 
       // Deactivate the event type
       await repository.deactivate(created.id, testTenantId, testUserId);
 
       // Verify it's deactivated
       const found = await repository.findById(created.id, testTenantId);
-      expect(found!.isActive).toBe(false);
-      expect(found!.updatedBy).toBe(testUserId.attributes.value);
+      expect(found!.attributes.isActive).toBe(false);
+      expect(found!.updatedBy.attributes.value).toBe(testUserId.attributes.value);
     });
 
     it('should enforce tenant isolation for deactivation', async () => {
-      // Create event type with different tenant
-      const request = {
-        tenantId: otherTenantId.attributes.value,
+      const attributes = {
+        tenantId: otherTenantId,
         service: 'test-service',
         eventType: 'test.protected',
         description: 'Protected event type',
         schemaVersion: '1.0',
-        createdBy: otherUserId.attributes.value,
+        isActive: true,
+        jsonSchema: null,
       };
 
-      const created = await repository.create(request);
+      const metadata = {
+        createdBy: otherUserId,
+        updatedBy: otherUserId,
+      };
+
+      const created = await repository.create(attributes, metadata);
 
       // Try to deactivate with different tenant - should throw error
       await expect(repository.deactivate(created.id, testTenantId, testUserId)).rejects.toThrow();

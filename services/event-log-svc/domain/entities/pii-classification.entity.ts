@@ -1,28 +1,136 @@
-export interface PIIClassificationRule {
-  id: string;
-  tenantId: string;
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface PIIClassificationRuleAttributes {
+  tenantId: UUID;
   ruleName: string;
-  description?: string;
+  description: string | null;
   fieldPattern: string; // Regex or JSON path pattern
-  valuePattern?: string | null; // Regex pattern for value validation
+  valuePattern: string | null; // Regex pattern for value validation
   piiType: PIIType;
   sensitivityLevel: number; // 1-5 scale
   detectionMethod: PIIDetectionMethod;
   maskingStrategy: PIIMaskingStrategy;
-  appliesToServices?: string[]; // null means all services
-  appliesToEventTypes?: string[]; // null means all event types
-  confidenceThreshold?: number; // 0.00-1.00 for ML models
+  appliesToServices: string[] | null; // null means all services
+  appliesToEventTypes: string[] | null; // null means all event types
+  confidenceThreshold: number | null; // 0.00-1.00 for ML models
   isActive: boolean;
   priority: number; // Lower = higher priority
-  createdAt: Date;
-  createdBy: string;
-  updatedAt: Date;
-  updatedBy: string;
-  isDeleted: boolean;
+}
+
+export class PIIClassificationRule extends Entity<PIIClassificationRuleAttributes> {
+  static create(attributes: PIIClassificationRuleAttributes, entityMetadata: EntityMetadata): PIIClassificationRule {
+    // Validate required fields
+    if (!attributes.ruleName || attributes.ruleName.trim().length === 0) {
+      throw new Error('Rule name is required');
+    }
+
+    if (!attributes.fieldPattern || attributes.fieldPattern.trim().length === 0) {
+      throw new Error('Field pattern is required');
+    }
+
+    // Validate sensitivity level
+    if (attributes.sensitivityLevel < 1 || attributes.sensitivityLevel > 5) {
+      throw new Error('Sensitivity level must be between 1 and 5');
+    }
+
+    // Validate priority
+    if (attributes.priority < 0) {
+      throw new Error('Priority must be a non-negative number');
+    }
+
+    // Validate confidence threshold if present
+    if (attributes.confidenceThreshold !== null) {
+      if (attributes.confidenceThreshold < 0 || attributes.confidenceThreshold > 1) {
+        throw new Error('Confidence threshold must be between 0 and 1');
+      }
+    }
+
+    return new PIIClassificationRule(attributes, entityMetadata);
+  }
+
+  updateRule(updates: Partial<PIIClassificationRuleAttributes>, actorId: UUID): void {
+    // Validate updates before applying
+    if (updates.ruleName !== undefined) {
+      if (!updates.ruleName || updates.ruleName.trim().length === 0) {
+        throw new Error('Rule name cannot be empty');
+      }
+      this.attributes.ruleName = updates.ruleName;
+    }
+    if (updates.fieldPattern !== undefined) {
+      if (!updates.fieldPattern || updates.fieldPattern.trim().length === 0) {
+        throw new Error('Field pattern cannot be empty');
+      }
+      this.attributes.fieldPattern = updates.fieldPattern;
+    }
+    if (updates.sensitivityLevel !== undefined) {
+      if (updates.sensitivityLevel < 1 || updates.sensitivityLevel > 5) {
+        throw new Error('Sensitivity level must be between 1 and 5');
+      }
+      this.attributes.sensitivityLevel = updates.sensitivityLevel;
+    }
+    if (updates.priority !== undefined) {
+      if (updates.priority < 0) {
+        throw new Error('Priority must be a non-negative number');
+      }
+      this.attributes.priority = updates.priority;
+    }
+    if (updates.confidenceThreshold !== undefined) {
+      if (updates.confidenceThreshold !== null) {
+        if (updates.confidenceThreshold < 0 || updates.confidenceThreshold > 1) {
+          throw new Error('Confidence threshold must be between 0 and 1');
+        }
+      }
+      this.attributes.confidenceThreshold = updates.confidenceThreshold;
+    }
+    if (updates.description !== undefined) {
+      this.attributes.description = updates.description;
+    }
+    if (updates.valuePattern !== undefined) {
+      this.attributes.valuePattern = updates.valuePattern;
+    }
+    if (updates.piiType !== undefined) {
+      this.attributes.piiType = updates.piiType;
+    }
+    if (updates.detectionMethod !== undefined) {
+      this.attributes.detectionMethod = updates.detectionMethod;
+    }
+    if (updates.maskingStrategy !== undefined) {
+      this.attributes.maskingStrategy = updates.maskingStrategy;
+    }
+    if (updates.appliesToServices !== undefined) {
+      this.attributes.appliesToServices = updates.appliesToServices;
+    }
+    if (updates.appliesToEventTypes !== undefined) {
+      this.attributes.appliesToEventTypes = updates.appliesToEventTypes;
+    }
+    if (updates.isActive !== undefined) {
+      this.attributes.isActive = updates.isActive;
+    }
+
+    this.touch(actorId);
+  }
+
+  activate(actorId: UUID): void {
+    this.attributes.isActive = true;
+    this.touch(actorId);
+  }
+
+  deactivate(actorId: UUID): void {
+    this.attributes.isActive = false;
+    this.touch(actorId);
+  }
+
+  setPriority(priority: number, actorId: UUID): void {
+    if (priority < 0) {
+      throw new Error('Priority must be a non-negative number');
+    }
+    this.attributes.priority = priority;
+    this.touch(actorId);
+  }
 }
 
 export interface CreatePIIClassificationRuleRequest {
-  tenantId: string;
   ruleName: string;
   description?: string;
   fieldPattern: string;
@@ -35,7 +143,6 @@ export interface CreatePIIClassificationRuleRequest {
   appliesToEventTypes?: string[];
   confidenceThreshold?: number;
   priority?: number;
-  createdBy: string;
 }
 
 export interface UpdatePIIClassificationRuleRequest {
@@ -52,7 +159,6 @@ export interface UpdatePIIClassificationRuleRequest {
   confidenceThreshold?: number;
   isActive?: boolean;
   priority?: number;
-  updatedBy: string;
 }
 
 export interface PIIClassificationRuleSearchCriteria {

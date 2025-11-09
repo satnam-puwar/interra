@@ -145,17 +145,18 @@ export const piiClassificationRoutes: FastifyPluginCallback<PIIClassificationRou
       const { principal, resolvedTenantId } = request;
       const { body } = request;
 
-      const rule = await piiClassificationService.createRule(
-        {
-          ...body,
-          tenantId: resolvedTenantId.attributes.value,
-          createdBy: principal.userId.attributes.value,
-        },
-        principal,
-        resolvedTenantId,
-      );
+      const rule = await piiClassificationService.createRule(body, principal, resolvedTenantId);
 
-      return reply.code(201).send(rule);
+      return reply.code(201).send({
+        id: rule.id.attributes.value,
+        tenantId: rule.attributes.tenantId.attributes.value,
+        ruleName: rule.attributes.ruleName,
+        classificationLevel: rule.attributes.sensitivityLevel.toString(),
+        dataCategory: rule.attributes.piiType,
+        isActive: rule.attributes.isActive,
+        priority: rule.attributes.priority,
+        createdAt: rule.createdAt.toISOString(),
+      });
     },
   });
 
@@ -211,7 +212,25 @@ export const piiClassificationRoutes: FastifyPluginCallback<PIIClassificationRou
 
       const result = await piiClassificationService.getRules(query, principal, resolvedTenantId);
 
-      return reply.send(result);
+      return reply.send({
+        items: result.items.map(rule => ({
+          id: rule.id.attributes.value,
+          tenantId: rule.attributes.tenantId.attributes.value,
+          ruleName: rule.attributes.ruleName,
+          description: rule.attributes.description ?? undefined,
+          fieldPatterns: [rule.attributes.fieldPattern],
+          classificationLevel: rule.attributes.sensitivityLevel.toString(),
+          dataCategory: rule.attributes.piiType,
+          legalBasis: undefined,
+          retentionPolicyId: undefined,
+          isActive: rule.attributes.isActive,
+          priority: rule.attributes.priority,
+          createdAt: rule.createdAt.toISOString(),
+        })),
+        totalCount: result.totalCount,
+        hasNextPage: result.hasNextPage,
+        nextCursor: result.nextCursor,
+      });
     },
   });
 
@@ -250,7 +269,27 @@ export const piiClassificationRoutes: FastifyPluginCallback<PIIClassificationRou
         throw new NotFoundError(`PII classification rule not found with id: ${params.id}`);
       }
 
-      return reply.send(rule);
+      return reply.send({
+        id: rule.id.attributes.value,
+        tenantId: rule.attributes.tenantId.attributes.value,
+        ruleName: rule.attributes.ruleName,
+        description: rule.attributes.description ?? undefined,
+        fieldPattern: rule.attributes.fieldPattern,
+        valuePattern: rule.attributes.valuePattern ?? undefined,
+        piiType: rule.attributes.piiType,
+        sensitivityLevel: rule.attributes.sensitivityLevel,
+        detectionMethod: rule.attributes.detectionMethod,
+        maskingStrategy: rule.attributes.maskingStrategy,
+        appliesToServices: rule.attributes.appliesToServices ?? undefined,
+        appliesToEventTypes: rule.attributes.appliesToEventTypes ?? undefined,
+        confidenceThreshold: rule.attributes.confidenceThreshold ?? undefined,
+        isActive: rule.attributes.isActive,
+        priority: rule.attributes.priority,
+        createdAt: rule.createdAt.toISOString(),
+        createdBy: rule.createdBy.attributes.value,
+        updatedAt: rule.updatedAt.toISOString(),
+        updatedBy: rule.updatedBy.attributes.value,
+      });
     },
   });
 
@@ -284,17 +323,29 @@ export const piiClassificationRoutes: FastifyPluginCallback<PIIClassificationRou
       const { principal, resolvedTenantId } = request;
       const { params, body } = request;
 
-      const rule = await piiClassificationService.updateRule(
-        params.id,
-        {
-          ...body,
-          updatedBy: principal.userId.attributes.value,
-        },
-        principal,
-        resolvedTenantId,
-      );
+      const rule = await piiClassificationService.updateRule(params.id, body, principal, resolvedTenantId);
 
-      return reply.send(rule);
+      return reply.send({
+        id: rule.id.attributes.value,
+        tenantId: rule.attributes.tenantId.attributes.value,
+        ruleName: rule.attributes.ruleName,
+        description: rule.attributes.description ?? undefined,
+        fieldPattern: rule.attributes.fieldPattern,
+        valuePattern: rule.attributes.valuePattern ?? undefined,
+        piiType: rule.attributes.piiType,
+        sensitivityLevel: rule.attributes.sensitivityLevel,
+        detectionMethod: rule.attributes.detectionMethod,
+        maskingStrategy: rule.attributes.maskingStrategy,
+        appliesToServices: rule.attributes.appliesToServices ?? undefined,
+        appliesToEventTypes: rule.attributes.appliesToEventTypes ?? undefined,
+        confidenceThreshold: rule.attributes.confidenceThreshold ?? undefined,
+        isActive: rule.attributes.isActive,
+        priority: rule.attributes.priority,
+        createdAt: rule.createdAt.toISOString(),
+        createdBy: rule.createdBy.attributes.value,
+        updatedAt: rule.updatedAt.toISOString(),
+        updatedBy: rule.updatedBy.attributes.value,
+      });
     },
   });
 

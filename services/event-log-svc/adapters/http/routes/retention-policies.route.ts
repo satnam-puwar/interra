@@ -88,17 +88,17 @@ export const retentionPoliciesRoutes: FastifyPluginCallback<RetentionPoliciesRou
       const { principal, resolvedTenantId } = request;
       const { body } = request;
 
-      const policy = await retentionPolicyService.createPolicy(
-        {
-          ...body,
-          tenantId: resolvedTenantId.attributes.value,
-          createdBy: principal.userId.attributes.value,
-        },
-        principal,
-        resolvedTenantId,
-      );
+      const policy = await retentionPolicyService.createPolicy(body, principal, resolvedTenantId);
 
-      return reply.code(201).send(policy);
+      return reply.code(201).send({
+        id: policy.id.attributes.value,
+        tenantId: policy.attributes.tenantId.attributes.value,
+        policyName: policy.attributes.policyName,
+        retentionPeriodDays: policy.attributes.retentionPeriodDays,
+        isDefault: policy.attributes.isDefault,
+        isActive: policy.attributes.isActive,
+        createdAt: policy.createdAt.toISOString(),
+      });
     },
   });
 
@@ -149,7 +149,27 @@ export const retentionPoliciesRoutes: FastifyPluginCallback<RetentionPoliciesRou
 
       const result = await retentionPolicyService.getPolicies(query, principal, resolvedTenantId);
 
-      return reply.send(result);
+      return reply.send({
+        items: result.items.map(policy => ({
+          id: policy.id.attributes.value,
+          tenantId: policy.attributes.tenantId.attributes.value,
+          policyName: policy.attributes.policyName,
+          description: policy.attributes.description,
+          retentionPeriodDays: policy.attributes.retentionPeriodDays,
+          piiRetentionPeriodDays: policy.attributes.piiRetentionPeriodDays,
+          legalBasis: policy.attributes.legalBasis,
+          appliesToServices: policy.attributes.appliesToServices,
+          appliesToEventTypes: policy.attributes.appliesToEventTypes,
+          autoDeleteEnabled: policy.attributes.autoDeleteEnabled,
+          isDefault: policy.attributes.isDefault,
+          isActive: policy.attributes.isActive,
+          createdAt: policy.createdAt.toISOString(),
+          createdBy: policy.createdBy.attributes.value,
+          updatedAt: policy.updatedAt.toISOString(),
+          updatedBy: policy.updatedBy.attributes.value,
+        })),
+        nextCursor: result.nextCursor,
+      });
     },
   });
 
@@ -180,15 +200,32 @@ export const retentionPoliciesRoutes: FastifyPluginCallback<RetentionPoliciesRou
     },
     handler: async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      const { params } = request;
+      const { id } = request.params;
 
-      const policy = await retentionPolicyService.getPolicyById(params.id, principal, resolvedTenantId);
+      const policy = await retentionPolicyService.getPolicyById(id, principal, resolvedTenantId);
 
       if (!policy) {
-        throw new NotFoundError(`Retention policy not found with id: ${params.id}`);
+        throw new NotFoundError(`Retention policy with ID ${id} not found`);
       }
 
-      return reply.send(policy);
+      return reply.send({
+        id: policy.id.attributes.value,
+        tenantId: policy.attributes.tenantId.attributes.value,
+        policyName: policy.attributes.policyName,
+        description: policy.attributes.description,
+        retentionPeriodDays: policy.attributes.retentionPeriodDays,
+        piiRetentionPeriodDays: policy.attributes.piiRetentionPeriodDays,
+        legalBasis: policy.attributes.legalBasis,
+        appliesToServices: policy.attributes.appliesToServices,
+        appliesToEventTypes: policy.attributes.appliesToEventTypes,
+        autoDeleteEnabled: policy.attributes.autoDeleteEnabled,
+        isDefault: policy.attributes.isDefault,
+        isActive: policy.attributes.isActive,
+        createdAt: policy.createdAt.toISOString(),
+        createdBy: policy.createdBy.attributes.value,
+        updatedAt: policy.updatedAt.toISOString(),
+        updatedBy: policy.updatedBy.attributes.value,
+      });
     },
   });
 
@@ -222,17 +259,26 @@ export const retentionPoliciesRoutes: FastifyPluginCallback<RetentionPoliciesRou
       const { principal, resolvedTenantId } = request;
       const { params, body } = request;
 
-      const policy = await retentionPolicyService.updatePolicy(
-        params.id,
-        {
-          ...body,
-          updatedBy: principal.userId.attributes.value,
-        },
-        principal,
-        resolvedTenantId,
-      );
+      const policy = await retentionPolicyService.updatePolicy(params.id, body, principal, resolvedTenantId);
 
-      return reply.send(policy);
+      return reply.send({
+        id: policy.id.attributes.value,
+        tenantId: policy.attributes.tenantId.attributes.value,
+        policyName: policy.attributes.policyName,
+        description: policy.attributes.description,
+        retentionPeriodDays: policy.attributes.retentionPeriodDays,
+        piiRetentionPeriodDays: policy.attributes.piiRetentionPeriodDays,
+        legalBasis: policy.attributes.legalBasis,
+        appliesToServices: policy.attributes.appliesToServices,
+        appliesToEventTypes: policy.attributes.appliesToEventTypes,
+        autoDeleteEnabled: policy.attributes.autoDeleteEnabled,
+        isDefault: policy.attributes.isDefault,
+        isActive: policy.attributes.isActive,
+        createdAt: policy.createdAt.toISOString(),
+        createdBy: policy.createdBy.attributes.value,
+        updatedAt: policy.updatedAt.toISOString(),
+        updatedBy: policy.updatedBy.attributes.value,
+      });
     },
   });
 

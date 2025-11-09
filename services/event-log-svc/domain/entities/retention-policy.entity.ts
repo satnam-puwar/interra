@@ -1,25 +1,145 @@
-export interface RetentionPolicy {
-  id: string;
-  tenantId: string;
+import { BadValueError } from '@intterra/errors';
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface RetentionPolicyAttributes {
+  tenantId: UUID;
   policyName: string;
-  description?: string;
+  description?: string | null;
   retentionPeriodDays: number;
-  piiRetentionPeriodDays?: number;
-  legalBasis?: string; // GDPR legal basis
-  appliesToServices?: string[]; // null means all services
-  appliesToEventTypes?: string[]; // null means all event types
+  piiRetentionPeriodDays?: number | null;
+  legalBasis?: string | null;
+  appliesToServices?: string[] | null;
+  appliesToEventTypes?: string[] | null;
   autoDeleteEnabled: boolean;
   isDefault: boolean;
   isActive: boolean;
-  createdAt: Date;
-  createdBy: string;
-  updatedAt: Date;
-  updatedBy: string;
-  isDeleted: boolean;
+}
+
+export class RetentionPolicy extends Entity<RetentionPolicyAttributes> {
+  static create(
+    attributes: {
+      tenantId: UUID;
+      policyName: string;
+      description?: string | null;
+      retentionPeriodDays: number;
+      piiRetentionPeriodDays?: number | null;
+      legalBasis?: string | null;
+      appliesToServices?: string[] | null;
+      appliesToEventTypes?: string[] | null;
+      autoDeleteEnabled?: boolean;
+      isDefault?: boolean;
+      isActive?: boolean;
+    },
+    entityMetadata: EntityMetadata,
+  ): RetentionPolicy {
+    if (attributes.policyName.trim().length === 0) {
+      throw new BadValueError('policyName cannot be empty');
+    }
+
+    if (attributes.retentionPeriodDays <= 0) {
+      throw new BadValueError('retentionPeriodDays must be greater than 0');
+    }
+
+    if (attributes.piiRetentionPeriodDays != null && attributes.piiRetentionPeriodDays <= 0) {
+      throw new BadValueError('piiRetentionPeriodDays must be greater than 0');
+    }
+
+    return new RetentionPolicy(
+      {
+        ...attributes,
+        autoDeleteEnabled: attributes.autoDeleteEnabled ?? false,
+        isDefault: attributes.isDefault ?? false,
+        isActive: attributes.isActive ?? true,
+        description: attributes.description ?? null,
+        piiRetentionPeriodDays: attributes.piiRetentionPeriodDays ?? null,
+        legalBasis: attributes.legalBasis ?? null,
+        appliesToServices: attributes.appliesToServices ?? null,
+        appliesToEventTypes: attributes.appliesToEventTypes ?? null,
+      },
+      entityMetadata,
+    );
+  }
+
+  updatePolicy(
+    updates: {
+      policyName?: string;
+      description?: string | null;
+      retentionPeriodDays?: number;
+      piiRetentionPeriodDays?: number | null;
+      legalBasis?: string | null;
+      appliesToServices?: string[] | null;
+      appliesToEventTypes?: string[] | null;
+      autoDeleteEnabled?: boolean;
+    },
+    actorId: UUID,
+  ): void {
+    if (updates.policyName !== undefined) {
+      if (updates.policyName.trim().length === 0) {
+        throw new BadValueError('policyName cannot be empty');
+      }
+      this.attributes.policyName = updates.policyName;
+    }
+
+    if (updates.description !== undefined) {
+      this.attributes.description = updates.description;
+    }
+
+    if (updates.retentionPeriodDays !== undefined) {
+      if (updates.retentionPeriodDays <= 0) {
+        throw new BadValueError('retentionPeriodDays must be greater than 0');
+      }
+      this.attributes.retentionPeriodDays = updates.retentionPeriodDays;
+    }
+
+    if (updates.piiRetentionPeriodDays !== undefined) {
+      if (updates.piiRetentionPeriodDays != null && updates.piiRetentionPeriodDays <= 0) {
+        throw new BadValueError('piiRetentionPeriodDays must be greater than 0');
+      }
+      this.attributes.piiRetentionPeriodDays = updates.piiRetentionPeriodDays;
+    }
+
+    if (updates.legalBasis !== undefined) {
+      this.attributes.legalBasis = updates.legalBasis;
+    }
+
+    if (updates.appliesToServices !== undefined) {
+      this.attributes.appliesToServices = updates.appliesToServices;
+    }
+
+    if (updates.appliesToEventTypes !== undefined) {
+      this.attributes.appliesToEventTypes = updates.appliesToEventTypes;
+    }
+
+    if (updates.autoDeleteEnabled !== undefined) {
+      this.attributes.autoDeleteEnabled = updates.autoDeleteEnabled;
+    }
+
+    this.touch(actorId);
+  }
+
+  setAsDefault(actorId: UUID): void {
+    this.attributes.isDefault = true;
+    this.touch(actorId);
+  }
+
+  unsetAsDefault(actorId: UUID): void {
+    this.attributes.isDefault = false;
+    this.touch(actorId);
+  }
+
+  deactivate(actorId: UUID): void {
+    this.attributes.isActive = false;
+    this.touch(actorId);
+  }
+
+  activate(actorId: UUID): void {
+    this.attributes.isActive = true;
+    this.touch(actorId);
+  }
 }
 
 export interface CreateRetentionPolicyRequest {
-  tenantId: string;
   policyName: string;
   description?: string;
   retentionPeriodDays: number;
@@ -29,7 +149,6 @@ export interface CreateRetentionPolicyRequest {
   appliesToEventTypes?: string[];
   autoDeleteEnabled?: boolean;
   isDefault?: boolean;
-  createdBy: string;
 }
 
 export interface UpdateRetentionPolicyRequest {
@@ -42,7 +161,6 @@ export interface UpdateRetentionPolicyRequest {
   appliesToEventTypes?: string[];
   autoDeleteEnabled?: boolean;
   isDefault?: boolean;
-  updatedBy: string;
 }
 
 export interface RetentionPolicySearchCriteria {

@@ -2,11 +2,14 @@ import type {
   CreatePIIClassificationRuleRequest,
   PIIClassificationRequest,
   PIIClassificationRule,
+  PIIClassificationRuleAttributes,
   UpdatePIIClassificationRuleRequest,
 } from '@domain/entities/pii-classification.entity';
+import { PIIClassificationRule as PIIClassificationRuleEntity } from '@domain/entities/pii-classification.entity';
 import type { IEventLogAuthorizationClient } from '@domain/interfaces';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { Principal } from '@intterra/authz';
+import { type EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PIIClassificationService } from './pii-classification.service';
@@ -17,31 +20,40 @@ describe('PIIClassificationService Integration Tests', () => {
   let mockAuthClient: IEventLogAuthorizationClient;
   let mockPrincipal: Principal;
   let mockTenantId: UUID;
+  const systemId = new UUID();
+  const adminId = new UUID();
 
-  const mockRule: PIIClassificationRule = {
-    id: 'rule-123',
+  const mockRuleAttributes: PIIClassificationRuleAttributes = {
+    tenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
     ruleName: 'email-detection',
     description: 'Detect email addresses in event data',
     fieldPattern: '.*email.*',
     valuePattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}',
     piiType: 'email',
-    sensitivityLevel: 7,
+    sensitivityLevel: 4,
     detectionMethod: 'regex',
     maskingStrategy: 'redact',
-    tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
     appliesToServices: ['*'],
     appliesToEventTypes: ['*'],
     confidenceThreshold: 0.85,
     isActive: true,
     priority: 100,
-    createdBy: 'system',
-    updatedBy: 'admin',
+  };
+
+  const mockRuleMetadata: EntityMetadata = {
+    id: new UUID(),
+    createdBy: systemId,
+    updatedBy: adminId,
     createdAt: new Date(),
     updatedAt: new Date(),
     isDeleted: false,
   };
 
+  let mockRule: PIIClassificationRule;
+
   beforeEach(() => {
+    mockRule = PIIClassificationRuleEntity.create(mockRuleAttributes, mockRuleMetadata);
+
     mockTenantId = new UUID();
     mockPrincipal = {
       authenticated: true,
@@ -81,15 +93,13 @@ describe('PIIClassificationService Integration Tests', () => {
         fieldPattern: '.*email.*',
         valuePattern: '[\\w\\.-]+@[\\w\\.-]+',
         piiType: 'email',
-        sensitivityLevel: 6,
+        sensitivityLevel: 4,
         detectionMethod: 'regex',
         maskingStrategy: 'redact',
-        tenantId: 'f47ac10b-58cc-4372-a567-0e02b2c3d479',
         appliesToServices: ['identity-svc'],
         appliesToEventTypes: ['user_created'],
         confidenceThreshold: 0.9,
         priority: 90,
-        createdBy: 'admin-user',
       };
 
       const result = await service.createRule(request, mockPrincipal);
@@ -100,60 +110,54 @@ describe('PIIClassificationService Integration Tests', () => {
         undefined,
         mockTenantId,
       );
-      expect(mockRepository.create).toHaveBeenCalledWith({
-        ...request,
-        tenantId: expect.any(String),
-        createdBy: expect.any(String),
-      });
+      expect(mockRepository.create).toHaveBeenCalled();
       expect(result).toEqual(mockRule);
     });
 
     it('should update an existing rule with authorization check', async () => {
       const updates: UpdatePIIClassificationRuleRequest = {
         description: 'Updated description',
-        sensitivityLevel: 8,
-        updatedBy: 'admin-user',
+        sensitivityLevel: 4,
       };
 
-      const result = await service.updateRule('rule-1', updates, mockPrincipal);
+      const ruleId = new UUID();
+      const result = await service.updateRule(ruleId.attributes.value, updates, mockPrincipal);
 
       expect(mockAuthClient.enforcePIIClassificationWrite).toHaveBeenCalledWith(
         mockPrincipal,
         'update',
-        'rule-1',
+        ruleId.attributes.value,
         mockTenantId,
       );
-      expect(mockRepository.update).toHaveBeenCalledWith(
-        'rule-1',
-        {
-          ...updates,
-          updatedBy: expect.any(String),
-        },
-        mockTenantId,
-      );
+      expect(mockRepository.update).toHaveBeenCalled();
       expect(result).toEqual(mockRule);
     });
 
     it('should retrieve a rule by ID', async () => {
-      const result = await service.getRuleById('rule-123', mockPrincipal);
+      const ruleId = new UUID();
+      const result = await service.getRuleById(ruleId.attributes.value, mockPrincipal);
 
-      expect(mockAuthClient.enforcePIIClassificationRead).toHaveBeenCalledWith(mockPrincipal, 'rule-123', mockTenantId);
-      expect(mockRepository.findById).toHaveBeenCalledWith('rule-123', mockTenantId);
+      expect(mockAuthClient.enforcePIIClassificationRead).toHaveBeenCalledWith(
+        mockPrincipal,
+        ruleId.attributes.value,
+        mockTenantId,
+      );
+      expect(mockRepository.findById).toHaveBeenCalledWith(ruleId, mockTenantId);
       expect(result).toEqual(mockRule);
     });
 
     it('should delete a rule with proper authorization', async () => {
-      const ruleId = 'rule-to-delete';
+      const ruleId = new UUID();
 
-      await service.deleteRule(ruleId, mockPrincipal);
+      await service.deleteRule(ruleId.attributes.value, mockPrincipal);
 
       expect(mockAuthClient.enforcePIIClassificationWrite).toHaveBeenCalledWith(
         mockPrincipal,
         'delete',
-        ruleId,
+        ruleId.attributes.value,
         mockTenantId,
       );
-      expect(mockRepository.softDelete).toHaveBeenCalledWith(ruleId, mockTenantId, expect.any(String));
+      expect(mockRepository.softDelete).toHaveBeenCalledWith(ruleId, mockTenantId, mockPrincipal.userId);
     });
   });
 

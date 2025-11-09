@@ -4,6 +4,7 @@ import type {
   PIIClassificationRequest,
   PIIClassificationResult,
   PIIClassificationRule,
+  PIIClassificationRuleAttributes,
   PIIClassificationRuleSearchCriteria,
   PIIFieldClassification,
   PIIType,
@@ -12,6 +13,7 @@ import type {
 import type { IEventLogAuthorizationClient, IPIIClassificationService } from '@domain/interfaces';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { Principal } from '@intterra/authz';
+import { type EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PIIClassificationService implements IPIIClassificationService {
@@ -29,19 +31,38 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'create', undefined, resolvedTenantId);
 
-    return this.ruleRepository.create({
-      ...request,
-      tenantId: resolvedTenantId.attributes.value,
-      createdBy: principal.userId.attributes.value,
-    });
+    const attributes: PIIClassificationRuleAttributes = {
+      tenantId: resolvedTenantId,
+      ruleName: request.ruleName,
+      description: request.description ?? null,
+      fieldPattern: request.fieldPattern,
+      valuePattern: request.valuePattern ?? null,
+      piiType: request.piiType,
+      sensitivityLevel: request.sensitivityLevel,
+      detectionMethod: request.detectionMethod ?? 'regex',
+      maskingStrategy: request.maskingStrategy ?? 'redact',
+      appliesToServices: request.appliesToServices ?? null,
+      appliesToEventTypes: request.appliesToEventTypes ?? null,
+      confidenceThreshold: request.confidenceThreshold ?? null,
+      isActive: true,
+      priority: request.priority ?? 50,
+    };
+
+    const metadata: EntityMetadata = {
+      createdBy: principal.userId,
+      updatedBy: principal.userId,
+    };
+
+    return this.ruleRepository.create(attributes, metadata);
   }
 
   async getRuleById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIClassificationRule | null> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
+    const ruleId = new UUID(id);
 
     await this.authClient.enforcePIIClassificationRead(principal, id, resolvedTenantId);
 
-    return this.ruleRepository.findById(id, resolvedTenantId);
+    return this.ruleRepository.findById(ruleId, resolvedTenantId);
   }
 
   async getRules(
@@ -63,25 +84,36 @@ export class PIIClassificationService implements IPIIClassificationService {
     tenantId?: UUID,
   ): Promise<PIIClassificationRule> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
+    const ruleId = new UUID(id);
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'update', id, resolvedTenantId);
 
-    return this.ruleRepository.update(
-      id,
-      {
-        ...updates,
-        updatedBy: principal.userId.attributes.value,
-      },
-      resolvedTenantId,
-    );
+    const attributes: Partial<PIIClassificationRuleAttributes> = {};
+
+    if (updates.ruleName !== undefined) attributes.ruleName = updates.ruleName;
+    if (updates.description !== undefined) attributes.description = updates.description ?? null;
+    if (updates.fieldPattern !== undefined) attributes.fieldPattern = updates.fieldPattern;
+    if (updates.valuePattern !== undefined) attributes.valuePattern = updates.valuePattern ?? null;
+    if (updates.piiType !== undefined) attributes.piiType = updates.piiType;
+    if (updates.sensitivityLevel !== undefined) attributes.sensitivityLevel = updates.sensitivityLevel;
+    if (updates.detectionMethod !== undefined) attributes.detectionMethod = updates.detectionMethod;
+    if (updates.maskingStrategy !== undefined) attributes.maskingStrategy = updates.maskingStrategy;
+    if (updates.confidenceThreshold !== undefined) attributes.confidenceThreshold = updates.confidenceThreshold ?? null;
+    if (updates.isActive !== undefined) attributes.isActive = updates.isActive;
+    if (updates.priority !== undefined) attributes.priority = updates.priority;
+    if (updates.appliesToServices !== undefined) attributes.appliesToServices = updates.appliesToServices ?? null;
+    if (updates.appliesToEventTypes !== undefined) attributes.appliesToEventTypes = updates.appliesToEventTypes ?? null;
+
+    return this.ruleRepository.update(ruleId, attributes, resolvedTenantId, principal.userId);
   }
 
   async deleteRule(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
     const resolvedTenantId = tenantId ?? principal.tenantId;
+    const ruleId = new UUID(id);
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'delete', id, resolvedTenantId);
 
-    await this.ruleRepository.softDelete(id, resolvedTenantId, principal.userId.attributes.value);
+    await this.ruleRepository.softDelete(ruleId, resolvedTenantId, principal.userId);
   }
 
   async classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult> {
@@ -159,22 +191,22 @@ export class PIIClassificationService implements IPIIClassificationService {
     _correlationId?: string,
   ): Promise<PIIFieldClassification | null> {
     // Sort rules by priority (lower number = higher priority)
-    const sortedRules = rules.sort((a, b) => a.priority - b.priority);
+    const sortedRules = rules.sort((a, b) => a.attributes.priority - b.attributes.priority);
 
     for (const rule of sortedRules) {
       if (PIIClassificationService.ruleMatches(rule, fieldPath, fieldValue)) {
-        const maskedValue = PIIClassificationService.applyMasking(fieldValue, rule.maskingStrategy);
+        const maskedValue = PIIClassificationService.applyMasking(fieldValue, rule.attributes.maskingStrategy);
 
         return Promise.resolve({
           fieldPath,
           fieldValue: fieldValue.substring(0, 100), // Truncate for security
-          piiType: rule.piiType as PIIType,
-          sensitivityLevel: rule.sensitivityLevel,
-          confidence: rule.confidenceThreshold ?? 1.0,
-          detectionMethod: rule.detectionMethod,
-          maskingStrategy: rule.maskingStrategy,
-          ruleId: rule.id,
-          ruleName: rule.ruleName,
+          piiType: rule.attributes.piiType as PIIType,
+          sensitivityLevel: rule.attributes.sensitivityLevel,
+          confidence: rule.attributes.confidenceThreshold ?? 1.0,
+          detectionMethod: rule.attributes.detectionMethod,
+          maskingStrategy: rule.attributes.maskingStrategy,
+          ruleId: rule.id.attributes.value,
+          ruleName: rule.attributes.ruleName,
           maskedValue,
         });
       }
@@ -187,7 +219,7 @@ export class PIIClassificationService implements IPIIClassificationService {
     try {
       // Check field pattern
       // Remove (?i) inline flag if present, since 'i' flag is set in RegExp constructor
-      let { fieldPattern } = rule;
+      let { fieldPattern } = rule.attributes;
       fieldPattern = PIIClassificationService.normalizeRegexPattern(fieldPattern);
       const fieldRegex = new RegExp(fieldPattern, 'i');
       if (!fieldRegex.test(fieldPath)) {
@@ -195,8 +227,9 @@ export class PIIClassificationService implements IPIIClassificationService {
       }
 
       // Check value pattern if provided
-      if (rule.valuePattern !== null && rule.valuePattern !== undefined && rule.valuePattern !== '') {
-        const regexPattern = PIIClassificationService.normalizeRegexPattern(rule.valuePattern);
+      const { valuePattern } = rule.attributes;
+      if (valuePattern !== null && valuePattern !== undefined && valuePattern !== '') {
+        const regexPattern = PIIClassificationService.normalizeRegexPattern(valuePattern);
         const valueRegex = new RegExp(regexPattern, 'i');
         if (!valueRegex.test(fieldValue)) {
           return false;
@@ -205,7 +238,7 @@ export class PIIClassificationService implements IPIIClassificationService {
 
       return true;
     } catch (error) {
-      console.warn(`Invalid regex in PII classification rule ${rule.id}:`, error);
+      console.warn(`Invalid regex in PII classification rule ${rule.id.attributes.value}:`, error);
       return false;
     }
   }

@@ -1,14 +1,12 @@
 import type {
-  CreateRetentionPolicyRequest,
   PaginatedRetentionPolicyResult,
   RetentionPolicy,
   RetentionPolicySearchCriteria,
-  UpdateRetentionPolicyRequest,
 } from '@domain/entities/retention-policy.entity';
 import type { IEventLogAuthorizationClient, IRetentionPolicyService } from '@domain/interfaces';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class RetentionPolicyService implements IRetentionPolicyService {
   constructor(
@@ -17,7 +15,17 @@ export class RetentionPolicyService implements IRetentionPolicyService {
   ) {}
 
   async createPolicy(
-    request: CreateRetentionPolicyRequest,
+    request: {
+      policyName: string;
+      description?: string;
+      retentionPeriodDays: number;
+      piiRetentionPeriodDays?: number;
+      legalBasis?: string;
+      appliesToServices?: string[];
+      appliesToEventTypes?: string[];
+      autoDeleteEnabled?: boolean;
+      isDefault?: boolean;
+    },
     principal: Principal,
     tenantId?: UUID,
   ): Promise<RetentionPolicy> {
@@ -26,11 +34,26 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'create', undefined, resolvedTenantId);
 
-    return this.repository.create({
-      ...request,
-      tenantId: resolvedTenantId.attributes.value,
-      createdBy: principal.userId.attributes.value,
-    });
+    const attributes = {
+      tenantId: resolvedTenantId,
+      policyName: request.policyName,
+      description: request.description ?? null,
+      retentionPeriodDays: request.retentionPeriodDays,
+      piiRetentionPeriodDays: request.piiRetentionPeriodDays ?? null,
+      legalBasis: request.legalBasis ?? null,
+      appliesToServices: request.appliesToServices ?? null,
+      appliesToEventTypes: request.appliesToEventTypes ?? null,
+      autoDeleteEnabled: request.autoDeleteEnabled ?? false,
+      isDefault: request.isDefault ?? false,
+      isActive: true,
+    };
+
+    const metadata = {
+      createdBy: principal.userId,
+      updatedBy: principal.userId,
+    };
+
+    return this.repository.create(attributes, metadata);
   }
 
   async getPolicyById(id: string, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null> {
@@ -39,7 +62,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyRead(principal, resolvedTenantId);
 
-    return this.repository.findById(id, resolvedTenantId);
+    return this.repository.findById(new UUID(id), resolvedTenantId);
   }
 
   async getPolicies(
@@ -52,7 +75,12 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyRead(principal, resolvedTenantId);
 
-    return this.repository.findMany(criteria, resolvedTenantId);
+    const tenantScopedCriteria = {
+      ...criteria,
+      tenantId: resolvedTenantId,
+    };
+
+    return this.repository.findMany(tenantScopedCriteria, resolvedTenantId);
   }
 
   async getDefaultPolicy(principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null> {
@@ -80,7 +108,17 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
   async updatePolicy(
     id: string,
-    updates: UpdateRetentionPolicyRequest,
+    updates: {
+      policyName?: string;
+      description?: string;
+      retentionPeriodDays?: number;
+      piiRetentionPeriodDays?: number;
+      legalBasis?: string;
+      appliesToServices?: string[];
+      appliesToEventTypes?: string[];
+      autoDeleteEnabled?: boolean;
+      isDefault?: boolean;
+    },
     principal: Principal,
     tenantId?: UUID,
   ): Promise<RetentionPolicy> {
@@ -89,14 +127,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    return this.repository.update(
-      id,
-      {
-        ...updates,
-        updatedBy: principal.userId.attributes.value,
-      },
-      resolvedTenantId,
-    );
+    return this.repository.update(new UUID(id), updates, resolvedTenantId, principal.userId);
   }
 
   async setAsDefault(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -105,7 +136,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    await this.repository.setAsDefault(id, resolvedTenantId, principal.userId.attributes.value);
+    await this.repository.setAsDefault(new UUID(id), resolvedTenantId, principal.userId);
   }
 
   async deactivatePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -114,7 +145,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    await this.repository.deactivate(id, resolvedTenantId, principal.userId.attributes.value);
+    await this.repository.deactivate(new UUID(id), resolvedTenantId, principal.userId);
   }
 
   async deletePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -123,6 +154,6 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'delete', id, resolvedTenantId);
 
-    await this.repository.softDelete(id, resolvedTenantId, principal.userId.attributes.value);
+    await this.repository.softDelete(new UUID(id), resolvedTenantId, principal.userId);
   }
 }

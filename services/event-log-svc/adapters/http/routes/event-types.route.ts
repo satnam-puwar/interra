@@ -1,6 +1,7 @@
 import type { IEventTypeService } from '@domain/interfaces';
 import type { Resource } from '@intterra/authz';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
@@ -115,13 +116,13 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
       const { body } = request;
 
       const createRequest = {
-        tenantId: resolvedTenantId.attributes.value,
+        tenantId: resolvedTenantId,
         service: body.service,
         eventType: body.eventType,
         description: body.description,
         schemaVersion: body.schemaVersion ?? '1.0',
-        jsonSchema: body.jsonSchema ?? undefined,
-        createdBy: principal.userId.attributes.value,
+        createdBy: principal.userId,
+        ...(body.jsonSchema != null && { jsonSchema: body.jsonSchema }),
       };
 
       const eventType = await opts.eventTypeService.createEventType(createRequest, principal, resolvedTenantId);
@@ -129,9 +130,18 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
       return reply.code(201).send({
         success: true,
         data: {
-          ...eventType,
+          id: eventType.id.attributes.value,
+          tenantId: eventType.attributes.tenantId.attributes.value,
+          service: eventType.attributes.service,
+          eventType: eventType.attributes.eventType,
+          description: eventType.attributes.description,
+          schemaVersion: eventType.attributes.schemaVersion,
+          jsonSchema: eventType.attributes.jsonSchema ?? undefined,
+          isActive: eventType.attributes.isActive,
           createdAt: eventType.createdAt.toISOString(),
+          createdBy: eventType.createdBy.attributes.value,
           updatedAt: eventType.updatedAt.toISOString(),
+          updatedBy: eventType.updatedBy.attributes.value,
         },
         meta: {
           timestamp: new Date().toISOString(),
@@ -176,7 +186,7 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
       const { query } = request;
 
       const criteria = {
-        tenantId: resolvedTenantId.attributes.value,
+        tenantId: resolvedTenantId,
         service: query.service,
         isActive: query.isActive,
         limit: query.limit ?? 50,
@@ -188,9 +198,18 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
       return reply.send({
         success: true,
         data: result.data.map(eventType => ({
-          ...eventType,
+          id: eventType.id.attributes.value,
+          tenantId: eventType.attributes.tenantId.attributes.value,
+          service: eventType.attributes.service,
+          eventType: eventType.attributes.eventType,
+          description: eventType.attributes.description,
+          schemaVersion: eventType.attributes.schemaVersion,
+          jsonSchema: eventType.attributes.jsonSchema ?? undefined,
+          isActive: eventType.attributes.isActive,
           createdAt: eventType.createdAt.toISOString(),
+          createdBy: eventType.createdBy.attributes.value,
           updatedAt: eventType.updatedAt.toISOString(),
+          updatedBy: eventType.updatedBy.attributes.value,
         })),
         pagination: {
           limit: criteria.limit,
@@ -250,14 +269,23 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
         updatedAt: new Date(),
       };
 
-      const eventType = await opts.eventTypeService.updateEventType(id, updates, principal, resolvedTenantId);
+      const eventType = await opts.eventTypeService.updateEventType(new UUID(id), updates, principal, resolvedTenantId);
 
       return reply.send({
         success: true,
         data: {
-          ...eventType,
+          id: eventType.id.attributes.value,
+          tenantId: eventType.attributes.tenantId.attributes.value,
+          service: eventType.attributes.service,
+          eventType: eventType.attributes.eventType,
+          description: eventType.attributes.description,
+          schemaVersion: eventType.attributes.schemaVersion,
+          jsonSchema: eventType.attributes.jsonSchema ?? undefined,
+          isActive: eventType.attributes.isActive,
           createdAt: eventType.createdAt.toISOString(),
+          createdBy: eventType.createdBy.attributes.value,
           updatedAt: eventType.updatedAt.toISOString(),
+          updatedBy: eventType.updatedBy.attributes.value,
         },
         meta: {
           timestamp: new Date().toISOString(),
@@ -302,7 +330,7 @@ export const eventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (f
       const { principal, resolvedTenantId } = request;
       const { id } = request.params;
 
-      await opts.eventTypeService.deactivateEventType(id, principal, resolvedTenantId);
+      await opts.eventTypeService.deactivateEventType(new UUID(id), principal, resolvedTenantId);
 
       return reply.code(204).send();
     },
