@@ -28,7 +28,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -57,7 +57,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'production',
         } as ServerConfiguration,
       };
@@ -88,7 +88,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -110,7 +110,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'development',
           } as ServerConfiguration,
         };
@@ -131,7 +131,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'test',
           } as ServerConfiguration,
         };
@@ -151,7 +151,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'staging',
           } as ServerConfiguration,
         };
@@ -174,7 +174,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'development',
           } as ServerConfiguration,
         };
@@ -193,7 +193,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'development',
           } as ServerConfiguration,
         };
@@ -215,7 +215,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'production',
           } as ServerConfiguration,
         };
@@ -234,7 +234,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'production',
           } as ServerConfiguration,
         };
@@ -252,7 +252,7 @@ describe('createStorageClient', () => {
             mock: { isMock: true },
           } as StorageConfiguration,
           server: {
-            port: 3004,
+            port: 3000,
             nodeEnv: 'production',
           } as ServerConfiguration,
         };
@@ -276,7 +276,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -299,7 +299,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -318,7 +318,7 @@ describe('createStorageClient', () => {
           mock: { isMock: true },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'PRODUCTION',
         } as ServerConfiguration,
       };
@@ -341,7 +341,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -367,7 +367,7 @@ describe('createStorageClient', () => {
           },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'development',
         } as ServerConfiguration,
       };
@@ -387,7 +387,7 @@ describe('createStorageClient', () => {
           mock: { isMock: true },
         } as StorageConfiguration,
         server: {
-          port: 3004,
+          port: 3000,
           nodeEnv: 'production',
         } as ServerConfiguration,
       };

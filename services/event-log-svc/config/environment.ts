@@ -11,7 +11,7 @@ import { ConfigurationError } from '@intterra/errors';
  */
 export interface EnvironmentVariables {
   // Server Configuration
-  /** Server port (default: 3004) */
+  /** Server port (default: 3000) */
   PORT?: string;
   /** Node environment: development, production, test (default: development) */
   NODE_ENV?: string;
@@ -148,7 +148,7 @@ export function loadEnvironment(): ServiceConfig {
   }
 
   // Parse port with validation
-  const port = parseInt(env.PORT ?? '3004', 10);
+  const port = parseInt(env.PORT ?? '3000', 10);
   if (isNaN(port) || port < 1 || port > 65535) {
     throw new ConfigurationError(`Invalid PORT: ${env.PORT}`);
   }

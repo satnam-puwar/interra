@@ -147,7 +147,7 @@ The service will be available at `http://localhost:3003`.
 | Variable                                     | Description                                                  | Default                     |
 | -------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
 | **Server Configuration**                     |                                                              |                             |
-| `PORT`                                       | Server port                                                  | `3004`                      |
+| `PORT`                                       | Server port                                                  | `3000`                      |
 | `LOG_LEVEL`                                  | Logging level                                                | `info`                      |
 | `ALLOWED_ORIGINS`                            | Comma-separated list of allowed origins for CORS (optional)  |                             |
 | **Database Configuration**                   |                                                              |                             |

@@ -1597,7 +1597,7 @@ spec:
       - name: event-log-svc
         image: intterra/event-log-svc:latest
         ports:
-        - containerPort: 3003
+        - containerPort: 3000
         env:
         - name: DATABASE_URL
           valueFrom:
@@ -1614,13 +1614,13 @@ spec:
         readinessProbe:
           httpGet:
             path: /health/ready
-            port: 3003
+            port: 3000
           initialDelaySeconds: 10
           periodSeconds: 10
         livenessProbe:
           httpGet:
             path: /health/live
-            port: 3003
+            port: 3000
           initialDelaySeconds: 30
           periodSeconds: 30
 ```

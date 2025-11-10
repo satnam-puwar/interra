@@ -526,7 +526,7 @@ async function start() {
     await container.serviceBusConsumer.start();
   }
   
-  await fastify.listen({ port: 3003, host: '0.0.0.0' });
+  await fastify.listen({ port: 3000, host: '0.0.0.0' });
 }
 ```
 
@@ -603,8 +603,8 @@ After consolidating into `bootstrap.ts`:
      }
      
      // Start HTTP server
-     await fastify.listen({ port: 3003, host: '0.0.0.0' });
-     logger.info('✅ Event Log Service started on port 3003');
+     await fastify.listen({ port: 3000, host: '0.0.0.0' });
+     logger.info('✅ Event Log Service started on port 3000');
    }
 
    start().catch(console.error);
