@@ -367,11 +367,7 @@ export class UserService implements IUserService {
    * Validates user is active, then sends password reset email via external auth
    * Logs the attempt for audit purposes
    */
-  async adminInitiatePasswordReset(
-    targetUserId: UUID,
-    initiatorUserId: UUID,
-    principal: Principal,
-  ): Promise<{ email: string }> {
+  async adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<{ email: string }> {
     await this.authz.enforceOrThrow(principal, 'reset-password:read', {
       kind: 'reset-password',
       tenant: principal.tenantId,
@@ -401,12 +397,12 @@ export class UserService implements IUserService {
       });
 
       // Log successful attempt AFTER API call succeeds
-      await this.userRepo.savePasswordResetRequest(targetUserId, initiatorUserId, 'success');
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'success');
 
       return { email: targetUser.attributes.email };
     } catch (error) {
       // Log failed attempt AFTER API call fails
-      await this.userRepo.savePasswordResetRequest(targetUserId, initiatorUserId, 'failed');
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'failed');
       throw error;
     }
   }

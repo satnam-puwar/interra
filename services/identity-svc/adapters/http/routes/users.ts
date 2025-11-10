@@ -496,9 +496,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { userId } = req.body;
       const { principal } = req;
-      const authUser = getAuthenticatedUser(req);
 
-      const result = await userService.adminInitiatePasswordReset(new UUID(userId), authUser.userId, principal);
+      const result = await userService.adminInitiatePasswordReset(new UUID(userId), principal);
 
       return reply.status(200).send({
         message: 'Password reset instructions have been sent to the user.',
