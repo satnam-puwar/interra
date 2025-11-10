@@ -42,4 +42,19 @@ export class PgIncidentStatusRepo implements IIncidentStatusRepository {
 
     return incidentStatuses.map(reconstructIncidentStatus);
   }
+
+  async getById(id: UUID): Promise<IncidentStatus | null> {
+    const incidentStatus = await this._client
+      .selectFrom('core.incident_status')
+      .where('id', '=', id.attributes.value)
+      .where('deletedAt', 'is', null)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!incidentStatus) {
+      return null;
+    }
+
+    return reconstructIncidentStatus(incidentStatus);
+  }
 }

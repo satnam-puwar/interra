@@ -86,6 +86,7 @@ export interface TenantModuleStatusPayload {
 export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
+  getAllTenants(): Promise<Tenant[]>;
   getByName(tenantName: string): Promise<Tenant | null>;
   enableModuleForTenant(input: { tenantId: UUID; moduleId: UUID; enabledBy: UUID }): Promise<void>;
   getTenantModules(id: UUID): Promise<
