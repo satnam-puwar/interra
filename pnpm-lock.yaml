@@ -291,6 +291,9 @@ importers:
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/mediator':
+        specifier: workspace:*
+        version: link:../../lib/mediator
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain

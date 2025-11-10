@@ -1,5 +1,5 @@
 // ---- Import your use case factories (each returns a KeyedUseCase when given deps)
-import type { Ctx as CommonContext } from '@intterra/shared-domain/mediator';
+import type { Ctx as CommonContext } from '@intterra/mediator';
 import { makeGetReadyUseCase, type Deps as GetReadyDeps } from './get-ready/get-ready.use-case';
 
 // ---- Service-level Context & Deps -------------------------------------------
