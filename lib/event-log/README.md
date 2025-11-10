@@ -167,8 +167,8 @@ import {
 // Load configuration from environment
 const config = getEventLogClientConfig();
 
-// Create publisher instance
-const publisher = createEventLogPublisher(config);
+// Create publisher instance (async)
+const publisher = await createEventLogPublisher(config);
 
 // Define your event data type
 interface UserLoginData {
@@ -475,7 +475,7 @@ const fastify = Fastify();
 // Register as a plugin
 async function eventLogPlugin(fastify: FastifyInstance) {
   const config = getEventLogClientConfig();
-  const publisher = createEventLogPublisher(config);
+  const publisher = await createEventLogPublisher(config);
 
   fastify.decorate('eventLogPublisher', publisher);
 
@@ -1456,7 +1456,7 @@ interface IEventLogPublisher {
 Factory function to create the appropriate publisher based on configuration.
 
 ```typescript
-function createEventLogPublisher(config: EventLogClientConfig): IEventLogPublisher;
+async function createEventLogPublisher(config: EventLogClientConfig): Promise<IEventLogPublisher>;
 ```
 
 ## Best Practices

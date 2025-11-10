@@ -176,7 +176,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   );
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventPublisher = createEventLogPublisher(eventPublisherConfig);
+  const eventPublisher = await createEventLogPublisher(eventPublisherConfig);
 
   return {
     authorizationService,

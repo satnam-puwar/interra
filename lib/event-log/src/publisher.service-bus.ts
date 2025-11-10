@@ -1,4 +1,4 @@
-import { ServiceBusClient, type ServiceBusSender } from '@azure/service-bus';
+import type { ServiceBusClient, ServiceBusSender } from '@azure/service-bus';
 import type { Event } from './event';
 import type { IEventLogPublisher, PublishResult } from './publisher.interface';
 
@@ -6,8 +6,6 @@ import type { IEventLogPublisher, PublishResult } from './publisher.interface';
  * Configuration for Azure Service Bus Event Log Publisher
  */
 export interface ServiceBusPublisherConfig {
-  connectionString: string;
-  topicName: string;
   maxRetries?: number;
   retryDelayMs?: number;
   maxRetryDelayMs?: number;
@@ -18,28 +16,16 @@ export interface ServiceBusPublisherConfig {
  * Publishes events to an Azure Service Bus topic for consumption by event-log-svc.
  */
 export class ServiceBusEventLogPublisher implements IEventLogPublisher {
-  private readonly client: ServiceBusClient;
-  private readonly sender: ServiceBusSender;
-  private isInitialized = false;
-
-  constructor(private readonly config: ServiceBusPublisherConfig) {
-    this.client = new ServiceBusClient(config.connectionString);
-    this.sender = this.client.createSender(config.topicName);
-    this.isInitialized = true;
-  }
+  constructor(
+    private readonly client: ServiceBusClient,
+    private readonly sender: ServiceBusSender,
+    private readonly config: ServiceBusPublisherConfig,
+  ) {}
 
   /**
    * Publish a single event to the Service Bus topic
    */
   async publish<T extends Record<string, unknown>>(event: Event<T>): Promise<PublishResult> {
-    if (!this.isInitialized) {
-      return {
-        success: false,
-        error: 'Publisher is not initialized',
-        event: event as Event<Record<string, unknown>>,
-      };
-    }
-
     const maxRetries = this.config.maxRetries ?? 3;
     let lastError: Error | undefined;
 
@@ -75,14 +61,6 @@ export class ServiceBusEventLogPublisher implements IEventLogPublisher {
    * Publish multiple events in batch
    */
   async publishBatch<T extends Record<string, unknown>>(events: Event<T>[]): Promise<PublishResult[]> {
-    if (!this.isInitialized) {
-      return events.map(event => ({
-        success: false,
-        error: 'Publisher is not initialized',
-        event: event as Event<Record<string, unknown>>,
-      }));
-    }
-
     if (events.length === 0) {
       return [];
     }
@@ -125,11 +103,8 @@ export class ServiceBusEventLogPublisher implements IEventLogPublisher {
    * Close the publisher and clean up resources
    */
   async close(): Promise<void> {
-    if (this.isInitialized) {
-      await this.sender.close();
-      await this.client.close();
-      this.isInitialized = false;
-    }
+    await this.sender.close();
+    await this.client.close();
   }
 
   /**

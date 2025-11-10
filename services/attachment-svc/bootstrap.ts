@@ -89,7 +89,7 @@ export async function createAttachmentServiceContainer({
 
   // Create event publisher
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
   const attachmentRepository = new PgAttachmentRepository(db);

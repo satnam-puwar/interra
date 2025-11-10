@@ -129,7 +129,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   }
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
   // Initialize the user repository using the database connection.

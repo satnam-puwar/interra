@@ -15,7 +15,7 @@ import { ConfigurationError } from '@intterra/errors';
  * @returns An instance of `IEventLogPublisher` based on the configuration.
  * @throws {ConfigurationError} If mock publisher is used in production or Service Bus configuration is missing.
  */
-export function createEventLogPublisher(config: EventLogClientConfig): IEventLogPublisher {
+export async function createEventLogPublisher(config: EventLogClientConfig): Promise<IEventLogPublisher> {
   if (config.useMock) {
     if (process.env.NODE_ENV === 'production') {
       throw new ConfigurationError('Mock event log publisher cannot be used in production environment');
@@ -28,10 +28,16 @@ export function createEventLogPublisher(config: EventLogClientConfig): IEventLog
     throw new ConfigurationError('Service Bus configuration is required when not using mock publisher');
   }
 
-  // Create Service Bus publisher
-  return new ServiceBusEventLogPublisher({
-    connectionString: config.serviceBus.connectionString,
-    topicName: config.serviceBus.topicName,
+  // Dynamically import Azure Service Bus SDK
+  // eslint-disable-next-line @typescript-eslint/naming-convention
+  const { ServiceBusClient } = await import('@azure/service-bus');
+
+  // Create Service Bus client and sender
+  const client = new ServiceBusClient(config.serviceBus.connectionString);
+  const sender = client.createSender(config.serviceBus.topicName);
+
+  // Create Service Bus publisher with injected dependencies
+  return new ServiceBusEventLogPublisher(client, sender, {
     maxRetries: config.retry.maxRetries,
     retryDelayMs: config.retry.retryDelayMs,
     maxRetryDelayMs: config.retry.maxRetryDelayMs,
