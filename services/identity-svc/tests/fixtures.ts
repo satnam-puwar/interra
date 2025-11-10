@@ -138,6 +138,7 @@ export function createMockTenantRepository(): MockedObject<ITenantRepository> {
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
     getAllTenants: vi.fn(),
+    getTenantsByUserId: vi.fn(),
   };
 }
 
@@ -292,13 +293,14 @@ export function createMockRoleService(): MockedObject<IRoleService> {
 export function createMockTenantService(): MockedObject<ITenantService> {
   return {
     createTenant: vi.fn(),
-    updateTenant: vi.fn(),
     getTenantById: vi.fn(),
+    updateTenant: vi.fn(),
     setTenantStatus: vi.fn(),
     setTenantPublicStatus: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    getTenantModules: vi.fn(),
     setTenantModuleStatus: vi.fn(),
+    getTenantModules: vi.fn(),
+    searchTenantsWithModules: vi.fn(),
+    getTenantsByUserId: vi.fn(),
   };
 }
 

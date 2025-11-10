@@ -3,9 +3,9 @@ import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
+import { createMockAuthorizationService, createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import guestInvitationRoutes from './guest-invitations.route';
 
@@ -43,10 +43,7 @@ function buildFastifyWithGuestInvitations(
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
-  const mockAuthorizationService = {
-    can: vi.fn().mockResolvedValue(true),
-    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-  };
+  const mockAuthorizationService = createMockAuthorizationService();
 
   const diContainer = createMockDiContainer({
     invitationService,
