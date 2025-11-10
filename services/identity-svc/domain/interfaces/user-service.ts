@@ -92,9 +92,7 @@ export interface CreateUserPayload {
   groupIds?: string[];
 }
 
-export type UpdateUserPayload = Partial<
-  Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>
->;
+export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
 
 export interface IUserService {
   createUser(payload: CreateUserPayload): Promise<User>;
@@ -104,6 +102,7 @@ export interface IUserService {
   setUserStatus(id: string, status: boolean, actorId: string): Promise<User>;
   getUsers(query: UserListQuery): Promise<UserListResponse>;
   deleteUser(id: UUID, actorId: UUID): Promise<User>;
+  extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void>;
   adminInitiatePasswordReset(
     targetUserId: UUID,
     initiatorUserId: UUID,

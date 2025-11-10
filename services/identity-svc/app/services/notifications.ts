@@ -14,10 +14,7 @@ export class NotificationService implements INotificationService {
     private readonly authz: IAuthorizationService,
   ) {}
 
-  async getNotificationPreferences(
-    userId: UUID,
-    principal: Principal,
-  ): Promise<NotificationPrefsResponseData | null> {
+  async getNotificationPreferences(userId: UUID, principal: Principal): Promise<NotificationPrefsResponseData | null> {
     await this.authz.enforceOrThrow(principal, 'notification-preferences:read', {
       kind: 'notification-preferences',
       id: principal.userId.attributes.value,
@@ -25,8 +22,7 @@ export class NotificationService implements INotificationService {
       uri: `user/${principal.userId.attributes.value}/notification-preferences/`,
     });
 
-    const categoryPrefs =
-      await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
+    const categoryPrefs = await this.notificationRepository.getUserNotificationCategoryPrefs(userId);
     const globalPrefs = await this.notificationRepository.getUserNotificationGlobalPrefs(userId);
 
     if (globalPrefs == null || categoryPrefs == null || categoryPrefs.length === 0) {
@@ -72,12 +68,10 @@ export class NotificationService implements INotificationService {
         createdAt: new Date(),
       };
 
-      const globalData =
-        await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
+      const globalData = await this.notificationRepository.saveUserNotificationGlobalPrefs(globalPrefs);
       const categoryData = await Promise.all(
         categoryPrefs.map(async pref => {
-          const categoryIdObj =
-            typeof pref.categoryId === 'string' ? new UUID(pref.categoryId) : pref.categoryId;
+          const categoryIdObj = typeof pref.categoryId === 'string' ? new UUID(pref.categoryId) : pref.categoryId;
           return this.notificationRepository.saveUserNotificationCategoryPrefs({
             userId: userIdObj,
             categoryId: categoryIdObj,

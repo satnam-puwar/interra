@@ -58,9 +58,7 @@ describe('CasbinAuthorizationService', () => {
     });
 
     it('throws for unknown level', () => {
-      expect(() => CasbinAuthorizationService.getEnforcementContext('invalid' as any)).toThrow(
-        ConfigurationError,
-      );
+      expect(() => CasbinAuthorizationService.getEnforcementContext('invalid' as any)).toThrow(ConfigurationError);
     });
   });
 
@@ -78,9 +76,9 @@ describe('CasbinAuthorizationService', () => {
     });
 
     it('throws ConfigurationError if unknown level is provided', async () => {
-      await expect(
-        service.can(mockPrincipal as any, 'read', mockResource as any, 'invalid' as any),
-      ).rejects.toThrow(ConfigurationError);
+      await expect(service.can(mockPrincipal as any, 'read', mockResource as any, 'invalid' as any)).rejects.toThrow(
+        ConfigurationError,
+      );
     });
   });
 
@@ -92,16 +90,16 @@ describe('CasbinAuthorizationService', () => {
 
     it('throws ConfigurationError if resource kind is missing', async () => {
       const badResource = { ...mockResource, kind: '' };
-      await expect(
-        service.canCoarse(mockPrincipal as any, 'read', badResource as any),
-      ).rejects.toThrow(ConfigurationError);
+      await expect(service.canCoarse(mockPrincipal as any, 'read', badResource as any)).rejects.toThrow(
+        ConfigurationError,
+      );
     });
 
     it('throws ConfigurationError if resource service is missing', async () => {
       const badResource = { ...mockResource, service: '' };
-      await expect(
-        service.canCoarse(mockPrincipal as any, 'read', badResource as any),
-      ).rejects.toThrow(ConfigurationError);
+      await expect(service.canCoarse(mockPrincipal as any, 'read', badResource as any)).rejects.toThrow(
+        ConfigurationError,
+      );
     });
   });
 
@@ -113,9 +111,9 @@ describe('CasbinAuthorizationService', () => {
 
     it('throws ConfigurationError if resource service is missing', async () => {
       const badResource = { ...mockResource, service: '' };
-      await expect(
-        service.canFine(mockPrincipal as any, 'read', badResource as any),
-      ).rejects.toThrow(ConfigurationError);
+      await expect(service.canFine(mockPrincipal as any, 'read', badResource as any)).rejects.toThrow(
+        ConfigurationError,
+      );
     });
   });
 
@@ -126,15 +124,13 @@ describe('CasbinAuthorizationService', () => {
 
     it('does not throw if can returns true', async () => {
       vi.spyOn(service, 'can').mockResolvedValue(true);
-      await expect(
-        service.enforceOrThrow(mockPrincipal as any, 'read', mockResource as any),
-      ).resolves.not.toThrow();
+      await expect(service.enforceOrThrow(mockPrincipal as any, 'read', mockResource as any)).resolves.not.toThrow();
     });
     it('throws ForbiddenError if can returns false', async () => {
       vi.spyOn(service, 'can').mockResolvedValue(false);
-      await expect(
-        service.enforceOrThrow(mockPrincipal as any, 'read', mockResource as any),
-      ).rejects.toThrow(ForbiddenError);
+      await expect(service.enforceOrThrow(mockPrincipal as any, 'read', mockResource as any)).rejects.toThrow(
+        ForbiddenError,
+      );
     });
   });
 
@@ -213,9 +209,9 @@ describe('CasbinAuthorizationService', () => {
         tenantId: tenant1Id,
       };
       const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
-      await expect(
-        service.enforceOrThrow(principal, 'group.create', resource, 'coarse'),
-      ).rejects.toThrowError(/not authorized/i);
+      await expect(service.enforceOrThrow(principal, 'group.create', resource, 'coarse')).rejects.toThrowError(
+        /not authorized/i,
+      );
     });
 
     it('throws ForbiddenError if not allowed (enforceOrThrow) for fine', async () => {
@@ -231,9 +227,9 @@ describe('CasbinAuthorizationService', () => {
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
       };
-      await expect(
-        service.enforceOrThrow(principal, 'group.create', resource, 'fine'),
-      ).rejects.toThrowError(/not authorized/i);
+      await expect(service.enforceOrThrow(principal, 'group.create', resource, 'fine')).rejects.toThrowError(
+        /not authorized/i,
+      );
     });
 
     it('throws ForbiddenError if not allowed (enforceOrThrow) for coarse', async () => {
@@ -243,9 +239,9 @@ describe('CasbinAuthorizationService', () => {
         tenantId: tenant1Id,
       };
       const resource: Resource = { kind: 'group', tenant: tenant1Id, service: SERVICE_NAME };
-      await expect(
-        service.enforceOrThrow(principal, 'group.read', resource, 'coarse'),
-      ).rejects.toThrowError(/not authorized/i);
+      await expect(service.enforceOrThrow(principal, 'group.read', resource, 'coarse')).rejects.toThrowError(
+        /not authorized/i,
+      );
     });
 
     it('throws ForbiddenError if not allowed (enforceOrThrow) for fine', async () => {
@@ -261,9 +257,9 @@ describe('CasbinAuthorizationService', () => {
         uri: `tenant/${tenant1Id.attributes.value}/group`,
         name: 'Test Group',
       };
-      await expect(
-        service.enforceOrThrow(principal, 'group.read', resource, 'fine'),
-      ).rejects.toThrowError(/not authorized/i);
+      await expect(service.enforceOrThrow(principal, 'group.read', resource, 'fine')).rejects.toThrowError(
+        /not authorized/i,
+      );
     });
   });
 });

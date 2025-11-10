@@ -178,9 +178,7 @@ describe('CauseOfFire Entity', () => {
       );
 
       expect(() => causeOfFire.updateValue('', userId)).toThrow(BadValueError);
-      expect(() => causeOfFire.updateValue('', userId)).toThrow(
-        'Cause of fire value cannot be empty or null',
-      );
+      expect(() => causeOfFire.updateValue('', userId)).toThrow('Cause of fire value cannot be empty or null');
     });
 
     it('should throw error when new value is only whitespace', () => {

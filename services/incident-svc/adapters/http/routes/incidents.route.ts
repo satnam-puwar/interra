@@ -1,21 +1,21 @@
 import type { Resource } from '@intterra/authz';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantResolutionMiddleware,
-  tenantHeaderSchema,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import {
   incidentSchema,
   createIncidentRequestSchema,
   incidentDetailsSchema,
+  incidentListResponseSchema,
+  incidentListQuerySchema,
 } from '../schemas/incidents.schema';
-import { transformIncidentToDTO, transformIncidentDetailsToDTO } from '@app/dtos';
+import { transformIncidentToDTO, transformIncidentDetailsToDTO, transformIncidentListToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Point } from 'geojson';
 import { Type } from '@sinclair/typebox';
+import type { Static } from '@sinclair/typebox';
+import type { IncidentListQuery, IncidentListSortField } from '@domain/interfaces';
 
 // HTTP Request DTO - lives in the route layer
 interface CreateIncidentRequestDTO {
@@ -62,9 +62,7 @@ interface CreateIncidentServicePayload {
 }
 
 // Transform HTTP DTO to service payload - lives in the route layer
-function transformCreateIncidentDTOToPayload(
-  dto: CreateIncidentRequestDTO,
-): CreateIncidentServicePayload {
+function transformCreateIncidentDTOToPayload(dto: CreateIncidentRequestDTO): CreateIncidentServicePayload {
   return {
     name: dto.name,
     incidentTypeId: new UUID(dto.incidentTypeId),
@@ -94,6 +92,72 @@ function transformCreateIncidentDTOToPayload(
 const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { incidentService } = fastify.diContainer;
 
+  // === Get Incident List ===
+  fastify.get<{
+    Querystring: Static<typeof incidentListQuerySchema>;
+  }>(
+    '/',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Get list of incidents',
+        description: 'Retrieves a paginated list of incidents with filtering and search.',
+        tags: ['Incident'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        querystring: incidentListQuerySchema,
+        response: {
+          200: incidentListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'incident:read',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const queryParams = request.query;
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['name', 'startedAt', 'endedAt', 'createdAt', 'updatedAt'],
+        allowedFilterFields: ['incidentStatus', 'incidentTypeId', 'agencyIds', 'isPublic', 'startDate', 'search'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+
+      const processedQuery = queryBuilder.build(queryParams);
+
+      const query: IncidentListQuery = {
+        tenantId: resolvedTenantId,
+        pagination: processedQuery.pagination,
+        filters: processedQuery.filters,
+      };
+
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as IncidentListSortField,
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      const result = await incidentService.getIncidentList(query, principal);
+      const transformedResult = transformIncidentListToDTO(result);
+
+      return reply.status(200).send(transformedResult);
+    },
+  );
+
   // === Create Incident ===
   fastify.post<{
     Body: CreateIncidentRequestDTO;
@@ -121,8 +185,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'incident:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
             },
           ],
         },
@@ -166,8 +229,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'incident:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'incident', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
             },
           ],
         },
@@ -178,11 +240,7 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const { id } = request.params;
 
       const incidentId = new UUID(id);
-      const result = await incidentService.getIncidentDetails(
-        incidentId,
-        resolvedTenantId,
-        principal,
-      );
+      const result = await incidentService.getIncidentDetails(incidentId, resolvedTenantId, principal);
 
       return reply.code(200).send(transformIncidentDetailsToDTO(result));
     },

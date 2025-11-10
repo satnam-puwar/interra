@@ -3,10 +3,7 @@ import { ForbiddenError, UnauthorizedError } from '@intterra/errors';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import type { FastifyAuthzPluginOptions, IAuthConfig } from './fastify-authz.types';
-import {
-  DEFAULT_PRINCIPAL,
-  mapAppTokenPayloadToPrincipal,
-} from './map-app-token-payload-to-principal';
+import { DEFAULT_PRINCIPAL, mapAppTokenPayloadToPrincipal } from './map-app-token-payload-to-principal';
 
 /**
  * Fastify plugin for authorization (authz) middleware.
@@ -94,12 +91,7 @@ const plugin: FastifyPluginCallback<FastifyAuthzPluginOptions> = (fastify, opts,
       requirements.map(async r => {
         try {
           const resource = typeof r.resource === 'function' ? r.resource(req) : r.resource;
-          return authorizationService.can(
-            principal,
-            r.action,
-            await resource,
-            authorizationCheckLevel,
-          );
+          return authorizationService.can(principal, r.action, await resource, authorizationCheckLevel);
         } catch (error) {
           // Log the error for debugging but return false to deny access
           req.log.error({ error, requirement: r }, 'Failed to resolve resource for authorization');

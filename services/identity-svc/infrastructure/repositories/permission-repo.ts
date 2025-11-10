@@ -13,11 +13,7 @@ export class PermissionRepository implements IPermissionRepository {
   async getPermissionsByRoleId(roleId: UUID): Promise<PermissionAttributes[]> {
     const permissions = await this._db
       .selectFrom('identity.role_permissions')
-      .innerJoin(
-        'identity.permissions',
-        'identity.role_permissions.permissionId',
-        'identity.permissions.id',
-      )
+      .innerJoin('identity.permissions', 'identity.role_permissions.permissionId', 'identity.permissions.id')
       .selectAll('identity.permissions')
       .where('identity.role_permissions.roleId', '=', roleId.attributes.value)
       .where('identity.role_permissions.isActive', '=', true)

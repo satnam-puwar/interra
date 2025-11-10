@@ -83,6 +83,7 @@ function buildFastifyWithTenantService(
     setUserStatus: vi.fn(),
     getUsers: vi.fn(),
     deleteUser: vi.fn(),
+    extendAccountExpiry: vi.fn(),
     adminInitiatePasswordReset: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
@@ -107,6 +108,7 @@ function buildFastifyWithTenantService(
     createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
   const mockGroupService: MockedObject<IGroupService> = {
     createGroup: vi.fn(),
@@ -162,6 +164,7 @@ function buildFastifyWithTenantService(
     user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
     staffService: mockStaffService,
     passwordPolicy: {} as any,
+    defaultPasswordPolicy: {} as any,
     invitationService: {} as any,
     termsAndConditionsService: {} as any,
     notificationService: {} as any, // <-- Add this line to satisfy the DI contract
@@ -185,6 +188,7 @@ function buildFastifyWithTenantService(
       user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
       staffService: mockStaffService,
       passwordPolicy: {} as any,
+      defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any, // <-- Add this line to satisfy the DI contract
@@ -511,11 +515,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
-        tenant.id.attributes.value,
-        true,
-        expect.any(String),
-      );
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, true, expect.any(String));
     });
   });
 
@@ -533,11 +533,7 @@ describe('tenant routes', () => {
       });
 
       expect(res.statusCode).toBe(204);
-      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(
-        tenant.id.attributes.value,
-        false,
-        expect.any(String),
-      );
+      expect(tenantService.setTenantStatus).toHaveBeenCalledWith(tenant.id.attributes.value, false, expect.any(String));
     });
   });
 

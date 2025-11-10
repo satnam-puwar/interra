@@ -6,70 +6,50 @@ import {
   errorResponseSchemas,
   createEntitySchema,
   describeResource,
+  tenantResolutionMiddleware,
 } from '@intterra/http';
-import { transformUserToDTO, transformTenantStaffToDTO } from '@app/dtos';
-import { NotFoundError } from '@intterra/errors';
+import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type {
-  CreateStaffRequest,
-  CreateTenantStaffPayload,
-} from '@domain/interfaces/staff-service';
+import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 //=== SCHEMAS ===
-export const createUserSchema = Type.Object({
-  firstName: Type.String(),
-  middleName: Type.Optional(Type.String()),
-  lastName: Type.String(),
+export const createStaffSchema = Type.Object({
   email: Type.String({ format: 'email' }),
-  username: Type.String(),
-  phoneNumber: Type.Optional(Type.String()),
-  password: Type.String({ minLength: 8 }), // optional: enforce tenant password policy
-  tenantId: Type.String({ format: 'uuid' }),
   roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-});
-
-export const updateUserSchema = Type.Object({
-  firstName: Type.Optional(Type.String()),
-  middleName: Type.Optional(Type.String()),
-  lastName: Type.Optional(Type.String()),
-  phoneNumber: Type.Optional(Type.String()),
-  isActive: Type.Optional(Type.Boolean()),
-  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
-  groupIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  tenantIds: Type.Optional(Type.Union([Type.Array(Type.String({ format: 'uuid' }))])),
+  selectAll: Type.Boolean(),
 });
 
 const roleSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  description: Type.Optional(Type.String()),
 });
 
-const groupSchema = Type.Object({
+const tenantSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  email: Type.Optional(Type.String()),
 });
 
 const userAttributes = Type.Object({
   authId: Type.String({ format: 'uuid' }),
   firstName: Type.String(),
-  middleName: Type.Union([Type.String(), Type.Null()]),
+  middleName: Type.Optional(Type.String()),
   lastName: Type.String(),
   email: Type.String({ format: 'email' }),
   username: Type.String(),
   phoneNumber: Type.Optional(Type.String()),
   isActive: Type.Boolean(),
-  tenantId: Type.String({ format: 'uuid' }),
 });
 
 const baseUserSchema = createEntitySchema(userAttributes);
 const userSchema = Type.Object({
   ...baseUserSchema.properties,
   roles: Type.Array(roleSchema),
-  groups: Type.Array(groupSchema),
+  tenants: Type.Array(tenantSchema),
 });
 
 export const assignTenantSchema = Type.Object({
@@ -95,16 +75,21 @@ export const staffTenantSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { entraUserService, staffService } = fastify.diContainer;
+  // const { entraUserService, staffService } = fastify.diContainer;
+  const { staffService } = fastify.diContainer;
+
   // create user route
   fastify.post<{
-    Body: Static<typeof createUserSchema>;
+    Body: Static<typeof createStaffSchema>;
     Reply: Static<typeof userSchema>;
   }>(
     '/',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        body: createUserSchema,
+        description: 'Add a new staff user',
+        tags: ['Staff'],
+        body: createStaffSchema,
         response: {
           201: userSchema,
           400: errorResponseSchemas[400],
@@ -112,49 +97,37 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           409: errorResponseSchemas[409],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'staff:create',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'staff:create', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
       const payload = req.body;
+
       const userPayload = getAuthenticatedUser(req);
-      // #region Check Email exist in Entra
-      const entraLookup = await entraUserService.checkUserExists(payload.email);
-      if (
-        entraLookup.exists === false ||
-        entraLookup.id === null ||
-        entraLookup.id === undefined ||
-        entraLookup.id.trim() === ''
-      ) {
-        throw new NotFoundError(
-          `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
-        );
-      }
-      const authId = entraLookup.id;
+      const { principal } = req;
+      const user = await staffService.createStaff(
+        {
+          email: payload.email,
+          selectAll: payload.selectAll,
+          createdBy: new UUID(userPayload.userId.attributes.value),
+          updatedBy: new UUID(userPayload.userId.attributes.value),
+          ...(payload.roleIds !== undefined ? { roleIds: payload.roleIds.map(id => new UUID(id)) } : {}),
+          ...(payload.tenantIds !== undefined && payload.tenantIds.length > 0
+            ? { tenantIds: payload.tenantIds.map(id => new UUID(id)) }
+            : {}),
+        },
+        principal,
+      );
 
-      const createStaffRequest: CreateStaffRequest = {
-        authId,
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        password: payload.password,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        isActive: true,
-        createdBy: userPayload.userId,
-        updatedBy: userPayload.userId,
-      };
-
-      if (Array.isArray(payload.roleIds)) {
-        createStaffRequest.roleIds = payload.roleIds.map(id => new UUID(id));
-      }
-      if (Array.isArray(payload.groupIds)) {
-        createStaffRequest.groupIds = payload.groupIds.map(id => new UUID(id));
-      }
-
-      if (payload.middleName !== undefined) createStaffRequest.middleName = payload.middleName;
-      if (payload.phoneNumber !== undefined) createStaffRequest.phoneNumber = payload.phoneNumber;
-
-      const user = await staffService.createStaff(createStaffRequest);
-      return reply.status(201).send(transformUserToDTO(user));
+      return reply.status(201).send(transformStaffToDTO(user));
     },
   );
 
@@ -187,8 +160,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'tenant-staff:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'user', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'user', SERVICE_NAME),
             },
           ],
         },
@@ -206,10 +178,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tenantIds: body.tenantIds.map(id => new UUID(id)),
         selectAll: body.selectAll,
       };
-      const result = await staffService.assignTenantsToStaff(
-        payload as CreateTenantStaffPayload,
-        principal,
-      );
+      const result = await staffService.assignTenantsToStaff(payload as CreateTenantStaffPayload, principal);
       return reply.status(200).send(result.map(transformTenantStaffToDTO));
     },
   );

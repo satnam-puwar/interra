@@ -1,11 +1,16 @@
 import type { Incident } from '@domain/entities';
-import type { IncidentDetailsServiceData } from '@domain/interfaces/incident-service.interface';
+import type {
+  IncidentDetailsServiceData,
+  IncidentListServiceData,
+} from '@domain/interfaces/incident-service.interface';
 import type { WildfireMetadataDTO } from './wildfire-metadata.dto';
 import type { PerimeterDTO } from './perimeter.dto';
 import type { Point } from 'geojson';
 import { transformCountyToDTO, type CountyDTO } from './county.dto';
 import { transformAgencyToDTO, type AgencyDTO } from './agency.dto';
 import { transformCommandTeamToDTO, type CommandTeamDTO } from './command-team.dto';
+import { transformIncidentStatusToDTO, type IncidentStatusDTO } from './incident-status.dto';
+import { transformIncidentTypeToDTO, type IncidentTypeDTO } from './incident-type.dto';
 
 export interface IncidentDTO {
   id: string;
@@ -33,6 +38,36 @@ export interface IncidentDTO {
     hasAttachments: boolean;
     parentIncidentId?: string | undefined;
     hyperlinks?: unknown[] | undefined;
+  };
+}
+
+export interface IncidentListItemDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  updatedBy: string;
+  attributes: {
+    name: string;
+    description?: string | undefined;
+    incidentStatus: IncidentStatusDTO;
+    incidentType: IncidentTypeDTO;
+    state: string;
+    startedAt: string;
+    endedAt?: string | undefined;
+    isPublic: boolean;
+    locationDescription?: string | undefined;
+    geom?: Point | undefined;
+    agencies: AgencyDTO[];
+  };
+}
+
+export interface IncidentListResponseDTO {
+  incidents: IncidentListItemDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
   };
 }
 
@@ -101,9 +136,33 @@ export function transformIncidentToDTO(incident: Incident): IncidentDTO {
   };
 }
 
-export function transformIncidentDetailsToDTO(
-  data: IncidentDetailsServiceData,
-): IncidentDetailsDTO {
+export function transformIncidentListToDTO(data: IncidentListServiceData): IncidentListResponseDTO {
+  return {
+    incidents: data.incidents.map(item => ({
+      id: item.incident.id.attributes.value,
+      createdAt: item.incident.createdAt.toISOString(),
+      updatedAt: item.incident.updatedAt.toISOString(),
+      createdBy: item.incident.createdBy.attributes.value,
+      updatedBy: item.incident.updatedBy.attributes.value,
+      attributes: {
+        name: item.incident.attributes.name,
+        description: item.incident.attributes.description ?? undefined,
+        incidentStatus: transformIncidentStatusToDTO(item.incidentStatus),
+        incidentType: transformIncidentTypeToDTO(item.incidentType),
+        state: item.incident.attributes.state,
+        startedAt: item.incident.attributes.startedAt.toISOString(),
+        endedAt: item.incident.attributes.endedAt?.toISOString(),
+        isPublic: item.incident.attributes.isPublic,
+        locationDescription: item.incident.attributes.locationDescription ?? undefined,
+        geom: item.incident.attributes.geom as Point | undefined,
+        agencies: item.agencies.map(transformAgencyToDTO),
+      },
+    })),
+    pagination: data.pagination,
+  };
+}
+
+export function transformIncidentDetailsToDTO(data: IncidentDetailsServiceData): IncidentDetailsDTO {
   return {
     id: data.incident.id.attributes.value,
     createdAt: data.incident.createdAt.toISOString(),
@@ -132,9 +191,7 @@ export function transformIncidentDetailsToDTO(
       hyperlinks: data.incident.attributes.hyperlinks,
       countyDetails: data.countyDetails.map(transformCountyToDTO),
       agencyDetails: data.agencyDetails.map(transformAgencyToDTO),
-      commandTeamDetails: data.commandTeamDetails
-        ? transformCommandTeamToDTO(data.commandTeamDetails)
-        : undefined,
+      commandTeamDetails: data.commandTeamDetails ? transformCommandTeamToDTO(data.commandTeamDetails) : undefined,
       wildfireMetadata: data.wildfireMetadata
         ? {
             id: data.wildfireMetadata.id.attributes.value,
@@ -148,8 +205,7 @@ export function transformIncidentDetailsToDTO(
               acresBurned: data.wildfireMetadata.acresBurned,
               fuelType: data.wildfireMetadata.fuelType,
               containmentPercentage: data.wildfireMetadata.containmentPercentage,
-              expectedFullContainmentDate:
-                data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
+              expectedFullContainmentDate: data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
             },
           }
         : undefined,

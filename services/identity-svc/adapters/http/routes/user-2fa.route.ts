@@ -73,9 +73,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (result === '') {
         return reply.code(401).send('Failed to send 2FA code');
       }
-      return reply
-        .code(200)
-        .send({ message: '2FA code sent successfully. Please check your email.' });
+      return reply.code(200).send({ message: '2FA code sent successfully. Please check your email.' });
     },
   );
 
@@ -102,8 +100,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: '2fa-activation:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, '2fa-activation:create', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, '2fa-activation:create', SERVICE_NAME),
             },
           ],
         },
@@ -111,10 +108,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.activate2Fa(
-        principal,
-        request.body as UserActivate2FaRequest,
-      );
+      const result = await user2FaService.activate2Fa(principal, request.body as UserActivate2FaRequest);
       return reply.code(200).send(result);
     },
   );
@@ -151,10 +145,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.deactivate2Fa(
-        principal,
-        request.body as UserDeactivate2FaRequest,
-      );
+      const result = await user2FaService.deactivate2Fa(principal, request.body as UserDeactivate2FaRequest);
       return reply.code(200).send({ message: result });
     },
   );
