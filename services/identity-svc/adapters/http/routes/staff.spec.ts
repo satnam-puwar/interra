@@ -31,6 +31,8 @@ import { buildFastifyTestServer } from '../tests/server-factory';
 import jwt from 'jsonwebtoken';
 import type { AppTokenPayload } from '@intterra/http';
 import type { IdentityServiceDIContainer } from 'di';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import type { IAuthorizationService } from '@intterra/authz';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
@@ -127,6 +129,11 @@ function buildFastifyWithUserService(
     addMfa: vi.fn(),
     getMfaByUserId: vi.fn(),
   };
+  const mockAuthorizationService: IAuthorizationService = {
+    can: vi.fn().mockResolvedValue(true),
+    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
+  };
+
   const diContainer = {
     userService,
     externalUserService: mockExternalUserService,
@@ -140,7 +147,7 @@ function buildFastifyWithUserService(
     staffService,
     userMfaService: mockUserMfaService,
     user2FaService: {} as any,
-    authorizationService: {} as any,
+    authorizationService: mockAuthorizationService,
     authorizationManagementService: {} as any,
     passwordPolicy: {} as any,
     defaultPasswordPolicy: {} as any,
@@ -167,7 +174,12 @@ function buildFastifyWithUserService(
     }),
   });
 
-  fastify.register(staffRoutes);
+  // Apply authorization middleware
+  fastify.register(fastifyAuthz, {
+    authorizationService: mockAuthorizationService,
+  });
+
+  fastify.register(staffRoutes, { prefix: '/staff' });
   return fastify;
 }
 
