@@ -49,6 +49,11 @@ const serviceConfig = {
     outfile: 'dist/proximity-alerts-af2-func.cjs',
     tsconfig: 'services/proximity-alerts/tsconfig.json',
   },
+  'cad-svc': {
+    entryPoint: 'services/cad-svc/main.ts',
+    outfile: 'dist/cad-svc.cjs',
+    tsconfig: 'services/cad-svc/tsconfig.json',
+  },
 } as const;
 
 type ServiceName = keyof typeof serviceConfig;
