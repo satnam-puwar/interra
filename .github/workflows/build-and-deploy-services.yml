@@ -10,6 +10,7 @@ name: Build and Deploy Services
 # - ACR_SHORT_PATH: Short path for the Azure Container Registry (ACR).
 # - ACR_FULL_PATH: Full name for the Azure Container Registry (ACR).
 # - APP_ID: GitHub App ID for cross-repository access.
+# - NODE_ENV_CAD: Node environment for cad service (e.g., production, development).
 # - NODE_ENV_IDENTITY: Node environment for identity service (e.g., production, development).
 # - NODE_ENV_INCIDENT: Node environment for incident service (e.g., production, development).
 # - NODE_ENV_PUBLIC_USERS: Node environment for public users service (e.g., production, development).
@@ -51,7 +52,7 @@ on:
   workflow_dispatch:
     inputs:
       services:
-        description: "Comma-separated list of services to build. (e.g. identity-svc, incident-svc, public-users, attachment-svc, event-log-svc). Leave empty to build all changed services."
+        description: "Comma-separated list of services to build. (e.g. identity-svc, incident-svc, public-users, attachment-svc, event-log-svc, cad-svc). Leave empty to build all changed services."
         required: false
         type: string
       force_build_all:
@@ -108,6 +109,7 @@ jobs:
             ["public-users"]='{"name":"public-users-service","dockerfile":"Dockerfile.public-users","migrations_dockerfile":"Dockerfile.public-users-migrations","node_env_var":"NODE_ENV_PUBLIC_USERS"}'
             ["attachment-svc"]='{"name":"attachment-service","dockerfile":"Dockerfile","migrations_dockerfile":"Dockerfile.migrations","node_env_var":"NODE_ENV_ATTACHMENT"}'
             ["event-log-svc"]='{"name":"event-log-service","dockerfile":"Dockerfile.event-log","migrations_dockerfile":"Dockerfile.event-log-migrations","node_env_var":"NODE_ENV_EVENT_LOG"}'
+            ["cad-svc"]='{"name":"cad-service","dockerfile":"Dockerfile","migrations_dockerfile":"Dockerfile.migrations","node_env_var":"NODE_ENV_CAD"}'
           )
           
           # Derive list of all services from CONFIG keys (single source of truth)
