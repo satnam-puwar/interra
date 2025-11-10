@@ -115,7 +115,7 @@ export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteO
       },
     },
     handler: async (req, reply) => {
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
       // Handle multipart file upload
       const data = await req.file();

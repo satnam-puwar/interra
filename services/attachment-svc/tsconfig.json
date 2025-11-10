@@ -12,11 +12,7 @@
       "@services/*": ["./services/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
-      "@tests/*": ["./tests/*"],
-      "@intterra/shared-domain": ["../../lib/shared-domain"],
-      "@intterra/errors": ["../../lib/errors"],
-      "@intterra/http": ["../../lib/http"],
-      "@intterra/authz": ["../../lib/authz"]
+      "@tests/*": ["./tests/*"]
     }
   },
   "include": ["./**/*.ts"],

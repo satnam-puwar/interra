@@ -1,26 +1,11 @@
 import type { TermsAndConditionsAttributes } from '@domain/entities/terms-and-conditions';
 import { TermsAndConditions } from '@domain/entities/terms-and-conditions';
 import type { ITermsAndConditionsService } from '@domain/interfaces/terms-and-conditions-service';
-import type {
-  IEntraRepository,
-  IEntraService,
-  IGroupService,
-  IModuleService,
-  IOauth2Repository,
-  IOauth2Service,
-  IRoleService,
-  IStaffService,
-  ITenantService,
-  IUserService,
-} from '@domain/interfaces';
-import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import type { IUserMfaService } from '@domain/interfaces/user-mfa-service';
-import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IdentityServiceDIContainer } from 'di';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
+import { createMockDiContainer, createMockTermsAndConditionsService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
@@ -66,156 +51,7 @@ function buildFastifyWithTermsService(
   userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
-
-  // Mock all required DI container services
-  const mockUserService: MockedObject<IUserService> = {
-    createUser: vi.fn(),
-    getUserById: vi.fn(),
-    getUserByEmail: vi.fn(),
-    updateUser: vi.fn(),
-    setUserStatus: vi.fn(),
-    getUsers: vi.fn(),
-    deleteUser: vi.fn(),
-    extendAccountExpiry: vi.fn(),
-  };
-
-  const mockExternalUserService: MockedObject<IOauth2Service> = {
-    externalAuthUrl: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    createExternalTenant: vi.fn(),
-    sendMagicLoginEmail: vi.fn(),
-  };
-
-  const mockTenantService: MockedObject<ITenantService> = {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    setTenantStatus: vi.fn(),
-    setTenantPublicStatus: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    getTenantsByUserId: vi.fn(),
-  };
-
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRoleById: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  };
-
-  const mockAuthorizationService: MockedObject<IAuthorizationService> = {
-    can: vi.fn(),
-    enforceOrThrow: vi.fn(),
-  };
-
-  const mockAuthorizationManagementService: MockedObject<IAuthorizationManagementService> = {
-    addUserToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-    createFineGrainedPolicy: vi.fn(),
-    deleteFineGrainedPolicy: vi.fn(),
-    createCoarseGrainedPolicy: vi.fn(),
-    deleteCoarseGrainedPolicy: vi.fn(),
-  };
-
-  const mockEntraUserService: MockedObject<IEntraService> = {
-    checkUserExists: vi.fn(),
-  };
-
-  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn(),
-  };
-
-  const mockModuleService: MockedObject<IModuleService> = {
-    getAllModules: vi.fn(),
-    getModuleById: vi.fn(),
-  };
-
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-    assignTenantsToStaff: vi.fn(),
-  };
-
-  const mockInvitationService: MockedObject<IInvitationService> = {
-    createInvitationLink: vi.fn(),
-    createGuestInvitations: vi.fn(),
-    getGuestInvitations: vi.fn(),
-    getUserInvitations: vi.fn(),
-    extendGuestInvitationExpiry: vi.fn(),
-    extendInvitationExpiration: vi.fn(),
-    deleteGuestInvitation: vi.fn(),
-    getInvitationById: vi.fn(),
-    getGuestInvitationById: vi.fn(),
-    revokeGuestInvitation: vi.fn(),
-    revokeInvitations: vi.fn(),
-    deleteInvitations: vi.fn(),
-    acceptGuestInvitation: vi.fn(),
-    getGuestInvitationByToken: vi.fn(),
-  };
-  const mockUserMfaService: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-
-  // Add a mock notificationService to satisfy the DI container type
-  const mockNotificationService = {
-    sendNotification: vi.fn(),
-    getNotificationPreferences: vi.fn(),
-    updateNotificationPreferences: vi.fn(),
-    // Add other methods as needed for your tests
-  };
-
-  const diContainer: IdentityServiceDIContainer = {
-    userService: mockUserService,
-    termsAndConditionsService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-    tenantService: mockTenantService,
-    groupService: mockGroupService,
-    entraUserService: mockEntraUserService,
-    entraAuthRepo: mockEntraAuthRepo,
-    roleService: mockRoleService,
-    authorizationService: mockAuthorizationService,
-    authorizationManagementService: mockAuthorizationManagementService,
-    moduleService: mockModuleService,
-    userMfaService: mockUserMfaService,
-    staffService: mockStaffService,
-    invitationService: mockInvitationService,
-    passwordPolicy: {} as any,
-    defaultPasswordPolicy: {} as any,
-    notificationService: mockNotificationService,
-    staffTenantRepo: {} as any,
-    user2FaService: {} as any,
-  };
+  const diContainer = createMockDiContainer({ termsAndConditionsService });
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', { getter: () => diContainer });
@@ -237,12 +73,7 @@ describe('Terms and Conditions routes', () => {
     const { getAuthenticatedUser } = await import('@intterra/http/middleware/authn/fastify-authn');
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
 
-    termsAndConditionsService = {
-      getLatestTerms: vi.fn(),
-      upsertTerms: vi.fn(),
-      enableTerms: vi.fn(),
-      disableTerms: vi.fn(),
-    };
+    termsAndConditionsService = createMockTermsAndConditionsService();
 
     userPayload = {
       userId: new UUID('a2c98d6f-7b1e-4c5d-8a3f-9e8c4b2a6f5d'),

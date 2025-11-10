@@ -1,25 +1,14 @@
 import { transformTenantToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
-import type {
-  IEntraRepository,
-  IEntraService,
-  IGroupService,
-  IModuleService,
-  IUserMfaService,
-  IOauth2Repository,
-  IOauth2Service,
-  IRoleService,
-  IStaffService,
-  ITenantService,
-  IUserService,
-} from '@domain/interfaces';
+import type { ITenantService } from '@domain/interfaces';
 import { type AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
+import { createMockDiContainer, createMockTenantService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import tenantRoutes from './tenants';
 
@@ -75,125 +64,13 @@ function buildFastifyWithTenantService(
   userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
-  const mockUserService: MockedObject<IUserService> = {
-    createUser: vi.fn(),
-    getUserById: vi.fn(),
-    getUserByEmail: vi.fn(),
-    updateUser: vi.fn(),
-    setUserStatus: vi.fn(),
-    getUsers: vi.fn(),
-    deleteUser: vi.fn(),
-    extendAccountExpiry: vi.fn(),
-  };
-  const mockExternalUserService: MockedObject<IOauth2Service> = {
-    externalAuthUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    createExternalTenant: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    sendMagicLoginEmail: vi.fn(),
-  };
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-  const mockEntraUserService: MockedObject<IEntraService> = {
-    checkUserExists: vi.fn(),
-  };
-  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn(),
-  };
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRolesPaginated: vi.fn(),
-    getRoleById: vi.fn(),
-  };
+  const di = createMockDiContainer({ tenantService });
 
-  const mockAuthorizationService = {
-    can: vi.fn(),
-    enforceOrThrow: vi.fn(),
-  };
-
-  const mockModuleService: MockedObject<IModuleService> = {
-    getAllModules: vi.fn(),
-    getModuleById: vi.fn(),
-  };
-  const mockUserMfa: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-    assignTenantsToStaff: vi.fn(),
-  };
-  fastify.decorate('diContainer', {
-    tenantService,
-    userService: mockUserService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-    groupService: mockGroupService,
-    authorizationService: mockAuthorizationService,
-    entraUserService: mockEntraUserService,
-    entraAuthRepo: mockEntraAuthRepo,
-    roleService: mockRoleService,
-    authorizationManagementService: {} as any,
-    moduleService: mockModuleService,
-    userMfaService: mockUserMfa,
-    user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
-    staffService: mockStaffService,
-    passwordPolicy: {} as any,
-    defaultPasswordPolicy: {} as any,
-    invitationService: {} as any,
-    termsAndConditionsService: {} as any,
-    notificationService: {} as any, // <-- Add this line to satisfy the DI contract
-    staffTenantRepo: {} as any,
-  });
-
+  fastify.decorate('diContainer', di);
   fastify.decorateRequest('diContainer', {
-    getter: () => ({
-      tenantService,
-      userService: mockUserService,
-      externalUserService: mockExternalUserService,
-      externalAuthRepo: mockExternalAuthRepo,
-      groupService: mockGroupService,
-      authorizationService: mockAuthorizationService,
-      entraUserService: mockEntraUserService,
-      entraAuthRepo: mockEntraAuthRepo,
-      roleService: mockRoleService,
-      authorizationManagementService: {} as any,
-      moduleService: mockModuleService,
-      userMfaService: mockUserMfa,
-      user2FaService: {} as any, // <-- Add this line to satisfy the DI contract
-      staffService: mockStaffService,
-      passwordPolicy: {} as any,
-      defaultPasswordPolicy: {} as any,
-      invitationService: {} as any,
-      termsAndConditionsService: {} as any,
-      notificationService: {} as any, // <-- Add this line to satisfy the DI contract
-      staffTenantRepo: {} as any,
-    }),
+    getter: () => di,
   });
+
   fastify.decorateRequest('userPayload', {
     getter: () => userPayload,
   });
@@ -216,18 +93,7 @@ describe('tenant routes', () => {
   let userPayload: AppTokenPayload;
 
   beforeEach(async () => {
-    tenantService = {
-      createTenant: vi.fn(),
-      getTenantById: vi.fn(),
-      updateTenant: vi.fn(),
-      setTenantStatus: vi.fn(),
-      setTenantPublicStatus: vi.fn(),
-      setTenantModuleStatus: vi.fn(),
-      getTenantModules: vi.fn(),
-      searchTenantsWithModules: vi.fn(),
-      getTenantsByUserId: vi.fn(),
-    };
-
+    tenantService = createMockTenantService();
     userPayload = createMockUserPayload();
     fastify = buildFastifyWithTenantService(tenantService, userPayload);
     await fastify.ready();

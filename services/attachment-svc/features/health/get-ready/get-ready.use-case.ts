@@ -1,6 +1,7 @@
 import type { IStorageClient } from '@domain/interfaces';
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
-import type { IDatabaseService } from '@domain/interfaces/database-service';
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 
 export const key = 'health.getReady' as const;
 

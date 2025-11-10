@@ -1,10 +1,23 @@
-import type { MockedObject, TestContext } from 'vitest';
-import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
-import staffRoutes from './staff';
-import type { FastifyInstance } from 'fastify';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, BadValueError } from '@intterra/errors';
 import { transformUserTenantListResponseToDTO } from '@app/dtos';
+import type { IStaffService, ITenantService, IUserService } from '@domain/interfaces';
+import { BadValueError, NotFoundError } from '@intterra/errors';
+import type { AppTokenPayload } from '@intterra/http';
+import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import {
+  createMockAuthorizationService,
+  createMockDiContainer,
+  createMockEntraService,
+  createMockStaffService,
+  createMockTenantService,
+  createMockUserService,
+} from 'tests/fixtures';
+import type { MockedObject, TestContext } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import staffRoutes from './staff';
 
 // Partial mock to override getAuthenticatedUser only
 vi.mock('@intterra/http', async () => {
@@ -14,25 +27,6 @@ vi.mock('@intterra/http', async () => {
     getAuthenticatedUser: vi.fn(),
   };
 });
-import type {
-  IUserService,
-  IOauth2Service,
-  IOauth2Repository,
-  ITenantService,
-  IEntraRepository,
-  IGroupService,
-  IRoleService,
-  IModuleService,
-  IStaffService,
-  IUserMfaService,
-  IStaffTenantRepository,
-} from '@domain/interfaces';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import jwt from 'jsonwebtoken';
-import type { AppTokenPayload } from '@intterra/http';
-import type { IdentityServiceDIContainer } from 'di';
-import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
-import type { IAuthorizationService } from '@intterra/authz';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
@@ -73,110 +67,24 @@ function buildFastifyWithUserService(
   tenantService: MockedObject<ITenantService>,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
-  const mockExternalUserService: IOauth2Service = {
-    externalAuthUrl: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    createExternalTenant: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    sendMagicLoginEmail: vi.fn(),
-  };
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-
-  const mockEntraAuthRepo: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn(),
-  };
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRolesPaginated: vi.fn(),
-    getRoleById: vi.fn(),
-  };
-  const moduleService: MockedObject<IModuleService> = {
-    getAllModules: vi.fn(),
-    getModuleById: vi.fn(),
-  };
-  const mockStaffTenantRepo: MockedObject<IStaffTenantRepository> = {
-    save: vi.fn(),
-    getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
-    saveUserWithTenants: vi.fn(),
-  };
-  const mockUserMfaService: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-  const mockAuthorizationService: IAuthorizationService = {
-    can: vi.fn().mockResolvedValue(true),
-    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-  };
-
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     userService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo,
-    tenantService,
-    groupService: mockGroupService,
     entraUserService,
-    entraAuthRepo: mockEntraAuthRepo,
-    roleService: mockRoleService,
-    moduleService: moduleService,
     staffService,
-    userMfaService: mockUserMfaService,
-    user2FaService: {} as any,
-    authorizationService: mockAuthorizationService,
-    authorizationManagementService: {} as any,
-    passwordPolicy: {} as any,
-    defaultPasswordPolicy: {} as any,
-    invitationService: {} as any,
-    termsAndConditionsService: {} as any,
-    notificationService: {} as any,
-    staffTenantRepo: mockStaffTenantRepo as any,
-  } as IdentityServiceDIContainer;
+    tenantService,
+  });
 
   // Decorate diContainer directly (not with getter) so it's available when plugin registers
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
   });
-  // Declare request.userPayload so tests can set it in hooks (use null initial value so assignment is allowed)
-  fastify.decorateRequest('userPayload', null as any);
 
-  // Set userPayload and principal via preHandler hook (similar to groups test)
-  fastify.addHook('preHandler', async (request, _) => {
-    request.userPayload = userPayload;
-    request.principal = {
-      authenticated: true,
-      userId: userPayload.userId,
-      tenantId: userPayload.tenantId,
-    };
-  });
+  fastify.decorateRequest('userPayload', { getter: () => userPayload });
 
   // Apply authorization middleware
   fastify.register(fastifyAuthz, {
-    authorizationService: mockAuthorizationService,
+    authorizationService: createMockAuthorizationService(),
   });
 
   fastify.register(staffRoutes, { prefix: '/staff' });
@@ -205,35 +113,11 @@ describe('staff routes', () => {
     vi.stubEnv('ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID', 'test-account-lock-modify-template');
     vi.stubEnv('ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID', 'test-account-lock-start-template');
 
-    userService = {
-      createUser: vi.fn(),
-      getUserById: vi.fn(),
-      getUserByEmail: vi.fn(),
-      updateUser: vi.fn(),
-      setUserStatus: vi.fn(),
-      getUsers: vi.fn(),
-      deleteUser: vi.fn(),
-      extendAccountExpiry: vi.fn(),
-    };
-    entraUserService = {
-      checkUserExists: vi.fn(),
-    };
-    staffService = {
-      createStaff: vi.fn(),
-      assignTenantsToStaff: vi.fn(),
-    } as any;
-    mockTenantService = {
-      createTenant: vi.fn(),
-      getTenantById: vi.fn(),
-      updateTenant: vi.fn(),
-      setTenantStatus: vi.fn(),
-      setTenantModuleStatus: vi.fn(),
-      getTenantModules: vi.fn(),
-      searchTenantsWithModules: vi.fn(),
-      setTenantPublicStatus: vi.fn(),
-      getTenantsByUserId: vi.fn(),
-    };
+    userService = createMockUserService();
+    entraUserService = createMockEntraService();
+    staffService = createMockStaffService();
     context.userPayload = createMockUserPayload();
+    mockTenantService = createMockTenantService();
 
     // Mock getAuthenticatedUser to return the userPayload
     const { getAuthenticatedUser } = await import('@intterra/http');

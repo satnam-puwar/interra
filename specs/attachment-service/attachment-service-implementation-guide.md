@@ -309,12 +309,12 @@ services/attachment-svc/
 │   │   ├── virus-scanner.ts
 │   │   └── virus-scanner.spec.ts
 │   └── repositories/
-│       ├── kysely-attachment.repo.ts
-│       ├── kysely-attachment.repo.spec.ts
-│       ├── kysely-attachment-link.repo.ts
-│       ├── kysely-attachment-link.repo.spec.ts
-│       ├── kysely-file-processing-status.repo.ts
-│       └── kysely-file-processing-status.repo.spec.ts
+│       ├── -attachment.repo.pg.ts
+│       ├── -attachment.repo.pg.spec.ts
+│       ├── -attachment-link.repo.pg.ts
+│       ├── -attachment-link.repo.pg.spec.ts
+│       ├── -file-processing-status.repo.pg.ts
+│       └── -file-processing-status.repo.pg.spec.ts
 └── tests/
     ├── integration/
     │   ├── api.integration.spec.ts
@@ -1415,7 +1415,7 @@ All test files are placed next to the modules they test using `.spec.ts` suffix:
 ```typescript
 // app/services/attachment.service.spec.ts
 import { AttachmentService } from './attachment.service';
-import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
+import { createMockPrincipal } from '@tests/fixtures/principals.fixtures';
 
 describe('AttachmentService', () => {
   let service: AttachmentService;

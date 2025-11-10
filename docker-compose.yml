@@ -12,7 +12,16 @@ services:
     container_name: horizon-platform-dev-pg-1
     image: postgis/postgis:15-3.5-alpine
     profiles:
-      ["db", "migrations", "users", "identity", "incident", "attachment", "cad"]
+      [
+        "db",
+        "migrations",
+        "users",
+        "identity",
+        "incident",
+        "attachment",
+        "event-log",
+        "cad",
+      ]
     restart: unless-stopped
     ports:
       - 5433:5432
@@ -36,7 +45,16 @@ services:
   dev-pg-1-create-databases:
     container_name: horizon-platform-dev-pg-1-create-databases
     image: postgres:15-alpine
-    profiles: ["migrations", "identity", "users", "incident", "attachment", "cad"]
+    profiles:
+      [
+        "migrations",
+        "identity",
+        "users",
+        "incident",
+        "event-log",
+        "attachment",
+        "cad",
+      ]
     depends_on:
       dev-pg-1:
         condition: service_healthy
@@ -45,7 +63,7 @@ services:
       PGPASSWORD: local-dev
       PG_HOST: dev-pg-1
       # Controls which databases will be created if they do not exist
-      PG_DATABASES: identity,public_users,authz,incident,attachment
+      PG_DATABASES: identity,public_users,authz,incident,event_log,attachment
     volumes:
       - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
     entrypoint: ["/bin/sh", "/scripts/create-databases.sh"]
@@ -56,7 +74,8 @@ services:
   dev-redis-1:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles: ["db", "identity", "users", "incident", "attachment", "cad"]
+    profiles:
+      ["db", "identity", "incident", "users", "event-log", "attachment", "cad"]
     restart: unless-stopped
     ports:
       - 6379:6379
@@ -104,7 +123,7 @@ services:
       - ./services/identity-svc/.env
     # Expose app port + unique debug port
     ports:
-      - 3001:3000
+      - 3000:3000
       - 9229:9229
     command: >
       sh -c "
@@ -234,6 +253,63 @@ services:
       incident-svc-migrate:
         condition: service_completed_successfully
 
+  event-log-svc-migrate:
+    container_name: horizon-platform-event-log-svc-migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/event-log-svc
+      dockerfile: Dockerfile.event-log-migrations
+    profiles: ["event-log", "migrations"]
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/event_log
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=event_log
+    volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
+      - ${HOST_PROJECT_PATH:-.}/services/event-log-svc/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
+        condition: service_completed_successfully
+
+  event-log-svc-api:
+    container_name: horizon-platform-event-log-svc-api
+    image: node:22-alpine
+    profiles: ["event-log"]
+    working_dir: /app
+    environment:
+      # Enable Node debugging & TS source-maps
+      NODE_OPTIONS: --enable-source-maps
+      # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
+      NODE_ENV: development
+    env_file:
+      - ./services/event-log-svc/.env
+    # Expose app port + unique debug port
+    ports:
+      - 3004:3000
+      - 9231:9231
+    command: >
+      sh -c "
+      corepack enable &&
+      corepack prepare pnpm@latest --activate &&
+      pnpm install &&
+      pnpm serve:event-log-svc
+      "
+    volumes:
+      - ${HOST_PROJECT_PATH:-.}:/app:cached
+      - pnpm-store:/root/.local/share/pnpm/store
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      event-log-svc-migrate:
+        condition: service_completed_successfully
+
   attachment-svc-migrate:
     container_name: horizon-platform-attachment-svc-migrate
     build:
@@ -271,7 +347,7 @@ services:
       - ./services/attachment-svc/.env
     # Expose app port + unique debug port
     ports:
-      - 3004:3000
+      - 3006:3000
       - 9227:9227
     command: >
       sh -c "
