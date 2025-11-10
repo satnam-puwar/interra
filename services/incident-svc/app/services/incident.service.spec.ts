@@ -10,6 +10,8 @@ import type {
   ICommandTeamRepository,
   IPerimeterRepository,
   IWildfireMetadataRepository,
+  IIncidentStatusRepository,
+  IIncidentTypeRepository,
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -55,6 +57,21 @@ function createMockIncident(
 function mockIncidentRepo(): MockedObject<IIncidentRepository> {
   return {
     save: vi.fn(),
+    getById: vi.fn(),
+    getIncidentList: vi.fn(),
+  };
+}
+
+function mockIncidentStatusRepo(): MockedObject<IIncidentStatusRepository> {
+  return {
+    getByTenantId: vi.fn(),
+    getById: vi.fn(),
+  };
+}
+
+function mockIncidentTypeRepo(): MockedObject<IIncidentTypeRepository> {
+  return {
+    getByTenantId: vi.fn(),
     getById: vi.fn(),
   };
 }
@@ -106,6 +123,8 @@ describe('IncidentService', () => {
   let commandTeamRepo: MockedObject<ICommandTeamRepository>;
   let perimeterRepo: MockedObject<IPerimeterRepository>;
   let wildfireMetadataRepo: MockedObject<IWildfireMetadataRepository>;
+  let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
+  let incidentTypeRepo: MockedObject<IIncidentTypeRepository>;
   let authzService: MockedObject<IAuthorizationService>;
   let service: IncidentService;
 
@@ -128,9 +147,13 @@ describe('IncidentService', () => {
     commandTeamRepo = mockCommandTeamRepo();
     perimeterRepo = mockPerimeterRepo();
     wildfireMetadataRepo = mockWildfireMetadataRepo();
+    incidentStatusRepo = mockIncidentStatusRepo();
+    incidentTypeRepo = mockIncidentTypeRepo();
     service = new IncidentService(
       authzService,
       incidentRepo,
+      incidentStatusRepo,
+      incidentTypeRepo,
       countyRepo,
       agencyRepo,
       commandTeamRepo,
@@ -704,6 +727,150 @@ describe('IncidentService', () => {
       expect(result.commandTeamDetails).not.toBeUndefined();
       expect(result.commandTeamDetails?.attributes.name).toBe('Beta Team');
       expect(result.commandTeamDetails?.attributes.description).toBeUndefined();
+    });
+  });
+
+  describe('getIncidentList', () => {
+    it('should return incidents with status/type/agencies populated', async () => {
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
+
+      const incidentListResult = {
+        incidents: [incident],
+        pagination: { total: 1, page: 1, limit: 20 },
+      };
+
+      // Mock repository and related lookups
+      incidentRepo.getIncidentList.mockResolvedValue(incidentListResult as any);
+      const status = {
+        id: new UUID(),
+        attributes: { tenantId: new UUID(), value: 'Active', active: true },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: validUserId,
+        updatedBy: validUserId,
+      } as any;
+      const type = {
+        id: new UUID(),
+        attributes: {
+          tenantId: new UUID(),
+          value: 'Wildfire',
+          active: true,
+          description: undefined,
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: validUserId,
+        updatedBy: validUserId,
+      } as any;
+
+      incidentStatusRepo.getById.mockResolvedValue(status as any);
+      incidentTypeRepo.getById.mockResolvedValue(type as any);
+      agencyRepo.getByIncidentId.mockResolvedValue([] as any);
+
+      const result = await service.getIncidentList(
+        { tenantId: validTenantId, pagination: { page: 1, limit: 20 } } as any,
+        principal as any,
+      );
+
+      expect(result.pagination).toEqual({ total: 1, page: 1, limit: 20 });
+      expect(result.incidents).toHaveLength(1);
+      expect((incidentRepo.getIncidentList as any).mock).toBeDefined();
+      expect(incidentStatusRepo.getById).toHaveBeenCalledTimes(1);
+      expect(incidentTypeRepo.getById).toHaveBeenCalledTimes(1);
+    });
+
+    it('should throw NotFoundError when incident status is missing', async () => {
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident Missing Status',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
+
+      (incidentRepo.getIncidentList as any).mockResolvedValue({
+        incidents: [incident],
+        pagination: { total: 1, page: 1, limit: 20 },
+      });
+      incidentStatusRepo.getById.mockResolvedValue(null as any);
+      incidentTypeRepo.getById.mockResolvedValue({
+        id: new UUID(),
+        attributes: {
+          tenantId: new UUID(),
+          value: 'Wildfire',
+          active: true,
+          description: undefined,
+        },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: validUserId,
+        updatedBy: validUserId,
+      } as any);
+
+      await expect(service.getIncidentList({ tenantId: validTenantId } as any, principal as any)).rejects.toThrow(
+        NotFoundError,
+      );
+    });
+
+    it('should throw NotFoundError when incident type is missing', async () => {
+      const incidentStatusId = new UUID();
+      const incidentTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId: validTenantId,
+          name: 'List Incident Missing Type',
+          incidentStatus: incidentStatusId,
+          incidentTypeId: incidentTypeId,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        validUserId,
+        validUserId,
+      );
+
+      (incidentRepo.getIncidentList as any).mockResolvedValue({
+        incidents: [incident],
+        pagination: { total: 1, page: 1, limit: 20 },
+      });
+      incidentStatusRepo.getById.mockResolvedValue({
+        id: new UUID(),
+        attributes: { tenantId: new UUID(), value: 'Active', active: true },
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        createdBy: validUserId,
+        updatedBy: validUserId,
+      } as any);
+      incidentTypeRepo.getById.mockResolvedValue(null as any);
+
+      await expect(service.getIncidentList({ tenantId: validTenantId } as any, principal as any)).rejects.toThrow(
+        NotFoundError,
+      );
     });
   });
 });

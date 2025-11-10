@@ -1024,6 +1024,158 @@ describe('InvitationService', () => {
     });
   });
 
+  describe('query building with optional parameters', () => {
+    it('builds query with filters in getGuestInvitations', async () => {
+      const repoResult = {
+        guestInvitations: [],
+        total: 0,
+        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
+      };
+      (invitationRepo.getGuestInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getGuestInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        filters: { status: 'pending' },
+      } as any);
+
+      expect(invitationRepo.getGuestInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: { status: 'pending' },
+        }),
+      );
+    });
+
+    it('builds query with sort in getGuestInvitations', async () => {
+      const repoResult = {
+        guestInvitations: [],
+        total: 0,
+        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
+      };
+      (invitationRepo.getGuestInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getGuestInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        sort: { field: 'createdAt', direction: 'desc' },
+      } as any);
+
+      expect(invitationRepo.getGuestInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: { field: 'createdAt', direction: 'desc' },
+        }),
+      );
+    });
+
+    it('builds query with search in getGuestInvitations', async () => {
+      const repoResult = {
+        guestInvitations: [],
+        total: 0,
+        analytics: { totalInvitations: 0, pending: 0, accepted: 0, expired: 0 },
+      };
+      (invitationRepo.getGuestInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getGuestInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        search: 'test@example.com',
+      } as any);
+
+      expect(invitationRepo.getGuestInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'test@example.com',
+        }),
+      );
+    });
+
+    it('builds query with filters in getUserInvitations', async () => {
+      const repoResult = {
+        userInvitations: [],
+        total: 0,
+        analytics: {
+          totalInvitations: 0,
+          active: 0,
+          revoked: 0,
+          expiring: 0,
+          unused: 0,
+          expired: 0,
+          totalUsers: 0,
+        },
+      };
+      (invitationRepo.getUserInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        filters: { status: 'active' },
+      } as any);
+
+      expect(invitationRepo.getUserInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: { status: 'active' },
+        }),
+      );
+    });
+
+    it('builds query with sort in getUserInvitations', async () => {
+      const repoResult = {
+        userInvitations: [],
+        total: 0,
+        analytics: {
+          totalInvitations: 0,
+          active: 0,
+          revoked: 0,
+          expiring: 0,
+          unused: 0,
+          expired: 0,
+          totalUsers: 0,
+        },
+      };
+      (invitationRepo.getUserInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        sort: { field: 'expiresAt', direction: 'asc' },
+      } as any);
+
+      expect(invitationRepo.getUserInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: { field: 'expiresAt', direction: 'asc' },
+        }),
+      );
+    });
+
+    it('builds query with search in getUserInvitations', async () => {
+      const repoResult = {
+        userInvitations: [],
+        total: 0,
+        analytics: {
+          totalInvitations: 0,
+          active: 0,
+          revoked: 0,
+          expiring: 0,
+          unused: 0,
+          expired: 0,
+          totalUsers: 0,
+        },
+      };
+      (invitationRepo.getUserInvitations as any).mockResolvedValue(repoResult);
+
+      await service.getUserInvitations({
+        tenantId: tenantId.attributes.value,
+        pagination: { page: 1, limit: 10 },
+        search: 'invitation',
+      } as any);
+
+      expect(invitationRepo.getUserInvitations).toHaveBeenCalledWith(
+        expect.objectContaining({
+          search: 'invitation',
+        }),
+      );
+    });
+  });
+
   describe('acceptInvitation', () => {
     it('updates last used, creates usage record and assigns roles/groups', async () => {
       const token = 'tok-123';

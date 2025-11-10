@@ -40,6 +40,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     delete: vi.fn(),
     enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
+    getAllTenants: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
   };
@@ -86,6 +87,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 

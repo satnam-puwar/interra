@@ -180,6 +180,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 
@@ -193,6 +194,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     delete: vi.fn(),
     searchTenantsWithModules: vi.fn(),
     getByName: vi.fn(),
+    getAllTenants: vi.fn(),
   };
 }
 

@@ -1212,4 +1212,98 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.sendForgotPasswordUrl(payload)).rejects.toThrow('Failed to send forgot password email');
     });
   });
+
+  describe('sendMagicLoginEmail', () => {
+    const authId = 'auth-123';
+    const firstName = 'John';
+    const lastName = 'Doe';
+
+    it('should successfully send magic login email', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        text: vi.fn().mockResolvedValue(''),
+      } as unknown as Response);
+
+      await expect(repository.sendMagicLoginEmail(authId, firstName, lastName)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'https://test-auth.example.com/api/email/send/tmpl-123',
+        expect.objectContaining({
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: 'test-api-key',
+          },
+          body: JSON.stringify({
+            userIds: [authId],
+            requestData: {
+              firstName,
+              lastName,
+            },
+          }),
+        }),
+      );
+    });
+
+    it('should throw Error when email send fails', async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        text: vi.fn().mockResolvedValue('Server error'),
+      } as unknown as Response);
+
+      await expect(repository.sendMagicLoginEmail(authId, firstName, lastName)).rejects.toThrow(
+        'Failed to send magic login email',
+      );
+    });
+
+    it('should throw Error when network error occurs', async () => {
+      mockFetch.mockRejectedValue(new Error('Network error'));
+
+      await expect(repository.sendMagicLoginEmail(authId, firstName, lastName)).rejects.toThrow(
+        'Failed to send magic login email',
+      );
+    });
+
+    it('should include requestData with firstName and lastName', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        text: vi.fn().mockResolvedValue(''),
+      } as unknown as Response);
+
+      await repository.sendMagicLoginEmail(authId, firstName, lastName);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.requestData).toEqual({
+        firstName,
+        lastName,
+      });
+    });
+
+    it('should use correct template ID from config', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        text: vi.fn().mockResolvedValue(''),
+      } as unknown as Response);
+
+      await repository.sendMagicLoginEmail(authId, firstName, lastName);
+
+      expect(mockFetch).toHaveBeenCalledWith(expect.stringContaining('/tmpl-123'), expect.any(Object));
+    });
+
+    it('should use authId in userIds array', async () => {
+      mockFetch.mockResolvedValue({
+        ok: true,
+        text: vi.fn().mockResolvedValue(''),
+      } as unknown as Response);
+
+      const testAuthId = 'test-auth-id-456';
+      await repository.sendMagicLoginEmail(testAuthId, firstName, lastName);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.userIds).toEqual([testAuthId]);
+    });
+  });
 });

@@ -17,6 +17,7 @@ import intterraTenantRoutes from './routes/tenants';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import userRoutes from './routes/users';
 import passwordPolicyRoutes from './routes/password-policy';
+import defaultPasswordPolicyRoutes from './routes/default-password-policy.route';
 import userMfaRoutes from './routes/user-mfa';
 import notificationRoutes from './routes/notifications';
 import user2FaRoutes from './routes/user-2fa.route';
@@ -114,7 +115,7 @@ export async function buildServer(): Promise<FastifyInstance> {
 
   // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs routes
+    // Skip auth for docs routes only
     ignoreRoute: (request: FastifyRequest) => {
       return request.url.startsWith('/docs');
     },
@@ -134,6 +135,7 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(staffRoutes, { prefix: '/staff' });
   fastify.register(roleRoutes, { prefix: '/roles' });
   fastify.register(moduleRoutes, { prefix: '/modules' });
+  fastify.register(defaultPasswordPolicyRoutes, { prefix: '/tenants/default-password-policy' });
   fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
   fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
   fastify.register(invitationRoutes, { prefix: '/invitations' });
