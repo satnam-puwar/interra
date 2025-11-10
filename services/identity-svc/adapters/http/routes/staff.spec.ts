@@ -174,6 +174,16 @@ function buildFastifyWithUserService(
     }),
   });
 
+  // Set userPayload and principal via onRequest hook to ensure they're available early for all middleware
+  fastify.addHook('onRequest', async (request, _) => {
+    request.userPayload = userPayload;
+    request.principal = {
+      authenticated: true,
+      userId: userPayload.userId,
+      tenantId: userPayload.tenantId,
+    };
+  });
+
   // Apply authorization middleware
   fastify.register(fastifyAuthz, {
     authorizationService: mockAuthorizationService,
