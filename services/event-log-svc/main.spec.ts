@@ -15,6 +15,12 @@ vi.mock('@azure/service-bus', () => ({
     })),
     close: vi.fn(),
   })),
+  ServiceBusAdministrationClient: vi.fn(() => ({
+    topicExists: vi.fn().mockResolvedValue(true),
+    subscriptionExists: vi.fn().mockResolvedValue(true),
+    createTopic: vi.fn().mockResolvedValue(undefined),
+    createSubscription: vi.fn().mockResolvedValue(undefined),
+  })),
 }));
 
 // Mock database connection
@@ -79,7 +85,7 @@ describe('Event Log Service Integration', () => {
     expect(container.eventService).toBeDefined();
     expect(container.eventTypeService).toBeDefined();
     expect(container.serviceBusConsumer).toBeDefined();
-    expect(container.serviceBusConsumer!.started).toBe(false);
+    expect(container.serviceBusConsumer!.started).toBe(true);
   });
 
   it('should handle ServiceBusConsumer configuration errors gracefully', async () => {
@@ -89,13 +95,13 @@ describe('Event Log Service Integration', () => {
     vi.stubEnv('SYSTEM_USER_ID', new UUID().attributes.value);
     vi.stubEnv('SYSTEM_TENANT_ID', new UUID().attributes.value);
 
-    // Test that ServiceBusConsumer is created but should handle errors when started
+    // Test that ServiceBusConsumer is created and auto-started
     const config = getConfigFromEnvironment();
     const container = await createEventLogServiceContainer({ config, logger: mockLogger });
 
     expect(container).toBeDefined();
     expect(container.serviceBusConsumer).toBeDefined();
-    expect(container.serviceBusConsumer!.started).toBe(false);
+    expect(container.serviceBusConsumer!.started).toBe(true);
   });
 
   it('should handle ServiceBusConsumer throw ConfigurationError when SYSTEM_USER_ID is missing', () => {

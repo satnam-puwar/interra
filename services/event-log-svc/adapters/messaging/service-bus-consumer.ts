@@ -1,9 +1,4 @@
-import {
-  ServiceBusAdministrationClient,
-  ServiceBusClient,
-  type ServiceBusReceivedMessage,
-  type ServiceBusReceiver,
-} from '@azure/service-bus';
+import type { ServiceBusClient, ServiceBusReceivedMessage, ServiceBusReceiver } from '@azure/service-bus';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { BaseLogger } from 'pino';
@@ -14,23 +9,12 @@ import type { CreateLogMessage } from './schemas/create-log-message.schema';
 import type { IServiceBusConsumer, ServiceBusHealthStatus } from './service-bus-consumer.interface';
 
 export interface ServiceBusConsumerConfig {
-  connectionString: string;
   topicName: string;
   subscriptionName: string;
   maxConcurrentCalls?: number;
-  maxAutoLockRenewalDurationInMs?: number;
-  autoCreateEntities?: boolean;
-  retryOptions?: {
-    maxRetries?: number;
-    retryDelayInMs?: number;
-    maxRetryDelayInMs?: number;
-  };
 }
 
 export class ServiceBusConsumer implements IServiceBusConsumer {
-  private client: ServiceBusClient | null = null;
-  private adminClient: ServiceBusAdministrationClient | null = null;
-  private receiver: ServiceBusReceiver | null = null;
   private isStarted = false;
   private lastSuccessfulProcessing: Date | null = null;
   private reconnectionAttempts = 0;
@@ -38,142 +22,53 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
   private isStopping = false;
 
   constructor(
+    private readonly client: ServiceBusClient,
+    private readonly receiver: ServiceBusReceiver,
     private readonly config: ServiceBusConsumerConfig,
     private readonly messageHandler: CreateLogMessageHandler,
     private readonly processingRepository: IEventLogProcessingRepository,
     private readonly systemUserConfig: SystemUserConfig,
     private readonly logger: BaseLogger,
-  ) {}
+  ) {
+    // Auto-start on construction
+    void this.start();
+  }
 
   async start(): Promise<void> {
     if (this.isStarted) {
       this.logger.warn('ServiceBusConsumer is already started');
-      return;
+      return Promise.resolve();
     }
 
-    const maxRetries = this.config.retryOptions?.maxRetries ?? 3;
+    try {
+      this.logger.info({
+        topicName: this.config.topicName,
+        subscriptionName: this.config.subscriptionName,
+        event: 'starting_service_bus_consumer',
+      });
 
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        this.logger.info({
-          attempt: attempt + 1,
-          maxRetries: maxRetries + 1,
-          topicName: this.config.topicName,
-          subscriptionName: this.config.subscriptionName,
-          event: 'starting_service_bus_consumer',
-        });
+      // Setup message handling
+      this.setupMessageHandling();
+      this.isStarted = true;
 
-        // Create Service Bus client
-        this.client = new ServiceBusClient(this.config.connectionString);
+      this.logger.info({
+        topicName: this.config.topicName,
+        subscriptionName: this.config.subscriptionName,
+        maxConcurrentCalls: this.config.maxConcurrentCalls ?? 1,
+        event: 'service_bus_consumer_started',
+      });
 
-        // Create administration client for entity management
-        this.adminClient = new ServiceBusAdministrationClient(this.config.connectionString);
-
-        // Ensure topic and subscription exist if auto-create is enabled
-        if (this.config.autoCreateEntities === true) {
-          await this.ensureEntitiesExist();
-        }
-
-        // Create receiver for the topic subscription
-        this.receiver = this.client.createReceiver(this.config.topicName, this.config.subscriptionName, {
-          receiveMode: 'peekLock',
-          maxAutoLockRenewalDurationInMs: this.config.maxAutoLockRenewalDurationInMs ?? 30000,
-        });
-
-        // Test the connection by attempting to peek a message
-        await this.receiver.peekMessages(1);
-
-        // If we get here, the connection is successful
-        this.setupMessageHandling();
-        this.isStarted = true;
-
-        this.logger.info({
-          topicName: this.config.topicName,
-          subscriptionName: this.config.subscriptionName,
-          maxConcurrentCalls: this.config.maxConcurrentCalls ?? 1,
-          event: 'service_bus_consumer_started',
-        });
-
-        return; // Success, exit method
-      } catch (error) {
-        await this.cleanup();
-
-        const isEntityNotFoundError =
-          error instanceof Error &&
-          (error.message.includes('could not be found') ||
-            error.message.includes('does not exist') ||
-            error.message.includes('messaging entity'));
-
-        if (isEntityNotFoundError) {
-          if (this.config.autoCreateEntities === true) {
-            this.logger.info({
-              topicName: this.config.topicName,
-              subscriptionName: this.config.subscriptionName,
-              attempt: attempt + 1,
-              event: 'service_bus_entity_not_found_attempting_creation',
-            });
-
-            try {
-              await this.ensureEntitiesExist();
-              this.logger.info({
-                topicName: this.config.topicName,
-                subscriptionName: this.config.subscriptionName,
-                event: 'service_bus_entities_created_successfully',
-              });
-              continue; // Retry the connection attempt
-            } catch (createError) {
-              this.logger.error({
-                topicName: this.config.topicName,
-                subscriptionName: this.config.subscriptionName,
-                error: createError instanceof Error ? createError.message : 'Unknown error',
-                event: 'service_bus_entity_creation_failed',
-              });
-            }
-          } else {
-            this.logger.error({
-              topicName: this.config.topicName,
-              subscriptionName: this.config.subscriptionName,
-              namespace: this.extractNamespaceFromConnectionString(),
-              error: 'Service Bus topic or subscription does not exist',
-              suggestion: 'Please create the topic and subscription in Azure Service Bus, or enable autoCreateEntities',
-              attempt: attempt + 1,
-              errorMessage: error instanceof Error ? error.message : 'Unknown error',
-              event: 'service_bus_entity_not_found',
-            });
-          }
-        }
-
-        if (attempt === maxRetries) {
-          this.logger.error({
-            error: error instanceof Error ? error.message : 'Unknown error',
-            attempts: attempt + 1,
-            event: 'service_bus_consumer_start_failed_final',
-          });
-          throw error;
-        }
-
-        const retryDelay = Math.min(
-          (this.config.retryOptions?.retryDelayInMs ?? 1000) * Math.pow(2, attempt),
-          this.config.retryOptions?.maxRetryDelayInMs ?? 30000,
-        );
-
-        this.logger.warn({
-          error: error instanceof Error ? error.message : 'Unknown error',
-          attempt: attempt + 1,
-          retryInMs: retryDelay,
-          event: 'service_bus_consumer_start_retry',
-        });
-
-        await ServiceBusConsumer.delay(retryDelay);
-      }
+      return Promise.resolve();
+    } catch (error) {
+      this.logger.error({
+        error: error instanceof Error ? error.message : 'Unknown error',
+        event: 'service_bus_consumer_start_failed',
+      });
+      throw error;
     }
   }
 
   private setupMessageHandling(): void {
-    if (!this.receiver) {
-      throw new Error('Receiver is not initialized');
-    }
-
     // Subscribe to messages
     this.receiver.subscribe(
       {
@@ -252,14 +147,14 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
 
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
-      void this.attemptReconnection();
+      this.attemptReconnection();
     }, delay);
   }
 
   /**
    * Attempt to reconnect to the Service Bus
    */
-  private async attemptReconnection(): Promise<void> {
+  private attemptReconnection(): void {
     if (this.isStopping) {
       return;
     }
@@ -270,19 +165,20 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
     });
 
     try {
-      // Clean up existing connections
-      await this.cleanup();
-
       // Reset started flag temporarily
       this.isStarted = false;
 
-      // Attempt to restart
-      await this.start();
+      // Attempt to restart message handling
+      this.setupMessageHandling();
+      this.isStarted = true;
 
       this.logger.info({
         attempts: this.reconnectionAttempts,
         event: 'reconnection_successful',
       });
+
+      // Reset reconnection attempts on success
+      this.reconnectionAttempts = 0;
     } catch (error) {
       this.logger.error({
         error: error instanceof Error ? error.message : 'Unknown error',
@@ -337,7 +233,7 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
         });
 
         // Complete the message to remove it from queue
-        await this.receiver!.completeMessage(message);
+        await this.receiver.completeMessage(message);
         return;
       }
 
@@ -387,7 +283,7 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
         );
 
         // Complete the message (remove from queue)
-        await this.receiver!.completeMessage(message);
+        await this.receiver.completeMessage(message);
 
         // Track successful processing for health check
         this.lastSuccessfulProcessing = new Date();
@@ -429,7 +325,7 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
         });
 
         // Abandon the message (will be retried by Service Bus)
-        await this.receiver!.abandonMessage(message);
+        await this.receiver.abandonMessage(message);
         throw processingError;
       }
     } catch (error) {
@@ -443,7 +339,7 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
       });
 
       // Abandon the message (will be retried)
-      await this.receiver!.abandonMessage(message);
+      await this.receiver.abandonMessage(message);
       throw error;
     }
   }
@@ -487,111 +383,24 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
 
   private async cleanup(): Promise<void> {
     // Close receiver
-    if (this.receiver) {
-      try {
-        await this.receiver.close();
-      } catch (error) {
-        this.logger.warn({
-          error: error instanceof Error ? error.message : 'Unknown error',
-          event: 'receiver_close_failed',
-        });
-      }
-      this.receiver = null;
+    try {
+      await this.receiver.close();
+    } catch (error) {
+      this.logger.warn({
+        error: error instanceof Error ? error.message : 'Unknown error',
+        event: 'receiver_close_failed',
+      });
     }
 
     // Close client
-    if (this.client) {
-      try {
-        await this.client.close();
-      } catch (error) {
-        this.logger.warn({
-          error: error instanceof Error ? error.message : 'Unknown error',
-          event: 'client_close_failed',
-        });
-      }
-      this.client = null;
-    }
-
-    // Reset administration client reference
-    if (this.adminClient) {
-      this.adminClient = null;
-    }
-  }
-
-  private async ensureEntitiesExist(): Promise<void> {
-    if (!this.adminClient) {
-      throw new Error('Administration client is not initialized');
-    }
-
     try {
-      // Check if topic exists, create if it doesn't
-      const topicExists = await this.adminClient.topicExists(this.config.topicName);
-      if (!topicExists) {
-        this.logger.info({
-          topicName: this.config.topicName,
-          event: 'creating_service_bus_topic',
-        });
-
-        await this.adminClient.createTopic(this.config.topicName, {
-          enablePartitioning: false,
-          maxSizeInMegabytes: 5120, // 5GB default
-          defaultMessageTimeToLive: 'P14D', // 14 days
-        });
-
-        this.logger.info({
-          topicName: this.config.topicName,
-          event: 'service_bus_topic_created',
-        });
-      }
-
-      // Check if subscription exists, create if it doesn't
-      const subscriptionExists = await this.adminClient.subscriptionExists(
-        this.config.topicName,
-        this.config.subscriptionName,
-      );
-
-      if (!subscriptionExists) {
-        this.logger.info({
-          topicName: this.config.topicName,
-          subscriptionName: this.config.subscriptionName,
-          event: 'creating_service_bus_subscription',
-        });
-
-        await this.adminClient.createSubscription(this.config.topicName, this.config.subscriptionName, {
-          lockDuration: 'PT30S', // 30 seconds
-          maxDeliveryCount: 10,
-          deadLetteringOnMessageExpiration: true,
-          defaultMessageTimeToLive: 'P14D', // 14 days
-        });
-
-        this.logger.info({
-          topicName: this.config.topicName,
-          subscriptionName: this.config.subscriptionName,
-          event: 'service_bus_subscription_created',
-        });
-      }
+      await this.client.close();
     } catch (error) {
-      this.logger.error({
-        topicName: this.config.topicName,
-        subscriptionName: this.config.subscriptionName,
+      this.logger.warn({
         error: error instanceof Error ? error.message : 'Unknown error',
-        event: 'ensure_entities_exist_failed',
+        event: 'client_close_failed',
       });
-      throw error;
     }
-  }
-
-  private extractNamespaceFromConnectionString(): string {
-    try {
-      const match = this.config.connectionString.match(/Endpoint=sb:\/\/([^;]+)/);
-      return match?.[1] ?? 'unknown';
-    } catch {
-      return 'unknown';
-    }
-  }
-
-  private static async delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
   }
 
   /**
@@ -599,15 +408,14 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
    * Returns health information including connection state and processing status.
    */
   healthCheck(): ServiceBusHealthStatus {
-    const connected = this.client != null;
-    const receiverActive = this.receiver != null;
-    const healthy = this.isStarted && connected && receiverActive && !this.isStopping;
+    // Since clients are injected and always present, we check if started and not stopping
+    const healthy = this.isStarted && !this.isStopping;
 
     const status: ServiceBusHealthStatus = {
       healthy,
       started: this.isStarted,
-      connected,
-      receiverActive,
+      connected: true, // Always true since client is injected
+      receiverActive: true, // Always true since receiver is injected
     };
 
     if (this.lastSuccessfulProcessing != null) {
@@ -621,8 +429,6 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
     if (!healthy) {
       const reasons: string[] = [];
       if (!this.isStarted) reasons.push('not started');
-      if (!connected) reasons.push('client not connected');
-      if (!receiverActive) reasons.push('receiver not active');
       if (this.isStopping) reasons.push('stopping');
 
       status.error = `Consumer unhealthy: ${reasons.join(', ')}`;
