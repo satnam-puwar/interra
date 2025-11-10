@@ -157,6 +157,7 @@ function buildFastifyWithUserService(
     staffTenantRepo: mockStaffTenantRepo as any,
   } as IdentityServiceDIContainer;
 
+  // Decorate diContainer directly (not with getter) so it's available when plugin registers
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
@@ -165,17 +166,8 @@ function buildFastifyWithUserService(
     getter: () => userPayload,
   });
 
-  // Decorate request with principal for tenant resolution middleware
-  fastify.decorateRequest('principal', {
-    getter: () => ({
-      authenticated: true,
-      userId: userPayload.userId,
-      tenantId: userPayload.tenantId,
-    }),
-  });
-
-  // Set userPayload and principal via onRequest hook to ensure they're available early for all middleware
-  fastify.addHook('onRequest', async (request, _) => {
+  // Set userPayload and principal via preHandler hook (similar to groups test)
+  fastify.addHook('preHandler', async (request, _) => {
     request.userPayload = userPayload;
     request.principal = {
       authenticated: true,
