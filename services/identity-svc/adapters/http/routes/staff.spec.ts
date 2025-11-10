@@ -161,9 +161,8 @@ function buildFastifyWithUserService(
   fastify.decorateRequest('diContainer', {
     getter: () => diContainer,
   });
-  fastify.decorateRequest('userPayload', {
-    getter: () => userPayload,
-  });
+  // Declare request.userPayload so tests can set it in hooks (use null initial value so assignment is allowed)
+  fastify.decorateRequest('userPayload', null as any);
 
   // Set userPayload and principal via preHandler hook (similar to groups test)
   fastify.addHook('preHandler', async (request, _) => {
@@ -339,7 +338,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/',
+        url: '/staff/',
         payload,
         headers: { authorization: `Bearer ${token}` },
       });
@@ -395,7 +394,7 @@ describe('staff routes', () => {
 
       const res = await fastify.inject({
         method: 'POST',
-        url: '/',
+        url: '/staff/',
         payload: { email: 'notfound@example.com', selectAll: false },
         headers: { authorization: `Bearer ${token}` },
       });
