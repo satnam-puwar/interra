@@ -38,13 +38,13 @@ describe('Cad Service environment config', () => {
     expect(cfg.logging.logLevel).toBe('debug');
   });
 
-  it('uses default port 3005 when PORT is not provided', () => {
+  it('uses default port 3000 when PORT is not provided', () => {
     process.env.JWT_SECRET = 's';
     process.env.PG_CONNECTION_STRING = 'postgres://x';
     delete process.env.PORT;
 
     const cfg = loadEnvironment();
-    expect(cfg.server.port).toBe(3005);
+    expect(cfg.server.port).toBe(3000);
   });
 
   it('parses empty ALLOWED_ORIGINS into an empty array', () => {
@@ -87,12 +87,12 @@ describe('Cad Service environment config', () => {
     delete process.env.PORT;
 
     const first = getConfigFromEnvironment();
-    expect(first.server.port).toBe(3005);
+    expect(first.server.port).toBe(3000);
 
     // change env and verify cached value remains the same
     process.env.PORT = '1234';
     const second = getConfigFromEnvironment();
-    expect(second.server.port).toBe(3005);
+    expect(second.server.port).toBe(3000);
 
     // reset and reload should pick up the new value
     resetEnvironment();

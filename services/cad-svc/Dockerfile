@@ -23,8 +23,9 @@ RUN pnpm run build:cad-svc
 
 # Stage 2: Runtime
 FROM node:22-alpine AS runtime
+
 # Expose default port
-EXPOSE 3005
+EXPOSE 3000
 
 WORKDIR /app
 

@@ -7,10 +7,7 @@ export class PgDatabaseService implements IDatabaseService {
 
   async isHealthy(): Promise<boolean> {
     try {
-      // Later this can be replaced with a lightweight query specific to the CAD service schema
-      await this.db.connection().execute(async () => {
-        return Promise.resolve(true);
-      });
+      await this.db.selectFrom('cad_core.region_types').selectAll().limit(1).execute();
       return true;
     } catch {
       return false;

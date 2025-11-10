@@ -60,12 +60,12 @@ describe('environment configuration', () => {
     });
 
     describe('server configuration', () => {
-      it('should use default port 3004 when PORT is not set', () => {
+      it('should use default port 3000 when PORT is not set', () => {
         setRequiredEnvVars();
 
         const config = loadEnvironment();
 
-        expect(config.server.port).toBe(3004);
+        expect(config.server.port).toBe(3000);
       });
 
       it('should use PORT environment variable when provided', () => {
@@ -378,7 +378,7 @@ describe('environment configuration', () => {
 
   describe('integration scenarios', () => {
     it('should handle production-like environment configuration', () => {
-      vi.stubEnv('PORT', '3004');
+      vi.stubEnv('PORT', '3000');
       vi.stubEnv('NODE_ENV', 'production');
       vi.stubEnv('LOG_LEVEL', 'warn');
       vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://prod_user:secure_pass@prod-db.example.com:5432/horizon_prod');
@@ -401,7 +401,7 @@ describe('environment configuration', () => {
       const config = loadEnvironment();
 
       expect(config.server).toEqual({
-        port: 3004,
+        port: 3000,
         nodeEnv: 'production',
       });
       expect(config.db.pgConnectionString).toBe(
@@ -438,7 +438,7 @@ describe('environment configuration', () => {
 
       const config = loadEnvironment();
 
-      expect(config.server.port).toBe(3004);
+      expect(config.server.port).toBe(3000);
       expect(config.server.nodeEnv).toBe('development');
       expect(config.logging.logLevel).toBe('info');
       expect(config.auth.casbinIgnoreAuthorization).toBe(true);
