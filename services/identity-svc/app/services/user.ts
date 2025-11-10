@@ -363,7 +363,7 @@ export class UserService implements IUserService {
 
   /**
    * Admin initiates password reset on behalf of a user
-   * Requires user.read permission (User Admin or User Manager roles)
+   * Requires reset-password:read permission (User Admin or User Manager roles)
    * Validates user is active, then sends password reset email via external auth
    * Logs the attempt for audit purposes
    */
