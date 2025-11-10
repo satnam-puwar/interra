@@ -1,11 +1,11 @@
 {
   "files": [],
   "references": [
-    { "path": "./errors" },
-    { "path": "./shared-domain" },
-    { "path": "./authz" },
-    { "path": "./mediator" },
-    { "path": "./event-log" },
-    { "path": "./http" }
+    { "path": "./authz/tsconfig.json" },
+    { "path": "./errors/tsconfig.json" },
+    { "path": "./event-log/tsconfig.json" },
+    { "path": "./http/tsconfig.json" },
+    { "path": "./mediator/tsconfig.json" },
+    { "path": "./shared-domain/tsconfig.json" }
   ]
 }

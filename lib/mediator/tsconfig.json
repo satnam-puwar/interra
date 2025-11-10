@@ -4,8 +4,7 @@
     "composite": true,
     "rootDir": ".",
     "outDir": "./dist",
-    "baseUrl": ".",
-    "declaration": true
+    "baseUrl": "."
   },
   "include": [
     "**/*.ts",
@@ -15,7 +14,8 @@
     "dist",
   ],
   "references": [
-    { "path": "../shared-domain" },
-    { "path": "../authz" }
+    { "path": "../authz" },
+    { "path": "../errors" },
+    { "path": "../shared-domain" }
   ]
 }

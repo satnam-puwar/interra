@@ -4,7 +4,7 @@
     "composite": true,
     "rootDir": "./",
     "outDir": "./dist",
-    "declaration": true
+    "baseUrl": "."
   },
   "include": [
     "**/*.ts"
@@ -15,7 +15,7 @@
   ],
   "references": [
     { "path": "../errors" },
-    { "path": "../shared-domain" },
-    { "path": "../mediator" }
+    { "path": "../mediator" },
+    { "path": "../shared-domain" }
   ]
 }

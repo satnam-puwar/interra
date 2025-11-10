@@ -4,8 +4,7 @@
     "composite": true,
     "rootDir": ".",
     "outDir": "./dist",
-    "baseUrl": ".",
-    "declaration": true
+    "baseUrl": "."
   },
   "include": [
     "**/*.ts",

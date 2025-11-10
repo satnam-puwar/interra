@@ -4,8 +4,7 @@
     "composite": true,
     "rootDir": ".",
     "outDir": "./dist",
-    "baseUrl": ".",
-    "declaration": true
+    "baseUrl": "."
   },
   "include": [
     "**/*.ts"
@@ -13,9 +12,5 @@
   "exclude": [
     "node_modules",
     "dist",
-  ],
-  "references": [
-    { "path": "../errors" },
-    { "path": "../shared-domain" }
   ]
 }
