@@ -1,19 +1,19 @@
-import type {
-  CreatePIIClassificationRuleRequest,
-  PaginatedPIIClassificationRuleResult,
-  PIIClassificationRequest,
-  PIIClassificationResult,
-  PIIClassificationRule,
-  PIIClassificationRuleAttributes,
-  PIIClassificationRuleSearchCriteria,
-  PIIFieldClassification,
-  PIIType,
-  UpdatePIIClassificationRuleRequest,
+import {
+  type CreatePIIClassificationRuleRequest,
+  type PaginatedPIIClassificationRuleResult,
+  type PIIClassificationRequest,
+  type PIIClassificationResult,
+  PIIClassificationRule as PIIClassificationRuleEntity,
+  type PIIClassificationRule,
+  type PIIClassificationRuleSearchCriteria,
+  type PIIFieldClassification,
+  type PIIType,
+  type UpdatePIIClassificationRuleRequest,
 } from '@domain/entities/pii-classification.entity';
 import type { IEventLogAuthorizationClient, IPIIClassificationService } from '@domain/interfaces';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { Principal } from '@intterra/authz';
-import { type EntityMetadata } from '@intterra/shared-domain/entities';
+import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PIIClassificationService implements IPIIClassificationService {
@@ -31,29 +31,30 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'create', undefined, resolvedTenantId);
 
-    const attributes: PIIClassificationRuleAttributes = {
-      tenantId: resolvedTenantId,
-      ruleName: request.ruleName,
-      description: request.description ?? null,
-      fieldPattern: request.fieldPattern,
-      valuePattern: request.valuePattern ?? null,
-      piiType: request.piiType,
-      sensitivityLevel: request.sensitivityLevel,
-      detectionMethod: request.detectionMethod ?? 'regex',
-      maskingStrategy: request.maskingStrategy ?? 'redact',
-      appliesToServices: request.appliesToServices ?? null,
-      appliesToEventTypes: request.appliesToEventTypes ?? null,
-      confidenceThreshold: request.confidenceThreshold ?? null,
-      isActive: true,
-      priority: request.priority ?? 50,
-    };
+    const rule = PIIClassificationRuleEntity.create(
+      {
+        tenantId: resolvedTenantId,
+        ruleName: request.ruleName,
+        description: request.description ?? null,
+        fieldPattern: request.fieldPattern,
+        valuePattern: request.valuePattern ?? null,
+        piiType: request.piiType,
+        sensitivityLevel: request.sensitivityLevel,
+        detectionMethod: request.detectionMethod ?? 'regex',
+        maskingStrategy: request.maskingStrategy ?? 'redact',
+        appliesToServices: request.appliesToServices ?? null,
+        appliesToEventTypes: request.appliesToEventTypes ?? null,
+        confidenceThreshold: request.confidenceThreshold ?? null,
+        isActive: true,
+        priority: request.priority ?? 50,
+      },
+      {
+        createdBy: principal.userId,
+        updatedBy: principal.userId,
+      },
+    );
 
-    const metadata: EntityMetadata = {
-      createdBy: principal.userId,
-      updatedBy: principal.userId,
-    };
-
-    return this.ruleRepository.create(attributes, metadata);
+    return this.ruleRepository.save(rule, principal);
   }
 
   async getRuleById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIClassificationRule | null> {
@@ -88,23 +89,14 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'update', id, resolvedTenantId);
 
-    const attributes: Partial<PIIClassificationRuleAttributes> = {};
+    const rule = await this.ruleRepository.findById(ruleId, resolvedTenantId);
+    if (!rule) {
+      throw new NotFoundError(`PII Classification Rule with id ${id} not found`);
+    }
 
-    if (updates.ruleName !== undefined) attributes.ruleName = updates.ruleName;
-    if (updates.description !== undefined) attributes.description = updates.description ?? null;
-    if (updates.fieldPattern !== undefined) attributes.fieldPattern = updates.fieldPattern;
-    if (updates.valuePattern !== undefined) attributes.valuePattern = updates.valuePattern ?? null;
-    if (updates.piiType !== undefined) attributes.piiType = updates.piiType;
-    if (updates.sensitivityLevel !== undefined) attributes.sensitivityLevel = updates.sensitivityLevel;
-    if (updates.detectionMethod !== undefined) attributes.detectionMethod = updates.detectionMethod;
-    if (updates.maskingStrategy !== undefined) attributes.maskingStrategy = updates.maskingStrategy;
-    if (updates.confidenceThreshold !== undefined) attributes.confidenceThreshold = updates.confidenceThreshold ?? null;
-    if (updates.isActive !== undefined) attributes.isActive = updates.isActive;
-    if (updates.priority !== undefined) attributes.priority = updates.priority;
-    if (updates.appliesToServices !== undefined) attributes.appliesToServices = updates.appliesToServices ?? null;
-    if (updates.appliesToEventTypes !== undefined) attributes.appliesToEventTypes = updates.appliesToEventTypes ?? null;
+    rule.updateRule(updates, principal.userId);
 
-    return this.ruleRepository.update(ruleId, attributes, resolvedTenantId, principal.userId);
+    return this.ruleRepository.save(rule, principal);
   }
 
   async deleteRule(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -113,7 +105,16 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     await this.authClient.enforcePIIClassificationWrite(principal, 'delete', id, resolvedTenantId);
 
-    await this.ruleRepository.softDelete(ruleId, resolvedTenantId, principal.userId);
+    // Since PIIClassificationRule entity doesn't have isDeleted,
+    // we deactivate the rule instead
+    const rule = await this.ruleRepository.findById(ruleId, resolvedTenantId);
+    if (!rule) {
+      throw new NotFoundError(`PII Classification Rule with id ${id} not found`);
+    }
+
+    rule.deactivate(principal.userId);
+
+    await this.ruleRepository.save(rule, principal);
   }
 
   async classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult> {

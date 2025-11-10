@@ -2,14 +2,12 @@ import type {
   CreatePIIClassificationRuleRequest,
   PIIClassificationRequest,
   PIIClassificationRule,
-  PIIClassificationRuleAttributes,
   UpdatePIIClassificationRuleRequest,
 } from '@domain/entities/pii-classification.entity';
 import { PIIClassificationRule as PIIClassificationRuleEntity } from '@domain/entities/pii-classification.entity';
 import type { IEventLogAuthorizationClient } from '@domain/interfaces';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { Principal } from '@intterra/authz';
-import { type EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PIIClassificationService } from './pii-classification.service';
@@ -23,36 +21,35 @@ describe('PIIClassificationService Integration Tests', () => {
   const systemId = new UUID();
   const adminId = new UUID();
 
-  const mockRuleAttributes: PIIClassificationRuleAttributes = {
-    tenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
-    ruleName: 'email-detection',
-    description: 'Detect email addresses in event data',
-    fieldPattern: '.*email.*',
-    valuePattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}',
-    piiType: 'email',
-    sensitivityLevel: 4,
-    detectionMethod: 'regex',
-    maskingStrategy: 'redact',
-    appliesToServices: ['*'],
-    appliesToEventTypes: ['*'],
-    confidenceThreshold: 0.85,
-    isActive: true,
-    priority: 100,
-  };
-
-  const mockRuleMetadata: EntityMetadata = {
-    id: new UUID(),
-    createdBy: systemId,
-    updatedBy: adminId,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    isDeleted: false,
-  };
-
   let mockRule: PIIClassificationRule;
 
   beforeEach(() => {
-    mockRule = PIIClassificationRuleEntity.create(mockRuleAttributes, mockRuleMetadata);
+    mockRule = PIIClassificationRuleEntity.create(
+      {
+        tenantId: new UUID('f47ac10b-58cc-4372-a567-0e02b2c3d479'),
+        ruleName: 'email-detection',
+        description: 'Detect email addresses in event data',
+        fieldPattern: '.*email.*',
+        valuePattern: '[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}',
+        piiType: 'email',
+        sensitivityLevel: 4,
+        detectionMethod: 'regex',
+        maskingStrategy: 'redact',
+        appliesToServices: ['*'],
+        appliesToEventTypes: ['*'],
+        confidenceThreshold: 0.85,
+        isActive: true,
+        priority: 100,
+      },
+      {
+        id: new UUID(),
+        createdBy: systemId,
+        updatedBy: adminId,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        isDeleted: false,
+      },
+    );
 
     mockTenantId = new UUID();
     mockPrincipal = {
@@ -62,7 +59,7 @@ describe('PIIClassificationService Integration Tests', () => {
     };
 
     mockRepository = {
-      create: vi.fn().mockResolvedValue(mockRule),
+      save: vi.fn().mockResolvedValue(mockRule),
       findById: vi.fn().mockResolvedValue(mockRule),
       findMany: vi.fn().mockResolvedValue({
         items: [mockRule],
@@ -70,9 +67,6 @@ describe('PIIClassificationService Integration Tests', () => {
         hasNextPage: false,
         nextCursor: '',
       }),
-      update: vi.fn().mockResolvedValue(mockRule),
-      deactivate: vi.fn().mockResolvedValue(undefined),
-      softDelete: vi.fn().mockResolvedValue(undefined),
       findApplicableRules: vi.fn().mockResolvedValue([mockRule]),
     } as any;
 
@@ -110,7 +104,7 @@ describe('PIIClassificationService Integration Tests', () => {
         undefined,
         mockTenantId,
       );
-      expect(mockRepository.create).toHaveBeenCalled();
+      expect(mockRepository.save).toHaveBeenCalled();
       expect(result).toEqual(mockRule);
     });
 
@@ -129,7 +123,8 @@ describe('PIIClassificationService Integration Tests', () => {
         ruleId.attributes.value,
         mockTenantId,
       );
-      expect(mockRepository.update).toHaveBeenCalled();
+      expect(mockRepository.findById).toHaveBeenCalledWith(ruleId, mockTenantId);
+      expect(mockRepository.save).toHaveBeenCalled();
       expect(result).toEqual(mockRule);
     });
 
@@ -157,7 +152,8 @@ describe('PIIClassificationService Integration Tests', () => {
         ruleId.attributes.value,
         mockTenantId,
       );
-      expect(mockRepository.softDelete).toHaveBeenCalledWith(ruleId, mockTenantId, mockPrincipal.userId);
+      expect(mockRepository.findById).toHaveBeenCalledWith(ruleId, mockTenantId);
+      expect(mockRepository.save).toHaveBeenCalled();
     });
   });
 

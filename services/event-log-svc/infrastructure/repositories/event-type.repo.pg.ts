@@ -1,12 +1,7 @@
-import type {
-  EventType,
-  EventTypeSearchCriteria,
-  PaginatedResult,
-  EventTypeAttributes,
-} from '@domain/entities/event-type.entity';
+import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities/event-type.entity';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
-import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
@@ -31,45 +26,92 @@ type EventTypeRow = {
 export class PgEventTypeRepository implements IEventTypeRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async create(attributes: EventTypeAttributes, metadata: EntityMetadata): Promise<EventType> {
-    const id = metadata.id ?? new UUIDClass();
+  async save(entity: EventType, principal: Principal): Promise<EventType> {
     const now = new Date();
 
-    const result = await this.db
-      .insertInto('event_log.event_types')
-      .values({
-        id: id.attributes.value,
-        tenantId: attributes.tenantId.attributes.value,
-        service: attributes.service,
-        eventType: attributes.eventType,
-        description: attributes.description,
-        schemaVersion: attributes.schemaVersion,
-        jsonSchema: attributes.jsonSchema ?? null,
-        isActive: attributes.isActive,
-        createdAt: metadata.createdAt ?? now,
-        createdBy: metadata.createdBy.attributes.value,
-        updatedAt: metadata.updatedAt ?? now,
-        updatedBy: metadata.updatedBy.attributes.value,
-        isDeleted: metadata.isDeleted ?? false,
-      })
-      .returning([
-        'id',
-        'tenantId',
-        'service',
-        'eventType',
-        'description',
-        'schemaVersion',
-        'jsonSchema',
-        'isActive',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
+    // Update entity metadata
+    entity.updatedBy = principal.userId;
+    entity.updatedAt = now;
 
-    return PgEventTypeRepository.mapToEventType(result);
+    // Check if entity exists in database
+    const existing = await this.db
+      .selectFrom('event_log.event_types')
+      .select('id')
+      .where('id', '=', entity.id.attributes.value)
+      .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+      .executeTakeFirst();
+
+    if (existing) {
+      // Update existing entity
+      const result = await this.db
+        .updateTable('event_log.event_types')
+        .set({
+          description: entity.attributes.description,
+          schemaVersion: entity.attributes.schemaVersion,
+          jsonSchema: entity.attributes.jsonSchema,
+          isActive: entity.attributes.isActive,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+          isDeleted: entity.isDeleted,
+        })
+        .where('id', '=', entity.id.attributes.value)
+        .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+        .returning([
+          'id',
+          'tenantId',
+          'service',
+          'eventType',
+          'description',
+          'schemaVersion',
+          'jsonSchema',
+          'isActive',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy',
+          'isDeleted',
+        ])
+        .executeTakeFirstOrThrow();
+
+      return PgEventTypeRepository.mapToEventType(result);
+    } else {
+      // Insert new entity
+      const result = await this.db
+        .insertInto('event_log.event_types')
+        .values({
+          id: entity.id.attributes.value,
+          tenantId: entity.attributes.tenantId.attributes.value,
+          service: entity.attributes.service,
+          eventType: entity.attributes.eventType,
+          description: entity.attributes.description,
+          schemaVersion: entity.attributes.schemaVersion,
+          jsonSchema: entity.attributes.jsonSchema,
+          isActive: entity.attributes.isActive,
+          createdAt: entity.createdAt,
+          createdBy: entity.createdBy.attributes.value,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+          isDeleted: entity.isDeleted,
+        })
+        .returning([
+          'id',
+          'tenantId',
+          'service',
+          'eventType',
+          'description',
+          'schemaVersion',
+          'jsonSchema',
+          'isActive',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy',
+          'isDeleted',
+        ])
+        .executeTakeFirstOrThrow();
+
+      return PgEventTypeRepository.mapToEventType(result);
+    }
   }
 
   async findById(id: UUID, tenantId: UUID): Promise<EventType | null> {
@@ -125,61 +167,6 @@ export class PgEventTypeRepository implements IEventTypeRepository {
       hasMore,
       nextCursor,
     };
-  }
-
-  async update(id: UUID, updates: Partial<EventTypeAttributes>, tenantId: UUID, userId: UUID): Promise<EventType> {
-    const now = new Date();
-
-    const result = await this.db
-      .updateTable('event_log.event_types')
-      .set({
-        description: updates.description,
-        schemaVersion: updates.schemaVersion,
-        jsonSchema: updates.jsonSchema,
-        updatedAt: now,
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .returning([
-        'id',
-        'tenantId',
-        'service',
-        'eventType',
-        'description',
-        'schemaVersion',
-        'jsonSchema',
-        'isActive',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
-
-    return PgEventTypeRepository.mapToEventType(result);
-  }
-
-  async deactivate(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    const now = new Date();
-
-    const result = await this.db
-      .updateTable('event_log.event_types')
-      .set({
-        isActive: false,
-        updatedAt: now,
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .execute();
-
-    if (result.length === 0 || result[0].numUpdatedRows === 0n) {
-      throw new Error(`Event type with id ${id.attributes.value} not found or access denied`);
-    }
   }
 
   private static mapToEventType(row: EventTypeRow): EventType {

@@ -68,7 +68,7 @@ describe('RetentionPolicyService', () => {
       );
 
       vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockResolvedValue(undefined);
-      vi.mocked(mockRetentionPolicyRepository.create).mockResolvedValue(expectedPolicy);
+      vi.mocked(mockRetentionPolicyRepository.save).mockResolvedValue(expectedPolicy);
 
       const result = await service.createPolicy(request, mockPrincipal, tenant1Id);
 
@@ -79,15 +79,14 @@ describe('RetentionPolicyService', () => {
         undefined,
         tenant1Id,
       );
-      expect(mockRetentionPolicyRepository.create).toHaveBeenCalledWith(
+      expect(mockRetentionPolicyRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          policyName: 'Test Policy',
-          tenantId: tenant1Id,
+          attributes: expect.objectContaining({
+            policyName: 'Test Policy',
+            tenantId: tenant1Id,
+          }),
         }),
-        expect.objectContaining({
-          createdBy: mockPrincipal.userId,
-          updatedBy: mockPrincipal.userId,
-        }),
+        mockPrincipal,
       );
     });
 
@@ -165,6 +164,30 @@ describe('RetentionPolicyService', () => {
         retentionPeriodDays: 180,
       };
 
+      const existingPolicy = RetentionPolicyEntity.create(
+        {
+          tenantId: tenant1Id,
+          policyName: 'Original Policy',
+          description: null,
+          retentionPeriodDays: 365,
+          piiRetentionPeriodDays: null,
+          legalBasis: 'contract',
+          appliesToEventTypes: ['user_action'],
+          appliesToServices: ['identity-svc'],
+          autoDeleteEnabled: true,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          id: new UUID(policyId),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: user1Id,
+          updatedBy: user1Id,
+          isDeleted: false,
+        },
+      );
+
       const updatedPolicy = RetentionPolicyEntity.create(
         {
           tenantId: tenant1Id,
@@ -190,7 +213,8 @@ describe('RetentionPolicyService', () => {
       );
 
       vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockResolvedValue(undefined);
-      vi.mocked(mockRetentionPolicyRepository.update).mockResolvedValue(updatedPolicy);
+      vi.mocked(mockRetentionPolicyRepository.findById).mockResolvedValue(existingPolicy);
+      vi.mocked(mockRetentionPolicyRepository.save).mockResolvedValue(updatedPolicy);
 
       const result = await service.updatePolicy(policyId, updateRequest, mockPrincipal, tenant1Id);
 
@@ -201,14 +225,15 @@ describe('RetentionPolicyService', () => {
         policyId,
         tenant1Id,
       );
-      expect(mockRetentionPolicyRepository.update).toHaveBeenCalledWith(
-        new UUID(policyId),
+      expect(mockRetentionPolicyRepository.findById).toHaveBeenCalledWith(new UUID(policyId), tenant1Id);
+      expect(mockRetentionPolicyRepository.save).toHaveBeenCalledWith(
         expect.objectContaining({
-          policyName: 'Updated Policy',
-          retentionPeriodDays: 180,
+          attributes: expect.objectContaining({
+            policyName: 'Updated Policy',
+            retentionPeriodDays: 180,
+          }),
         }),
-        tenant1Id,
-        user1Id,
+        mockPrincipal,
       );
     });
   });
@@ -217,8 +242,33 @@ describe('RetentionPolicyService', () => {
     it('should set policy as default when authorized', async () => {
       const policyId = '123e4567-e89b-12d3-a456-426614174000';
 
+      const existingPolicy = RetentionPolicyEntity.create(
+        {
+          tenantId: tenant1Id,
+          policyName: 'Test Policy',
+          description: null,
+          retentionPeriodDays: 365,
+          piiRetentionPeriodDays: null,
+          legalBasis: 'contract',
+          appliesToEventTypes: null,
+          appliesToServices: null,
+          autoDeleteEnabled: true,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          id: new UUID(policyId),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: user1Id,
+          updatedBy: user1Id,
+          isDeleted: false,
+        },
+      );
+
       vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockResolvedValue(undefined);
-      vi.mocked(mockRetentionPolicyRepository.setAsDefault).mockResolvedValue(undefined);
+      vi.mocked(mockRetentionPolicyRepository.findById).mockResolvedValue(existingPolicy);
+      vi.mocked(mockRetentionPolicyRepository.save).mockResolvedValue(existingPolicy);
 
       await service.setAsDefault(policyId, mockPrincipal, tenant1Id);
 
@@ -228,20 +278,49 @@ describe('RetentionPolicyService', () => {
         policyId,
         tenant1Id,
       );
-      expect(mockRetentionPolicyRepository.setAsDefault).toHaveBeenCalledWith(
-        new UUID(policyId),
-        tenant1Id,
-        mockPrincipal.userId,
+      expect(mockRetentionPolicyRepository.findById).toHaveBeenCalledWith(new UUID(policyId), tenant1Id);
+      expect(mockRetentionPolicyRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            isDefault: true,
+          }),
+        }),
+        mockPrincipal,
       );
     });
   });
 
   describe('deletePolicy', () => {
-    it('should delete policy when authorized', async () => {
+    it('should delete (deactivate) policy when authorized', async () => {
       const policyId = '123e4567-e89b-12d3-a456-426614174000';
 
+      const existingPolicy = RetentionPolicyEntity.create(
+        {
+          tenantId: tenant1Id,
+          policyName: 'Test Policy',
+          description: null,
+          retentionPeriodDays: 365,
+          piiRetentionPeriodDays: null,
+          legalBasis: 'contract',
+          appliesToEventTypes: null,
+          appliesToServices: null,
+          autoDeleteEnabled: true,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          id: new UUID(policyId),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: user1Id,
+          updatedBy: user1Id,
+          isDeleted: false,
+        },
+      );
+
       vi.mocked(mockAuthClient.enforceRetentionPolicyWrite).mockResolvedValue(undefined);
-      vi.mocked(mockRetentionPolicyRepository.softDelete).mockResolvedValue(undefined);
+      vi.mocked(mockRetentionPolicyRepository.findById).mockResolvedValue(existingPolicy);
+      vi.mocked(mockRetentionPolicyRepository.save).mockResolvedValue(existingPolicy);
 
       await service.deletePolicy(policyId, mockPrincipal, tenant1Id);
 
@@ -251,10 +330,14 @@ describe('RetentionPolicyService', () => {
         policyId,
         tenant1Id,
       );
-      expect(mockRetentionPolicyRepository.softDelete).toHaveBeenCalledWith(
-        new UUID(policyId),
-        tenant1Id,
-        mockPrincipal.userId,
+      expect(mockRetentionPolicyRepository.findById).toHaveBeenCalledWith(new UUID(policyId), tenant1Id);
+      expect(mockRetentionPolicyRepository.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            isActive: false,
+          }),
+        }),
+        mockPrincipal,
       );
     });
   });

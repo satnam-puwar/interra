@@ -2,11 +2,10 @@ import type {
   PaginatedRetentionPolicyResult,
   RetentionPolicy,
   RetentionPolicySearchCriteria,
-  RetentionPolicyAttributes,
 } from '@domain/entities/retention-policy.entity';
 import { RetentionPolicy as RetentionPolicyEntity } from '@domain/entities/retention-policy.entity';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
@@ -36,72 +35,141 @@ type RetentionPolicyRow = {
 export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async create(attributes: RetentionPolicyAttributes, metadata: EntityMetadata): Promise<RetentionPolicy> {
-    const id = metadata.id ?? new UUIDClass();
+  async save(entity: RetentionPolicy, principal: Principal): Promise<RetentionPolicy> {
     const now = new Date();
 
-    // If this is being set as default, unset any existing default for the tenant
-    if (attributes.isDefault === true) {
-      await this.db
-        .updateTable('event_log.retention_policies')
-        .set({
-          isDefault: false,
-          updatedAt: now,
-          updatedBy: metadata.updatedBy.attributes.value,
-        })
-        .where('tenantId', '=', attributes.tenantId.attributes.value)
-        .where('isDefault', '=', true)
-        .where('isDeleted', '=', false)
-        .execute();
-    }
+    // Update entity metadata
+    entity.updatedBy = principal.userId;
+    entity.updatedAt = now;
 
-    const result = await this.db
-      .insertInto('event_log.retention_policies')
-      .values({
-        id: id.attributes.value,
-        tenantId: attributes.tenantId.attributes.value,
-        policyName: attributes.policyName,
-        description: attributes.description ?? null,
-        retentionPeriodDays: attributes.retentionPeriodDays,
-        piiRetentionPeriodDays: attributes.piiRetentionPeriodDays ?? null,
-        legalBasis: attributes.legalBasis ?? null,
-        appliesToServices: attributes.appliesToServices
-          ? sql`${JSON.stringify(attributes.appliesToServices)}::jsonb`
-          : null,
-        appliesToEventTypes: attributes.appliesToEventTypes
-          ? sql`${JSON.stringify(attributes.appliesToEventTypes)}::jsonb`
-          : null,
-        autoDeleteEnabled: attributes.autoDeleteEnabled,
-        isDefault: attributes.isDefault,
-        isActive: attributes.isActive,
-        createdBy: metadata.createdBy.attributes.value,
-        createdAt: metadata.createdAt ?? now,
-        updatedBy: metadata.updatedBy.attributes.value,
-        updatedAt: metadata.updatedAt ?? now,
-        isDeleted: metadata.isDeleted ?? false,
-      })
-      .returning([
-        'id',
-        'tenantId',
-        'policyName',
-        'description',
-        'retentionPeriodDays',
-        'piiRetentionPeriodDays',
-        'legalBasis',
-        'appliesToServices',
-        'appliesToEventTypes',
-        'autoDeleteEnabled',
-        'isDefault',
-        'isActive',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
+    // Wrap in transaction to ensure atomicity when unsetting other defaults
+    return await this.db.transaction().execute(async trx => {
+      // If this is being set as default, unset any existing defaults first
+      if (entity.attributes.isDefault === true) {
+        await trx
+          .updateTable('event_log.retention_policies')
+          .set({
+            isDefault: false,
+            updatedAt: now,
+            updatedBy: principal.userId.attributes.value,
+          })
+          .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+          .where('isDefault', '=', true)
+          .where('id', '!=', entity.id.attributes.value)
+          .where('isDeleted', '=', false)
+          .execute();
+      }
 
-    return PgRetentionPolicyRepository.mapRowToEntity(result);
+      // Check if entity exists in database
+      const existing = await trx
+        .selectFrom('event_log.retention_policies')
+        .select('id')
+        .where('id', '=', entity.id.attributes.value)
+        .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+        .executeTakeFirst();
+
+      if (existing) {
+        // Update existing entity
+        const result = await trx
+          .updateTable('event_log.retention_policies')
+          .set({
+            policyName: entity.attributes.policyName,
+            description: entity.attributes.description,
+            retentionPeriodDays: entity.attributes.retentionPeriodDays,
+            piiRetentionPeriodDays: entity.attributes.piiRetentionPeriodDays,
+            legalBasis: entity.attributes.legalBasis,
+            appliesToServices:
+              entity.attributes.appliesToServices != null
+                ? sql`${JSON.stringify(entity.attributes.appliesToServices)}::jsonb`
+                : null,
+            appliesToEventTypes:
+              entity.attributes.appliesToEventTypes != null
+                ? sql`${JSON.stringify(entity.attributes.appliesToEventTypes)}::jsonb`
+                : null,
+            autoDeleteEnabled: entity.attributes.autoDeleteEnabled,
+            isDefault: entity.attributes.isDefault,
+            isActive: entity.attributes.isActive,
+            updatedAt: entity.updatedAt,
+            updatedBy: entity.updatedBy.attributes.value,
+            isDeleted: entity.isDeleted,
+          })
+          .where('id', '=', entity.id.attributes.value)
+          .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+          .returning([
+            'id',
+            'tenantId',
+            'policyName',
+            'description',
+            'retentionPeriodDays',
+            'piiRetentionPeriodDays',
+            'legalBasis',
+            'appliesToServices',
+            'appliesToEventTypes',
+            'autoDeleteEnabled',
+            'isDefault',
+            'isActive',
+            'createdAt',
+            'createdBy',
+            'updatedAt',
+            'updatedBy',
+            'isDeleted',
+          ])
+          .executeTakeFirstOrThrow();
+
+        return PgRetentionPolicyRepository.mapRowToEntity(result);
+      } else {
+        // Insert new entity
+        const result = await trx
+          .insertInto('event_log.retention_policies')
+          .values({
+            id: entity.id.attributes.value,
+            tenantId: entity.attributes.tenantId.attributes.value,
+            policyName: entity.attributes.policyName,
+            description: entity.attributes.description,
+            retentionPeriodDays: entity.attributes.retentionPeriodDays,
+            piiRetentionPeriodDays: entity.attributes.piiRetentionPeriodDays,
+            legalBasis: entity.attributes.legalBasis,
+            appliesToServices:
+              entity.attributes.appliesToServices != null
+                ? sql`${JSON.stringify(entity.attributes.appliesToServices)}::jsonb`
+                : null,
+            appliesToEventTypes:
+              entity.attributes.appliesToEventTypes != null
+                ? sql`${JSON.stringify(entity.attributes.appliesToEventTypes)}::jsonb`
+                : null,
+            autoDeleteEnabled: entity.attributes.autoDeleteEnabled,
+            isDefault: entity.attributes.isDefault,
+            isActive: entity.attributes.isActive,
+            createdBy: entity.createdBy.attributes.value,
+            createdAt: entity.createdAt,
+            updatedBy: entity.updatedBy.attributes.value,
+            updatedAt: entity.updatedAt,
+            isDeleted: entity.isDeleted,
+          })
+          .returning([
+            'id',
+            'tenantId',
+            'policyName',
+            'description',
+            'retentionPeriodDays',
+            'piiRetentionPeriodDays',
+            'legalBasis',
+            'appliesToServices',
+            'appliesToEventTypes',
+            'autoDeleteEnabled',
+            'isDefault',
+            'isActive',
+            'createdAt',
+            'createdBy',
+            'updatedAt',
+            'updatedBy',
+            'isDeleted',
+          ])
+          .executeTakeFirstOrThrow();
+
+        return PgRetentionPolicyRepository.mapRowToEntity(result);
+      }
+    });
   }
 
   async findById(id: UUID, tenantId: UUID): Promise<RetentionPolicy | null> {
@@ -229,153 +297,6 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
       .executeTakeFirst();
 
     return result ? PgRetentionPolicyRepository.mapRowToEntity(result) : null;
-  }
-
-  async update(
-    id: UUID,
-    updates: Partial<RetentionPolicyAttributes>,
-    tenantId: UUID,
-    userId: UUID,
-  ): Promise<RetentionPolicy> {
-    const now = new Date();
-
-    // If this is being set as default, unset any existing default for the tenant
-    if (updates.isDefault === true) {
-      await this.db
-        .updateTable('event_log.retention_policies')
-        .set({
-          isDefault: false,
-          updatedAt: now,
-          updatedBy: userId.attributes.value,
-        })
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('isDefault', '=', true)
-        .where('id', '!=', id.attributes.value)
-        .where('isDeleted', '=', false)
-        .execute();
-    }
-
-    const result = await this.db
-      .updateTable('event_log.retention_policies')
-      .set({
-        ...(updates.policyName !== undefined && { policyName: updates.policyName }),
-        ...(updates.description !== undefined && { description: updates.description }),
-        ...(updates.retentionPeriodDays !== undefined && {
-          retentionPeriodDays: updates.retentionPeriodDays,
-        }),
-        ...(updates.piiRetentionPeriodDays !== undefined && {
-          piiRetentionPeriodDays: updates.piiRetentionPeriodDays,
-        }),
-        ...(updates.legalBasis !== undefined && { legalBasis: updates.legalBasis }),
-        ...(updates.appliesToServices !== undefined && {
-          appliesToServices:
-            updates.appliesToServices !== null && updates.appliesToServices !== undefined
-              ? sql`${JSON.stringify(updates.appliesToServices)}::jsonb`
-              : null,
-        }),
-        ...(updates.appliesToEventTypes !== undefined && {
-          appliesToEventTypes:
-            updates.appliesToEventTypes !== null && updates.appliesToEventTypes !== undefined
-              ? sql`${JSON.stringify(updates.appliesToEventTypes)}::jsonb`
-              : null,
-        }),
-        ...(updates.autoDeleteEnabled !== undefined && {
-          autoDeleteEnabled: updates.autoDeleteEnabled,
-        }),
-        ...(updates.isDefault !== undefined && { isDefault: updates.isDefault }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
-        updatedAt: now,
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .returning([
-        'id',
-        'tenantId',
-        'policyName',
-        'description',
-        'retentionPeriodDays',
-        'piiRetentionPeriodDays',
-        'legalBasis',
-        'appliesToServices',
-        'appliesToEventTypes',
-        'autoDeleteEnabled',
-        'isDefault',
-        'isActive',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
-
-    return PgRetentionPolicyRepository.mapRowToEntity(result);
-  }
-
-  async setAsDefault(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    const now = new Date();
-
-    // Start transaction to ensure atomicity
-    await this.db.transaction().execute(async trx => {
-      // First, unset any existing default
-      await trx
-        .updateTable('event_log.retention_policies')
-        .set({
-          isDefault: false,
-          updatedAt: now,
-          updatedBy: userId.attributes.value,
-        })
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('isDefault', '=', true)
-        .where('isDeleted', '=', false)
-        .execute();
-
-      // Then set the new default
-      await trx
-        .updateTable('event_log.retention_policies')
-        .set({
-          isDefault: true,
-          updatedAt: now,
-          updatedBy: userId.attributes.value,
-        })
-        .where('id', '=', id.attributes.value)
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('isDeleted', '=', false)
-        .executeTakeFirstOrThrow();
-    });
-  }
-
-  async deactivate(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    await this.db
-      .updateTable('event_log.retention_policies')
-      .set({
-        isActive: false,
-        isDefault: false, // Can't be default if inactive
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .executeTakeFirstOrThrow();
-  }
-
-  async softDelete(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    await this.db
-      .updateTable('event_log.retention_policies')
-      .set({
-        isDeleted: true,
-        isActive: false,
-        isDefault: false, // Can't be default if deleted
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .executeTakeFirstOrThrow();
   }
 
   private static mapRowToEntity(row: RetentionPolicyRow): RetentionPolicy {

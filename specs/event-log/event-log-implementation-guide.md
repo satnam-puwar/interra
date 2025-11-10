@@ -397,7 +397,7 @@ export async function authorizationMiddleware(
 
 function extractTokenFromHeader(authHeader?: string): string {
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    throw new Error('Missing Authorization header');
+    throw new BadValueError('Missing Authorization header');
   }
   return authHeader.substring(7);
 }

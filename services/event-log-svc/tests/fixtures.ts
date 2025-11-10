@@ -71,15 +71,11 @@ export function createMockAuthorizationClient(): MockedObject<IEventLogAuthoriza
 
 export function createMockRetentionPolicyRepository(): MockedObject<IRetentionPolicyRepository> {
   return {
-    create: vi.fn().mockResolvedValue(undefined),
+    save: vi.fn().mockResolvedValue(undefined),
     findById: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
     findDefaultPolicy: vi.fn().mockResolvedValue(null),
     findApplicablePolicy: vi.fn().mockResolvedValue(null),
-    update: vi.fn().mockResolvedValue(undefined),
-    setAsDefault: vi.fn().mockResolvedValue(undefined),
-    deactivate: vi.fn().mockResolvedValue(undefined),
-    softDelete: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -101,11 +97,9 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
   const mockEventLogRepository = createMockEventLogRepository();
 
   const mockEventTypeRepository: IEventTypeRepository = {
-    create: vi.fn().mockResolvedValue(undefined),
+    save: vi.fn().mockResolvedValue(undefined),
     findById: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
-    update: vi.fn().mockResolvedValue(undefined),
-    deactivate: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockRetentionPolicyRepository = createMockRetentionPolicyRepository();
@@ -123,13 +117,10 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
   };
 
   const mockPIIClassificationRuleRepository: IPIIClassificationRuleRepository = {
-    create: vi.fn().mockResolvedValue(undefined),
+    save: vi.fn().mockResolvedValue(undefined),
     findById: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 10, totalPages: 0 }),
     findApplicableRules: vi.fn().mockResolvedValue([]),
-    update: vi.fn().mockResolvedValue(undefined),
-    deactivate: vi.fn().mockResolvedValue(undefined),
-    softDelete: vi.fn().mockResolvedValue(undefined),
   };
 
   const mockEventLogProcessingRepository: IEventLogProcessingRepository = {

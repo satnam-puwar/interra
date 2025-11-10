@@ -1,11 +1,12 @@
-import type {
-  PaginatedRetentionPolicyResult,
+import {
+  type PaginatedRetentionPolicyResult,
   RetentionPolicy,
-  RetentionPolicySearchCriteria,
+  type RetentionPolicySearchCriteria,
 } from '@domain/entities/retention-policy.entity';
 import type { IEventLogAuthorizationClient, IRetentionPolicyService } from '@domain/interfaces';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { Principal } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class RetentionPolicyService implements IRetentionPolicyService {
@@ -53,7 +54,9 @@ export class RetentionPolicyService implements IRetentionPolicyService {
       updatedBy: principal.userId,
     };
 
-    return this.repository.create(attributes, metadata);
+    const policy = RetentionPolicy.create(attributes, metadata);
+
+    return this.repository.save(policy, principal);
   }
 
   async getPolicyById(id: string, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null> {
@@ -127,7 +130,14 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    return this.repository.update(new UUID(id), updates, resolvedTenantId, principal.userId);
+    const policy = await this.repository.findById(new UUID(id), resolvedTenantId);
+    if (!policy) {
+      throw new NotFoundError(`Retention policy with id ${id} not found`);
+    }
+
+    policy.updatePolicy(updates, principal.userId);
+
+    return this.repository.save(policy, principal);
   }
 
   async setAsDefault(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -136,7 +146,14 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    await this.repository.setAsDefault(new UUID(id), resolvedTenantId, principal.userId);
+    const policy = await this.repository.findById(new UUID(id), resolvedTenantId);
+    if (!policy) {
+      throw new NotFoundError(`Retention policy with id ${id} not found`);
+    }
+
+    policy.setAsDefault(principal.userId);
+
+    await this.repository.save(policy, principal);
   }
 
   async deactivatePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -145,7 +162,14 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'update', id, resolvedTenantId);
 
-    await this.repository.deactivate(new UUID(id), resolvedTenantId, principal.userId);
+    const policy = await this.repository.findById(new UUID(id), resolvedTenantId);
+    if (!policy) {
+      throw new NotFoundError(`Retention policy with id ${id} not found`);
+    }
+
+    policy.deactivate(principal.userId);
+
+    await this.repository.save(policy, principal);
   }
 
   async deletePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -154,6 +178,15 @@ export class RetentionPolicyService implements IRetentionPolicyService {
     // Authorization check
     await this.authClient.enforceRetentionPolicyWrite(principal, 'delete', id, resolvedTenantId);
 
-    await this.repository.softDelete(new UUID(id), resolvedTenantId, principal.userId);
+    // For now, deactivation is our "soft delete" - if hard delete is needed,
+    // add an isDeleted property to the entity and a delete() domain method
+    const policy = await this.repository.findById(new UUID(id), resolvedTenantId);
+    if (!policy) {
+      throw new NotFoundError(`Retention policy with id ${id} not found`);
+    }
+
+    policy.deactivate(principal.userId);
+
+    await this.repository.save(policy, principal);
   }
 }

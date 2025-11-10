@@ -6,6 +6,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Value } from '@sinclair/typebox/value';
 import { createLogMessageSchema, type CreateLogMessage } from '../schemas/create-log-message.schema';
 import { createTypeBoxValidators } from '../validation/create-typebox-validators';
+import { BadValueError } from '@intterra/errors';
 
 export class CreateLogMessageHandler {
   constructor(
@@ -212,7 +213,7 @@ export class CreateLogMessageHandler {
   private static validateMessage(body: unknown): CreateLogMessage {
     if (!Value.Check(createLogMessageSchema, body)) {
       const errors = [...Value.Errors(createLogMessageSchema, body)];
-      throw new Error(`Invalid message format: ${errors.map(e => e.message).join(', ')}`);
+      throw new BadValueError(`Invalid message format: ${errors.map(e => e.message).join(', ')}`);
     }
     return body as CreateLogMessage;
   }

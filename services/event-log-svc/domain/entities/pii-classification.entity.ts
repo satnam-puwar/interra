@@ -1,3 +1,4 @@
+import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -22,27 +23,27 @@ export class PIIClassificationRule extends Entity<PIIClassificationRuleAttribute
   static create(attributes: PIIClassificationRuleAttributes, entityMetadata: EntityMetadata): PIIClassificationRule {
     // Validate required fields
     if (!attributes.ruleName || attributes.ruleName.trim().length === 0) {
-      throw new Error('Rule name is required');
+      throw new BadValueError('Rule name is required');
     }
 
     if (!attributes.fieldPattern || attributes.fieldPattern.trim().length === 0) {
-      throw new Error('Field pattern is required');
+      throw new BadValueError('Field pattern is required');
     }
 
     // Validate sensitivity level
     if (attributes.sensitivityLevel < 1 || attributes.sensitivityLevel > 5) {
-      throw new Error('Sensitivity level must be between 1 and 5');
+      throw new BadValueError('Sensitivity level must be between 1 and 5');
     }
 
     // Validate priority
     if (attributes.priority < 0) {
-      throw new Error('Priority must be a non-negative number');
+      throw new BadValueError('Priority must be a non-negative number');
     }
 
     // Validate confidence threshold if present
     if (attributes.confidenceThreshold !== null) {
       if (attributes.confidenceThreshold < 0 || attributes.confidenceThreshold > 1) {
-        throw new Error('Confidence threshold must be between 0 and 1');
+        throw new BadValueError('Confidence threshold must be between 0 and 1');
       }
     }
 
@@ -53,32 +54,32 @@ export class PIIClassificationRule extends Entity<PIIClassificationRuleAttribute
     // Validate updates before applying
     if (updates.ruleName !== undefined) {
       if (!updates.ruleName || updates.ruleName.trim().length === 0) {
-        throw new Error('Rule name cannot be empty');
+        throw new BadValueError('Rule name cannot be empty');
       }
       this.attributes.ruleName = updates.ruleName;
     }
     if (updates.fieldPattern !== undefined) {
       if (!updates.fieldPattern || updates.fieldPattern.trim().length === 0) {
-        throw new Error('Field pattern cannot be empty');
+        throw new BadValueError('Field pattern cannot be empty');
       }
       this.attributes.fieldPattern = updates.fieldPattern;
     }
     if (updates.sensitivityLevel !== undefined) {
       if (updates.sensitivityLevel < 1 || updates.sensitivityLevel > 5) {
-        throw new Error('Sensitivity level must be between 1 and 5');
+        throw new BadValueError('Sensitivity level must be between 1 and 5');
       }
       this.attributes.sensitivityLevel = updates.sensitivityLevel;
     }
     if (updates.priority !== undefined) {
       if (updates.priority < 0) {
-        throw new Error('Priority must be a non-negative number');
+        throw new BadValueError('Priority must be a non-negative number');
       }
       this.attributes.priority = updates.priority;
     }
     if (updates.confidenceThreshold !== undefined) {
       if (updates.confidenceThreshold !== null) {
         if (updates.confidenceThreshold < 0 || updates.confidenceThreshold > 1) {
-          throw new Error('Confidence threshold must be between 0 and 1');
+          throw new BadValueError('Confidence threshold must be between 0 and 1');
         }
       }
       this.attributes.confidenceThreshold = updates.confidenceThreshold;
@@ -123,7 +124,7 @@ export class PIIClassificationRule extends Entity<PIIClassificationRuleAttribute
 
   setPriority(priority: number, actorId: UUID): void {
     if (priority < 0) {
-      throw new Error('Priority must be a non-negative number');
+      throw new BadValueError('Priority must be a non-negative number');
     }
     this.attributes.priority = priority;
     this.touch(actorId);

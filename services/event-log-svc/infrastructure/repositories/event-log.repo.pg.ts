@@ -12,6 +12,7 @@ import type {
 } from '@domain/entities/event-log.entity';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { EventLogDatabase } from '../database/database';
+import { BadValueError } from '@intterra/errors';
 
 export class PgEventLogRepository implements IEventLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
@@ -292,7 +293,7 @@ export class PgEventLogRepository implements IEventLogRepository {
       case 'event_type_summary':
         return PgEventLogRepository.getEventTypeSummary(query, criteria);
       default:
-        throw new Error(
+        throw new BadValueError(
           `Unsupported aggregation type: ${
             typeof criteria.aggregationType === 'string' ? criteria.aggregationType : String(criteria.aggregationType)
           }`,

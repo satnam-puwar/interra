@@ -1,7 +1,6 @@
 import type {
   PaginatedPIIClassificationRuleResult,
   PIIClassificationRule,
-  PIIClassificationRuleAttributes,
   PIIClassificationRuleSearchCriteria,
   PIIDetectionMethod,
   PIIMaskingStrategy,
@@ -9,7 +8,7 @@ import type {
 } from '@domain/entities/pii-classification.entity';
 import { PIIClassificationRule as PIIClassificationRuleEntity } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import { type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
@@ -21,60 +20,132 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
     private readonly systemTenantId: UUID,
   ) {}
 
-  async create(attributes: PIIClassificationRuleAttributes, metadata: EntityMetadata): Promise<PIIClassificationRule> {
-    const now = metadata.createdAt ?? new Date();
+  async save(rule: PIIClassificationRule, principal: Principal): Promise<PIIClassificationRule> {
+    // Update the metadata before persisting
+    rule.updatedBy = principal.userId;
+    rule.updatedAt = new Date();
 
-    const result = await this.db
-      .insertInto('event_log.pii_classification_rules')
-      .values({
-        id: metadata.id?.attributes.value,
-        tenantId: attributes.tenantId.attributes.value,
-        ruleName: attributes.ruleName,
-        description: attributes.description,
-        fieldPattern: attributes.fieldPattern,
-        valuePattern: attributes.valuePattern,
-        piiType: attributes.piiType,
-        sensitivityLevel: attributes.sensitivityLevel,
-        detectionMethod: attributes.detectionMethod ?? 'regex',
-        maskingStrategy: attributes.maskingStrategy ?? 'redact',
-        appliesToServices:
-          attributes.appliesToServices != null ? sql`${JSON.stringify(attributes.appliesToServices)}::jsonb` : null,
-        appliesToEventTypes:
-          attributes.appliesToEventTypes != null ? sql`${JSON.stringify(attributes.appliesToEventTypes)}::jsonb` : null,
-        confidenceThreshold: attributes.confidenceThreshold,
-        isActive: attributes.isActive,
-        priority: attributes.priority,
-        createdAt: now,
-        createdBy: metadata.createdBy.attributes.value,
-        updatedAt: metadata.updatedAt ?? now,
-        updatedBy: metadata.updatedBy.attributes.value,
-        isDeleted: metadata.isDeleted ?? false,
-      })
-      .returning([
-        'id',
-        'tenantId',
-        'ruleName',
-        'description',
-        'fieldPattern',
-        'valuePattern',
-        'piiType',
-        'sensitivityLevel',
-        'detectionMethod',
-        'maskingStrategy',
-        'appliesToServices',
-        'appliesToEventTypes',
-        'confidenceThreshold',
-        'isActive',
-        'priority',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
+    // Check if the rule already exists in the database
+    const existing = await this.db
+      .selectFrom('event_log.pii_classification_rules')
+      .select('id')
+      .where('id', '=', rule.id.attributes.value)
+      .where('tenantId', '=', rule.attributes.tenantId.attributes.value)
+      .executeTakeFirst();
 
-    return PgPIIClassificationRuleRepository.mapRowToEntity(result);
+    if (existing != null) {
+      // UPDATE existing rule
+      const result = await this.db
+        .updateTable('event_log.pii_classification_rules')
+        .set({
+          ruleName: rule.attributes.ruleName,
+          description: rule.attributes.description,
+          fieldPattern: rule.attributes.fieldPattern,
+          valuePattern: rule.attributes.valuePattern,
+          piiType: rule.attributes.piiType,
+          sensitivityLevel: rule.attributes.sensitivityLevel,
+          detectionMethod: rule.attributes.detectionMethod,
+          maskingStrategy: rule.attributes.maskingStrategy,
+          appliesToServices:
+            rule.attributes.appliesToServices != null
+              ? sql`${JSON.stringify(rule.attributes.appliesToServices)}::jsonb`
+              : null,
+          appliesToEventTypes:
+            rule.attributes.appliesToEventTypes != null
+              ? sql`${JSON.stringify(rule.attributes.appliesToEventTypes)}::jsonb`
+              : null,
+          confidenceThreshold: rule.attributes.confidenceThreshold,
+          isActive: rule.attributes.isActive,
+          priority: rule.attributes.priority,
+          updatedAt: rule.updatedAt,
+          updatedBy: rule.updatedBy.attributes.value,
+          isDeleted: rule.isDeleted,
+        })
+        .where('id', '=', rule.id.attributes.value)
+        .where('tenantId', '=', rule.attributes.tenantId.attributes.value)
+        .returning([
+          'id',
+          'tenantId',
+          'ruleName',
+          'description',
+          'fieldPattern',
+          'valuePattern',
+          'piiType',
+          'sensitivityLevel',
+          'detectionMethod',
+          'maskingStrategy',
+          'appliesToServices',
+          'appliesToEventTypes',
+          'confidenceThreshold',
+          'isActive',
+          'priority',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy',
+          'isDeleted',
+        ])
+        .executeTakeFirstOrThrow();
+
+      return PgPIIClassificationRuleRepository.mapRowToEntity(result);
+    } else {
+      // INSERT new rule
+      const result = await this.db
+        .insertInto('event_log.pii_classification_rules')
+        .values({
+          id: rule.id.attributes.value,
+          tenantId: rule.attributes.tenantId.attributes.value,
+          ruleName: rule.attributes.ruleName,
+          description: rule.attributes.description,
+          fieldPattern: rule.attributes.fieldPattern,
+          valuePattern: rule.attributes.valuePattern,
+          piiType: rule.attributes.piiType,
+          sensitivityLevel: rule.attributes.sensitivityLevel,
+          detectionMethod: rule.attributes.detectionMethod,
+          maskingStrategy: rule.attributes.maskingStrategy,
+          appliesToServices:
+            rule.attributes.appliesToServices != null
+              ? sql`${JSON.stringify(rule.attributes.appliesToServices)}::jsonb`
+              : null,
+          appliesToEventTypes:
+            rule.attributes.appliesToEventTypes != null
+              ? sql`${JSON.stringify(rule.attributes.appliesToEventTypes)}::jsonb`
+              : null,
+          confidenceThreshold: rule.attributes.confidenceThreshold,
+          isActive: rule.attributes.isActive,
+          priority: rule.attributes.priority,
+          createdAt: rule.createdAt,
+          createdBy: rule.createdBy.attributes.value,
+          updatedAt: rule.updatedAt,
+          updatedBy: rule.updatedBy.attributes.value,
+          isDeleted: rule.isDeleted,
+        })
+        .returning([
+          'id',
+          'tenantId',
+          'ruleName',
+          'description',
+          'fieldPattern',
+          'valuePattern',
+          'piiType',
+          'sensitivityLevel',
+          'detectionMethod',
+          'maskingStrategy',
+          'appliesToServices',
+          'appliesToEventTypes',
+          'confidenceThreshold',
+          'isActive',
+          'priority',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy',
+          'isDeleted',
+        ])
+        .executeTakeFirstOrThrow();
+
+      return PgPIIClassificationRuleRepository.mapRowToEntity(result);
+    }
   }
 
   async findById(id: UUID, tenantId: UUID): Promise<PIIClassificationRule | null> {
@@ -224,133 +295,32 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
     return results.map(row => PgPIIClassificationRuleRepository.mapRowToEntity(row));
   }
 
-  async update(
-    id: UUID,
-    updates: Partial<PIIClassificationRuleAttributes>,
-    tenantId: UUID,
-    userId: UUID,
-  ): Promise<PIIClassificationRule> {
-    const updateData: Record<string, unknown> = {
-      updatedAt: new Date(),
-      updatedBy: userId.attributes.value,
-    };
-
-    // Only update fields that are provided
-    if (updates.ruleName !== undefined) updateData.ruleName = updates.ruleName;
-    if (updates.description !== undefined) updateData.description = updates.description;
-    if (updates.fieldPattern !== undefined) updateData.fieldPattern = updates.fieldPattern;
-    if (updates.valuePattern !== undefined) updateData.valuePattern = updates.valuePattern;
-    if (updates.piiType !== undefined) updateData.piiType = updates.piiType;
-    if (updates.sensitivityLevel !== undefined) updateData.sensitivityLevel = updates.sensitivityLevel;
-    if (updates.detectionMethod !== undefined) updateData.detectionMethod = updates.detectionMethod;
-    if (updates.maskingStrategy !== undefined) updateData.maskingStrategy = updates.maskingStrategy;
-    if (updates.confidenceThreshold !== undefined) updateData.confidenceThreshold = updates.confidenceThreshold;
-    if (updates.isActive !== undefined) updateData.isActive = updates.isActive;
-    if (updates.priority !== undefined) updateData.priority = updates.priority;
-
-    if (updates.appliesToServices !== undefined) {
-      updateData.appliesToServices =
-        updates.appliesToServices != null ? sql`${JSON.stringify(updates.appliesToServices)}::jsonb` : null;
-    }
-
-    if (updates.appliesToEventTypes !== undefined) {
-      updateData.appliesToEventTypes =
-        updates.appliesToEventTypes != null ? sql`${JSON.stringify(updates.appliesToEventTypes)}::jsonb` : null;
-    }
-
-    const result = await this.db
-      .updateTable('event_log.pii_classification_rules')
-      .set(updateData)
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .returning([
-        'id',
-        'tenantId',
-        'ruleName',
-        'description',
-        'fieldPattern',
-        'valuePattern',
-        'piiType',
-        'sensitivityLevel',
-        'detectionMethod',
-        'maskingStrategy',
-        'appliesToServices',
-        'appliesToEventTypes',
-        'confidenceThreshold',
-        'isActive',
-        'priority',
-        'createdAt',
-        'createdBy',
-        'updatedAt',
-        'updatedBy',
-        'isDeleted',
-      ])
-      .executeTakeFirstOrThrow();
-
-    return PgPIIClassificationRuleRepository.mapRowToEntity(result);
-  }
-
-  async softDelete(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    await this.db
-      .updateTable('event_log.pii_classification_rules')
-      .set({
-        isDeleted: true,
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirstOrThrow();
-  }
-
-  async deactivate(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    const result = await this.db
-      .updateTable('event_log.pii_classification_rules')
-      .set({
-        isActive: false,
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isActive', '=', true)
-      .executeTakeFirst();
-
-    if (result.numUpdatedRows === 0n) {
-      throw new Error(
-        `Active PII classification rule with id ${id.attributes.value} not found for tenant ${tenantId.attributes.value}`,
-      );
-    }
-  }
-
   private static mapRowToEntity(row: Record<string, unknown>): PIIClassificationRule {
-    const attributes: PIIClassificationRuleAttributes = {
-      tenantId: new UUID(row.tenantId as string),
-      ruleName: row.ruleName as string,
-      description: row.description as string | null,
-      fieldPattern: row.fieldPattern as string,
-      valuePattern: row.valuePattern as string | null,
-      piiType: row.piiType as PIIType,
-      sensitivityLevel: row.sensitivityLevel as number,
-      detectionMethod: row.detectionMethod as PIIDetectionMethod,
-      maskingStrategy: row.maskingStrategy as PIIMaskingStrategy,
-      appliesToServices: row.appliesToServices != null ? JSON.parse(row.appliesToServices as string) : null,
-      appliesToEventTypes: row.appliesToEventTypes != null ? JSON.parse(row.appliesToEventTypes as string) : null,
-      confidenceThreshold: row.confidenceThreshold as number | null,
-      isActive: row.isActive as boolean,
-      priority: row.priority as number,
-    };
-
-    const metadata: EntityMetadata = {
-      id: new UUID(row.id as string),
-      createdAt: row.createdAt as Date,
-      createdBy: new UUID(row.createdBy as string),
-      updatedAt: row.updatedAt as Date,
-      updatedBy: new UUID(row.updatedBy as string),
-      isDeleted: row.isDeleted as boolean,
-    };
-
-    return PIIClassificationRuleEntity.create(attributes, metadata);
+    return PIIClassificationRuleEntity.create(
+      {
+        tenantId: new UUID(row.tenantId as string),
+        ruleName: row.ruleName as string,
+        description: row.description as string | null,
+        fieldPattern: row.fieldPattern as string,
+        valuePattern: row.valuePattern as string | null,
+        piiType: row.piiType as PIIType,
+        sensitivityLevel: row.sensitivityLevel as number,
+        detectionMethod: row.detectionMethod as PIIDetectionMethod,
+        maskingStrategy: row.maskingStrategy as PIIMaskingStrategy,
+        appliesToServices: row.appliesToServices != null ? JSON.parse(row.appliesToServices as string) : null,
+        appliesToEventTypes: row.appliesToEventTypes != null ? JSON.parse(row.appliesToEventTypes as string) : null,
+        confidenceThreshold: row.confidenceThreshold as number | null,
+        isActive: row.isActive as boolean,
+        priority: row.priority as number,
+      },
+      {
+        id: new UUID(row.id as string),
+        createdAt: row.createdAt as Date,
+        createdBy: new UUID(row.createdBy as string),
+        updatedAt: row.updatedAt as Date,
+        updatedBy: new UUID(row.updatedBy as string),
+        isDeleted: row.isDeleted as boolean,
+      },
+    );
   }
 }

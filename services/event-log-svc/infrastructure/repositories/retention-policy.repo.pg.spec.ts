@@ -3,9 +3,10 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import type { RetentionPolicyAttributes } from '../../domain/entities/retention-policy.entity';
+import { RetentionPolicy } from '../../domain/entities/retention-policy.entity';
 import type { EventLogDatabase } from '../database/database';
 import { PgRetentionPolicyRepository } from './retention-policy.repo.pg';
+import type { Principal } from '@intterra/authz';
 
 describe('PgRetentionPolicyRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -16,6 +17,12 @@ describe('PgRetentionPolicyRepository', () => {
 
   const testUserId = new UUID();
   const testTenantId = new UUID();
+
+  const testPrincipal: Principal = {
+    authenticated: true,
+    userId: testUserId,
+    tenantId: testTenantId,
+  };
 
   beforeAll(async () => {
     try {
@@ -48,28 +55,29 @@ describe('PgRetentionPolicyRepository', () => {
     }
   });
 
-  describe('create', () => {
+  describe('save - INSERT', () => {
     it('should create a retention policy with all fields', async () => {
-      const attributes: RetentionPolicyAttributes = {
-        tenantId: testTenantId,
-        policyName: 'Test Policy',
-        description: 'A test retention policy',
-        retentionPeriodDays: 365,
-        piiRetentionPeriodDays: 90,
-        legalBasis: 'legitimate_interests',
-        appliesToServices: ['service-a'],
-        appliesToEventTypes: ['user.created'],
-        autoDeleteEnabled: true,
-        isDefault: false,
-        isActive: true,
-      };
+      const policy = RetentionPolicy.create(
+        {
+          tenantId: testTenantId,
+          policyName: 'Test Policy',
+          description: 'A test retention policy',
+          retentionPeriodDays: 365,
+          piiRetentionPeriodDays: 90,
+          legalBasis: 'legitimate_interests',
+          appliesToServices: ['service-a'],
+          appliesToEventTypes: ['user.created'],
+          autoDeleteEnabled: true,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
 
-      const metadata = {
-        createdBy: testUserId,
-        updatedBy: testUserId,
-      };
-
-      const result = await repository.create(attributes, metadata);
+      const result = await repository.save(policy, testPrincipal);
 
       expect(result.id).toBeDefined();
       expect(result.attributes.policyName).toBe('Test Policy');
@@ -77,26 +85,27 @@ describe('PgRetentionPolicyRepository', () => {
     });
 
     it('should create policy with null optionals', async () => {
-      const attributes: RetentionPolicyAttributes = {
-        tenantId: testTenantId,
-        policyName: 'Minimal',
-        description: null,
-        retentionPeriodDays: 30,
-        piiRetentionPeriodDays: null,
-        legalBasis: null,
-        appliesToServices: null,
-        appliesToEventTypes: null,
-        autoDeleteEnabled: false,
-        isDefault: false,
-        isActive: true,
-      };
+      const policy = RetentionPolicy.create(
+        {
+          tenantId: testTenantId,
+          policyName: 'Minimal',
+          description: null,
+          retentionPeriodDays: 30,
+          piiRetentionPeriodDays: null,
+          legalBasis: null,
+          appliesToServices: null,
+          appliesToEventTypes: null,
+          autoDeleteEnabled: false,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
 
-      const metadata = {
-        createdBy: testUserId,
-        updatedBy: testUserId,
-      };
-
-      const result = await repository.create(attributes, metadata);
+      const result = await repository.save(policy, testPrincipal);
 
       expect(result.attributes.description).toBeNull();
       expect(result.attributes.piiRetentionPeriodDays).toBeNull();
@@ -105,26 +114,27 @@ describe('PgRetentionPolicyRepository', () => {
 
   describe('findById', () => {
     it('should find existing policy', async () => {
-      const attributes: RetentionPolicyAttributes = {
-        tenantId: testTenantId,
-        policyName: 'Findable',
-        description: null,
-        retentionPeriodDays: 180,
-        piiRetentionPeriodDays: null,
-        legalBasis: null,
-        appliesToServices: null,
-        appliesToEventTypes: null,
-        autoDeleteEnabled: true,
-        isDefault: false,
-        isActive: true,
-      };
+      const policy = RetentionPolicy.create(
+        {
+          tenantId: testTenantId,
+          policyName: 'Findable',
+          description: null,
+          retentionPeriodDays: 180,
+          piiRetentionPeriodDays: null,
+          legalBasis: null,
+          appliesToServices: null,
+          appliesToEventTypes: null,
+          autoDeleteEnabled: true,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
 
-      const metadata = {
-        createdBy: testUserId,
-        updatedBy: testUserId,
-      };
-
-      const created = await repository.create(attributes, metadata);
+      const created = await repository.save(policy, testPrincipal);
       const result = await repository.findById(created.id, testTenantId);
 
       expect(result?.id.attributes.value).toBe(created.id.attributes.value);
@@ -136,29 +146,33 @@ describe('PgRetentionPolicyRepository', () => {
     });
   });
 
-  describe('update', () => {
+  describe('save - UPDATE', () => {
     it('should update fields', async () => {
-      const attributes: RetentionPolicyAttributes = {
-        tenantId: testTenantId,
-        policyName: 'Original',
-        description: null,
-        retentionPeriodDays: 90,
-        piiRetentionPeriodDays: null,
-        legalBasis: null,
-        appliesToServices: null,
-        appliesToEventTypes: null,
-        autoDeleteEnabled: false,
-        isDefault: false,
-        isActive: true,
-      };
+      const policy = RetentionPolicy.create(
+        {
+          tenantId: testTenantId,
+          policyName: 'Original',
+          description: null,
+          retentionPeriodDays: 90,
+          piiRetentionPeriodDays: null,
+          legalBasis: null,
+          appliesToServices: null,
+          appliesToEventTypes: null,
+          autoDeleteEnabled: false,
+          isDefault: false,
+          isActive: true,
+        },
+        {
+          createdBy: testUserId,
+          updatedBy: testUserId,
+        },
+      );
 
-      const metadata = {
-        createdBy: testUserId,
-        updatedBy: testUserId,
-      };
+      const created = await repository.save(policy, testPrincipal);
 
-      const created = await repository.create(attributes, metadata);
-      const result = await repository.update(created.id, { policyName: 'Updated' }, testTenantId, testUserId);
+      // Update using domain method
+      created.updatePolicy({ policyName: 'Updated' }, testUserId);
+      const result = await repository.save(created, testPrincipal);
 
       expect(result.attributes.policyName).toBe('Updated');
     });

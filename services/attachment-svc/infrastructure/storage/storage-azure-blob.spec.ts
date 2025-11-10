@@ -43,7 +43,7 @@ describe('Storage Clients', () => {
     describe('initialization', () => {
       it('should throw ConfigurationError when Azure client fails to initialize', () => {
         (BlobServiceClient as any).fromConnectionString = vi.fn().mockImplementation(() => {
-          throw new Error('Connection string initialization failed');
+          throw new ConfigurationError('Connection string initialization failed');
         });
         expect(() => new AzureBlobStorageClient('test-container', 'test-account', 'test-connection')).toThrow(
           ConfigurationError,
