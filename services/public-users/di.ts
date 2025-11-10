@@ -36,6 +36,7 @@ import { ConfigurationError } from '@intterra/errors';
 import { createEventHubPublisher } from '@infrastructure/event-publishers/event-hub-publisher.factory';
 import type { IEventPublisher, LocationEvent } from '@domain/interfaces';
 import { LocationUpdateService } from '@app/services/location-update.service';
+import type { FastifyBaseLogger } from 'fastify';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -60,7 +61,7 @@ export interface PublicUsersAPIDIContainer {
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIContainer> {
+export async function createPublicUsersAPIContainer(logger: FastifyBaseLogger): Promise<PublicUsersAPIDIContainer> {
   // Create database connection with PostgreSQL
   const connectionString = process.env.PG_CONNECTION_STRING;
   if (connectionString == null) {
@@ -165,7 +166,8 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   try {
     // Use factory to create and initialize Event Hub publisher
-    locationEventPublisher = await createEventHubPublisher();
+    // Pass Pino logger from Fastify for proper logging
+    locationEventPublisher = await createEventHubPublisher(logger);
 
     // Create location update service
     const locationUpdateService = new LocationUpdateService(locationEventPublisher);
