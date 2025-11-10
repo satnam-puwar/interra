@@ -5,5 +5,5 @@ export interface RegionTypeTable extends EntityTable {
   title: string;
   description: string;
   active: boolean;
-  region_type_parent: string | null;
+  regionTypeParent: string | null;
 }
