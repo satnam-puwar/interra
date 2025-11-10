@@ -194,6 +194,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
   return {
     getById: vi.fn(),
     save: vi.fn(),
+    getTenantsByUserId: vi.fn(),
     getTenantModules: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     enableModuleForTenant: vi.fn(),

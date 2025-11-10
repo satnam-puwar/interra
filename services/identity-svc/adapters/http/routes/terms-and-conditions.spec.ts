@@ -115,6 +115,7 @@ function buildFastifyWithTermsService(
     setTenantModuleStatus: vi.fn(),
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn(),
+    getTenantsByUserId: vi.fn(),
   };
 
   const mockGroupService: MockedObject<IGroupService> = {
