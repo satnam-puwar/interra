@@ -80,4 +80,5 @@ export interface IOauth2Repository {
   createExternalTenant(tenantName: string): Promise<AuthTenantResponseData>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: UUID): Promise<void>;
+  sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
 }

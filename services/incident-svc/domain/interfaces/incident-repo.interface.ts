@@ -29,7 +29,43 @@ export interface IncidentDetailsData {
   perimeters: Perimeter[];
 }
 
+export interface IncidentListRepoFilters {
+  search?: string;
+  incidentStatus?: string[];
+  incidentTypeId?: string[];
+  agencyIds?: string[];
+  isPublic?: boolean;
+  startDate?: Date;
+}
+
+export interface IncidentListRepoSort {
+  field: string;
+  direction: 'asc' | 'desc';
+}
+
+export interface IncidentListRepoPagination {
+  page: number;
+  limit: number;
+}
+
+export interface IncidentListRepoQuery {
+  tenantId: UUID;
+  filters?: IncidentListRepoFilters;
+  sort?: IncidentListRepoSort;
+  pagination?: IncidentListRepoPagination;
+}
+
+export interface IncidentListRepoResponse {
+  incidents: Incident[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface IIncidentRepository {
   save(incident: Incident): Promise<Incident>;
   getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null>;
+  getIncidentList(query: IncidentListRepoQuery): Promise<IncidentListRepoResponse>;
 }

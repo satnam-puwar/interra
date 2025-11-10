@@ -41,4 +41,19 @@ export class PgIncidentTypeRepo implements IIncidentTypeRepository {
 
     return incidentTypes.map(reconstructIncidentType);
   }
+
+  async getById(id: UUID): Promise<IncidentType | null> {
+    const incidentType = await this._client
+      .selectFrom('core.incident_type')
+      .where('id', '=', id.attributes.value)
+      .where('deletedAt', 'is', null)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!incidentType) {
+      return null;
+    }
+
+    return reconstructIncidentType(incidentType);
+  }
 }
