@@ -1,5 +1,5 @@
 import type { MockedObject, TestContext } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
+import { describe, it, beforeEach, afterEach, expect, vi } from 'vitest';
 import staffRoutes from './staff';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -36,7 +36,6 @@ import type { IAuthorizationService } from '@intterra/authz';
 
 const jwtSecret = 'test-secret';
 const value = new UUID();
-process.env.JWT_SECRET = jwtSecret;
 
 // --- Extend Vitest Context ---
 interface CustomTestContext extends TestContext {
@@ -193,6 +192,20 @@ describe('staff routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach<CustomTestContext>(async context => {
+    // Stub all required environment variables
+    vi.stubEnv('JWT_SECRET', jwtSecret);
+    vi.stubEnv('EXTERNALAUTH_BASE_URL', 'http://localhost:9011');
+    vi.stubEnv('EXTERNALAUTH_API_KEY', 'test-api-key');
+    vi.stubEnv('EXTERNALAUTH_CLIENT_ID', 'test-client-id');
+    vi.stubEnv('EXTERNALAUTH_CLIENT_SECRET', 'test-client-secret');
+    vi.stubEnv('EXTERNALAUTH_REDIRECT_URI', 'http://localhost:3000/callback');
+    vi.stubEnv('EXTERNALAUTH_SUPER_KEY', 'test-super-key');
+    vi.stubEnv('MAGIC_LOGIN_TEMPLATE_ID', 'test-magic-login-template');
+    vi.stubEnv('ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID', 'test-account-lock-cancel-template');
+    vi.stubEnv('ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID', 'test-account-lock-end-template');
+    vi.stubEnv('ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID', 'test-account-lock-modify-template');
+    vi.stubEnv('ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID', 'test-account-lock-start-template');
+
     userService = {
       createUser: vi.fn(),
       getUserById: vi.fn(),
@@ -235,6 +248,11 @@ describe('staff routes', () => {
     );
 
     await fastify.ready();
+  });
+
+  afterEach(async () => {
+    await fastify.close();
+    vi.unstubAllEnvs();
   });
 
   describe('POST /', () => {
