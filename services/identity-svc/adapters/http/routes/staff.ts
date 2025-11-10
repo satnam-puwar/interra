@@ -8,7 +8,7 @@ import {
   describeResource,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { transformStaffToDTO, transformTenantStaffToDTO } from '@app/dtos';
+import { transformStaffToDTO, transformTenantStaffToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
@@ -117,7 +117,7 @@ export const staffTenantSchema = Type.Object({
 //*****************************Routes start from here************ */
 const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // const { entraUserService, staffService } = fastify.diContainer;
-  const { staffService } = fastify.diContainer;
+  const { staffService, tenantService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
