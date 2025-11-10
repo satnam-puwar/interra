@@ -520,17 +520,18 @@ describe('guest invitations routes', () => {
   });
 
   describe('DELETE /invitations/guests/:id', () => {
-    it('deletes a guest invitation and returns 200', async (context: GuestInvitationsTestContext) => {
+    it('deletes guest invitations (bulk) and returns 200', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
       const id = new UUID().attributes.value;
       const res = await fastify.inject({
         method: 'DELETE',
-        url: `/invitations/guests/${id}`,
-        headers: { authorization: `Bearer ${token}` },
+        url: '/invitations/guests',
+        payload: { invitationIds: [id] },
+        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
       });
       expect(res.statusCode).toBe(200);
       expect(invitationService.deleteGuestInvitation).toHaveBeenCalledWith(
-        expect.any(UUID),
+        expect.arrayContaining([expect.any(UUID)]),
         expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
         expect.any(UUID),
       );
@@ -538,8 +539,8 @@ describe('guest invitations routes', () => {
       expect(body).toHaveProperty('message');
     });
 
-    it('returns 404 when service throws NotFoundError', async (context: GuestInvitationsTestContext) => {
-      const { token } = context;
+    it('returns 404 when service throws NotFoundError (bulk)', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
       const id = new UUID().attributes.value;
       (invitationService.deleteGuestInvitation as any).mockRejectedValueOnce(
         new (class extends Error {
@@ -548,18 +549,20 @@ describe('guest invitations routes', () => {
       );
       const res = await fastify.inject({
         method: 'DELETE',
-        url: `/invitations/guests/${id}`,
-        headers: { authorization: `Bearer ${token}` },
+        url: '/invitations/guests',
+        payload: { invitationIds: [id] },
+        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
       });
       expect(res.statusCode).toBe(404);
     });
 
-    it('returns 400 for invalid id format', async (context: GuestInvitationsTestContext) => {
-      const { token } = context;
+    it('returns 400 for invalid id format (bulk)', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
       const res = await fastify.inject({
         method: 'DELETE',
-        url: '/invitations/guests/not-a-uuid',
-        headers: { authorization: `Bearer ${token}` },
+        url: '/invitations/guests',
+        payload: { invitationIds: ['not-a-uuid'] },
+        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
       });
       expect(res.statusCode).toBe(400);
     });

@@ -65,7 +65,7 @@ describe('InvitationService', () => {
       getGuestInvitationById: vi.fn(),
       revokeGuestInvitation: vi.fn(),
       markGuestInvitationAsAccepted: vi.fn(),
-      deleteGuestInvitation: vi.fn().mockResolvedValue(undefined),
+      deleteGuestInvitations: vi.fn().mockResolvedValue(undefined),
     } as any;
 
     roleRepo = {
@@ -1010,9 +1010,9 @@ describe('InvitationService', () => {
     it('calls repository with correct params', async () => {
       const id = new UUID();
       // Mock repo lookup so the service thinks the invitation exists and is not deleted
-      (invitationRepo.getGuestInvitationById as any).mockResolvedValue({ id, isDeleted: false });
-      await service.deleteGuestInvitation(id, principal, principal.tenantId);
-      expect(invitationRepo.deleteGuestInvitation).toHaveBeenCalledWith(id, principal.userId, principal.tenantId);
+      (invitationRepo.getGuestInvitationsById as any).mockResolvedValue([{ id, isDeleted: false }]);
+      await service.deleteGuestInvitation([id], principal, principal.tenantId);
+      expect(invitationRepo.deleteGuestInvitations).toHaveBeenCalledWith([id], principal.userId, principal.tenantId);
     });
   });
 

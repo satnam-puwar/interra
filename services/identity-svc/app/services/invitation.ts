@@ -578,7 +578,7 @@ export class InvitationService implements IInvitationService {
     await this.invitationRepo.saveMany(updateItems);
   }
 
-  async deleteGuestInvitation(id: UUID, principal: Principal, tenantId: UUID): Promise<void> {
+  async deleteGuestInvitation(ids: UUID[], principal: Principal, tenantId: UUID): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:delete', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -586,12 +586,12 @@ export class InvitationService implements IInvitationService {
       uri: `tenant/${tenantId.attributes.value}/guest-invitation/delete`,
     });
 
-    const existingInvitation = await this.invitationRepo.getGuestInvitationById(id, tenantId);
+    const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids, tenantId);
 
-    if (!existingInvitation) {
-      throw new NotFoundError('Guest invitation not found or does not belong to the tenant');
+    if (guestInvitations.length !== ids.length) {
+      throw new NotFoundError('One or more Guest Invitations not found or do not belong to the tenant');
     }
 
-    await this.invitationRepo.deleteGuestInvitation(id, principal.userId, tenantId);
+    await this.invitationRepo.deleteGuestInvitations(ids, principal.userId, tenantId);
   }
 }
