@@ -127,5 +127,10 @@ export function errorHandlerPlugin(error: FastifyError, request: FastifyRequest,
   }
 
   const errorResponse = mapErrorToResponse(error);
-  reply.status(errorResponse.statusCode).send(errorResponse);
+  // Include stack details in non-production environments for easier debugging in tests
+  const payload: ErrorResponse & { details?: unknown } = { ...errorResponse };
+  if (errorResponse.statusCode === 500 && process.env.NODE_ENV !== 'production') {
+    payload.details = { stack: (error as Error).stack };
+  }
+  reply.status(errorResponse.statusCode).send(payload);
 }

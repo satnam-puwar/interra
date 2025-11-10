@@ -1,4 +1,4 @@
-import { transformTenantToDTO } from '@app/dtos';
+import { transformTenantToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
 import type { TenantAttributes } from '@domain/entities/tenant';
 import { Tenant } from '@domain/entities/tenant';
 import type {
@@ -225,6 +225,7 @@ describe('tenant routes', () => {
       setTenantModuleStatus: vi.fn(),
       getTenantModules: vi.fn(),
       searchTenantsWithModules: vi.fn(),
+      getTenantsByUserId: vi.fn(),
     };
 
     userPayload = createMockUserPayload();
@@ -876,6 +877,394 @@ describe('tenant routes', () => {
         filters: { search: 'nonexistent' },
       });
       expect(JSON.parse(res.body)).toEqual(emptyResponse);
+    });
+  });
+
+  // GET /user-tenants endpoint moved to staff.ts as GET /staff/:userId/tenants
+  // Tests are now in staff.spec.ts
+  describe.skip('GET /user-tenants (moved to staff.ts)', () => {
+    it('returns tenants for a specific user', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [
+          {
+            id: new UUID().attributes.value,
+            name: 'User Tenant 1',
+            description: null,
+            contactEmail: 'user1@example.com',
+            contactNumber: '+1234567890',
+            address: '123 User St',
+            isActive: true,
+            isPublic: false,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            modules: [
+              {
+                id: new UUID().attributes.value,
+                name: 'Module A',
+                description: 'First module',
+                isActive: true,
+              },
+            ],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {},
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+
+      // Verify the response is transformed using the DTO
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
+    });
+
+    it('returns filtered tenants for a user with search query', async () => {
+      const userId = new UUID();
+      const searchQuery = 'test';
+      const mockResponse = {
+        tenants: [
+          {
+            id: new UUID().attributes.value,
+            name: 'Test User Tenant',
+            description: null,
+            contactEmail: 'test@example.com',
+            isActive: true,
+            isPublic: false,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            modules: [],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&search=${searchQuery}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: { search: searchQuery },
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+
+      // Verify the response is transformed using the DTO
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
+    });
+
+    it('handles pagination parameters', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 50,
+          page: 2,
+          limit: 10,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&page=2&limit=10`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 2, limit: 10 },
+          filters: {},
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('validates userId is required', async () => {
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/user-tenants',
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('validates userId format', async () => {
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/user-tenants?userId=invalid-uuid',
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+      const error = JSON.parse(res.body);
+      expect(error).toHaveProperty('message');
+    });
+
+    it('handles empty results', async () => {
+      const userId = new UUID();
+      const emptyResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(emptyResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(JSON.parse(res.body)).toEqual(emptyResponse);
+    });
+
+    it('handles isActive filter parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [
+          {
+            id: new UUID().attributes.value,
+            name: 'Active Tenant',
+            description: null,
+            contactEmail: 'active@example.com',
+            isActive: true,
+            isPublic: false,
+            createdAt: new Date('2024-01-01T00:00:00.000Z'),
+            updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+            modules: [],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=true`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: { isActive: true }, // TypeBox parses boolean from query string
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+
+      // Verify the response is transformed using the DTO
+      const expectedResponse = transformUserTenantListResponseToDTO(mockResponse);
+      expect(JSON.parse(res.body)).toEqual(expectedResponse);
+    });
+
+    it('handles isActive=false filter parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=false`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: { isActive: false }, // TypeBox parses boolean from query string
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles sortDir=asc parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&sortDir=asc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {},
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles sortDir=desc parameter', async () => {
+      const userId = new UUID();
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&sortDir=desc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {},
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('handles combined filters: isActive, search, and sortDir', async () => {
+      const userId = new UUID();
+      const searchQuery = 'test';
+      const mockResponse = {
+        tenants: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+        },
+      };
+
+      tenantService.getTenantsByUserId.mockResolvedValue(mockResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/user-tenants?userId=${userId.attributes.value}&isActive=true&search=${searchQuery}&sortDir=desc`,
+        headers: { authorization: `Bearer ${generateAuthToken(userPayload.userId)}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(tenantService.getTenantsByUserId).toHaveBeenCalledWith(
+        userId,
+        {
+          pagination: { page: 1, limit: 20 },
+          filters: {
+            isActive: true, // TypeBox parses boolean from query string
+            search: searchQuery,
+          },
+          // sortDir alone without a sortField doesn't create a sort object
+        },
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
     });
   });
 });

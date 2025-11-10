@@ -94,6 +94,7 @@ function buildFastifyWithModuleService(
     getTenantModules: vi.fn(),
     searchTenantsWithModules: vi.fn(),
     setTenantPublicStatus: vi.fn(),
+    getTenantsByUserId: vi.fn(),
   };
   const mockExternalUserService: MockedObject<IOauth2Service> = {
     externalAuthUrl: vi.fn(),

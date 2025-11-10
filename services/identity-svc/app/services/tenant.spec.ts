@@ -43,6 +43,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     getAllTenants: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
+    getTenantsByUserId: vi.fn(),
   };
 }
 
