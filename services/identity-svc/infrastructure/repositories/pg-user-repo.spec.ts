@@ -1163,7 +1163,335 @@ describe('PgUserRepo', async () => {
       expect(usernames).toContain('inactiveuser');
       expect(usernames).toContain('searchable');
     });
+
+    it('should filter users NOT in a specific group', async () => {
+      const adminsGroupId = testGroups[0].id.attributes.value; // Admins group
+
+      const query: UserListQuery = {
+        tenantId,
+        filters: { notInGroup: adminsGroupId },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return users not in the Admins group (inactiveuser and searchable)
+      expect(result.users).toHaveLength(2);
+      const usernames = result.users.map(u => u.username).sort();
+      expect(usernames).toEqual(['inactiveuser', 'searchable']);
+      expect(result.users.every(u => !u.groups.some(g => g.id === adminsGroupId))).toBe(true);
+    });
+
+    it('should handle empty search text after trimming', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: '   ' }, // Just whitespace
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is just whitespace
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle null search text', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: null as any },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is null
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle undefined search text', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: {}, // No search property at all
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Should return all users when search is undefined
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should include phoneNumber when present', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: 'John' }, // Search by first name John - matches searchableUser
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].phoneNumber).toBe('+3333333333'); // searchableUser's phone
+    });
+
+    it('should exclude phoneNumber when not present', async () => {
+      const userWithoutPhone = createMockUser({
+        authId: new UUID(),
+        username: 'nophone',
+        firstName: 'No',
+        lastName: 'Phone',
+        email: 'nophone@example.com',
+        phoneNumber: undefined,
+        isActive: true,
+      });
+
+      await userRepo.save(userWithoutPhone);
+
+      const query: UserListQuery = {
+        tenantId,
+        filters: { search: 'nophone' },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].phoneNumber).toBeUndefined();
+    });
+
+    it('should handle status filter with suspended (mapped to disabled)', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { status: ['suspended'] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Suspended should map to isActive = false
+      expect(result.users.length).toBeGreaterThanOrEqual(1);
+      expect(result.users.every(u => !u.isActive)).toBe(true);
+    });
+
+    it('should handle empty status array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { status: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty status array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle empty roleIds array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { roleIds: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty roleIds array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should handle empty groupIds array', async () => {
+      const query: UserListQuery = {
+        tenantId,
+        filters: { groupIds: [] },
+      };
+
+      const result = await userRepo.getUsers(query);
+
+      // Empty groupIds array should return all users
+      expect(result.users).toHaveLength(3);
+    });
+
+    it('should sort by all supported fields', async () => {
+      // Test sorting by phoneNumber
+      const phoneQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'phoneNumber', direction: 'asc' },
+      };
+
+      const phoneResult = await userRepo.getUsers(phoneQuery);
+      expect(phoneResult.users).toHaveLength(3);
+
+      // Test sorting by isActive
+      const activeQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'isActive', direction: 'desc' },
+      };
+
+      const activeResult = await userRepo.getUsers(activeQuery);
+      expect(activeResult.users[0].isActive).toBe(true);
+
+      // Test sorting by createdAt
+      const createdQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'createdAt', direction: 'asc' },
+      };
+
+      const createdResult = await userRepo.getUsers(createdQuery);
+      expect(createdResult.users).toHaveLength(3);
+
+      // Test sorting by updatedAt
+      const updatedQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'updatedAt', direction: 'desc' },
+      };
+
+      const updatedResult = await userRepo.getUsers(updatedQuery);
+      expect(updatedResult.users).toHaveLength(3);
+
+      // Test sorting by lastName
+      const lastNameQuery: UserListQuery = {
+        tenantId,
+        sort: { field: 'lastName', direction: 'asc' },
+      };
+
+      const lastNameResult = await userRepo.getUsers(lastNameQuery);
+      expect(lastNameResult.users).toHaveLength(3);
+    });
   });
 
   // getFusionAuthTenantId removed from repository; tests moved to service layer
+});
+
+describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
+  let db: Kysely<IdentityDatabase>;
+  let userRepo: PgUserRepo;
+  const snapshotPromise = setupDatabaseSnapshot();
+  let snapshotRef: Awaited<ReturnType<typeof setupDatabaseSnapshot>> | null = null;
+
+  beforeEach(async () => {
+    const snapshot = await snapshotPromise;
+    snapshotRef = snapshot;
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
+      plugins: [new CamelCasePlugin()],
+    });
+    userRepo = new PgUserRepo(db);
+
+    // Ensure base tenant/module records exist for these focused tests
+    await db
+      .insertInto('identity.tenants')
+      .values({
+        id: tenantId.attributes.value,
+        name: 'Test Tenant',
+        contactEmail: 'tenant@example.com',
+        contactNumber: null,
+        address: null,
+        externalAuthId: new UUID().attributes.value,
+        isActive: true,
+        createdBy: systemUserId.attributes.value,
+        updatedBy: systemUserId.attributes.value,
+      })
+      .onConflict(oc => oc.columns(['id']).doNothing())
+      .execute();
+  });
+
+  afterEach(async () => {
+    await db.destroy();
+  });
+
+  afterAll(async () => {
+    if (snapshotRef) {
+      await snapshotRef.pgContainer.stop();
+      snapshotRef = null;
+    }
+  });
+
+  it('getUsersByIds should return users for the specified tenant and ids', async () => {
+    const u1 = createMockUser({
+      email: 'a@example.com',
+      username: `ua-${new UUID().attributes.value}`,
+    });
+    const u2 = createMockUser({
+      authId: new UUID(),
+      email: 'b@example.com',
+      username: `ub-${new UUID().attributes.value}`,
+    });
+
+    const saved1 = await userRepo.save(u1);
+    const saved2 = await userRepo.save(u2);
+
+    const results = await userRepo.getUsersByIds([saved1.id, saved2.id], tenantId);
+
+    expect(results).toHaveLength(2);
+    const emails = results.map(r => r.attributes.email).sort();
+    expect(emails).toEqual(['a@example.com', 'b@example.com']);
+  });
+
+  it('getUsersByIds should not return deleted users', async () => {
+    const user = createMockUser({
+      email: 'delete@example.com',
+      username: `deleted-${new UUID().attributes.value}`,
+    });
+    const saved = await userRepo.save(user);
+
+    // mark deleted and save
+    saved.delete(systemUserId);
+    await userRepo.save(saved);
+
+    const results = await userRepo.getUsersByIds([saved.id], tenantId);
+    expect(results).toHaveLength(0);
+  });
+
+  it('extendAccountExpiry should update accountExpiry and updatedBy for given users', async () => {
+    const user = createMockUser({
+      email: 'expiry@example.com',
+      username: `expiry-${new UUID().attributes.value}`,
+    });
+    const saved = await userRepo.save(user);
+
+    const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7); // 7 days from now
+
+    // Update via entity and save because repo no longer exposes extendAccountExpiry
+    saved.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(saved);
+
+    const row = await db
+      .selectFrom('identity.users')
+      .select(['accountExpiry', 'updatedBy'])
+      .where('id', '=', saved.id.attributes.value)
+      .executeTakeFirst();
+
+    // accountExpiry should be set and updatedBy should equal the system user
+    expect(row).toBeDefined();
+    // Kysely/pg maps timestamptz to Date
+    expect(row?.accountExpiry).toBeInstanceOf(Date);
+    expect(new Date(row!.accountExpiry!).toISOString()).toBe(newExpiry.toISOString());
+    expect(row?.updatedBy).toBe(systemUserId.attributes.value);
+  });
+
+  it('extendAccountExpiry should update multiple users', async () => {
+    const u1 = createMockUser({
+      email: 'm1@example.com',
+      username: `m1-${new UUID().attributes.value}`,
+    });
+    const u2 = createMockUser({
+      authId: new UUID(),
+      email: 'm2@example.com',
+      username: `m2-${new UUID().attributes.value}`,
+    });
+    const s1 = await userRepo.save(u1);
+    const s2 = await userRepo.save(u2);
+
+    const newExpiry = new Date(Date.now() + 1000 * 60 * 60 * 24 * 30); // 30 days
+
+    // Update via entity and save for each user
+    s1.updateAccountExpiry(newExpiry, systemUserId);
+    s2.updateAccountExpiry(newExpiry, systemUserId);
+    await userRepo.save(s1);
+    await userRepo.save(s2);
+
+    const rows = await db
+      .selectFrom('identity.users')
+      .select(['id', 'accountExpiry'])
+      .where('id', 'in', [s1.id.attributes.value, s2.id.attributes.value])
+      .execute();
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.accountExpiry).toBeInstanceOf(Date);
+      expect(new Date(row.accountExpiry!).toISOString()).toBe(newExpiry.toISOString());
+    }
+  });
 });

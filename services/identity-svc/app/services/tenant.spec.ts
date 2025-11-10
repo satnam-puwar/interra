@@ -40,6 +40,7 @@ function mockTenantRepo(): MockedObject<ITenantRepository> {
     delete: vi.fn(),
     enableModuleForTenant: vi.fn(),
     getTenantModules: vi.fn(),
+    getAllTenants: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
   };
@@ -52,7 +53,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByAuthId: vi.fn(),
     getByEmail: vi.fn(),
     getByUsername: vi.fn(),
-    // getFusionAuthTenantId removed in this repo mock
+    getUsersByIds: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
   };
@@ -85,6 +86,7 @@ function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 

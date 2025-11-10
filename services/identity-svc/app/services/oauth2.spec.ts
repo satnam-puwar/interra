@@ -62,6 +62,7 @@ function mockOauth2Repo(): MockedObject<IOauth2Repository> {
     createExternalTenant: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
     deleteExternalTenant: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 
@@ -74,6 +75,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
+    getUsersByIds: vi.fn(),
   };
 }
 

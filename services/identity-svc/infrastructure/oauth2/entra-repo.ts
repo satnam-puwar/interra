@@ -11,7 +11,15 @@ export class EntraRepository {
   /**
    * Check if a user exists in Microsoft Entra ID by email
    */
-  async checkUserByEmail(email: string): Promise<{ exists: boolean; email?: string; id?: string }> {
+  async checkUserByEmail(email: string): Promise<{
+    exists: boolean;
+    email?: string;
+    id?: string;
+    firstname?: string;
+    lastname?: string;
+    middlename?: string;
+    username?: string;
+  }> {
     try {
       const url = `${this.config.baseUrl}/api/user?email=${encodeURIComponent(email)}`;
 
@@ -35,10 +43,17 @@ export class EntraRepository {
         return { exists: false };
       }
 
+      // Use username from API, or create one from email if not provided
+      const username = data.user.username ?? data.user.email?.split('@')[0] ?? data.user.email;
+
       return {
         exists: true,
         email: data.user.email,
+        firstname: data.user.firstName,
+        lastname: data.user.lastName,
+        middlename: data.user.middleName ?? '',
         id: data.user.id,
+        username,
       };
     } catch (err: unknown) {
       if (err instanceof UnauthorizedError) throw err;

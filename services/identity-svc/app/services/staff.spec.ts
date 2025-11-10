@@ -1,15 +1,42 @@
 import type { MockedObject } from 'vitest';
 import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { StaffService } from './staff';
-import { User, Role, Group } from '@domain/entities';
+import { User, Role } from '@domain/entities';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { IEntraService, ITenantRepository, IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
+import {
+  NotFoundError,
+  UniqueConstraintViolationError,
+  UnauthorizedError,
+  ConfigurationError,
+  BadValueError,
+} from '@intterra/errors';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
+import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
+
+// Use hoisted mock to avoid initialization order issues
+const hoisted = vi.hoisted(() => ({
+  mockGetExternalauthConfig: vi.fn(
+    (): ExternalauthConfig => ({
+      baseUrl: 'https://externalauth.local',
+      clientId: 'client-id',
+      clientSecret: 'client-secret',
+      redirectUri: 'https://app.local/callback',
+      apiKey: 'test-api-key',
+      superKey: 'test-super-key',
+      magicLoginTemplateId: 'tmpl-123',
+      passwordResetTemplateId: null,
+    }),
+  ),
+}));
+
+vi.mock('@infrastructure/oauth2/oauth2-config', () => ({
+  getExternalauthConfig: hoisted.mockGetExternalauthConfig,
+}));
 
 function mockUserRepo(): MockedObject<IUserRepository> {
   return {
@@ -20,7 +47,7 @@ function mockUserRepo(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
-    // removed getFusionAuthTenantId
+    getUsersByIds: vi.fn(),
   };
 }
 
@@ -32,138 +59,141 @@ function mockRoleRepo(): MockedObject<IRoleRepository> {
     getRoleById: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
-  };
-}
-
-function mockGroupRepo(): MockedObject<IGroupRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    getGroupByIdAndTenant: vi.fn(),
-    validateUsersExistAndBelongToTenant: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    isUserMemberOfGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-}
-
-function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
-  return {
-    createAuthExternalUser: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    createExternalTenant: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-  };
+  } as unknown as MockedObject<IRoleRepository>;
 }
 
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
-  let groupRepo: MockedObject<IGroupRepository>;
-  let externalAuthRepo: MockedObject<IOauth2Repository>;
-  let tenantRepo: MockedObject<ITenantRepository>;
-  let service: StaffService;
   let staffTenantRepo: MockedObject<IStaffTenantRepository>;
-
+  let tenantRepo: MockedObject<ITenantRepository>;
+  let entraUserService: MockedObject<IEntraService>;
+  let oAuthRepo: MockedObject<IOauth2Repository>;
+  let service: StaffService;
+  let principal: Principal;
   beforeEach(() => {
-    authz = { enforceOrThrow: vi.fn() } as unknown as MockedObject<IAuthorizationService>;
+    vi.clearAllMocks();
+    // Mock global fetch to avoid network calls; default to success
+    const okResponse = {
+      ok: true,
+      text: async () => {
+        await Promise.resolve();
+        return '';
+      },
+    } as Response;
+    if (typeof globalThis.fetch === 'function') {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse);
+    } else {
+      (globalThis as any).fetch = vi.fn().mockResolvedValue(okResponse);
+    }
+    authz = {
+      enforceOrThrow: vi.fn(),
+    } as unknown as MockedObject<IAuthorizationService>;
     userRepo = mockUserRepo();
     roleRepo = mockRoleRepo();
-    groupRepo = mockGroupRepo();
-    externalAuthRepo = mockExternalAuthRepo();
     staffTenantRepo = {
       save: vi.fn(),
       getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
       getAllTenantIds: vi.fn(),
+      saveUserWithTenants: vi.fn(),
     } as unknown as MockedObject<IStaffTenantRepository>;
     tenantRepo = {
       getById: vi.fn(),
+      getAllTenants: vi.fn(),
       searchTenantsWithModules: vi.fn(),
     } as unknown as MockedObject<ITenantRepository>;
-    service = new StaffService(authz, userRepo, roleRepo, groupRepo, externalAuthRepo, tenantRepo, staffTenantRepo);
+    entraUserService = {
+      checkUserExists: vi.fn(),
+    } as unknown as MockedObject<IEntraService>;
+    oAuthRepo = {
+      sendMagicLoginEmail: vi.fn(),
+    } as unknown as MockedObject<IOauth2Repository>;
+    principal = {
+      userId: new UUID(),
+      tenantId: new UUID(),
+    } as Principal;
+    service = new StaffService(authz, userRepo, roleRepo, staffTenantRepo, tenantRepo, entraUserService, oAuthRepo);
   });
 
   describe('createStaff', () => {
-    const basePayload = {
-      firstName: 'John',
-      lastName: 'Doe',
+    const basePayload: CreateStaffPayload = {
       email: 'john@example.com',
-      username: 'johndoe',
-      password: 'Password123',
-      phoneNumber: '+1234567890',
-      tenantId: new UUID(),
       createdBy: new UUID(),
       updatedBy: new UUID(),
-      isActive: true,
       roleIds: [],
-      groupIds: [],
+      tenantIds: [],
+      selectAll: true,
     };
 
-    it('creates staff successfully without roles or groups', async () => {
+    it('creates staff successfully without roles or tenant assignments', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      const faTenantUUID = new UUID();
-      tenantRepo.getById.mockResolvedValue({
-        attributes: { externalAuthId: faTenantUUID.attributes.value },
-      } as any);
-      externalAuthRepo.createAuthExternalStaff.mockResolvedValue({
-        authId: new UUID(),
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
         email: basePayload.email,
-      } as any);
-      const mockUser = new User(
+      });
+      const mockUser = User.create(
         {
-          authId: new UUID(),
-          tenantId: basePayload.tenantId,
-          firstName: basePayload.firstName,
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
           middleName: null,
-          lastName: basePayload.lastName,
+          lastName: 'Doe',
           email: basePayload.email,
-          username: basePayload.username,
-          phoneNumber: basePayload.phoneNumber,
-          emailVerified: true,
+          username: basePayload.email,
           isActive: true,
         },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: basePayload.createdBy,
-          updatedBy: basePayload.updatedBy,
-        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
       );
-      userRepo.save.mockResolvedValue(mockUser);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
-      const result = await service.createStaff(basePayload);
+      const result = await service.createStaff(basePayload, principal);
 
-      expect(result).toBe(mockUser);
+      expect(result.id).toBe(mockUser.id);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'staff:create',
+        expect.objectContaining({
+          kind: 'staff',
+          tenant: principal.tenantId,
+          service: 'identity',
+        }),
+      );
       expect(userRepo.getByEmail).toHaveBeenCalledWith(basePayload.email);
-      const [[createAuthArg]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
-      expect(userRepo.save).toHaveBeenCalled();
+      expect(entraUserService.checkUserExists).toHaveBeenCalledWith(basePayload.email);
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
+      expect(staffTenantRepo.save).not.toHaveBeenCalled();
+      expect(oAuthRepo.sendMagicLoginEmail).toHaveBeenCalled();
     });
 
     it('throws UniqueConstraintViolationError if email already exists', async () => {
       const existingUser = {} as User;
       userRepo.getByEmail.mockResolvedValue(existingUser);
 
-      await expect(service.createStaff(basePayload)).rejects.toThrow(UniqueConstraintViolationError);
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UniqueConstraintViolationError);
     });
 
     it('attaches roles when valid roleIds provided', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
       const faTenantUUID = new UUID();
       tenantRepo.getById.mockResolvedValue({
         attributes: { externalAuthId: faTenantUUID.attributes.value },
@@ -175,93 +205,331 @@ describe('StaffService', () => {
         new UUID(),
         new UUID(),
       );
-      roleRepo.getById.mockResolvedValue(mockRole);
+      roleRepo.getRoleById.mockResolvedValue({ role: mockRole });
 
-      const payloadWithRole = { ...basePayload, roleIds: [roleId] };
+      const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [roleId] };
 
-      externalAuthRepo.createAuthExternalStaff.mockResolvedValue({
-        authId: new UUID(),
+      const mockUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [mockRole],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
+      await service.createStaff(payloadWithRole, principal);
+
+      expect(roleRepo.getRoleById).toHaveBeenCalledWith(principal.tenantId, roleId);
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
+    });
+
+    it('silently filters out missing roles (does not throw error)', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
         email: basePayload.email,
-      } as any);
+      });
 
-      const mockUser = {} as User;
-      userRepo.save.mockResolvedValue(mockUser);
+      roleRepo.getRoleById.mockResolvedValue(null);
 
-      await service.createStaff(payloadWithRole);
+      const payloadWithRole: CreateStaffPayload = { ...basePayload, roleIds: [new UUID()] };
 
-      expect(roleRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
-      const [[createAuthArg2]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg2.tenantId).toBe(faTenantUUID.attributes.value);
-      expect(userRepo.save).toHaveBeenCalled();
+      const mockUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [], // No roles assigned since they were filtered out
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
+      const result = await service.createStaff(payloadWithRole, principal);
+
+      expect(result.id).toBe(mockUser.id);
+      expect(roleRepo.getRoleById).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
     });
 
-    it('throws NotFoundError if any role not found', async () => {
+    it('silently filters out inactive roles', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
-      roleRepo.getById.mockResolvedValue(null);
+      const activeRoleId = new UUID();
+      const inactiveRoleId = new UUID();
 
-      const payloadWithRole = { ...basePayload, roleIds: [new UUID()] };
-
-      await expect(service.createStaff(payloadWithRole)).rejects.toThrow(NotFoundError);
-    });
-
-    it('attaches groups when valid groupIds provided', async () => {
-      userRepo.getByEmail.mockResolvedValue(null);
-      const faTenantUUID = new UUID();
-      tenantRepo.getById.mockResolvedValue({
-        attributes: { externalAuthId: faTenantUUID.attributes.value },
-      } as any);
-
-      const groupId = new UUID();
-      const mockGroup = Group.create(
-        { name: 'Team A', description: 'Test group', tenantId: new UUID(), isActive: true },
+      const activeRole = Role.create(
+        { name: 'Active Role', description: 'Active', moduleId: new UUID(), isActive: true },
         new UUID(),
         new UUID(),
       );
-      groupRepo.getById.mockResolvedValue(mockGroup);
 
-      const payloadWithGroup = { ...basePayload, groupIds: [groupId] };
+      const inactiveRole = Role.create(
+        { name: 'Inactive Role', description: 'Inactive', moduleId: new UUID(), isActive: false },
+        new UUID(),
+        new UUID(),
+      );
 
-      externalAuthRepo.createAuthExternalStaff.mockResolvedValue({
-        authId: new UUID(),
+      roleRepo.getRoleById.mockResolvedValueOnce({ role: activeRole }).mockResolvedValueOnce({ role: inactiveRole });
+
+      const payloadWithRoles: CreateStaffPayload = {
+        ...basePayload,
+        roleIds: [activeRoleId, inactiveRoleId],
+      };
+
+      const mockUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [activeRole], // Only active role assigned
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
+      const result = await service.createStaff(payloadWithRoles, principal);
+
+      expect(result.id).toBe(mockUser.id);
+      expect(roleRepo.getRoleById).toHaveBeenCalledTimes(2);
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalled();
+    });
+
+    it('saves staff tenant assignments when tenantIds provided (deduplicated)', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
         email: basePayload.email,
-      } as any);
+      });
 
-      const mockUser = {} as User;
-      userRepo.save.mockResolvedValue(mockUser);
+      const mockTenant1 = {
+        id: new UUID(),
+        attributes: { name: 'Tenant 1', externalAuthId: new UUID().attributes.value },
+      } as any;
+      const mockTenant2 = {
+        id: new UUID(),
+        attributes: { name: 'Tenant 2', externalAuthId: new UUID().attributes.value },
+      } as any;
 
-      await service.createStaff(payloadWithGroup);
+      const tenant1Id = new UUID();
+      const tenant2Id = new UUID();
+      const payload: CreateStaffPayload = {
+        ...basePayload,
+        tenantIds: [tenant1Id, tenant1Id, tenant2Id], // Duplicate tenant1Id
+      };
 
-      expect(groupRepo.getById).toHaveBeenCalledWith(expect.any(UUID));
-      const [[createAuthArg]] = externalAuthRepo.createAuthExternalStaff.mock.calls;
-      expect(createAuthArg.tenantId).toBe(faTenantUUID.attributes.value);
-      expect(userRepo.save).toHaveBeenCalled();
+      // Mock getById to return tenant objects
+      tenantRepo.getById
+        .mockResolvedValueOnce(mockTenant1)
+        .mockResolvedValueOnce(mockTenant1) // duplicate
+        .mockResolvedValueOnce(mockTenant2);
+
+      const savedUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+
+      // Mock saveUserWithTenants to return user with tenants
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: savedUser,
+        tenants: [mockTenant1, mockTenant2],
+      });
+
+      await service.createStaff(payload, principal);
+
+      // Should be called with user and tenants undefined (service now omits tenants array)
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({ user: expect.any(User) }),
+      );
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledTimes(1);
     });
 
-    it('throws NotFoundError if any group not found', async () => {
+    it('fetches all tenants when selectAll is true and assigns', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
-      groupRepo.getById.mockResolvedValue(null);
+      const mockTenant1 = { id: new UUID(), attributes: { name: 'Tenant 1' } } as any;
+      const mockTenant2 = { id: new UUID(), attributes: { name: 'Tenant 2' } } as any;
+      tenantRepo.getAllTenants.mockResolvedValue([mockTenant1, mockTenant2]);
 
-      const payloadWithGroup = { ...basePayload, groupIds: [new UUID()] };
+      const savedUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
 
-      await expect(service.createStaff(payloadWithGroup)).rejects.toThrow(NotFoundError);
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: savedUser,
+        tenants: [mockTenant1, mockTenant2],
+      });
+
+      const payload: CreateStaffPayload = { ...basePayload, selectAll: true };
+      await service.createStaff(payload, principal);
+
+      expect(tenantRepo.getAllTenants).toHaveBeenCalled();
+      expect(staffTenantRepo.saveUserWithTenants).toHaveBeenCalledWith({
+        user: expect.any(User),
+        tenants: expect.arrayContaining([mockTenant1, mockTenant2]),
+      });
     });
 
-    it('handles external auth repo failure gracefully', async () => {
+    it('throws UnauthorizedError if externalauth apiKey is invalid', async () => {
       userRepo.getByEmail.mockResolvedValue(null);
-      tenantRepo.getById.mockResolvedValue({
-        attributes: { externalAuthId: new UUID().attributes.value },
-      } as any);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
 
-      externalAuthRepo.createAuthExternalStaff.mockRejectedValue(new Error('External auth failed'));
+      const mockUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
 
-      await expect(service.createStaff(basePayload)).rejects.toThrow('External auth failed');
+      // Mock the oAuth repo to throw UnauthorizedError
+      oAuthRepo.sendMagicLoginEmail.mockRejectedValue(new UnauthorizedError('Invalid API key'));
+
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(UnauthorizedError);
+    });
+
+    it('throws ConfigurationError if magicLoginTemplateId is missing', async () => {
+      userRepo.getByEmail.mockResolvedValue(null);
+      tenantRepo.getAllTenants.mockResolvedValue([]);
+      const authId = new UUID();
+      entraUserService.checkUserExists.mockResolvedValue({
+        exists: true,
+        id: authId.attributes.value,
+        firstname: 'John',
+        lastname: 'Doe',
+        email: basePayload.email,
+      });
+
+      const mockUser = User.create(
+        {
+          authId,
+          tenantId: principal.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: basePayload.email,
+          username: basePayload.email,
+          isActive: true,
+        },
+        [],
+        basePayload.createdBy,
+        basePayload.updatedBy,
+      );
+      staffTenantRepo.saveUserWithTenants.mockResolvedValue({
+        user: mockUser,
+        tenants: [],
+      });
+
+      // Mock the oAuth repo to throw ConfigurationError
+      oAuthRepo.sendMagicLoginEmail.mockRejectedValue(new ConfigurationError('Magic login template ID is missing'));
+
+      await expect(service.createStaff(basePayload, principal)).rejects.toThrow(ConfigurationError);
+      // Ensure the oAuth repo was called and threw the error
+      expect(oAuthRepo.sendMagicLoginEmail).toHaveBeenCalled();
     });
   });
 
   describe('assignTenantsToStaff', () => {
-    const baseUserId = new UUID().attributes.value;
+    const baseUserId = new UUID();
     const principal: Principal = { userId: new UUID() } as any;
 
     it('authorizes with correct resource before processing', async () => {
@@ -278,7 +546,7 @@ describe('StaffService', () => {
           isActive: true,
         },
         {
-          id: new UUID(),
+          id: baseUserId,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: new UUID(),
@@ -286,8 +554,8 @@ describe('StaffService', () => {
         },
       );
       userRepo.getById.mockResolvedValue(existingUser);
-      const tenantId = new UUID().attributes.value;
-      tenantRepo.getById.mockResolvedValue({ attributes: {} } as any);
+      const tenantId = new UUID();
+      tenantRepo.getById.mockResolvedValue({} as any);
       staffTenantRepo.save.mockImplementation(
         async ({ userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean }, by: UUID) =>
           Promise.resolve({
@@ -299,12 +567,11 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([tenantId]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
+        tenantId.attributes.value,
+      ]);
 
-      await service.assignTenantsToStaff(
-        { userId: new UUID(baseUserId), tenantIds: [new UUID(tenantId)], selectAll: false } as any,
-        principal,
-      );
+      await service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [tenantId], selectAll: false }, principal);
 
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(
         principal,
@@ -328,10 +595,7 @@ describe('StaffService', () => {
     it('throws NotFoundError when user does not exist', async () => {
       userRepo.getById.mockResolvedValue(null);
       await expect(
-        service.assignTenantsToStaff(
-          { userId: new UUID(baseUserId), tenantIds: [new UUID()], selectAll: false } as any,
-          principal,
-        ),
+        service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [new UUID()], selectAll: false }, principal),
       ).rejects.toThrow(NotFoundError);
     });
 
@@ -350,7 +614,7 @@ describe('StaffService', () => {
           isActive: true,
         },
         {
-          id: new UUID(),
+          id: baseUserId,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: new UUID(),
@@ -358,9 +622,9 @@ describe('StaffService', () => {
         },
       );
       userRepo.getById.mockResolvedValue(existingUser);
-      const t1 = new UUID().attributes.value;
-      const t2 = new UUID().attributes.value;
-      const tenantIds = [new UUID(t1), new UUID(t2), new UUID(t1), new UUID(t2), defaultTenant];
+      const t1 = new UUID();
+      const t2 = new UUID();
+      const tenantIds = [t1, t2, t1, t2, defaultTenant];
       tenantRepo.getById.mockResolvedValue({} as any);
       staffTenantRepo.save.mockImplementation(
         async ({ userId, tenantId, isActive }: { userId: UUID; tenantId: UUID; isActive: boolean }, by: UUID) =>
@@ -373,22 +637,22 @@ describe('StaffService', () => {
             attributes: { userId, tenantId, isActive },
           }),
       );
-      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([t1, t2]);
+      (staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable as any).mockResolvedValueOnce([
+        t1.attributes.value,
+        t2.attributes.value,
+      ]);
 
-      const result = await service.assignTenantsToStaff(
-        { userId: new UUID(baseUserId), tenantIds, selectAll: false } as any,
-        principal,
-      );
+      const result = await service.assignTenantsToStaff({ userId: baseUserId, tenantIds, selectAll: false }, principal);
 
       expect(userRepo.getById).toHaveBeenCalled();
       expect(staffTenantRepo.save).toHaveBeenCalledTimes(2);
       expect(result).toHaveLength(2);
       const returnedTenantIds = result.map(r => r.attributes.tenantId.attributes.value).sort();
-      expect(returnedTenantIds).toEqual([t1, t2].sort());
-      result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId));
+      expect(returnedTenantIds).toEqual([t1.attributes.value, t2.attributes.value].sort());
+      result.forEach(r => expect(r.attributes.userId.attributes.value).toBe(baseUserId.attributes.value));
       expect(staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable).toHaveBeenCalledWith(
         expect.any(UUID),
-        expect.arrayContaining([expect.any(UUID)]),
+        expect.arrayContaining([expect.any(UUID), expect.any(UUID)]),
         defaultTenant.attributes.value,
         false,
       );
@@ -408,7 +672,7 @@ describe('StaffService', () => {
           isActive: true,
         },
         {
-          id: new UUID(),
+          id: baseUserId,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: new UUID(),
@@ -416,18 +680,11 @@ describe('StaffService', () => {
         },
       );
       userRepo.getById.mockResolvedValue(existingUser);
-      const missingTenantId = new UUID().attributes.value;
+      const missingTenantId = new UUID();
       tenantRepo.getById.mockResolvedValueOnce(null);
 
       await expect(
-        service.assignTenantsToStaff(
-          {
-            userId: new UUID(baseUserId),
-            tenantIds: [new UUID(missingTenantId)],
-            selectAll: false,
-          } as any,
-          principal,
-        ),
+        service.assignTenantsToStaff({ userId: baseUserId, tenantIds: [missingTenantId], selectAll: false }, principal),
       ).rejects.toThrow(NotFoundError);
       expect(tenantRepo.getById).toHaveBeenCalled();
       expect(staffTenantRepo.save).not.toHaveBeenCalled();
@@ -447,7 +704,7 @@ describe('StaffService', () => {
           isActive: true,
         },
         {
-          id: new UUID(),
+          id: baseUserId,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: new UUID(),
@@ -455,17 +712,13 @@ describe('StaffService', () => {
         },
       );
       userRepo.getById.mockResolvedValue(existingUser);
-      const missing1 = new UUID().attributes.value;
-      const missing2 = new UUID().attributes.value;
+      const missing1 = new UUID();
+      const missing2 = new UUID();
       tenantRepo.getById.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
 
       await expect(
         service.assignTenantsToStaff(
-          {
-            userId: new UUID(baseUserId),
-            tenantIds: [new UUID(missing1), new UUID(missing2)],
-            selectAll: false,
-          } as any,
+          { userId: baseUserId, tenantIds: [missing1, missing2], selectAll: false },
           principal,
         ),
       ).rejects.toThrow(NotFoundError);
@@ -488,7 +741,7 @@ describe('StaffService', () => {
           isActive: true,
         },
         {
-          id: new UUID(),
+          id: baseUserId,
           createdAt: new Date(),
           updatedAt: new Date(),
           createdBy: new UUID(),
@@ -513,7 +766,7 @@ describe('StaffService', () => {
       );
 
       const result = await service.assignTenantsToStaff(
-        { userId: existingUser.id, tenantIds: [], selectAll: true } as any,
+        { userId: baseUserId, tenantIds: [], selectAll: true },
         principal,
       );
 

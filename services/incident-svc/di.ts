@@ -168,6 +168,8 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const incidentService = new IncidentService(
     authorizationService,
     incidentRepository,
+    incidentStatusRepository,
+    incidentTypeRepository,
     countyRepository,
     agencyRepository,
     commandTeamRepository,

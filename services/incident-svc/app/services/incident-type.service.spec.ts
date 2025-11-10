@@ -41,6 +41,7 @@ function createMockIncidentType(
 function mockIncidentTypeRepo(): MockedObject<IIncidentTypeRepository> {
   return {
     getByTenantId: vi.fn(),
+    getById: vi.fn(),
   };
 }
 

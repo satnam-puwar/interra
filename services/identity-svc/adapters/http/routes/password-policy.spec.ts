@@ -142,6 +142,7 @@ describe('password policy routes', () => {
       user2FaService: {} as any,
       staffService: {} as any,
       passwordPolicy: mockPasswordPolicyService,
+      defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       termsAndConditionsService: {} as any,
       notificationService: {} as any,
