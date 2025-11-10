@@ -253,7 +253,7 @@ Add these to your `horizon-platform` repository:
 | `NODE_ENV_INCIDENT`     | `production`                           | Node environment for the incident service                 |
 | `NODE_ENV_PUBLIC_USERS` | `production`                           | Node environment for public_users service                 |
 | `NODE_ENV_ATTACHMENT`   | `production`                           | Node environment for attachment service                   |
-| `NODE_ENV_EVENT_LOG`    | `production`                           | Node environment for event lob service                    |
+| `NODE_ENV_EVENT_LOG`    | `production`                           | Node environment for event log service                    |
 
 **Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
 
