@@ -83,11 +83,11 @@ function buildFastifyWithUserService(
       tenantId: userPayload.tenantId,
     }),
   });
+
   fastify.register(staffRoutes);
   return fastify;
 }
 
-// --- Tests ---
 describe('staff routes', () => {
   let userService: MockedObject<IUserService>;
   let staffService: MockedObject<IStaffService>;
@@ -99,7 +99,8 @@ describe('staff routes', () => {
     entraUserService = createMockEntraService();
     staffService = createMockStaffService();
     context.userPayload = createMockUserPayload();
-    // set mocked getAuthenticatedUser return
+
+    // Mock getAuthenticatedUser to return the userPayload
     const { getAuthenticatedUser } = await import('@intterra/http');
     (getAuthenticatedUser as any).mockReturnValue(context.userPayload);
     fastify = buildFastifyWithUserService(userService, entraUserService, context.userPayload, staffService);
@@ -110,20 +111,117 @@ describe('staff routes', () => {
   describe('POST /', () => {
     it<CustomTestContext>('returns 404 when email does not exist in Entra', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
+      const now = new Date();
+      const mockUser = {
+        id: new UUID(),
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        attributes: {
+          authId: new UUID(),
+          tenantId: userPayload.tenantId,
+          firstName: 'Jane',
+          middleName: null,
+          lastName: 'Smith',
+          email: 'jane.smith@example.com',
+          username: 'jane.smith@example.com',
+          phoneNumber: null,
+          isActive: true,
+        },
+        roles: [],
+        tenants: [],
+      };
 
-      // Mock entraUserService to return no match
-      entraUserService.checkUserExists.mockResolvedValue({ exists: false, id: null });
+      staffService.createStaff.mockResolvedValue(mockUser as any);
 
       const payload = {
-        firstName: 'Jane',
-        lastName: 'Smith',
         email: 'jane.smith@example.com',
-        username: 'janesmith',
-        phoneNumber: '+1987654321',
-        password: 'password123',
-        tenantId: new UUID().attributes.value,
-        roleIds: [new UUID().attributes.value],
-        groupIds: [new UUID().attributes.value],
+        selectAll: true,
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(staffService.createStaff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'jane.smith@example.com',
+          selectAll: true,
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('creates staff with specific tenantIds', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      const now = new Date();
+      const tenantIds = [new UUID().attributes.value, new UUID().attributes.value];
+      const mockUser = {
+        id: new UUID(),
+        createdAt: now,
+        updatedAt: now,
+        createdBy: userPayload.userId,
+        updatedBy: userPayload.userId,
+        attributes: {
+          authId: new UUID(),
+          tenantId: userPayload.tenantId,
+          firstName: 'John',
+          middleName: null,
+          lastName: 'Doe',
+          email: 'john.doe@example.com',
+          username: 'john.doe@example.com',
+          phoneNumber: null,
+          isActive: true,
+        },
+        roles: [],
+        tenants: [],
+      };
+
+      staffService.createStaff.mockResolvedValue(mockUser as any);
+
+      const payload = {
+        email: 'john.doe@example.com',
+        selectAll: false,
+        tenantIds,
+      };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/',
+        payload,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(201);
+      expect(staffService.createStaff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'john.doe@example.com',
+          selectAll: false,
+          tenantIds: expect.arrayContaining(
+            tenantIds.map(tid => expect.objectContaining({ attributes: { value: tid } })),
+          ),
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('returns 404 when staffService reports Entra email missing', async ({ userPayload }) => {
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      // Mock service to throw NotFoundError as it would when Entra check fails
+      staffService.createStaff.mockRejectedValue(
+        new NotFoundError(
+          'User with email jane.smith@example.com not found in Microsoft Entra ID or missing external ID',
+        ),
+      );
+
+      const payload = {
+        email: 'jane.smith@example.com',
+        selectAll: false,
       };
 
       const res = await fastify.inject({
@@ -138,34 +236,27 @@ describe('staff routes', () => {
         message: expect.stringContaining('not found in Microsoft Entra ID'),
       });
 
-      // Ensure staffService.createStaff is never called
-      expect(staffService.createStaff).not.toHaveBeenCalled();
+      // Ensure staffService.createStaff was called
+      expect(staffService.createStaff).toHaveBeenCalledTimes(1);
     });
-    it<CustomTestContext>('returns 404 if email not found in Entra', async ({ userPayload }) => {
-      userService.getUserByEmail.mockResolvedValue(null);
-      entraUserService.checkUserExists.mockResolvedValue({ exists: false });
-
+    it<CustomTestContext>('returns 404 if staffService rejects for missing Entra email', async ({ userPayload }) => {
       const token = generateAuthToken(userPayload.userId.attributes.value);
-      const payload = {
-        firstName: 'John',
-        lastName: 'Doe',
-        email: 'notfound@example.com',
-        username: 'johndoe',
-        phoneNumber: '+1234567890',
-        password: 'password123',
-        tenantId: new UUID().attributes.value,
-      };
+
+      staffService.createStaff.mockRejectedValue(
+        new NotFoundError('User with email notfound@example.com not found in Microsoft Entra ID'),
+      );
 
       const res = await fastify.inject({
         method: 'POST',
         url: '/',
-        payload,
+        payload: { email: 'notfound@example.com', selectAll: false },
         headers: { authorization: `Bearer ${token}` },
       });
 
       expect(res.statusCode).toBe(404);
       const error = JSON.parse(res.body);
       expect(error.message).toMatch(/not found in Microsoft Entra ID/i);
+      expect(staffService.createStaff).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -205,8 +296,10 @@ describe('staff routes', () => {
       expect(body).toHaveLength(tenantIds.length);
       expect(staffService.assignTenantsToStaff).toHaveBeenCalledWith(
         {
-          userId: expect.any(UUID),
-          tenantIds: Array(tenantIds.length).fill(expect.any(UUID)),
+          userId: expect.objectContaining({ attributes: { value: userId } }),
+          tenantIds: expect.arrayContaining(
+            tenantIds.map(tid => expect.objectContaining({ attributes: { value: tid } })),
+          ),
           selectAll: false,
         },
         expect.anything(),

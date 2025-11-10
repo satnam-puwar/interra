@@ -1328,7 +1328,7 @@ describe('EventLog Entity', () => {
 
 // app/services/event.service.spec.ts
 import { EventService } from './event.service';
-import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
+import { createMockPrincipal } from '@tests/fixtures/principals.fixtures';
 
 describe('EventService', () => {
   let service: EventService;

@@ -1415,7 +1415,7 @@ All test files are placed next to the modules they test using `.spec.ts` suffix:
 ```typescript
 // app/services/attachment.service.spec.ts
 import { AttachmentService } from './attachment.service';
-import { createMockPrincipal } from '../../tests/fixtures/principals.fixtures';
+import { createMockPrincipal } from '@tests/fixtures/principals.fixtures';
 
 describe('AttachmentService', () => {
   let service: AttachmentService;

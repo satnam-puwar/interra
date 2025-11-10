@@ -1,5 +1,6 @@
 import type { IPermissionService } from '@app/services/permission';
 import type {
+  IDefaultPasswordPolicyService,
   IEntraRepository,
   IEntraService,
   IGroupRepository,
@@ -30,8 +31,10 @@ import type { IModuleRepo } from '@domain/interfaces/module-repo';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IPasswordPolicyService } from '@domain/interfaces/password-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { Principal } from '@intterra/authz';
 import { type IAuthorizationManagementService, type IAuthorizationService } from '@intterra/authz';
 import { type IEventLogPublisher } from '@intterra/event-log';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { type IdentityServiceDIContainer } from 'di';
 import { type MockedObject, vi } from 'vitest';
 
@@ -66,6 +69,18 @@ export function createMockAuthorizationManagementService(): MockedObject<IAuthor
     deleteFineGrainedPolicy: vi.fn().mockResolvedValue(undefined),
     createCoarseGrainedPolicy: vi.fn().mockResolvedValue(undefined),
     deleteCoarseGrainedPolicy: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+export const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
+export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+
+export function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
+  return {
+    authenticated: true,
+    userId: user1Id,
+    tenantId: tenant1Id,
+    ...overrides,
   };
 }
 
@@ -122,6 +137,7 @@ export function createMockTenantRepository(): MockedObject<ITenantRepository> {
     getTenantModules: vi.fn(),
     setTenantModuleStatus: vi.fn(),
     searchTenantsWithModules: vi.fn(),
+    getAllTenants: vi.fn(),
   };
 }
 
@@ -141,6 +157,7 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
+    sendMagicLoginEmail: vi.fn(),
   };
 }
 
@@ -154,6 +171,7 @@ export function createMockStaffTenantRepository(): MockedObject<IStaffTenantRepo
   return {
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
+    saveUserWithTenants: vi.fn(),
   };
 }
 
@@ -377,6 +395,13 @@ export function createMockPermissionService(): MockedObject<IPermissionService> 
   };
 }
 
+export function createMockDefaultPasswordPolicyService(): MockedObject<IDefaultPasswordPolicyService> {
+  return {
+    getDefaultPasswordPolicy: vi.fn(),
+    updateDefaultPasswordPolicy: vi.fn(),
+  };
+}
+
 export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
   return {
     externalUserService: createMockOauth2Service(),
@@ -399,6 +424,7 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     notificationService: createMockNotificationService(),
     staffTenantRepo: createMockStaffTenantRepository(),
     eventLogPublisher: createMockEventLogPublisher(),
+    defaultPasswordPolicy: createMockDefaultPasswordPolicyService(),
     ...overrides,
   };
 }

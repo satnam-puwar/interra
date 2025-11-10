@@ -1,74 +1,73 @@
 /* v8 ignore start */
 // Import necessary types and services
+import { ExternalAuthUserService } from '@app/services/oauth2';
 import type {
-  IOauth2Service,
-  IOauth2Repository,
-  IUserService,
+  IDefaultPasswordPolicyService,
   IGroupService,
-  IRoleService,
   IModuleService,
-  IUserMfaService,
-  IStaffService,
-  IPasswordPolicyService,
-  ITermsAndConditionsService,
   INotificationService,
-  IUser2FaService,
+  IOauth2Repository,
+  IOauth2Service,
+  IPasswordPolicyService,
+  IRoleService,
+  IStaffService,
   IStaffTenantRepository,
+  ITenantService,
+  ITermsAndConditionsService,
+  IUser2FaService,
+  IUserMfaService,
+  IUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { ExternalAuthUserService } from '@app/services/oauth2';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import type { ITenantService } from '@domain/interfaces';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 
-import type { IdentityDatabase } from '@infrastructure/database/database';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
-import { PgGroupRepo, PgModuleRepo, PgUserRepo, PgPasswordRepo } from '@infrastructure/repositories';
-import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
-import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
-import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
+import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 import {
   GroupService,
-  TenantService,
-  UserService,
-  RoleService,
   ModuleService,
   PasswordPolicyService,
+  RoleService,
+  TenantService,
   UserMfaService,
+  UserService,
 } from '@app/services';
+import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
+import { EntraUserService } from '@app/services/entra';
+import { InvitationService } from '@app/services/invitation';
+import { NotificationService } from '@app/services/notifications';
+import { PermissionService } from '@app/services/permission';
+import { StaffService } from '@app/services/staff';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
-// import { PgUserRepo } from '@infrastructure/repositories';
-// import { TenantService, UserService } from '@app/services';
+import { User2FaService } from '@app/services/user-2fa.service';
+import type { IEntraRepository, IEntraService } from '@domain/interfaces';
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
+import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
+import { PgGroupRepo, PgModuleRepo, PgPasswordRepo, PgUserRepo } from '@infrastructure/repositories';
+import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
+import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
+import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
+import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
+import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
+import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import {
-  buildEnforcer,
-  buildCasbinAuthorizationService,
+  addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationManagementService,
-  getDefaultPGEnforcerOptions,
-  buildRedisWatcher,
-  addWatcherToEnforcer,
+  buildCasbinAuthorizationService,
+  buildEnforcer,
   buildNoOptAuthorizationManagementService,
+  buildRedisWatcher,
+  getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
-
-// Entra imports
-import type { IEntraService, IEntraRepository } from '@domain/interfaces';
-import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
-import { EntraUserService } from '@app/services/entra';
-import { StaffService } from '@app/services/staff';
-import { InvitationService } from '@app/services/invitation';
-import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
-import { InvitationNotifier } from '@app/notifications/invitation-notifier';
-import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
-import { PermissionService } from '@app/services/permission';
-import { NotificationService } from '@app/services/notifications';
-import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
-import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
-import { User2FaService } from '@app/services/user-2fa.service';
-import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -87,6 +86,7 @@ export interface IdentityServiceDIContainer {
   userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
+  defaultPasswordPolicy: IDefaultPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
@@ -140,6 +140,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
   const passwordPolicyRepo = new PgPasswordRepo(db);
+  const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
@@ -201,13 +202,17 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationService,
     userRepo,
     roleRepo,
-    groupRepo,
-    externalAuthRepository,
-    tenantRepo,
     staffTenantRepo,
+    tenantRepo,
+    entraUserService,
+    externalAuthRepository,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
   const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
+  const defaultPasswordPolicyService = new DefaultPasswordPolicyService(
+    defaultPasswordPolicyRepo,
+    authorizationService,
+  );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
   const user2FaService = new User2FaService(authorizationService, user2FaRepo);
@@ -260,6 +265,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
+    defaultPasswordPolicy: defaultPasswordPolicyService,
     termsAndConditionsService,
     invitationService,
     notificationService,

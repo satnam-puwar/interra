@@ -72,8 +72,10 @@ describe('createEventPublisherMiddleware', () => {
     expect(ctx.logger.trace).toHaveBeenCalledWith(
       'no events to publish',
       expect.objectContaining({
-        key: testKey,
+        useCase: testKey,
         success: true,
+        userId: ctx.principal.userId.attributes.value,
+        tenantId: ctx.principal.tenantId.attributes.value,
       }),
     );
     expect(mockPublisher.publishBatch).not.toHaveBeenCalled();
@@ -95,9 +97,11 @@ describe('createEventPublisherMiddleware', () => {
     expect(ctx.logger.error).toHaveBeenCalledWith(
       'event publish skipped due to error before use case completed',
       expect.objectContaining({
-        key: testKey,
+        useCase: testKey,
         success: false,
         error: 'Use case failed',
+        tenantId: ctx.principal.tenantId.attributes.value,
+        userId: ctx.principal.userId.attributes.value,
       }),
     );
     expect(mockPublisher.publishBatch).not.toHaveBeenCalled();
@@ -123,9 +127,11 @@ describe('createEventPublisherMiddleware', () => {
     expect(ctx.logger.error).toHaveBeenCalledWith(
       'failed to publish events',
       expect.objectContaining({
-        key: testKey,
+        useCase: testKey,
         success: false,
         error: 'Publishing failed',
+        tenantId: ctx.principal.tenantId.attributes.value,
+        userId: ctx.principal.userId.attributes.value,
       }),
     );
   });

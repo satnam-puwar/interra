@@ -106,6 +106,7 @@ describe('group routes', () => {
       user2FaService: {} as any, // Added mock user2FaService to satisfy the DI container
       staffService: {} as any,
       passwordPolicy: {} as any,
+      defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
@@ -1846,6 +1847,7 @@ describe('group routes', () => {
         user2FaService: {} as any,
         staffService: {} as any,
         passwordPolicy: {} as any,
+        defaultPasswordPolicy: {} as any,
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,

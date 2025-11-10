@@ -41,6 +41,7 @@ function createMockIncidentStatus(
 function mockIncidentStatusRepo(): MockedObject<IIncidentStatusRepository> {
   return {
     getByTenantId: vi.fn(),
+    getById: vi.fn(),
   };
 }
 
