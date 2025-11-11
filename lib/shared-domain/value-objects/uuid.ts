@@ -1,7 +1,7 @@
 import { v4 as uuidv4, validate as validateUuid } from 'uuid';
 import type { ValueObjectAttributes } from './value-object';
 import { ValueObject } from './value-object';
-import { BadValueError } from '../../errors';
+import { BadValueError } from '@intterra/errors';
 
 interface UUIDProps extends ValueObjectAttributes {
   value: string;

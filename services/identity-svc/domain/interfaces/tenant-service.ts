@@ -76,6 +76,29 @@ export interface TenantListResponse {
   };
 }
 
+// User tenant list (without modules)
+export interface UserTenantListItem {
+  id: string;
+  name: string;
+  description: string | null;
+  contactEmail: string;
+  contactNumber?: string;
+  address?: string;
+  isActive: boolean;
+  isPublic: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserTenantListResponse {
+  tenants: UserTenantListItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export type UpdateTenantPayload = Partial<TenantAttributes> & { updatedBy: string };
 
 export interface TenantResult {
@@ -111,4 +134,5 @@ export interface ITenantService {
   >;
 
   searchTenantsWithModules(query: TenantListQuery): Promise<TenantListResponse>;
+  getTenantsByUserId(userId: UUID, query: TenantListQuery, principal: Principal): Promise<UserTenantListResponse>;
 }

@@ -1,15 +1,20 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { TenantService, transformToDTO } from './tenant';
-import { Tenant, type TenantAttributes } from '@domain/entities';
-import { User } from '@domain/entities';
-import { Role } from '@domain/entities';
+import { Role, Tenant, User, type TenantAttributes } from '@domain/entities';
 import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import type { TenantPayload, TenantListQuery, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import type { TenantListQuery, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAuthorizationService,
+  createMockOauth2Repository,
+  createMockRoleRepository,
+  createMockTenantRepository,
+  createMockUserRepository,
+} from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { TenantService, transformToDTO } from './tenant';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -32,65 +37,6 @@ function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   });
 }
 
-function mockTenantRepo(): MockedObject<ITenantRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    delete: vi.fn(),
-    enableModuleForTenant: vi.fn(),
-    getTenantModules: vi.fn(),
-    getAllTenants: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-  };
-}
-
-function mockUserRepo(): MockedObject<IUserRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByAuthId: vi.fn(),
-    getByEmail: vi.fn(),
-    getByUsername: vi.fn(),
-    getUsersByIds: vi.fn(),
-    delete: vi.fn(),
-    getUsers: vi.fn(),
-  };
-}
-
-function mockRoleRepo(): MockedObject<IRoleRepository> {
-  return {
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getRolesByNames: vi.fn(),
-    getRoleById: vi.fn(),
-    getRolesByModules: vi.fn(),
-    getRolesPaginated: vi.fn(),
-    getRolesByTenant: vi.fn(),
-  };
-}
-
-function mockExternalAuthRepo(): MockedObject<IOauth2Repository> {
-  return {
-    createExternalTenant: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    sendMagicLoginEmail: vi.fn(),
-  };
-}
-
 describe('TenantService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let tenantRepo: MockedObject<ITenantRepository>;
@@ -100,14 +46,11 @@ describe('TenantService', () => {
   let service: TenantService;
 
   beforeEach(() => {
-    authz = {
-      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-      can: vi.fn(),
-    } as unknown as MockedObject<IAuthorizationService>;
-    tenantRepo = mockTenantRepo();
-    userRepo = mockUserRepo();
-    roleRepo = mockRoleRepo();
-    externalAuthRepo = mockExternalAuthRepo();
+    authz = createMockAuthorizationService();
+    tenantRepo = createMockTenantRepository();
+    userRepo = createMockUserRepository();
+    roleRepo = createMockRoleRepository();
+    externalAuthRepo = createMockOauth2Repository();
     service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo);
   });
 

@@ -68,7 +68,7 @@ export const createAttachmentLinkRoute: FastifyPluginCallback<CreateAttachmentLi
       const { attachmentId } = req.params;
       const { entityType, entityId, metadata } = req.body;
       const { mediator } = opts;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
       const link = await mediator.execute('attachment-link.create', ctx, {
         attachmentId: new UUID(attachmentId),

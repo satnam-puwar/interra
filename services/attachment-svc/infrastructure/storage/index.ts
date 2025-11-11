@@ -1,2 +1,2 @@
-export * from './azure-blob-storage';
-export * from './mock-storage';
+export * from './storage.azure-blob';
+export * from './storage.mock';

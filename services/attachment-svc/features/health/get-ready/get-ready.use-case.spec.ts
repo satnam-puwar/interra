@@ -1,5 +1,5 @@
 import type { IStorageClient } from '@domain/interfaces';
-import type { IDatabaseService } from '@domain/interfaces/database-service';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 import { buildMockedContext, createMockDatabaseService, createMockStorageClient } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

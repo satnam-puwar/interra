@@ -1,4 +1,4 @@
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IDatabaseService } from '@domain/interfaces/database-service';
 
 export const key = 'health.getReady' as const;

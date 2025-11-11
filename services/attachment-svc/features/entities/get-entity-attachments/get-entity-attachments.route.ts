@@ -144,7 +144,7 @@ export const getEntityAttachmentsRoute: FastifyPluginCallback<GetEntityAttachmen
       const { entityType, entityId } = req.params;
       const { generateLinks, contentDisposition, expiresIn } = req.query;
       const { mediator, urlGenerator } = opts;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
       const results = await mediator.execute('entity.attachments.get', ctx, {
         entityType,

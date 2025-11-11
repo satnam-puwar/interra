@@ -5,7 +5,7 @@ import {
   buildEnforcer,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/shared-domain/mediator';
+import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';

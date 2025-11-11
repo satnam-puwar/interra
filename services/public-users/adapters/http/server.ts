@@ -74,8 +74,8 @@ export async function buildServer(): Promise<FastifyInstance> {
     });
   }
 
-  // Create dependency injection container
-  const diContainer = await createPublicUsersAPIContainer();
+  // Create dependency injection container with logger
+  const diContainer = await createPublicUsersAPIContainer(fastify.log);
 
   // Decorate Fastify instance with DI container (makes it available globally)
   fastify.decorate('diContainer', {
