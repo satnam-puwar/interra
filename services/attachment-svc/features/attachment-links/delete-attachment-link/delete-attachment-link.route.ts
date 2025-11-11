@@ -56,7 +56,7 @@ export const deleteAttachmentLinkRoute: FastifyPluginCallback<DeleteLinkRouteOpt
     },
     handler: async (req, reply) => {
       const { mediator } = opts;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const { attachmentId, linkId } = req.params;
       await mediator.execute('attachment-link.delete', ctx, {
         attachmentId: new UUID(attachmentId),

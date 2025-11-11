@@ -23,8 +23,9 @@ RUN pnpm run build:attachment-svc
 
 # Stage 2: Runtime
 FROM node:22-alpine AS runtime
+
 # Expose default port
-EXPOSE 3004
+EXPOSE 3000
 
 WORKDIR /app
 

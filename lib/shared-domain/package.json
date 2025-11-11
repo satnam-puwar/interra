@@ -11,6 +11,9 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@intterra/errors": "workspace:*"
+  },
+  "peerDependencies": {
     "pino": "9.7.0"
   }
 }

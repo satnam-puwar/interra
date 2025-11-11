@@ -80,7 +80,7 @@ describe('PgUserRepo', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {
