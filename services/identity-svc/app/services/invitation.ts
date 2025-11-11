@@ -1,19 +1,28 @@
+import type { CreateGuestUserDTO } from '@app/dtos';
+import type { Group, Role } from '@domain/entities';
+import { User } from '@domain/entities';
+import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IInvitationNotifier } from '@domain/interfaces/invitation-notifier';
 import type {
-  IInvitationService,
-  CreateInvitationLinkPayload,
-  InvitationLinkResponse,
+  GuestInvitationData,
+  IInvitationRepository,
+  UserInvitationRepoQuery,
+} from '@domain/interfaces/invitation-repo';
+import type {
   CreateGuestInvitationPayload,
+  CreateInvitationLinkPayload,
+  GuestInvitation,
   GuestInvitationResponse,
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
-  UserInvitationServiceResponse,
+  IInvitationService,
+  InvitationLinkResponse,
   UserInvitationDetails,
-  GuestInvitation,
+  UserInvitationServiceResponse,
 } from '@domain/interfaces/invitation-service';
-import type { IInvitationRepository, UserInvitationRepoQuery } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import {
   BadValueError,
   ConfigurationError,
@@ -22,16 +31,10 @@ import {
   UniqueConstraintViolationError,
   UnprocessableEntityError,
 } from '@intterra/errors';
-import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
-import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { randomBytes } from 'crypto';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateGuestUserDTO } from '@app/dtos';
-import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
-import type { GuestInvitationData } from '@domain/interfaces/invitation-repo';
-import type { Group, Role } from '@domain/entities';
-import { User } from '@domain/entities';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -40,7 +43,7 @@ export class InvitationService implements IInvitationService {
     private readonly invitationRepo: IInvitationRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
-    private readonly invitationNotifier: InvitationNotifier,
+    private readonly invitationNotifier: IInvitationNotifier,
     private readonly authz: IAuthorizationService,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly userRepo: IUserRepository,

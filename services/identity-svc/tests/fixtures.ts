@@ -5,6 +5,7 @@ import type {
   IEntraService,
   IGroupRepository,
   IGroupService,
+  IInvitationNotifier,
   IInvitationRepository,
   IInvitationService,
   IModuleService,
@@ -401,6 +402,13 @@ export function createMockDefaultPasswordPolicyService(): MockedObject<IDefaultP
   return {
     getDefaultPasswordPolicy: vi.fn(),
     updateDefaultPasswordPolicy: vi.fn(),
+  };
+}
+
+export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier> {
+  return {
+    sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
+    sendGuestUserEmailVerification: vi.fn().mockResolvedValue(undefined),
   };
 }
 

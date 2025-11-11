@@ -1,6 +1,14 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { InvitationService } from './invitation';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { User } from '@domain/entities';
+import type { IInvitationNotifier, IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type {
+  GetGuestInvitationById,
+  GuestInvitationRepoResult,
+  IInvitationRepository,
+  UserInvitationRepoResult,
+} from '@domain/interfaces/invitation-repo';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import {
   BadValueError,
   ConfigurationError,
@@ -9,17 +17,19 @@ import {
   UniqueConstraintViolationError,
   UnprocessableEntityError,
 } from '@intterra/errors';
-import type {
-  IInvitationRepository,
-  GuestInvitationRepoResult,
-  UserInvitationRepoResult,
-} from '@domain/interfaces/invitation-repo';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { IOauth2Repository, IUserRepository, ITenantRepository } from '@domain/interfaces';
-import { User } from '@domain/entities';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import {
+  createMockAuthorizationService,
+  createMockGroupRepository,
+  createMockInvitationNotifier,
+  createMockInvitationRepository,
+  createMockOauth2Repository,
+  createMockRoleRepository,
+  createMockTenantRepository,
+  createMockUserRepository,
+} from 'tests/fixtures';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
+import { InvitationService } from './invitation';
 
 // Deterministic tokens for readability
 vi.mock('crypto', () => ({
@@ -33,91 +43,38 @@ describe('InvitationService', () => {
   const baseUrl = 'https://example.test';
   const agencyUrl = 'https://agency.test';
 
-  let invitationRepo: JestLike<IInvitationRepository>;
-  let roleRepo: JestLike<IRoleRepository>;
-  let groupRepo: JestLike<IGroupRepository>;
-  let notifier: JestLike<InvitationNotifier>;
-  let authz: JestLike<IAuthorizationService>;
-  let externalAuth: JestLike<IOauth2Repository>;
-  let userRepo: JestLike<IUserRepository>;
-  let tenantRepo: JestLike<ITenantRepository>;
+  let invitationRepo: MockedObject<IInvitationRepository>;
+  let roleRepo: MockedObject<IRoleRepository>;
+  let groupRepo: MockedObject<IGroupRepository>;
+  let notifier: MockedObject<IInvitationNotifier>;
+  let authz: MockedObject<IAuthorizationService>;
+  let externalAuth: MockedObject<IOauth2Repository>;
+  let userRepo: MockedObject<IUserRepository>;
+  let tenantRepo: MockedObject<ITenantRepository>;
   let service: InvitationService;
 
   beforeEach(() => {
     process.env.INVITATION_BASE_URL = baseUrl;
     process.env.AGENCY_URL = agencyUrl;
 
-    invitationRepo = {
-      createInvitation: vi.fn(),
-      createGuestInvitation: vi.fn(),
-      saveMany: vi.fn(),
-      getActiveGuestInvitationsByEmail: vi.fn().mockResolvedValue([]),
-      getGuestInvitations: vi.fn(),
-      getGuestInvitationsById: vi.fn(),
-      getUserInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getGuestInvitationByToken: vi.fn(),
-      verifyGuestTokenAndGetDetails: vi.fn(),
-      getInvitationWithUsages: vi.fn(),
-      getGuestInvitationById: vi.fn(),
-      revokeGuestInvitation: vi.fn(),
-      markGuestInvitationAsAccepted: vi.fn(),
-      deleteGuestInvitations: vi.fn().mockResolvedValue(undefined),
-    } as any;
-
-    roleRepo = {
-      getRoleById: vi.fn(),
-    } as any;
-
-    groupRepo = {
-      getById: vi.fn(),
-    } as any;
-
-    notifier = {
-      sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
-      sendGuestUserEmailVerification: vi.fn().mockResolvedValue(undefined),
-    } as any;
-
-    authz = {
-      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-    } as any;
-
-    externalAuth = {
-      createAuthExternalUser: vi.fn(),
-      deleteAuthExternalUser: vi.fn(),
-    } as any;
-
-    userRepo = {
-      getByEmail: vi.fn().mockResolvedValue(null),
-      getByUsername: vi.fn().mockResolvedValue(null),
-      save: vi.fn().mockResolvedValue(undefined),
-      delete: vi.fn().mockResolvedValue(undefined),
-      // getFusionAuthTenantId removed; now using tenantRepo.getById
-    } as any;
-
-    tenantRepo = {
-      getById: vi.fn(),
-      save: vi.fn(),
-      getByName: vi.fn(),
-      getTenantModules: vi.fn(),
-      setTenantModuleStatus: vi.fn(),
-      enableModuleForTenant: vi.fn(),
-      delete: vi.fn(),
-      searchTenantsWithModules: vi.fn(),
-    } as any;
+    invitationRepo = createMockInvitationRepository();
+    roleRepo = createMockRoleRepository();
+    groupRepo = createMockGroupRepository();
+    notifier = createMockInvitationNotifier();
+    authz = createMockAuthorizationService();
+    externalAuth = createMockOauth2Repository();
+    userRepo = createMockUserRepository();
+    tenantRepo = createMockTenantRepository();
 
     service = new InvitationService(
-      invitationRepo as any,
-      roleRepo as any,
-      groupRepo as any,
-      notifier as any,
-      authz as any,
-      externalAuth as any,
-      userRepo as any,
-      tenantRepo as any,
+      invitationRepo,
+      roleRepo,
+      groupRepo,
+      notifier,
+      authz,
+      externalAuth,
+      userRepo,
+      tenantRepo,
     );
   });
 
@@ -1010,7 +967,9 @@ describe('InvitationService', () => {
     it('calls repository with correct params', async () => {
       const id = new UUID();
       // Mock repo lookup so the service thinks the invitation exists and is not deleted
-      (invitationRepo.getGuestInvitationsById as any).mockResolvedValue([{ id, isDeleted: false }]);
+      invitationRepo.getGuestInvitationsById.mockResolvedValue([
+        { id } as Partial<GetGuestInvitationById> as GetGuestInvitationById,
+      ]);
       await service.deleteGuestInvitation([id], principal, principal.tenantId);
       expect(invitationRepo.deleteGuestInvitations).toHaveBeenCalledWith([id], principal.userId, principal.tenantId);
     });
@@ -1168,8 +1127,3 @@ describe('InvitationService', () => {
     });
   });
 });
-
-// Helper to type vi.fn mocks as the interface shape
-type JestLike<T> = {
-  [K in keyof T]: T[K] extends (...a: any[]) => any ? ReturnType<typeof vi.fn> : any;
-};

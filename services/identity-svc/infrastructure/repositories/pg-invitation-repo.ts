@@ -1240,6 +1240,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .set({
           isDeleted: true,
           updatedBy: deletedBy.attributes.value,
+          updatedAt: new Date(),
         })
         .where('id', 'in', stringIds)
         .where('tenantId', '=', tenantId.attributes.value)
@@ -1264,7 +1265,7 @@ export class PgInvitationRepo implements IInvitationRepository {
       // Only mark events for invitations that were actually updated
       await trx
         .updateTable('identity.guest_invitation_events')
-        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value })
+        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value, updatedAt: new Date() })
         .where('guestInvitationId', 'in', updatedIds)
         .execute();
     });
