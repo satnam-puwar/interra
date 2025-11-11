@@ -3,6 +3,7 @@ import { UserMfaService } from './user-mfa';
 import { UserMfa } from '@domain/entities';
 import type { IUserMfaRepository } from '@domain/interfaces/user-mfa-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockUserMfaRepository } from 'tests/fixtures';
 
 describe('UserMfaService', () => {
   let mockRepo: Mocked<IUserMfaRepository>;
@@ -15,10 +16,7 @@ describe('UserMfaService', () => {
   };
 
   beforeEach(() => {
-    mockRepo = {
-      save: vi.fn(),
-      getByUserId: vi.fn(),
-    } as unknown as Mocked<IUserMfaRepository>;
+    mockRepo = createMockUserMfaRepository();
 
     const mockAuthz = { enforceOrThrow: vi.fn() } as any;
     service = new UserMfaService(mockAuthz, mockRepo);

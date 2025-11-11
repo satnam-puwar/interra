@@ -2,12 +2,14 @@ import { Attachment, AttachmentLink, type AttachmentAttributes, type AttachmentL
 import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { EventContext, IEventLogPublisher } from '@intterra/event-log';
+import { createEventLoggingContext, type Ctx } from '@intterra/event-log';
 import type { AppTokenPayload } from '@intterra/http';
+import { createPinoLoggingContext, Mediator } from '@intterra/mediator';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
-import { createPinoLoggingContext, Mediator, type Ctx } from '@intterra/shared-domain/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
-import type { IDatabaseService } from '@src/domain/interfaces/database-service';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 import type { AllUseCases, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import { runtimeUseCases } from '@src/features/use-cases';
 import { vi, type MockedObject } from 'vitest';
@@ -98,7 +100,7 @@ export function createMockAttachmentRepository(): MockedObject<IAttachmentReposi
     update: vi.fn(),
     delete: vi.fn(),
     findMany: vi.fn(),
-  } as unknown as MockedObject<IAttachmentRepository>;
+  };
 }
 
 export function createMockAttachmentLinkRepository(): MockedObject<IAttachmentLinkRepository> {
@@ -108,14 +110,14 @@ export function createMockAttachmentLinkRepository(): MockedObject<IAttachmentLi
     findByEntity: vi.fn(),
     findByAttachment: vi.fn(),
     delete: vi.fn(),
-  } as unknown as MockedObject<IAttachmentLinkRepository>;
+  };
 }
 
 export function createMockAuthorizationService(): MockedObject<IAuthorizationService> {
   return {
     can: vi.fn(),
     enforceOrThrow: vi.fn(),
-  } as unknown as MockedObject<IAuthorizationService>;
+  };
 }
 
 export function createMockStorageClient(): MockedObject<IStorageClient> {
@@ -125,26 +127,34 @@ export function createMockStorageClient(): MockedObject<IStorageClient> {
     deleteFile: vi.fn(),
     uploadFile: vi.fn(),
     generateDownloadUrl: vi.fn(),
-  } as unknown as MockedObject<IStorageClient>;
+  };
 }
 
 export function createMockFileValidationService(): MockedObject<IFileValidationService> {
   return {
     validateFile: vi.fn(),
-  } as unknown as MockedObject<IFileValidationService>;
+  };
 }
 
 export function createMockUrlGenerator(): MockedObject<IUrlGenerator> {
   return {
     generateAttachmentDownloadUrl: vi.fn(),
-  } as unknown as MockedObject<IUrlGenerator>;
+  };
 }
 
 export function createMockDatabaseService(): MockedObject<IDatabaseService> {
   return {
     isHealthy: vi.fn().mockResolvedValue(true),
     close: vi.fn().mockResolvedValue(undefined),
-  } as unknown as MockedObject<IDatabaseService>;
+  };
+}
+
+export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {
+  return {
+    publish: vi.fn(),
+    publishBatch: vi.fn(),
+    close: vi.fn(),
+  };
 }
 
 /**
@@ -207,9 +217,17 @@ export function buildMockedContext(
   const principal = overrides.principal ?? createMockPrincipal();
   const resolvedTenantId = overrides.resolvedTenantId ?? principal.tenantId;
   const logger = createPinoLoggingContext();
+  const eventCtx: EventContext = {
+    service: 'attachment-svc',
+    userId: principal.userId,
+    tenantId: resolvedTenantId,
+    occurredAt: new Date().toISOString(),
+  };
+  const events = createEventLoggingContext(eventCtx);
   return {
     principal,
     resolvedTenantId,
     ...logger,
+    ...events,
   };
 }

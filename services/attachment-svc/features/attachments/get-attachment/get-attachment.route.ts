@@ -52,7 +52,7 @@ export const getAttachmentRoute: FastifyPluginCallback<GetAttachmentRouteOptions
     },
     handler: async req => {
       const { attachmentId } = req.params;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
       const attachment = await mediator.execute('attachment.get', ctx, {
         id: new UUID(attachmentId),

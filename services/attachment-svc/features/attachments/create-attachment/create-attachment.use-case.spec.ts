@@ -15,9 +15,9 @@ import {
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { Ctx } from '../use-cases';
 import type { CreateAttachment } from './create-attachment.use-case';
 import { makeCreateAttachment } from './create-attachment.use-case';
-import type { Ctx } from '../use-cases';
 
 describe('CreateAttachment', () => {
   let useCase: CreateAttachment;

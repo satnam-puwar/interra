@@ -34,6 +34,11 @@ const serviceConfig = {
     outfile: 'dist/incident-svc.cjs',
     tsconfig: 'services/incident-svc/tsconfig.json',
   },
+  'event-log-svc': {
+    entryPoint: 'services/event-log-svc/main.ts',
+    outfile: 'dist/event-log-svc.cjs',
+    tsconfig: 'services/event-log-svc/tsconfig.json',
+  },
   'attachment-svc': {
     entryPoint: 'services/attachment-svc/main.ts',
     outfile: 'dist/attachment-svc.cjs',

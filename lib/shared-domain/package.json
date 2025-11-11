@@ -12,6 +12,9 @@
   "license": "ISC",
   "dependencies": {
     "uuid": "^11.1.0",
+    "@intterra/errors": "workspace:*"
+  },
+  "peerDependencies": {
     "pino": "9.7.0"
   }
 }
