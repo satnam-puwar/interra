@@ -1,10 +1,11 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { ModuleService } from './module';
 import type { ModuleAttributes } from '@domain/entities/module';
 import { Module } from '@domain/entities/module';
 import type { IModuleRepo } from '@domain/interfaces/module-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockModuleRepository } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ModuleService } from './module';
 
 // Helper to create a mock module
 function createMockModule(overrides: Partial<ModuleAttributes> = {}): Module {
@@ -29,10 +30,7 @@ describe('ModuleService', () => {
   let mockModuleRepo: MockedObject<IModuleRepo>;
 
   beforeEach(() => {
-    mockModuleRepo = {
-      getAllModules: vi.fn(),
-      getModuleById: vi.fn(),
-    };
+    mockModuleRepo = createMockModuleRepository();
 
     moduleService = new ModuleService(mockModuleRepo);
   });

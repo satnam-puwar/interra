@@ -85,9 +85,9 @@ describe('Configuration', () => {
         vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
       });
 
-      it('should use default port 3004 when PORT is not set', () => {
+      it('should use default port 3000 when PORT is not set', () => {
         const config = loadEnvironment();
-        expect(config.server.port).toBe(3004);
+        expect(config.server.port).toBe(3000);
       });
 
       it('should parse PORT correctly when provided', () => {

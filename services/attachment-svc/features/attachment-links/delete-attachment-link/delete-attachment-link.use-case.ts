@@ -1,7 +1,8 @@
 import type { IAttachmentLinkRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import { NotFoundError, BadValueError } from '@intterra/errors';
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
+import { BadValueError, NotFoundError } from '@intterra/errors';
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 

@@ -1,14 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MockedObject } from 'vitest';
-import jwt from 'jsonwebtoken';
-import type { FastifyInstance } from 'fastify';
-import guestInvitationRoutes from './guest-invitations.route';
-
-import type { IdentityServiceDIContainer } from 'di';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import { createMockAuthorizationService, createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
+import guestInvitationRoutes from './guest-invitations.route';
 
 // Keep jwt secret consistent with the test server helper
 const jwtSecret =
@@ -44,15 +43,12 @@ function buildFastifyWithGuestInvitations(
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
-  const mockAuthorizationService = {
-    can: vi.fn().mockResolvedValue(true),
-    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-  };
+  const mockAuthorizationService = createMockAuthorizationService();
 
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     invitationService,
     authorizationService: mockAuthorizationService,
-  } as unknown as IdentityServiceDIContainer;
+  });
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', { getter: () => diContainer });
@@ -77,23 +73,7 @@ describe('guest invitations routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async (context: GuestInvitationsTestContext) => {
-    invitationService = {
-      createGuestInvitations: vi.fn(),
-      getGuestInvitations: vi.fn(),
-      getGuestInvitationByToken: vi.fn(),
-      acceptGuestInvitation: vi.fn(),
-      getGuestInvitationById: vi.fn(),
-      revokeGuestInvitation: vi.fn(),
-      extendGuestInvitationExpiry: vi.fn(),
-      deleteGuestInvitation: vi.fn(),
-      // Unused here but part of the interface
-      createInvitationLink: vi.fn(),
-      getUserInvitations: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-    } as unknown as MockedObject<IInvitationService>;
+    invitationService = createMockInvitationService();
 
     context.userPayload = createMockUserPayload();
     context.token = generateAuthToken(context.userPayload.userId, context.userPayload.externalAuthUserId);
@@ -471,7 +451,7 @@ describe('guest invitations routes', () => {
       // The route forwards the ids, date and principal; depending on wiring there may
       // be an extra tenant arg. Inspect the actual call to make robust assertions.
       expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalled();
-      const [[idsArg, dateArg, principalArg]] = (invitationService.extendGuestInvitationExpiry as any).mock.calls;
+      const [[idsArg, dateArg, principalArg]] = invitationService.extendGuestInvitationExpiry.mock.calls;
       // first arg should be an array containing UUID(s)
       expect(Array.isArray(idsArg)).toBe(true);
       expect(idsArg).toEqual(expect.arrayContaining([expect.any(UUID)]));
@@ -542,7 +522,7 @@ describe('guest invitations routes', () => {
     it('returns 404 when service throws NotFoundError (bulk)', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
       const id = new UUID().attributes.value;
-      (invitationService.deleteGuestInvitation as any).mockRejectedValueOnce(
+      invitationService.deleteGuestInvitation.mockRejectedValueOnce(
         new (class extends Error {
           statusCode = 404;
         })('not found'),

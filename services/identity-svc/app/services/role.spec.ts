@@ -6,16 +6,7 @@ import { Role } from '@domain/entities/role';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { IPermissionService } from './permission';
 import type { RoleListQuery, RoleListResponse } from '@domain/interfaces/role-service';
-
-function mockRoleRepo(): IRoleRepository {
-  return {
-    getRoleById: vi.fn(),
-    getByName: vi.fn(),
-    getRolesByNames: vi.fn(),
-    getRolesByTenant: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  } as unknown as IRoleRepository;
-}
+import { createMockAuthorizationService, createMockRoleRepository } from 'tests/fixtures';
 
 describe('RoleService', () => {
   let repo: IRoleRepository;
@@ -24,12 +15,9 @@ describe('RoleService', () => {
   let authz: IAuthorizationService;
 
   beforeEach(() => {
-    repo = mockRoleRepo();
+    repo = createMockRoleRepository();
     permissionService = { getPermissionsByRoleId: vi.fn() } as IPermissionService;
-    authz = {
-      can: vi.fn().mockResolvedValue(true),
-      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-    } as unknown as IAuthorizationService;
+    authz = createMockAuthorizationService();
     service = new RoleService(repo, permissionService, authz);
   });
 

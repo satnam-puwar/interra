@@ -1,23 +1,26 @@
 import type { DefaultPasswordPolicyDTO } from '@app/dtos/default-password-policy.dto';
+import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import type {
-  UpdateDefaultPasswordPolicyPayload,
   IDefaultPasswordPolicyService,
+  UpdateDefaultPasswordPolicyPayload,
 } from '@domain/interfaces/default-password-service';
-import type { IAuthorizationService } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http/middleware/authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IdentityServiceDIContainer } from '../../../di';
+import {
+  createMockAuthorizationService,
+  createMockDefaultPasswordPolicyService,
+  createMockDiContainer,
+} from 'tests/fixtures';
+import { beforeEach, describe, expect, it, type MockedObject } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
-import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import defaultPasswordPolicyRoutes from './default-password-policy.route';
 
 describe('default password policy routes', () => {
   let fastify: FastifyInstance;
-  let mockDefaultPasswordPolicyService: IDefaultPasswordPolicyService & Record<string, any>;
+  let mockDefaultPasswordPolicyService: MockedObject<IDefaultPasswordPolicyService>;
 
   const userId = new UUID('550e8400-e29b-41d4-a716-446655440010');
   const tenantId = new UUID('67498291-cd19-4d59-a9a9-826c46781299');
@@ -74,38 +77,9 @@ describe('default password policy routes', () => {
   }
 
   beforeEach(async () => {
-    const mockAuthorizationService: IAuthorizationService = {
-      can: vi.fn().mockResolvedValue(true),
-      enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-    };
-
-    mockDefaultPasswordPolicyService = {
-      getDefaultPasswordPolicy: vi.fn(),
-      updateDefaultPasswordPolicy: vi.fn(),
-    } as any;
-
-    const mockDiContainer: IdentityServiceDIContainer = {
-      externalUserService: {} as any,
-      externalAuthRepo: {} as any,
-      entraUserService: {} as any,
-      entraAuthRepo: {} as any,
-      tenantService: {} as any,
-      userService: {} as any,
-      groupService: {} as any,
-      roleService: {} as any,
-      authorizationService: mockAuthorizationService,
-      authorizationManagementService: {} as any,
-      moduleService: {} as any,
-      userMfaService: {} as any,
-      user2FaService: {} as any,
-      staffService: {} as any,
-      passwordPolicy: {} as any,
-      defaultPasswordPolicy: mockDefaultPasswordPolicyService,
-      invitationService: {} as any,
-      termsAndConditionsService: {} as any,
-      notificationService: {} as any,
-      staffTenantRepo: {} as any,
-    };
+    mockDefaultPasswordPolicyService = createMockDefaultPasswordPolicyService();
+    const mockAuthorizationService = createMockAuthorizationService();
+    const mockDiContainer = createMockDiContainer({ defaultPasswordPolicy: mockDefaultPasswordPolicyService });
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', mockDiContainer);

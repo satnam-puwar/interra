@@ -3,6 +3,7 @@ import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import fastifyEvents from '@intterra/http/middleware/event-log/fastify-events';
 import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
 import { buildAttachmentRoutes } from '@src/features/attachments';
 import { entityRoutes } from '@src/features/entities/routes';
@@ -114,6 +115,15 @@ export async function buildServer(opts: {
     authorizationService: diContainer.authorizationService,
   });
 
+  // Register event publishing plugin
+  // This allows routes to declaratively publish events on request attempt, success, or failure
+  await fastify.register(fastifyEvents, {
+    publisher: diContainer.eventLogPublisher,
+    serviceName: 'identity-svc',
+    logPublishErrors: true,
+    throwOnPublishError: false,
+  });
+
   // Register health routes
   fastify.register(healthRoutes, {
     mediator,
@@ -142,6 +152,7 @@ export async function buildServer(opts: {
 
   fastify.addHook('onClose', async () => {
     await diContainer.dbService?.close();
+    await diContainer.eventLogPublisher?.close();
   });
 
   // Ensure the server is fully ready before returning

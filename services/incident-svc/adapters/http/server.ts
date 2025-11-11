@@ -123,6 +123,12 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(countyRoutes, { prefix: '/counties' });
   fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
   fastify.register(incidentRoutes, { prefix: '/incidents' });
+
+  // cleanup and resources on close
+  fastify.addHook('onClose', async () => {
+    await diContainer.eventPublisher?.close();
+  });
+
   // Ensure the server is fully ready before returning
   await fastify.ready();
 

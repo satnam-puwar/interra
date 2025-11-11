@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateIds } from './entity-validators';
 import { UUID } from '../value-objects';
-import { NotFoundError } from '../../errors';
+import { NotFoundError } from '@intterra/errors';
 
 describe('validateIds', () => {
   describe('when ids are empty or undefined', () => {

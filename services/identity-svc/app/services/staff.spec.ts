@@ -1,22 +1,31 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { StaffService } from './staff';
-import { User, Role } from '@domain/entities';
+import { Role, User } from '@domain/entities';
+import type { CreateStaffPayload, IEntraService, IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IStaffTenantRepository } from '@domain/interfaces/staff-tenant-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
-import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IEntraService, ITenantRepository, IOauth2Repository } from '@domain/interfaces';
+import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import {
+  BadValueError,
+  ConfigurationError,
+  NotFoundError,
+  UnauthorizedError,
+  UniqueConstraintViolationError,
+} from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
-  NotFoundError,
-  UniqueConstraintViolationError,
-  UnauthorizedError,
-  ConfigurationError,
-  BadValueError,
-} from '@intterra/errors';
-import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
-import type { CreateStaffPayload } from '@domain/interfaces/staff-service';
+  createMockAuthorizationService,
+  createMockEntraService,
+  createMockOauth2Repository,
+  createMockPrincipal,
+  createMockRoleRepository,
+  createMockStaffTenantRepository,
+  createMockTenantRepository,
+  createMockUserRepository,
+} from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StaffService } from './staff';
 
 // Use hoisted mock to avoid initialization order issues
 const hoisted = vi.hoisted(() => ({
@@ -38,30 +47,6 @@ vi.mock('@infrastructure/oauth2/oauth2-config', () => ({
   getExternalauthConfig: hoisted.mockGetExternalauthConfig,
 }));
 
-function mockUserRepo(): MockedObject<IUserRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByAuthId: vi.fn(),
-    getByEmail: vi.fn(),
-    getByUsername: vi.fn(),
-    delete: vi.fn(),
-    getUsers: vi.fn(),
-    getUsersByIds: vi.fn(),
-  };
-}
-
-function mockRoleRepo(): MockedObject<IRoleRepository> {
-  return {
-    getById: vi.fn(),
-    getByName: vi.fn(),
-    getRolesByNames: vi.fn(),
-    getRoleById: vi.fn(),
-    getRolesByModules: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  } as unknown as MockedObject<IRoleRepository>;
-}
-
 describe('StaffService', () => {
   let authz: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
@@ -73,46 +58,14 @@ describe('StaffService', () => {
   let service: StaffService;
   let principal: Principal;
   beforeEach(() => {
-    vi.clearAllMocks();
-    // Mock global fetch to avoid network calls; default to success
-    const okResponse = {
-      ok: true,
-      text: async () => {
-        await Promise.resolve();
-        return '';
-      },
-    } as Response;
-    if (typeof globalThis.fetch === 'function') {
-      vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse);
-    } else {
-      (globalThis as any).fetch = vi.fn().mockResolvedValue(okResponse);
-    }
-    authz = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as MockedObject<IAuthorizationService>;
-    userRepo = mockUserRepo();
-    roleRepo = mockRoleRepo();
-    staffTenantRepo = {
-      save: vi.fn(),
-      getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
-      getAllTenantIds: vi.fn(),
-      saveUserWithTenants: vi.fn(),
-    } as unknown as MockedObject<IStaffTenantRepository>;
-    tenantRepo = {
-      getById: vi.fn(),
-      getAllTenants: vi.fn(),
-      searchTenantsWithModules: vi.fn(),
-    } as unknown as MockedObject<ITenantRepository>;
-    entraUserService = {
-      checkUserExists: vi.fn(),
-    } as unknown as MockedObject<IEntraService>;
-    oAuthRepo = {
-      sendMagicLoginEmail: vi.fn(),
-    } as unknown as MockedObject<IOauth2Repository>;
-    principal = {
-      userId: new UUID(),
-      tenantId: new UUID(),
-    } as Principal;
+    authz = createMockAuthorizationService();
+    userRepo = createMockUserRepository();
+    roleRepo = createMockRoleRepository();
+    staffTenantRepo = createMockStaffTenantRepository();
+    tenantRepo = createMockTenantRepository();
+    entraUserService = createMockEntraService();
+    oAuthRepo = createMockOauth2Repository();
+    principal = createMockPrincipal();
     service = new StaffService(authz, userRepo, roleRepo, staffTenantRepo, tenantRepo, entraUserService, oAuthRepo);
   });
 

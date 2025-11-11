@@ -14,8 +14,9 @@ export default [
       '**/coverage/',
       '.vscode',
       'pnpm*',
-      './dist',
+      '**/dist/**',
       './pnpm-store',
+      '**/vitest.config.ts',
     ],
   },
   {
@@ -279,9 +280,7 @@ export default [
             },
             {
               from: ['route'],
-              allow: [
-                'composition-root', 'shared', 'adapters', 'shared-schemas', 'feature-schemas', 'domain'
-              ],
+              allow: ['composition-root', 'shared', 'adapters', 'shared-schemas', 'feature-schemas', 'domain'],
               disallow: ['infrastructure', 'use-case'],
             },
             {

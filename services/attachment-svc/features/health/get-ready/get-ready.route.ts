@@ -1,6 +1,7 @@
 import { extractCtxFromRequest } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
+import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback } from 'fastify';
 
 // Define the readiness check response schema
@@ -50,7 +51,7 @@ export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, op
       },
     },
     async (req, reply) => {
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const result = await mediator.execute('health.getReady', ctx);
 
       const { ready, checks } = result;
