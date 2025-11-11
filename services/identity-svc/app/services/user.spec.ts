@@ -140,6 +140,7 @@ function createMockUserListItemsForRepo(overrides: Partial<UserListItems> = {}):
 
 function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
   return {
+    authenticated: true,
     userId: new UUID(),
     tenantId: new UUID(),
     ...overrides,
