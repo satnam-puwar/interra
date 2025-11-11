@@ -444,10 +444,40 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(tenantName: string, policy?: PasswordAttributes): Promise<AuthTenantResponseData> {
+  async createExternalTenant(
+    tenantName: string,
+    policy?: Omit<PasswordAttributes, 'tenantId'>,
+  ): Promise<AuthTenantResponseData> {
     try {
       // Build FusionAuth tenant body. If a policy is provided, map it into FusionAuth's shape
-      const tenantBody: any = {
+      interface FusionAuthTenantBody {
+        tenant: {
+          name: string;
+          passwordValidationRules?: {
+            minLength: number;
+            maxLength: number;
+            requireMixedCase: boolean;
+            requireNonAlpha: boolean;
+            requireNumber: boolean;
+            rememberPreviousPasswords: {
+              enabled: boolean;
+              count: number;
+            };
+            validateOnLogin: boolean;
+          };
+          maximumPasswordAge?: {
+            enabled: boolean;
+            days: number;
+          };
+          minimumPasswordAge?: {
+            enabled: boolean;
+            seconds: number;
+          };
+          requireChangePasswordOnFirstLogin?: boolean;
+        };
+      }
+
+      const tenantBody: FusionAuthTenantBody = {
         tenant: {
           name: tenantName,
         },
@@ -457,7 +487,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         // Map our PasswordAttributes -> FusionAuth tenant fields
         // Note: FusionAuth's requireMixedCase requires BOTH uppercase AND lowercase to be true
         // If either is false, we explicitly set requireMixedCase to false
-        const passwordValidation: any = {
+        const passwordValidation: FusionAuthTenantBody['tenant']['passwordValidationRules'] = {
           minLength: policy.minLength,
           maxLength: policy.maxLength,
           requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),

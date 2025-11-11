@@ -18,6 +18,7 @@ import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import {
   BadValueError,
   ConfigurationError,
@@ -102,14 +103,14 @@ export class TenantService implements ITenantService {
       throw new UnprocessableEntityError('Tenant name is required');
     }
 
-  let externalTenantId: UUID | null = null;
-  let internalTenantId: UUID | null = null;
-  let internalTenantAdminUser: UUID | null = null;
+    let externalTenantId: UUID | null = null;
+    let internalTenantId: UUID | null = null;
+    let internalTenantAdminUser: UUID | null = null;
     try {
       // Fetch global/default password policy so we can create the external tenant with the same policy
       const globalDefault = await this.defaultPasswordRepository.get();
 
-      const fusionPolicy = {
+      const fusionPolicy: Omit<PasswordAttributes, 'tenantId'> = {
         // tenantId is not required for FusionAuth payload; we'll persist a per-tenant DB record later
         minLength: globalDefault.attributes.minLength,
         maxLength: globalDefault.attributes.maxLength,
@@ -124,13 +125,10 @@ export class TenantService implements ITenantService {
         enableMinAge: globalDefault.attributes.minAge.enabled,
         minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
         requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
-      } as any;
+      };
 
       // Create the tenant in the external auth system (include password policy in the create request)
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(
-        payload.name,
-        fusionPolicy,
-      );
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name, fusionPolicy);
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer
@@ -204,17 +202,10 @@ export class TenantService implements ITenantService {
 
         // Check length
         if (password.length < tenantPasswordPolicy.attributes.minLength) {
-          errors.push(
-            `Password must be at least ${tenantPasswordPolicy.attributes.minLength} characters long`,
-          );
+          errors.push(`Password must be at least ${tenantPasswordPolicy.attributes.minLength} characters long`);
         }
-        if (
-          tenantPasswordPolicy.attributes.maxLength &&
-          password.length > tenantPasswordPolicy.attributes.maxLength
-        ) {
-          errors.push(
-            `Password must be at most ${tenantPasswordPolicy.attributes.maxLength} characters long`,
-          );
+        if (tenantPasswordPolicy.attributes.maxLength && password.length > tenantPasswordPolicy.attributes.maxLength) {
+          errors.push(`Password must be at most ${tenantPasswordPolicy.attributes.maxLength} characters long`);
         }
 
         // Check character requirements

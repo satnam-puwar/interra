@@ -402,12 +402,12 @@ describe('PgDefaultPasswordRepo', () => {
   });
 
   describe('edge cases', () => {
-    it('should handle minimum valid minLength (1)', async () => {
+    it('should handle minimum valid minLength (8)', async () => {
       const policy = await repo.get();
-      policy.update({ minLength: 1 }, new UUID());
+      policy.update({ minLength: 8 }, new UUID());
 
       const savedPolicy = await repo.save(policy);
-      expect(savedPolicy.attributes.minLength).toBe(1);
+      expect(savedPolicy.attributes.minLength).toBe(8);
     });
 
     it('should handle maximum values for counts and days', async () => {

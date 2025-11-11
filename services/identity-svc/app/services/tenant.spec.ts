@@ -1,5 +1,12 @@
 import { Role, Tenant, User, type TenantAttributes } from '@domain/entities';
-import type { IDefaultPasswordRepository, IModuleService, IOauth2Repository, IPasswordRepository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type {
+  IDefaultPasswordRepository,
+  IModuleService,
+  IOauth2Repository,
+  IPasswordRepository,
+  ITenantRepository,
+  IUserRepository,
+} from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { TenantListQuery, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -215,7 +222,17 @@ describe('TenantService', () => {
       expect(tenantRepo.getByName).toHaveBeenCalledWith('New Tenant');
       expect(userRepo.getByEmail).toHaveBeenCalledWith('admin@newtenant.com');
       expect(userRepo.getByUsername).toHaveBeenCalledWith('admin');
-      expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith('New Tenant');
+      expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith(
+        'New Tenant',
+        expect.objectContaining({
+          minLength: expect.any(Number),
+          maxLength: expect.any(Number),
+          requireUppercase: expect.any(Boolean),
+          requireLowercase: expect.any(Boolean),
+          requireNumber: expect.any(Boolean),
+          requireSpecialChar: expect.any(Boolean),
+        }),
+      );
       expect(tenantRepo.save).toHaveBeenCalledTimes(1);
       // Ensure externalAuthId set from external tenant id
       const createdTenant: Tenant = tenantRepo.save.mock.calls[0][0];
