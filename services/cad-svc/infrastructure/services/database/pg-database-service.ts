@@ -1,13 +1,13 @@
 import type { IDatabaseService } from '@domain/interfaces/database-service';
 import type { CadDatabase } from '@infrastructure/database/database';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 export class PgDatabaseService implements IDatabaseService {
   constructor(private readonly db: Kysely<CadDatabase>) {}
 
   async isHealthy(): Promise<boolean> {
     try {
-      await this.db.selectFrom('cad_core.region_types').selectAll().limit(1).execute();
+      await sql`SELECT 1`.execute(this.db);
       return true;
     } catch {
       return false;
