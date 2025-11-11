@@ -4,6 +4,7 @@ import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { CadServiceDIContainer, CadServiceMediator } from '@src/bootstrap';
 import { healthRoutes } from '@src/features/health/routes';
+import { stationsRoutes } from '@src/features/stations/routes';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import type { ServiceConfig } from '@src/config';
@@ -109,6 +110,11 @@ export async function buildServer(opts: {
     prefix: '/health',
   });
 
+  // Register stations routes
+  fastify.register(stationsRoutes, {
+    mediator,
+    prefix: '/stations',
+  });
   fastify.addHook('onClose', async () => {
     await diContainer.dbService?.close();
   });

@@ -10,6 +10,8 @@ import type { ServiceConfig } from '@src/config';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { runtimeUseCases, type Ctx, type Deps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
+import { PgStationRepository } from './infrastructure/repositories/pg-station-repo';
+import type { IStationRepository } from '@domain/repositories/station.repo.interface';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
 import type { CadDatabase } from './infrastructure/database/database';
 
@@ -27,6 +29,7 @@ export function buildMediator(deps: Deps): CadServiceMediator {
 
 export type CadServiceDIContainer = Deps & {
   authorizationService: IAuthorizationService;
+  stationRepository: IStationRepository;
 };
 
 // Create and configure the DI container
@@ -43,19 +46,9 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
     ],
   });
 
-  // Test database connection. Using pg client for now as actual tables of the CAD service is yet to be created.
   try {
-    const testPool = new pg.Pool({
-      connectionString: config.db.pgConnectionString,
-    });
-    const client = await testPool.connect();
-    try {
-      await client.query('SELECT 1');
-      console.log('✅ Database connection successful');
-    } finally {
-      client.release();
-      await testPool.end();
-    }
+    await db.selectFrom('cad_core.regions').selectAll().limit(1).execute();
+    console.log('✅ Database connection established');
   } catch (error) {
     console.error('❌ Database connection failed:', error);
     throw error;
@@ -63,6 +56,7 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
 
   // Create repositories
   const dbService = new PgDatabaseService(db);
+  const stationRepository: IStationRepository = new PgStationRepository(db);
 
   // Create authorization service
   let authorizationService: IAuthorizationService;
@@ -79,5 +73,6 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
   return {
     authorizationService,
     dbService,
+    stationRepository,
   };
 }
