@@ -1,5 +1,5 @@
 import { Role, Tenant, User, type TenantAttributes } from '@domain/entities';
-import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { IDefaultPasswordRepository, IModuleService, IOauth2Repository, IPasswordRepository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { TenantListQuery, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -13,7 +13,7 @@ import {
   createMockUserRepository,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantService, transformToDTO } from './tenant';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
@@ -43,6 +43,9 @@ describe('TenantService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
+  let passwordRepo: MockedObject<IPasswordRepository>;
+  let defaultPasswordRepo: MockedObject<IDefaultPasswordRepository>;
+  let moduleService: MockedObject<IModuleService>;
   let service: TenantService;
 
   beforeEach(() => {
@@ -51,7 +54,46 @@ describe('TenantService', () => {
     userRepo = createMockUserRepository();
     roleRepo = createMockRoleRepository();
     externalAuthRepo = createMockOauth2Repository();
-    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo);
+    // Provide simple mocks for the additional dependencies required by the current
+    // TenantService constructor (password repos and module service). Tests only
+    // require a few methods to be present; we default to sensible no-op mocks
+    // and allow individual tests to override behaviour via jest/vitest mocks.
+    passwordRepo = {
+      getByTenantId: vi.fn().mockResolvedValue(null),
+      save: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    defaultPasswordRepo = {
+      get: vi.fn().mockResolvedValue({
+        attributes: {
+          minLength: 8,
+          maxLength: null,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          history: { enabled: false, count: 0 },
+          maxAge: { enabled: false, days: null },
+          minAge: { enabled: false, days: null },
+          requireChangeOnFirstLogin: false,
+        },
+      }),
+    } as any;
+
+    moduleService = {
+      getModuleById: vi.fn().mockResolvedValue({ id: new UUID(), name: 'Module', description: null, isActive: true }),
+    } as any;
+
+    service = new TenantService(
+      authz,
+      tenantRepo,
+      userRepo,
+      externalAuthRepo,
+      roleRepo,
+      passwordRepo,
+      defaultPasswordRepo,
+      moduleService,
+    );
   });
 
   describe('createTenant', () => {

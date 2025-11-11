@@ -12,6 +12,7 @@ import type {
   AuthUserCreatePayloadData,
   ChangePasswordPayload,
 } from '@domain/interfaces';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -156,7 +157,15 @@ export class ExternalAuthRepository implements IOauth2Repository {
       });
 
       if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        const errorText = await response.text();
+        let errorMessage = `HTTP error! status: ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMessage = `${errorMessage} - ${JSON.stringify(errorData)}`;
+        } catch {
+          errorMessage = `${errorMessage} - ${errorText}`;
+        }
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
@@ -167,7 +176,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
       };
     } catch (error) {
       console.error('Error creating external auth user:', error);
-      throw new UnauthorizedError('Failed to create external auth user');
+      throw new UnauthorizedError(
+        `Failed to create external auth user: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
     }
   }
 
@@ -433,13 +444,45 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
+  async createExternalTenant(tenantName: string, policy?: PasswordAttributes): Promise<AuthTenantResponseData> {
     try {
-      const tenantData = {
+      // Build FusionAuth tenant body. If a policy is provided, map it into FusionAuth's shape
+      const tenantBody: any = {
         tenant: {
           name: tenantName,
         },
       };
+
+      if (policy) {
+        // Map our PasswordAttributes -> FusionAuth tenant fields
+        // Note: FusionAuth's requireMixedCase requires BOTH uppercase AND lowercase to be true
+        // If either is false, we explicitly set requireMixedCase to false
+        const passwordValidation: any = {
+          minLength: policy.minLength,
+          maxLength: policy.maxLength,
+          requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),
+          requireNonAlpha: Boolean(policy.requireSpecialChar),
+          requireNumber: Boolean(policy.requireNumber),
+          rememberPreviousPasswords: {
+            enabled: Boolean(policy.enforceHistory),
+            count: policy.historyCount ?? 0,
+          },
+          validateOnLogin: false,
+        };
+
+        tenantBody.tenant.passwordValidationRules = passwordValidation;
+
+        tenantBody.tenant.maximumPasswordAge = {
+          enabled: Boolean(policy.enableMaxAge),
+          days: policy.maxAgeDays ?? 0,
+        };
+
+        // FusionAuth expects minimumPasswordAge.seconds in sample; convert days -> seconds if provided
+        tenantBody.tenant.minimumPasswordAge = {
+          enabled: Boolean(policy.enableMinAge),
+          seconds: policy.minAgeDays != null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
+        };
+      }
 
       const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
         method: 'POST',
@@ -447,7 +490,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
           Authorization: this.config.superKey,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(tenantData),
+        body: JSON.stringify(tenantBody),
       });
 
       if (!response.ok) {

@@ -16,6 +16,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
+import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import {
   BadValueError,
   ConfigurationError,
@@ -24,6 +26,7 @@ import {
   UnprocessableEntityError,
 } from '@intterra/errors';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IModuleService } from '@domain/interfaces/module-service';
 import { validatePagination } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
@@ -55,6 +58,9 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
+  private readonly passwordRepository: IPasswordRepository;
+  private readonly defaultPasswordRepository: IDefaultPasswordRepository;
+  private readonly moduleService: IModuleService;
 
   constructor(
     private readonly authz: IAuthorizationService,
@@ -63,11 +69,17 @@ export class TenantService implements ITenantService {
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
     roleRepo: IRoleRepository,
+    passwordRepo: IPasswordRepository,
+    defaultPasswordRepo: IDefaultPasswordRepository,
+    moduleService: IModuleService,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
+    this.passwordRepository = passwordRepo;
+    this.defaultPasswordRepository = defaultPasswordRepo;
+    this.moduleService = moduleService;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
@@ -90,12 +102,35 @@ export class TenantService implements ITenantService {
       throw new UnprocessableEntityError('Tenant name is required');
     }
 
-    let externalTenantId = null;
-    let internalTenantId = null;
-    let internalTenantAdminUser = null;
+  let externalTenantId: UUID | null = null;
+  let internalTenantId: UUID | null = null;
+  let internalTenantAdminUser: UUID | null = null;
     try {
-      // Create the tenant in the external auth system
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name);
+      // Fetch global/default password policy so we can create the external tenant with the same policy
+      const globalDefault = await this.defaultPasswordRepository.get();
+
+      const fusionPolicy = {
+        // tenantId is not required for FusionAuth payload; we'll persist a per-tenant DB record later
+        minLength: globalDefault.attributes.minLength,
+        maxLength: globalDefault.attributes.maxLength,
+        requireUppercase: globalDefault.attributes.requireUppercase,
+        requireLowercase: globalDefault.attributes.requireLowercase,
+        requireNumber: globalDefault.attributes.requireNumber,
+        requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+        enforceHistory: globalDefault.attributes.history.enabled,
+        historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+        enableMaxAge: globalDefault.attributes.maxAge.enabled,
+        maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+        enableMinAge: globalDefault.attributes.minAge.enabled,
+        minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+        requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+      } as any;
+
+      // Create the tenant in the external auth system (include password policy in the create request)
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(
+        payload.name,
+        fusionPolicy,
+      );
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer
@@ -115,8 +150,41 @@ export class TenantService implements ITenantService {
       const savedTenant = await this.tenantRepository.save(tenant);
       internalTenantId = savedTenant.id;
 
+      // Ensure per-tenant password policy exists in our DB: fetch existing, otherwise create from global default
+      const existingPolicy = await this.passwordRepository.getByTenantId(savedTenant.id);
+      if (!existingPolicy) {
+        const passwordAttrs = {
+          tenantId: savedTenant.id.attributes.value,
+          minLength: globalDefault.attributes.minLength,
+          maxLength: globalDefault.attributes.maxLength,
+          requireUppercase: globalDefault.attributes.requireUppercase,
+          requireLowercase: globalDefault.attributes.requireLowercase,
+          requireNumber: globalDefault.attributes.requireNumber,
+          requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+          enforceHistory: globalDefault.attributes.history.enabled,
+          historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+          enableMaxAge: globalDefault.attributes.maxAge.enabled,
+          maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+          enableMinAge: globalDefault.attributes.minAge.enabled,
+          minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+          requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+        };
+
+        const newPolicyId = new UUID();
+        await this.passwordRepository.save(passwordAttrs, new UUID(payload.createdBy), newPolicyId);
+        // No need to push to external auth here; the external tenant was created with the policy in the create call above
+      }
+
       // Continue with module enabling and user creation logic...
       if (payload.modules?.length > 0) {
+        // Validate that all modules exist before enabling them
+        for (const moduleId of payload.modules) {
+          const module = await this.moduleService.getModuleById(moduleId);
+          if (!module) {
+            throw new NotFoundError(`Module with ID ${moduleId} not found`);
+          }
+        }
+
         await Promise.all(
           payload.modules.map(async moduleId =>
             this.tenantRepository.enableModuleForTenant({
@@ -126,6 +194,49 @@ export class TenantService implements ITenantService {
             }),
           ),
         );
+      }
+
+      // Validate password against the tenant's password policy before creating external auth user
+      const tenantPasswordPolicy = await this.passwordRepository.getByTenantId(savedTenant.id);
+      if (tenantPasswordPolicy) {
+        const password = payload.initialAdmin.temporaryPassword;
+        const errors: string[] = [];
+
+        // Check length
+        if (password.length < tenantPasswordPolicy.attributes.minLength) {
+          errors.push(
+            `Password must be at least ${tenantPasswordPolicy.attributes.minLength} characters long`,
+          );
+        }
+        if (
+          tenantPasswordPolicy.attributes.maxLength &&
+          password.length > tenantPasswordPolicy.attributes.maxLength
+        ) {
+          errors.push(
+            `Password must be at most ${tenantPasswordPolicy.attributes.maxLength} characters long`,
+          );
+        }
+
+        // Check character requirements
+        if (tenantPasswordPolicy.attributes.requireUppercase && !/[A-Z]/.test(password)) {
+          errors.push('Password must contain at least one uppercase letter');
+        }
+        if (tenantPasswordPolicy.attributes.requireLowercase && !/[a-z]/.test(password)) {
+          errors.push('Password must contain at least one lowercase letter');
+        }
+        if (tenantPasswordPolicy.attributes.requireNumber && !/[0-9]/.test(password)) {
+          errors.push('Password must contain at least one number');
+        }
+        if (
+          tenantPasswordPolicy.attributes.requireSpecialChar &&
+          !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)
+        ) {
+          errors.push('Password must contain at least one special character');
+        }
+
+        if (errors.length > 0) {
+          throw new BadValueError(`Password does not meet policy requirements: ${errors.join(', ')}`);
+        }
       }
 
       // Create external auth user

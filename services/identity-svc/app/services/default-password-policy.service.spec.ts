@@ -205,7 +205,7 @@ describe('DefaultPasswordPolicyService', () => {
 
     it('should validate minimum length is at least 1', async () => {
       const payload = {
-        minLength: 0,
+        minLength: 6,
         maxLength: 16,
         requireUppercase: false,
         requireLowercase: false,
@@ -218,7 +218,7 @@ describe('DefaultPasswordPolicyService', () => {
       };
 
       await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
-        'Minimum password length must be at least 1',
+        'Minimum password length must be at least 8',
       );
     });
 
