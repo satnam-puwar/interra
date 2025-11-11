@@ -245,6 +245,51 @@ const incidentRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       return reply.code(200).send(transformIncidentDetailsToDTO(result));
     },
   );
+
+  // === Publish Incident ===
+  fastify.post<{
+    Params: { id: string };
+  }>(
+    '/:id/publish',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Publish a public incident',
+        description:
+          'Publishes a public incident to Azure Service Bus Queue for processing. Only incidents marked as public can be published.',
+        tags: ['Incident'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+        response: {
+          204: Type.Null({ description: 'Incident successfully published' }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'incident:publish',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'incident', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { id } = request.params;
+
+      const incidentId = new UUID(id);
+      await incidentService.publishIncident(incidentId, resolvedTenantId, principal);
+
+      return reply.code(204).send();
+    },
+  );
 };
 
 export default incidentRoutes;

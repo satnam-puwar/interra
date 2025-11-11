@@ -39,6 +39,7 @@ import type {
   IIncidentService,
   IPerimeterRepository,
   IWildfireMetadataRepository,
+  IIncidentPublisher,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -54,6 +55,7 @@ import {
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import { createIncidentPublisher } from '@infrastructure/publishers/incident-publisher.factory';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -77,6 +79,7 @@ export interface IncidentServiceDIContainer {
   perimeterRepository: IPerimeterRepository;
   wildfireMetadataRepository: IWildfireMetadataRepository;
   eventPublisher: IEventLogPublisher;
+  incidentPublisher: IIncidentPublisher | null;
 }
 
 // Create and configure the DI container
@@ -163,6 +166,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);
+  // Initialize incident publisher for public incidents
+  const incidentPublisher = await createIncidentPublisher();
+
   const incidentService = new IncidentService(
     authorizationService,
     incidentRepository,
@@ -173,6 +179,7 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     commandTeamRepository,
     perimeterRepository,
     wildfireMetadataRepository,
+    incidentPublisher,
   );
 
   const eventPublisherConfig = getEventLogClientConfig();
@@ -198,5 +205,6 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     perimeterRepository,
     wildfireMetadataRepository,
     eventPublisher,
+    incidentPublisher,
   };
 }

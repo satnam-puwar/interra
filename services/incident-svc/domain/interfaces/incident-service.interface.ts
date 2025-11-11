@@ -103,4 +103,5 @@ export interface IIncidentService {
   createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident>;
   getIncidentDetails(incidentId: UUID, tenantId: UUID, principal: Principal): Promise<IncidentDetailsServiceData>;
   getIncidentList(query: IncidentListQuery, principal: Principal): Promise<IncidentListServiceData>;
+  publishIncident(incidentId: UUID, tenantId: UUID, principal: Principal): Promise<void>;
 }

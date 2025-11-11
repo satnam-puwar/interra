@@ -12,6 +12,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@azure/service-bus": "^7.9.5",
     "@fastify/cors": "^11.1.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
