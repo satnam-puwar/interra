@@ -248,9 +248,12 @@ Add these to your `horizon-platform` repository:
 | `AZURE_CLOUD_TYPE`      | `AzureUSGovernment`                    | Azure cloud type for accessing Azure Resources (ACR)      |
 | `ACR_SHORT_PATH`        | `intterra`                             | ACR short name                                            |
 | `ACR_FULL_PATH`         | `intterra.azurecr.us`                  | ACR full path container registry                          |
+| `NODE_ENV_CAD`          | `production`                           | Node environment for the cad service                      |
 | `NODE_ENV_IDENTITY`     | `production`                           | Node environment for the identity service                 |
 | `NODE_ENV_INCIDENT`     | `production`                           | Node environment for the incident service                 |
 | `NODE_ENV_PUBLIC_USERS` | `production`                           | Node environment for public_users service                 |
+| `NODE_ENV_ATTACHMENT`   | `production`                           | Node environment for attachment service                   |
+| `NODE_ENV_EVENT_LOG`    | `production`                           | Node environment for event log service                    |
 
 **Secrets** (Go to: `https://github.com/intterra-io/horizon-platform/settings/secrets/actions`)
 
@@ -330,9 +333,9 @@ Two GitHub teams are used:
 
 The workflow requires organization-level access to read team memberships:
 
-| Secret Name      | Purpose                                      |
-| ---------------- | -------------------------------------------- |
-| `ORG_READ_TOKEN` | GitHub token with `read:org` permissions     |
+| Secret Name      | Purpose                                  |
+| ---------------- | ---------------------------------------- |
+| `ORG_READ_TOKEN` | GitHub token with `read:org` permissions |
 
 **Note**: This token is used to fetch team member lists for intelligent assignee selection.
 
@@ -340,11 +343,11 @@ The workflow requires organization-level access to read team memberships:
 
 The workflow is configured via environment variables in the workflow file:
 
-| Variable         | Value                            | Purpose                        |
-| ---------------- | -------------------------------- | ------------------------------ |
-| `ORG`            | `intterra-io`                    | GitHub organization name       |
-| `PARTNER_TEAM`   | `capital-numbers-tl-backend`     | Partner Tech Lead team slug    |
-| `INTERNAL_TEAM`  | `intterra-tech-leads`            | Internal Lead team slug        |
+| Variable        | Value                        | Purpose                     |
+| --------------- | ---------------------------- | --------------------------- |
+| `ORG`           | `intterra-io`                | GitHub organization name    |
+| `PARTNER_TEAM`  | `capital-numbers-tl-backend` | Partner Tech Lead team slug |
+| `INTERNAL_TEAM` | `intterra-tech-leads`        | Internal Lead team slug     |
 
 #### Branch Protection
 
@@ -373,6 +376,7 @@ services/commercial/press-releases  @intterra-io/intterra-tech-leads
 The workflow uses labels to track PR state:
 
 - **Phase labels** (mutually exclusive):
+
   - `phase: partner` - PR is in Partner review phase
   - `phase: internal` - PR has moved to Internal review phase
 

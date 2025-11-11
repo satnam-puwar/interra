@@ -1,20 +1,15 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { PermissionService } from './permission';
 import type { IPermissionRepository } from '@domain/interfaces/permission-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
-
-function mockPermissionRepo(): IPermissionRepository {
-  return {
-    getPermissionsByRoleId: vi.fn(),
-  } as unknown as IPermissionRepository;
-}
+import { createMockPermissionRepository } from 'tests/fixtures';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { PermissionService } from './permission';
 
 describe('PermissionService', () => {
   let repo: IPermissionRepository;
   let service: PermissionService;
 
   beforeEach(() => {
-    repo = mockPermissionRepo();
+    repo = createMockPermissionRepository();
     service = new PermissionService(repo);
   });
 

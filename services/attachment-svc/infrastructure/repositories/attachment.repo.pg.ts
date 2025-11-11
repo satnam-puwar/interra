@@ -4,6 +4,7 @@ import type { IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
@@ -16,7 +17,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
 
     // Ensure storageUri and fileHash are set by the caller
     if (!('storageUri' in request) || !('fileHash' in request)) {
-      throw new Error('storageUri and fileHash must be set by caller before creating attachment');
+      throw new BadValueError('storageUri and fileHash must be set by caller before creating attachment');
     }
 
     const result = await this.db

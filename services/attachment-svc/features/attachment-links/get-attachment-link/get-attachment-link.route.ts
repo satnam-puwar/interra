@@ -54,7 +54,7 @@ export const getAttachmentLinkRoute: FastifyPluginCallback<GetAttachmentLinkRout
     },
     handler: async (req, reply) => {
       const { mediator } = opts;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const { attachmentId } = req.params;
 
       const links = await mediator.execute('attachment-link.get', ctx, {

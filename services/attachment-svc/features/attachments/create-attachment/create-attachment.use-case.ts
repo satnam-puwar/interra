@@ -5,7 +5,8 @@ import type {
 } from '@domain/entities';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories/';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IFileValidationService, IStorageClient } from '@src/domain/interfaces';
 import { SERVICE_NAME } from '@src/service-name';
@@ -36,12 +37,27 @@ export type Deps = {
   fileValidationService: IFileValidationService;
 };
 
+type EventLogDetails = {
+  attachmentId: string;
+  tenantId: string;
+  createdBy: string;
+  createdAt: string;
+  storageUri: string;
+  fileName: string;
+  fileHash: string;
+  link?: {
+    entityType: string;
+    entityId: string;
+    metadata: Record<string, unknown> | null | undefined;
+  };
+};
+
 export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { principal, resolvedTenantId } = ctx;
+    const { principal, resolvedTenantId, events } = ctx;
     const { fileBuffer, fileName, contentType, entityType, entityId, linkMetadata } = request;
     const {
       attachmentRepository,
@@ -113,6 +129,27 @@ export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, 
         createdBy: principal.userId,
       });
     }
+
+    // publish the event log
+    const eventDetails: EventLogDetails = {
+      attachmentId: attachment.id.attributes.value,
+      tenantId: resolvedTenantId.attributes.value,
+      createdBy: request.createdBy.attributes.value,
+      createdAt: attachment.createdAt.toISOString(),
+      storageUri: attachment.attributes.storageUri,
+      fileName: attachment.attributes.fileName,
+      fileHash: attachment.attributes.fileHash,
+    };
+    if (link) {
+      eventDetails.link = {
+        entityType: link.attributes.entityType,
+        entityId: link.attributes.entityId.attributes.value,
+        metadata: link.attributes.metadata,
+      };
+    }
+
+    // schedule an event to be published by the mediator's middleware
+    events.add(key, eventDetails);
 
     if (link) {
       return { attachment, link };

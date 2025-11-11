@@ -1,4 +1,4 @@
-import type { IDatabaseService } from '@domain/interfaces/database-service';
+import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { Kysely } from 'kysely';
 
