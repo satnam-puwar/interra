@@ -1,7 +1,8 @@
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/shared-domain/mediator';
-import type { IStationRepository, CreateStationData, StationData } from '@domain/repositories/station.repo.interface';
-import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Ctx, Handler, KeyedUseCase } from '@intterra/mediator';
+import type { IStationRepository, CreateStationData } from '@domain/repositories/station.repo.interface';
+import { Station } from '@domain/entities/station.entity';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
 
 export const key = 'station.create' as const;
 
@@ -11,7 +12,7 @@ export type Deps = {
 
 export type Request = CreateStationData;
 
-export type Response = StationData;
+export type Response = Station;
 
 export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
@@ -20,11 +21,42 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { stationRepository } = this.deps;
-    const { principal, resolvedTenantId } = ctx as unknown as { principal: Principal; resolvedTenantId: UUID };
-    console.log('body', request);
+    const { principal, resolvedTenantId } = ctx;
 
-    const created = await stationRepository.createStation(request, resolvedTenantId, principal.userId);
-    return created;
+    // Build entity metadata with the creating actor
+    const metadata: EntityMetadata = {
+      createdBy: principal.userId,
+      updatedBy: principal.userId,
+    } as EntityMetadata;
+
+    // Create domain entity from request DTO
+    const stationEntity = Station.create(
+      {
+        title: request.title,
+        description: request.description ?? null,
+        identifier: request.identifier ?? null,
+        agencyId: request.agencyId,
+        address1: request.address1 ?? null,
+        address2: request.address2 ?? null,
+        city: request.city ?? null,
+        state: typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null,
+        postalCode: request.postalCode ?? null,
+        country:
+          typeof request.country === 'string' && request.country.trim() !== '' ? new UUID(request.country) : null,
+        latitude: request.latitude ?? null,
+        longitude: request.longitude ?? null,
+        staffingLevel: null,
+        version: request.version ?? 1,
+        active: true,
+        status: request.status ?? 'Operational',
+        startDate: request.startDate ?? null,
+        endDate: request.endDate ?? null,
+      },
+      metadata,
+    );
+
+    const saved = await stationRepository.save(stationEntity, resolvedTenantId);
+    return saved;
   };
 }
 
