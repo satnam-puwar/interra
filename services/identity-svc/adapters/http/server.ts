@@ -143,8 +143,14 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(userMfaRoutes, { prefix: '/users' });
   fastify.register(notificationRoutes, { prefix: '/users' });
   fastify.register(user2FaRoutes, { prefix: '/users/2fa' });
+
+  // cleanup and resources on close
+  fastify.addHook('onClose', async () => {
+    await diContainer.eventLogPublisher?.close();
+  });
+
   // Ensure the server is fully ready before returning
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

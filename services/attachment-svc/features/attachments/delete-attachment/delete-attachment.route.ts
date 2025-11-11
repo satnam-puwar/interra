@@ -52,7 +52,7 @@ export const deleteAttachmentRoute: FastifyPluginCallback<DeleteAttachmentRouteO
     },
     handler: async (req, reply) => {
       const { attachmentId } = req.params;
-      const ctx = extractCtxFromRequest(req);
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
 
       await mediator.execute('attachment.delete', ctx, {
         id: new UUID(attachmentId),
