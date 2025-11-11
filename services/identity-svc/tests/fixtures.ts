@@ -219,7 +219,7 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     getInvitationWithUsages: vi.fn(),
     revokeGuestInvitation: vi.fn(),
     saveMany: vi.fn(),
-    deleteGuestInvitation: vi.fn(),
+    deleteGuestInvitations: vi.fn(),
     getGuestInvitationsById: vi.fn(),
   };
 }
