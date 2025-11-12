@@ -13,6 +13,7 @@ import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intt
 import type { ServiceConfig } from '@src/config/environment';
 import { PgEventLogRepository } from '@src/infrastructure/repositories/event-log.repo.pg';
 import { PgEventTypeRepository } from '@src/infrastructure/repositories/event-type.repo.pg';
+import { PgRetentionPolicyRepository } from '@src/infrastructure/repositories/retention-policy.repo.pg';
 import { PiiHandlerService } from '@src/infrastructure/services/pii-handler/pii-handler.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -96,6 +97,7 @@ export async function createEventLogServiceContainer({
   // Create repositories
   const eventLogRepository = new PgEventLogRepository(db);
   const eventTypeRepository = new PgEventTypeRepository(db);
+  const retentionPolicyRepository = new PgRetentionPolicyRepository(db);
 
   // Create infrastructure services
   const piiHandler = new PiiHandlerService();
@@ -104,6 +106,7 @@ export async function createEventLogServiceContainer({
   const deps: Deps = {
     eventLogRepository,
     eventTypeRepository,
+    retentionPolicyRepository,
     authorizationService,
     piiHandler,
   };

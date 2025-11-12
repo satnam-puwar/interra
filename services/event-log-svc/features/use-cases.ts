@@ -13,13 +13,22 @@ import {
   type Deps as EventTypesDeps,
 } from './event-types/use-cases';
 
+import {
+  runtimeUseCases as retentionPoliciesRuntimeUseCases,
+  type BuiltUseCases as RetentionPoliciesBuiltUseCases,
+  type Deps as RetentionPoliciesDeps,
+} from './retention-policies/use-cases';
+
 // Service-level Context & Deps
 export type Ctx = CommonContext;
 
-export type Deps = EventsDeps & EventTypesDeps;
+export type Deps = EventsDeps & EventTypesDeps & RetentionPoliciesDeps;
 
 // Types for mediator generics
-export type AllUseCases = EventsBuiltUseCases[number] | EventTypesBuiltUseCases[number];
+export type AllUseCases =
+  | EventsBuiltUseCases[number]
+  | EventTypesBuiltUseCases[number]
+  | RetentionPoliciesBuiltUseCases[number];
 export type UseCaseKey = AllUseCases['key'];
 
 /**
@@ -34,5 +43,6 @@ export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
   return [
     ...eventsRuntimeUseCases(deps),
     ...eventTypesRuntimeUseCases(deps),
+    ...retentionPoliciesRuntimeUseCases(deps),
   ];
 }
