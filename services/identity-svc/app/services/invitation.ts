@@ -642,7 +642,7 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/users/invitations`,
     });
-    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(tenantId, 'user')) as InvitationData[];
+    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(tenantId)) as InvitationData[];
     if (invitationData.length === 0) {
       throw new BadValueError('No invitations found for the specified tenant.');
     }
@@ -684,35 +684,40 @@ export class InvitationService implements IInvitationService {
         token: invitation.token,
         targetAudience: invitation.targetAudience,
         expiresAt:
-          invitation.expiresAt.getDate() +
+          invitation.expiresAt.getMonth() +
+          1 +
           '/' +
-          (invitation.expiresAt.getMonth() + 1) +
+          invitation.expiresAt.getDate() +
           '/' +
           invitation.expiresAt.getFullYear(),
         revokedAt: invitation.revokedAt
-          ? invitation.revokedAt.getDate() +
+          ? invitation.revokedAt.getMonth() +
+            1 +
             '/' +
-            (invitation.revokedAt.getMonth() + 1) +
+            invitation.revokedAt.getDate() +
             '/' +
             invitation.revokedAt.getFullYear()
           : '',
         lastUsedAt: invitation.lastUsedAt
-          ? invitation.lastUsedAt.getDate() +
+          ? invitation.lastUsedAt.getMonth() +
+            1 +
             '/' +
-            (invitation.lastUsedAt.getMonth() + 1) +
+            invitation.lastUsedAt.getDate() +
             '/' +
             invitation.lastUsedAt.getFullYear()
           : '',
         createdAt:
-          invitation.createdAt.getDate() +
+          invitation.createdAt.getMonth() +
+          1 +
           '/' +
-          (invitation.createdAt.getMonth() + 1) +
+          invitation.createdAt.getDate() +
           '/' +
           invitation.createdAt.getFullYear(),
         updatedAt:
-          invitation.updatedAt.getDate() +
+          invitation.updatedAt.getMonth() +
+          1 +
           '/' +
-          (invitation.updatedAt.getMonth() + 1) +
+          invitation.updatedAt.getDate() +
           '/' +
           invitation.updatedAt.getFullYear(),
         roles: invitation.roleIds.map(roleId => roleMap.get(roleId.attributes.value)).join(', '),
@@ -732,9 +737,8 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${resolvedTenantId.attributes.value}/users/invitations`,
     });
-    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(
+    const invitationData = (await this.invitationRepo.getAllGuestInvitationsForTenant(
       resolvedTenantId,
-      'guest',
     )) as GuestInvitationData[];
     if (invitationData.length === 0) {
       throw new BadValueError('No guest invitations found for the specified tenant.');
@@ -779,42 +783,48 @@ export class InvitationService implements IInvitationService {
         purpose: invitation.purpose,
         token: invitation.token,
         linkExpiresAt:
-          invitation.linkExpiresAt.getDate() +
+          invitation.linkExpiresAt.getMonth() +
+          1 +
           '/' +
-          (invitation.linkExpiresAt.getMonth() + 1) +
+          invitation.linkExpiresAt.getDate() +
           '/' +
           invitation.linkExpiresAt.getFullYear(),
         accountExpiresAt:
-          invitation.accountExpiresAt.getDate() +
+          invitation.accountExpiresAt.getMonth() +
+          1 +
           '/' +
-          (invitation.accountExpiresAt.getMonth() + 1) +
+          invitation.accountExpiresAt.getDate() +
           '/' +
           invitation.accountExpiresAt.getFullYear(),
         acceptedAt: invitation.acceptedAt
-          ? invitation.acceptedAt.getDate() +
+          ? invitation.acceptedAt.getMonth() +
+            1 +
             '/' +
-            (invitation.acceptedAt.getMonth() + 1) +
+            invitation.acceptedAt.getDate() +
             '/' +
             invitation.acceptedAt.getFullYear()
           : '',
         acceptedUserId: invitation.acceptedUserId ? invitation.acceptedUserId.attributes.value : '',
         revokedAt: invitation.revokedAt
-          ? invitation.revokedAt.getDate() +
+          ? invitation.revokedAt.getMonth() +
+            1 +
             '/' +
-            (invitation.revokedAt.getMonth() + 1) +
+            invitation.revokedAt.getDate() +
             '/' +
             invitation.revokedAt.getFullYear()
           : '',
         createdAt:
-          invitation.createdAt.getDate() +
+          invitation.createdAt.getMonth() +
+          1 +
           '/' +
-          (invitation.createdAt.getMonth() + 1) +
+          invitation.createdAt.getDate() +
           '/' +
           invitation.createdAt.getFullYear(),
         updatedAt:
-          invitation.updatedAt.getDate() +
+          invitation.updatedAt.getMonth() +
+          1 +
           '/' +
-          (invitation.updatedAt.getMonth() + 1) +
+          invitation.updatedAt.getDate() +
           '/' +
           invitation.updatedAt.getFullYear(),
         roles: invitation.roles.map(role => roleMap.get(role.id.attributes.value)).join(', '),

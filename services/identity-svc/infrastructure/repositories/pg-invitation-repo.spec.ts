@@ -588,7 +588,7 @@ describe('PgInvitationRepo', async () => {
     expect((got as any).token).toBe('u-token-use-2');
 
     // getAllInvitationsForTenant for user
-    const allUsers = await invitationRepo.getAllInvitationsForTenant(new UUID(systemUserId), 'user');
+    const allUsers = await invitationRepo.getAllInvitationsForTenant(new UUID(systemUserId));
     expect(Array.isArray(allUsers)).toBe(true);
     expect(allUsers.some(a => (a as any).token === 'u-token-use-2')).toBe(true);
 
@@ -609,9 +609,37 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    const allGuests = await invitationRepo.getAllInvitationsForTenant(new UUID(systemUserId), 'guest');
+    const allGuests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
     expect(Array.isArray(allGuests)).toBe(true);
     expect(allGuests.some(g => (g as any).email === 'guest-all@example.com')).toBe(true);
+  });
+
+  it('getAllGuestInvitationsForTenant: returns enriched guest invitations for tenant', async () => {
+    // create a guest invitation
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'guest-list@example.com',
+        token: 'guest-list-token',
+        linkExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const guests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
+    expect(Array.isArray(guests)).toBe(true);
+    expect(guests.some(g => g.email === 'guest-list@example.com')).toBe(true);
+    const found = guests.find(g => g.email === 'guest-list@example.com');
+    expect(found).toBeDefined();
+    // enriched fields should be present
+    expect(found?.roles).toBeDefined();
+    expect(found?.groups).toBeDefined();
   });
 
   it('getUserInvitations / extendInvitationExpiration / revokeInvitations / deleteInvitations', async () => {

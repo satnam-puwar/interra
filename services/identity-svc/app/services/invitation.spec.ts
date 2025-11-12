@@ -67,6 +67,7 @@ describe('InvitationService', () => {
       assignRolesToUser: vi.fn(),
       assignGroupsToUser: vi.fn(),
       getAllInvitationsForTenant: vi.fn(),
+      getAllGuestInvitationsForTenant: vi.fn(),
       getInvitationWithUsages: vi.fn(),
       getGuestInvitationById: vi.fn(),
       revokeGuestInvitation: vi.fn(),
@@ -1235,7 +1236,7 @@ describe('InvitationService', () => {
 
       const buf = await service.exportInvitationsToExcel(tenantId, principal);
       expect(Buffer.isBuffer(buf)).toBe(true);
-      expect(invitationRepo.getAllInvitationsForTenant).toHaveBeenCalledWith(tenantId, 'user');
+      expect(invitationRepo.getAllInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
     it('throws BadValueError when no user invitations found', async () => {
@@ -1247,7 +1248,7 @@ describe('InvitationService', () => {
       const inviteDate = new Date();
       const roleId = new UUID();
       const groupId = new UUID();
-      (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([
+      (invitationRepo.getAllGuestInvitationsForTenant as any).mockResolvedValueOnce([
         {
           id: new UUID(),
           email: 'g@e.com',
@@ -1273,11 +1274,11 @@ describe('InvitationService', () => {
 
       const buf = await service.exportGuestInvitationsToExcel(tenantId, principal);
       expect(Buffer.isBuffer(buf)).toBe(true);
-      expect(invitationRepo.getAllInvitationsForTenant).toHaveBeenCalledWith(tenantId, 'guest');
+      expect(invitationRepo.getAllGuestInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
     it('throws BadValueError when no guest invitations found', async () => {
-      (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([]);
+      (invitationRepo.getAllGuestInvitationsForTenant as any).mockResolvedValueOnce([]);
       await expect(service.exportGuestInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
     });
   });

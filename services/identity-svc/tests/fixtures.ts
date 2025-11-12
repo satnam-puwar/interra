@@ -227,6 +227,7 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     assignRolesToUser: vi.fn(),
     getAllInvitationsForTenant: vi.fn(),
     createInvitationUsageRecord: vi.fn(),
+    getAllGuestInvitationsForTenant: vi.fn(),
   };
 }
 
