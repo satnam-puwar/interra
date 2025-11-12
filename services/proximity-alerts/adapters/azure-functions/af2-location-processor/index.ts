@@ -75,6 +75,7 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
     const { locationProcessorService } = resolvedContainer;
 
     // Parse and validate each event with TypeBox; skip invalid entries but log details
+    const C = TypeCompiler.Compile(locationEventSchema);
     const validEvents: LocationEvent[] = [];
     let invalidCount = 0;
     for (const raw of events) {
@@ -87,15 +88,14 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
         continue;
       }
 
-      const C = TypeCompiler.Compile(locationEventSchema);
-      const ok = C.Check(parsed);
-      if (!ok) {
+      if (!C.Check(parsed)) {
         invalidCount += 1;
         logger.warn({ validationErrors: [...C.Errors(parsed)] }, 'Event failed schema validation');
         continue;
       }
 
-      validEvents.push(parsed as LocationEvent);
+      validEvents.push(parsed);
+    }
     }
 
     if (validEvents.length === 0) {
