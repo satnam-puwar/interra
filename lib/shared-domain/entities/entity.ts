@@ -1,3 +1,4 @@
+import { BadValueError } from '@intterra/errors';
 import { UUID } from '../value-objects/uuid';
 
 export interface EntityMetadata {
@@ -22,7 +23,15 @@ export abstract class Entity<TAttributes = {}> {
     this.id = metadata.id ?? new UUID();
     this.createdAt = metadata.createdAt ?? new Date();
     this.updatedAt = metadata.updatedAt ?? new Date();
+
+    if (metadata.createdBy == null) {
+      throw new BadValueError('createdBy is required in EntityMetadata');
+    }
     this.createdBy = metadata.createdBy;
+
+    if (metadata.updatedBy == null) {
+      throw new BadValueError('updatedBy is required in EntityMetadata');
+    }
     this.updatedBy = metadata.updatedBy;
     this.isDeleted = metadata.isDeleted ?? false;
     this.attributes = attributes;
