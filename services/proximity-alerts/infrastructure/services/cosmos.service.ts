@@ -1,5 +1,4 @@
 import { CosmosClient } from '@azure/cosmos';
-import { ExternalServiceError } from '@intterra/errors';
 import type { SqlQuerySpec } from '@azure/cosmos';
 import {
   type CosmosDatabaseOperations,
@@ -129,7 +128,7 @@ export class CosmosService {
           );
           return;
         }
-        throw new ExternalServiceError('Cosmos auto-provision failed', { cause: e });
+        throw new Error('Cosmos auto-provision failed', { cause: e });
       }
     })();
 

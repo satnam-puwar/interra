@@ -1,5 +1,5 @@
 import { EventHubProducerClient } from '@azure/event-hubs';
-import { ExternalServiceError, BadValueError } from '@intterra/errors';
+import { BadValueError } from '@intterra/errors';
 import type { IEventPublisher } from '@domain/interfaces';
 
 // Azure-specific generic publisher for a single Event Hub
@@ -26,7 +26,7 @@ export class AzureEventPublisher<T> implements IEventPublisher<T> {
     try {
       await this.producer.getEventHubProperties();
     } catch (error) {
-      throw new ExternalServiceError('Event Hub connectivity failed', { cause: error });
+      throw new Error('Event Hub connectivity failed', { cause: error });
     }
   }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BadValueError, ExternalServiceError } from '@intterra/errors';
+import { BadValueError } from '@intterra/errors';
 import { AzureEventPublisher } from '@infrastructure/services/event-hub.service.azure';
 
 // Type definitions for EventHub mock interfaces
@@ -96,7 +96,7 @@ describe('AzureEventPublisher', () => {
       new Error('down'),
     );
 
-    await expect(svc.healthCheck()).rejects.toThrow(ExternalServiceError);
+    await expect(svc.healthCheck()).rejects.toThrow(Error);
   });
 
   it('close closes producer', async () => {
