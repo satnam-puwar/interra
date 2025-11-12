@@ -121,8 +121,8 @@ export class InvitationService implements IInvitationService {
     // Check for existing active invitations
     const duplicateEmails: string[] = [];
     for (const email of payload.emails) {
-      const activeInvitations = await this.invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email);
-      if (activeInvitations.length > 0) {
+      const activeInvitations = (await this.invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email)) ?? [];
+      if (Array.isArray(activeInvitations) && activeInvitations.length > 0) {
         duplicateEmails.push(email);
       }
     }
