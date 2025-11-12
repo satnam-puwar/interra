@@ -16,7 +16,7 @@ CREATE INDEX IF NOT EXISTS idx_stations_regions_tenant_id ON "cad_core"."station
 CREATE INDEX IF NOT EXISTS idx_stations_regions_station_id ON "cad_core"."stations_regions" ("station_id");
 CREATE INDEX IF NOT EXISTS idx_stations_regions_region_id ON "cad_core"."stations_regions" ("region_id");
 -- Composite unique index to ensure a station cannot be linked to the same region more than once
-CREATE UNIQUE INDEX IF NOT EXISTS uq_stations_regions_station_region ON "cad_core"."stations_regions" ("station_id", "region_id");
+CREATE UNIQUE INDEX IF NOT EXISTS uq_stations_regions_station_region ON "cad_core"."stations_regions" ("station_id", "region_id") WHERE active = true AND is_deleted = false;
 
 CREATE OR REPLACE FUNCTION "cad_core".trigger_stations_regions_updated_at()
 RETURNS TRIGGER AS $$

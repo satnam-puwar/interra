@@ -43,9 +43,10 @@ export class PgStationRepository implements IStationRepository {
     const tenantIdValue = tenantId.attributes.value;
 
     // Normalize desired region ids to array of strings (no nulls)
-    const desiredRegionIds: string[] = (regionIdVOs ?? [])
-      .map(r => (r instanceof UUID ? r.attributes.value : r))
-      .filter((v): v is string => typeof v === 'string' && v.trim() !== '');
+    const desiredRegionIds = (regionIdVOs ?? []).map(r => {
+      if (r instanceof UUID) return r.attributes.value;
+      return null;
+    });
 
     // Execute update/insert + mapping changes in a single transaction
     const savedRow = await this.db.transaction().execute(async trx => {
@@ -163,11 +164,12 @@ export class PgStationRepository implements IStationRepository {
         .execute();
 
       const existingRegionIds = (existingMaps as Selectable<StationRegionMapTable>[]).map(m => m.regionId);
+      const normalizedDesired = desiredRegionIds.filter((id): id is string => id != null);
 
       // if the desired set is different from existing set, replace mappings
       const haveSame =
-        desiredRegionIds.length === existingRegionIds.length &&
-        desiredRegionIds.every(id => existingRegionIds.includes(id));
+        normalizedDesired.length === existingRegionIds.length &&
+        normalizedDesired.every((id, idx) => id === existingRegionIds[idx]);
 
       if (!haveSame) {
         if (existingRegionIds.length > 0) {
@@ -187,8 +189,8 @@ export class PgStationRepository implements IStationRepository {
             .execute();
         }
 
-        if (desiredRegionIds.length > 0) {
-          for (const regionId of desiredRegionIds) {
+        if (normalizedDesired.length > 0) {
+          for (const regionId of normalizedDesired) {
             await trx
               .insertInto('cad_core.stations_regions')
               .values({

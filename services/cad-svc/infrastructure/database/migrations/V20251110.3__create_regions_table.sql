@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS "cad_core"."regions" (
 CREATE INDEX IF NOT EXISTS "idx_regions_tenant_id" ON "cad_core"."regions" ("tenant_id");
 CREATE INDEX IF NOT EXISTS "idx_regions_region_type" ON "cad_core"."regions" ("region_type");
 CREATE INDEX IF NOT EXISTS "idx_regions_geometry_style" ON "cad_core"."regions" ("geometry_style");
+CREATE INDEX IF NOT EXISTS "idx_regions_geom"
+  ON "cad_core"."regions"
+  USING GIST ("geom");
 
 CREATE OR REPLACE FUNCTION "cad_core".trigger_regions_updated_at()
 RETURNS TRIGGER AS $$

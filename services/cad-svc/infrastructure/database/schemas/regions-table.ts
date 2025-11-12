@@ -6,7 +6,7 @@ export interface RegionTable extends EntityTable {
   status: boolean;
   regionType: string;
   value: string;
-  description?: string | null;
-  geom?: object | null;
+  description: string | null;
+  geom: object | null;
   geometryStyle: string;
 }

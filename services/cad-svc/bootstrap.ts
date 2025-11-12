@@ -7,7 +7,7 @@ import {
 } from '@intterra/authz';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { runtimeUseCases, type Ctx, type Deps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { PgStationRepository } from './infrastructure/repositories/pg-station-repo';
@@ -47,7 +47,7 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
   });
 
   try {
-    await db.selectFrom('cad_core.regions').selectAll().limit(1).execute();
+    await sql`SELECT 1`.execute(db);
     console.log('✅ Database connection established');
   } catch (error) {
     console.error('❌ Database connection failed:', error);
