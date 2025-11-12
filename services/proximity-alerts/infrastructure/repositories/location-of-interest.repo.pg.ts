@@ -7,7 +7,6 @@ import { LocationOfInterest } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
-import { QueryResultMapper } from '@infrastructure/utils/query-result-mapper';
 
 export class PgLocationOfInterestRepository implements ILocationOfInterestRepository {
   private readonly _client: Kysely<ProximityDatabase>;
@@ -96,9 +95,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .deleteFrom('proximity.locations_of_interest')
       .where('loiId', '=', loiId.attributes.value)
       .executeTakeFirst();
-    const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
-    if (typeof num === 'bigint' || typeof num === 'number') return Number(num) > 0;
-    return result !== undefined && result !== null;
+    return Number(result?.numDeletedRows ?? 0) > 0;
   }
 
   private static mapToLocationOfInterest(
@@ -134,21 +131,11 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       .where(sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`)
       .execute();
 
-    return rows.map(r => {
-      const loiId = QueryResultMapper.extractField(r, 'loiId');
-      const userId = QueryResultMapper.extractField(r, 'userId');
-      const radiusMeters = QueryResultMapper.extractField(r, 'radiusMeters');
-      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-      if (loiId === undefined) throw new Error('Missing required field: loiId');
-      if (userId === undefined) throw new Error('Missing required field: userId');
-      if (radiusMeters === undefined) throw new Error('Missing required field: radiusMeters');
-      if (distanceMeters === undefined) throw new Error('Missing required field: distanceMeters');
-      return {
-        loiId: new UUID(loiId as string),
-        userId: new UUID(userId as string),
-        radiusMeters: radiusMeters as number,
-        distanceMeters: distanceMeters as number,
-      };
-    });
+    return rows.map(r => ({
+      loiId: new UUID(r.loiId),
+      userId: new UUID(r.userId),
+      radiusMeters: r.radiusMeters,
+      distanceMeters: r.distanceMeters,
+    }));
   }
 }

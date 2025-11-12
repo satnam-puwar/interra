@@ -27,6 +27,6 @@ export class ReverseGeofenceService implements IReverseGeofenceService {
     return incidents.map(row => ({
       incidentId: row.incidentId,
       distanceMeters: row.distanceMeters,
-    })) as ReverseGeofenceIncidentForLoi[];
+    }));
   }
 }

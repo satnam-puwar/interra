@@ -18,8 +18,7 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
       await this.create(ensured);
       return ensured;
     } catch (error: unknown) {
-      const err = error as { code?: number };
-      if (err.code === 409) {
+      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 409) {
         return await this.getById(ensured.id);
       }
       throw error;
@@ -32,7 +31,7 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
       query: 'SELECT * FROM c WHERE c.id = @id',
       parameters: [{ name: '@id', value: id }],
     });
-    return resources.length > 0 ? (resources[0] as NotificationJob) : null;
+    return resources.length > 0 ? resources[0] : null;
   }
 
   async getByShard(shardId: number, status: NotificationJob['status'], limit: number): Promise<NotificationJob[]> {
@@ -46,21 +45,21 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
       ],
       maxItemCount: limit,
     });
-    return resources as NotificationJob[];
+    return resources;
   }
 
   async updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string): Promise<void> {
     const job = await this.getById(jobId);
     if (!job) return;
-    const jobWithoutEtag: NotificationJob = { ...(job as NotificationJob) };
-    delete (jobWithoutEtag as unknown as { _etag?: string })._etag;
+    const jobWithoutEtag = { ...job };
+    delete jobWithoutEtag._etag;
     const updated: NotificationJob = {
       ...jobWithoutEtag,
       status,
       updatedAt: new Date().toISOString(),
     };
     if (errorMessage != null && errorMessage !== '') {
-      (updated as unknown as { errorMessage?: string }).errorMessage = errorMessage;
+      updated.errorMessage = errorMessage;
     }
     const db = this.cosmos.getDatabase();
     await db.container<NotificationJob>('notification_jobs').replace(jobId, updated, job.shardId);

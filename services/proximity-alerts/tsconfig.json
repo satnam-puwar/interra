@@ -1,40 +1,18 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "composite": true,
+    "outDir": "./dist",
     "baseUrl": ".",
-    "outDir": "dist",
-    "rootDirs": [
-      ".",
-      "../../lib"
-    ],
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "types": [
-      "node"
-    ],
     "paths": {
       "@src/*": ["./../proximity-alerts/*"],
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
-      "@config/*": ["./config/*"],
+      "@config/*": ["infrastructure/config/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
-      "@intterra/shared-domain": ["../../lib/shared-domain"],
-      "@intterra/errors": ["../../lib/errors"],
+      "@tests/*": ["./tests/*"]
     }
   },
-  "references": [
-    { "path": "../../lib" }
-  ],
-  "include": [
-    "**/*.ts",
-    "**/*.d.ts"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "__tests__",
-    "adapters/**/dist/**"
-  ]
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules", "dist"]
 }

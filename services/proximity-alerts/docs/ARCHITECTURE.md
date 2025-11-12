@@ -146,17 +146,6 @@ const userUUID = new UUID(dbRow.userId); // string → UUID
 - ✅ Proper null/undefined checks before operations
 - ✅ Type guards for runtime validation
 
-**Helper Functions**:
-```typescript
-// domain/types/kysely.ts
-export class QueryResultMapper {
-  static extractField<T, K extends string>(
-    result: T,
-    fieldName: K
-  ): ExtractFieldValue<T, K> | undefined;
-}
-```
-
 ## Repository Pattern
 
 ### Interface Definition (Domain)

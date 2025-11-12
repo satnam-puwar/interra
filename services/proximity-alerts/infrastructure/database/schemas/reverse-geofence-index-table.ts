@@ -8,4 +8,6 @@ export interface ReverseGeofenceIndexTable {
   distanceMeters: number;
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
+  createdBy: string;
+  updatedBy: string;
 }

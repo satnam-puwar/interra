@@ -33,8 +33,8 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     const incidentIdValue = state.incidentId.attributes.value;
     const bump = !!state.bumpNotification;
     const now = state.now ?? new Date();
-    const explicitCount = (state.notificationCount ?? null) as number | null;
-    const explicitLast = (state.lastNotifiedAt ?? null) as Date | null;
+    const explicitCount = state.notificationCount ?? null;
+    const explicitLast = state.lastNotifiedAt ?? null;
     const upsertData = {
       userId: userIdValue,
       incidentId: incidentIdValue,
@@ -73,7 +73,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       .where('userId', '=', userId.attributes.value)
       .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
-    return Number((result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows ?? 0) > 0;
+    return Number(result?.numDeletedRows ?? 0) > 0;
   }
 
   async getActiveStatesForUser(userId: UUID): Promise<UserPerimeterState[]> {

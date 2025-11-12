@@ -4,7 +4,6 @@ import { Incident } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
-import { QueryResultMapper } from '@infrastructure/utils/query-result-mapper';
 
 export class PgIncidentRepository implements IIncidentRepository {
   private readonly _client: Kysely<ProximityDatabase>;
@@ -28,27 +27,11 @@ export class PgIncidentRepository implements IIncidentRepository {
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
       .execute();
 
-    return rows.map(r => {
-      const incidentId = QueryResultMapper.extractField(r, 'incidentId');
-      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-      const incidentCreationTimestamp = QueryResultMapper.extractField(r, 'incidentCreationTimestamp');
-
-      if (incidentId === undefined) {
-        throw new Error('Missing required field: incidentId');
-      }
-      if (distanceMeters === undefined) {
-        throw new Error('Missing required field: distanceMeters');
-      }
-      if (incidentCreationTimestamp === undefined) {
-        throw new Error('Missing required field: incidentCreationTimestamp');
-      }
-
-      return {
-        incidentId: new UUID(incidentId as string),
-        distanceMeters: distanceMeters as number,
-        incidentCreationTimestamp: incidentCreationTimestamp as Date,
-      };
-    });
+    return rows.map(r => ({
+      incidentId: new UUID(r.incidentId),
+      distanceMeters: r.distanceMeters,
+      incidentCreationTimestamp: r.incidentCreationTimestamp,
+    }));
   }
 
   async findRecentActiveWithinPerimeter(
@@ -68,27 +51,11 @@ export class PgIncidentRepository implements IIncidentRepository {
       .where(sql<boolean>`i.incident_creation_timestamp > ${since}`)
       .execute();
 
-    return rows.map(r => {
-      const incidentId = QueryResultMapper.extractField(r, 'incidentId');
-      const distanceMeters = QueryResultMapper.extractField(r, 'distanceMeters');
-      const incidentCreationTimestamp = QueryResultMapper.extractField(r, 'incidentCreationTimestamp');
-
-      if (incidentId === undefined) {
-        throw new Error('Missing required field: incidentId');
-      }
-      if (distanceMeters === undefined) {
-        throw new Error('Missing required field: distanceMeters');
-      }
-      if (incidentCreationTimestamp === undefined) {
-        throw new Error('Missing required field: incidentCreationTimestamp');
-      }
-
-      return {
-        incidentId: new UUID(incidentId as string),
-        distanceMeters: distanceMeters as number,
-        incidentCreationTimestamp: incidentCreationTimestamp as Date,
-      };
-    });
+    return rows.map(r => ({
+      incidentId: new UUID(r.incidentId),
+      distanceMeters: r.distanceMeters,
+      incidentCreationTimestamp: r.incidentCreationTimestamp,
+    }));
   }
 
   async create(incident: CreateIncidentPayload): Promise<Incident> {
@@ -172,9 +139,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       .deleteFrom('proximity.incidents')
       .where('incidentId', '=', incidentId.attributes.value)
       .executeTakeFirst();
-    const num = (result as { numDeletedRows?: bigint | number } | undefined)?.numDeletedRows;
-    if (typeof num === 'bigint' || typeof num === 'number') return Number(num) > 0;
-    return result !== undefined && result !== null;
+    return Number(result?.numDeletedRows ?? 0) > 0;
   }
 
   private static mapToIncident(data: Selectable<ProximityDatabase['proximity.incidents']>): Incident {
@@ -185,7 +150,7 @@ export class PgIncidentRepository implements IIncidentRepository {
       description: data.description ?? undefined,
       location: data.location,
       radiusMeters: data.radiusMeters,
-      status: data.status as 'active' | 'inactive' | 'resolved',
+      status: data.status,
       incidentCreationTimestamp: data.incidentCreationTimestamp ?? data.createdAt,
       endedAt: data.endedAt ?? undefined,
       metadata: data.metadata ?? undefined,

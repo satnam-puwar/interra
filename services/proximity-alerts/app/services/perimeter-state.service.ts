@@ -27,7 +27,7 @@ export class PerimeterStateService implements IPerimeterStateService {
     const match = /^(\d+)(ms|s|m|h)?$/i.exec(raw);
     if (match) {
       const value = Number(match[1]);
-      const unit = (match[2]?.toLowerCase() ?? 'ms') as 'ms' | 's' | 'm' | 'h';
+      const unit = match[2]?.toLowerCase() ?? 'ms';
       let ms = value;
       switch (unit) {
         case 'ms':
@@ -42,6 +42,8 @@ export class PerimeterStateService implements IPerimeterStateService {
         case 'h':
           ms = value * 3_600_000;
           break;
+        default:
+          return DEFAULT_MS;
       }
       if (Number.isFinite(ms) && ms > 0) return ms;
     }

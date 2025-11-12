@@ -20,7 +20,7 @@ export class CosmosNotificationHistoryRepository implements INotificationHistory
       ],
       maxItemCount: 1,
     });
-    return resources.length > 0 ? (resources[0] as NotificationHistory) : null;
+    return resources.length > 0 ? resources[0] : null;
   }
 
   async exists(userId: string, incidentId: string): Promise<boolean> {

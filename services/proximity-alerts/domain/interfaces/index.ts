@@ -81,7 +81,7 @@ export type * from './reverse-geofence.interface';
 export type * from './rgi-index.interface';
 export type * from './incident-rgi-reindex.interface';
 export type * from './database.interface';
-export type * from './event-hub.interface';
+export type * from './event-publisher.interface';
 export type * from './key-value.interface';
 export type * from './notification-queue.interface';
 export type * from './perimeter-state.interface';

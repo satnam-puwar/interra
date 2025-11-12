@@ -12,4 +12,6 @@ export interface LocationsOfInterestTable {
   notificationMethods: string[]; // e.g., ['push', 'email']
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
+  createdBy: string;
+  updatedBy: string;
 }

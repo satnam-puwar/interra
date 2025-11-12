@@ -5,11 +5,11 @@ import type {
   IPerimeterStateService,
   IReverseGeofenceService,
 } from '@domain/interfaces/';
-import type { LoiUpdateEvent } from '@domain/types/events';
+import type { LoiUpdateEvent, PerimeterNotificationType } from '@domain/types/events';
 import type { ProximityAlertsDIContainer } from '@src/di';
 import { NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { extractEventDataValue, createUUIDFromEventData } from '@app/utils/event-helpers';
+import { extractEventDataValue, createUUIDFromEventData, type EventDataValue } from '@app/utils/event-helpers';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -47,47 +47,20 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
     });
   }
 
-  async processLoiUpdate(event: unknown): Promise<void> {
-    // Minimal inline validation; detailed validation should live in the entity layer
-    if (event == null || typeof event !== 'object') {
-      logger.error('Invalid LOI update event');
-      return;
-    }
-
-    const e = event as Record<string, unknown>;
-    const { loiId } = e;
-    const { userId } = e;
-    const { lat } = e;
-    const { lon } = e;
-    const { radiusMeters } = e;
-    const { enabled } = e;
-
-    if (
-      typeof loiId !== 'string' ||
-      typeof userId !== 'string' ||
-      typeof lat !== 'number' ||
-      typeof lon !== 'number' ||
-      typeof radiusMeters !== 'number' ||
-      typeof enabled !== 'boolean'
-    ) {
-      logger.error('Invalid LOI update event');
-      return;
-    }
-
-    const loiEvent = event as LoiUpdateEvent;
-    if (loiEvent.enabled === false) {
+  async processLoiUpdate(event: LoiUpdateEvent): Promise<void> {
+    if (event.enabled === false) {
       return;
     }
 
     // Normalize IDs to UUID domain objects
-    const loiUUID = createUUIDFromEventData(loiEvent.loiId);
-    const userUUID = createUUIDFromEventData(loiEvent.userId);
+    const loiUUID = createUUIDFromEventData(event.loiId);
+    const userUUID = createUUIDFromEventData(event.userId);
 
     if (!loiUUID || !userUUID) {
       logger.error(
         {
-          loiId: extractEventDataValue(loiEvent.loiId),
-          userId: extractEventDataValue(loiEvent.userId),
+          loiId: extractEventDataValue(event.loiId),
+          userId: extractEventDataValue(event.userId),
         },
         'Invalid LOI or user ID in event',
       );
@@ -113,13 +86,16 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
 
     const transitions = await this.perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
-    const queueItems = transitions
-      .filter(t => t.shouldNotify === true && typeof t.notificationType !== 'undefined' && t.notificationType !== null)
-      .map(t => ({
+    const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: PerimeterNotificationType }> = [];
+    for (const t of transitions) {
+      if (t.shouldNotify !== true || !t.notificationType) continue;
+
+      queueItems.push({
         userId: userUUID,
         incidentId: new UUID(extractEventDataValue(t.incidentId)),
-        notificationType: t.notificationType!,
-      }));
+        notificationType: t.notificationType,
+      });
+    }
     try {
       if (queueItems.length > 0) {
         await this.notificationQueueService.enqueueTransitions(queueItems);
@@ -136,4 +112,29 @@ export class LoiUpdateProcessorService implements ILoiUpdateProcessorService {
       throw error;
     }
   }
+}
+
+/**
+ * Validates if payload is a valid LoiUpdateEvent
+ * This function should be called before passing events to processLoiUpdate
+ */
+export function isValidLoiUpdateEvent(payload: unknown): payload is LoiUpdateEvent {
+  if (payload == null || typeof payload !== 'object') return false;
+  const e = payload as Record<string, unknown>;
+  const { loiId } = e;
+  const { userId } = e;
+  const { lat } = e;
+  const { lon } = e;
+  const { radiusMeters } = e;
+  const { enabled } = e;
+
+  const loiIdValue = extractEventDataValue(loiId as EventDataValue);
+  if (typeof loiIdValue !== 'string' || loiIdValue.length === 0) return false;
+  const userIdValue = extractEventDataValue(userId as EventDataValue);
+  if (typeof userIdValue !== 'string' || userIdValue.length === 0) return false;
+  if (typeof lat !== 'number' || lat < -90 || lat > 90) return false;
+  if (typeof lon !== 'number' || lon < -180 || lon > 180) return false;
+  if (typeof radiusMeters !== 'number' || radiusMeters <= 0) return false;
+  if (typeof enabled !== 'boolean') return false;
+  return true;
 }

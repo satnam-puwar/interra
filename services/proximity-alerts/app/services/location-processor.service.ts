@@ -88,7 +88,7 @@ export class LocationProcessorService implements IProcessorService<LocationEvent
       this.subscription = consumer.subscribe(
         {
           processEvents: async (events: ReceivedEventData[], context: PartitionContext): Promise<void> => {
-            const locationEvents = events.map((e: ReceivedEventData) => e.body) as LocationEvent[];
+            const locationEvents = events.map((e: ReceivedEventData) => e.body);
             await this.core.processLocationEvents(locationEvents, {
               sourcePartitionId: context.partitionId,
             });

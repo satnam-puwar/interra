@@ -7,10 +7,12 @@ export interface IncidentsTable {
   description: string | null;
   location: string; // PostGIS GEOGRAPHY(POINT, 4326)
   radiusMeters: number;
-  status: string;
+  status: 'active' | 'inactive' | 'resolved';
   incidentCreationTimestamp: Generated<Date>;
   endedAt: Date | null;
   metadata: Record<string, unknown> | null;
   createdAt: Generated<Date>;
   updatedAt: Generated<Date>;
+  createdBy: string;
+  updatedBy: string;
 }

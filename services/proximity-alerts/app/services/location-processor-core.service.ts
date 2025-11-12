@@ -1,5 +1,5 @@
 import { encodeGeohash } from '@app/utils/geohash';
-import type { LocationEvent, LoiUpdateEvent } from '@domain/types/events';
+import type { LocationEvent, LoiUpdateEvent, PerimeterNotificationType } from '@domain/types/events';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IProcessorCoreService,
@@ -225,27 +225,25 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
 
             const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
-            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
+            const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: PerimeterNotificationType }> =
+              [];
             for (const transition of transitions) {
-              const hasType = typeof transition.notificationType === 'string' && transition.notificationType.length > 0;
-              if (transition.shouldNotify === true && hasType) {
-                // Deduplication is handled inside NotificationQueueService via repositories
+              if (transition.shouldNotify !== true || !transition.notificationType) continue;
 
-                const resolvedIncident = createUUIDFromEventData(transition.incidentId);
-                if (!resolvedIncident) {
-                  const incId = extractEventDataValue(transition.incidentId);
-                  logger.warn({ incidentId: incId }, 'Skipping catch-up transition due to invalid incidentId');
-                  continue;
-                }
-
-                const resolvedUser: UUID = userUUID;
-
-                queueItems.push({
-                  userId: resolvedUser,
-                  incidentId: resolvedIncident,
-                  notificationType: transition.notificationType as string,
-                });
+              const resolvedIncident = createUUIDFromEventData(transition.incidentId);
+              if (!resolvedIncident) {
+                const incId = extractEventDataValue(transition.incidentId);
+                logger.warn({ incidentId: incId }, 'Skipping catch-up transition due to invalid incidentId');
+                continue;
               }
+
+              const resolvedUser: UUID = userUUID;
+
+              queueItems.push({
+                userId: resolvedUser,
+                incidentId: resolvedIncident,
+                notificationType: transition.notificationType,
+              });
             }
 
             if (queueItems.length > 0) {
@@ -292,12 +290,10 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
     }
     const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
-    const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: string }> = [];
+    const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: PerimeterNotificationType }> = [];
     let skippedInvalidIds = 0;
     for (const t of transitions) {
-      const hasNotifyType =
-        t.shouldNotify === true && typeof t.notificationType === 'string' && t.notificationType.length > 0;
-      if (!hasNotifyType) continue;
+      if (t.shouldNotify !== true || !t.notificationType) continue;
 
       const resolvedUser: UUID = userUUID;
       const incidentIdStr = extractEventDataValue(t.incidentId);
@@ -314,7 +310,7 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       queueItems.push({
         userId: resolvedUser,
         incidentId: resolvedIncident,
-        notificationType: t.notificationType as string,
+        notificationType: t.notificationType,
       });
     }
     if (skippedInvalidIds > 0) {

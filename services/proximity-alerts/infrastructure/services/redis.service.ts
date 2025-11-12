@@ -85,7 +85,8 @@ export class RedisService implements IKeyValueService {
     pipeline.incr(key);
     pipeline.expire(key, ttlSeconds);
     const results = await pipeline.exec();
-    return (results?.[0] as number) ?? 0;
+    const incrementResult = results?.[0];
+    return typeof incrementResult === 'number' ? incrementResult : 0;
   }
 
   async expire(key: string, seconds: number): Promise<number | boolean | void> {
