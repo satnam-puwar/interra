@@ -6,7 +6,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { RetentionPolicy } from '../../domain/entities/retention-policy.entity';
 import type { EventLogDatabase } from '../database/database';
 import { PgRetentionPolicyRepository } from './retention-policy.repo.pg';
-import type { Principal } from '@intterra/authz';
 
 describe('PgRetentionPolicyRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -17,12 +16,6 @@ describe('PgRetentionPolicyRepository', () => {
 
   const testUserId = new UUID();
   const testTenantId = new UUID();
-
-  const testPrincipal: Principal = {
-    authenticated: true,
-    userId: testUserId,
-    tenantId: testTenantId,
-  };
 
   beforeAll(async () => {
     try {
@@ -77,7 +70,7 @@ describe('PgRetentionPolicyRepository', () => {
         },
       );
 
-      const result = await repository.save(policy, testPrincipal);
+      const result = await repository.save(policy);
 
       expect(result.id).toBeDefined();
       expect(result.attributes.policyName).toBe('Test Policy');
@@ -105,7 +98,7 @@ describe('PgRetentionPolicyRepository', () => {
         },
       );
 
-      const result = await repository.save(policy, testPrincipal);
+      const result = await repository.save(policy);
 
       expect(result.attributes.description).toBeNull();
       expect(result.attributes.piiRetentionPeriodDays).toBeNull();
@@ -134,7 +127,7 @@ describe('PgRetentionPolicyRepository', () => {
         },
       );
 
-      const created = await repository.save(policy, testPrincipal);
+      const created = await repository.save(policy);
       const result = await repository.findById(created.id, testTenantId);
 
       expect(result?.id.attributes.value).toBe(created.id.attributes.value);
@@ -168,11 +161,11 @@ describe('PgRetentionPolicyRepository', () => {
         },
       );
 
-      const created = await repository.save(policy, testPrincipal);
+      const created = await repository.save(policy);
 
       // Update using domain method
       created.updatePolicy({ policyName: 'Updated' }, testUserId);
-      const result = await repository.save(created, testPrincipal);
+      const result = await repository.save(created);
 
       expect(result.attributes.policyName).toBe('Updated');
     });
