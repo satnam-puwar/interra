@@ -11,6 +11,8 @@ export function createMockStation(overrides: Partial<Parameters<typeof Station.c
   const now = new Date();
   return Station.create(
     {
+      // include tenantId on test fixtures so response mapping includes it
+      tenantId: tenant1Id,
       title: overrides.title ?? 'Test Station',
       description: overrides.description ?? 'Station for testing',
       identifier: overrides.identifier ?? 'TS-001',

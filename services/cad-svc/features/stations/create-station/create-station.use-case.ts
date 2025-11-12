@@ -61,6 +61,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
         description: request.description ?? null,
         identifier: request.identifier ?? null,
         agencyId: request.agencyId,
+        tenantId: resolvedTenantId,
         jurisdictionLevel1Id: request.jurisdictionLevel1Id ?? null,
         jurisdictionLevel2Id: request.jurisdictionLevel2Id ?? null,
         jurisdictionLevel3Id: request.jurisdictionLevel3Id ?? null,

@@ -69,6 +69,8 @@ export function mapStationResponseToDTO(station: Station): StationResponseDto {
 
   if (station.attributes.description != null) attrs.description = station.attributes.description;
   if (station.attributes.identifier != null) attrs.identifier = station.attributes.identifier;
+  // tenantId is required by the response schema - include it from the Station entity
+  attrs.tenantId = station.attributes.tenantId.attributes.value;
   if (station.attributes.status != null) attrs.status = station.attributes.status;
   if (station.attributes.jurisdictionLevel1Id != null)
     attrs.jurisdictionLevel1Id = station.attributes.jurisdictionLevel1Id.attributes.value;

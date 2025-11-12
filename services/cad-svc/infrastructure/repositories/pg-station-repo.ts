@@ -254,6 +254,7 @@ export class PgStationRepository implements IStationRepository {
 
     return Station.create(
       {
+        tenantId: new UUID(s.tenantId),
         title: s.title,
         description: s.description ?? null,
         identifier: s.identifier ?? null,

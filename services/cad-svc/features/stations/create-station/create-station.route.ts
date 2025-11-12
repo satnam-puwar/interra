@@ -98,6 +98,19 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         }
       }
 
+      const formattedStartDate =
+        typeof body.startDate === 'string' && body.startDate.trim() !== '' ? new Date(body.startDate) : null;
+
+      const formattedEndDate =
+        typeof body.endDate === 'string' && body.endDate.trim() !== '' ? new Date(body.endDate) : null;
+
+      // Start date must be before end date if both provided
+      if (formattedStartDate != null && formattedEndDate != null) {
+        if (formattedStartDate > formattedEndDate) {
+          throw new BadValueError('Start date must be before endDate');
+        }
+      }
+
       const result = await mediator.execute('station.create', ctx, {
         title: body.name,
         description: body.description ?? null,
@@ -121,8 +134,8 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
             ? new UUID(body.jurisdictionLevel4Id)
             : null,
         status: body.status ?? null,
-        startDate: typeof body.startDate === 'string' && body.startDate.trim() !== '' ? new Date(body.startDate) : null,
-        endDate: typeof body.endDate === 'string' && body.endDate.trim() !== '' ? new Date(body.endDate) : null,
+        startDate: formattedStartDate,
+        endDate: formattedEndDate,
         address1: body.address1 ?? null,
         address2: body.address2 ?? null,
         city: body.city ?? null,

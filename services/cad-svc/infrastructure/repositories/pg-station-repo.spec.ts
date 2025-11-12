@@ -321,6 +321,7 @@ describe('PgStationRepository', () => {
 
     const updated = Station.create(
       {
+        tenantId: new UUID(station.attributes.tenantId.attributes.value),
         title: station.attributes.title,
         description: station.attributes.description ?? null,
         identifier: station.attributes.identifier ?? null,

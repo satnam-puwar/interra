@@ -7,11 +7,13 @@ describe('Station entity', () => {
   it('creates successfully with minimal required fields', () => {
     const agencyId = new UUID();
     const actor = new UUID();
+    const tenantId = new UUID();
 
     const station = Station.create(
       {
         title: 'Central Station',
         agencyId,
+        tenantId,
       },
       {
         createdBy: actor,
@@ -33,8 +35,9 @@ describe('Station entity', () => {
   it('throws when title is missing or empty', () => {
     const agencyId = new UUID();
     const actor = new UUID();
+    const tenantId = new UUID();
 
-    expect(() => Station.create({ title: '', agencyId }, { createdBy: actor, updatedBy: actor })).toThrow(
+    expect(() => Station.create({ title: '', agencyId, tenantId }, { createdBy: actor, updatedBy: actor })).toThrow(
       BadValueError,
     );
   });
@@ -50,20 +53,26 @@ describe('Station entity', () => {
   it('validates latitude/longitude presence and ranges', () => {
     const agencyId = new UUID();
     const actor = new UUID();
-
+    const tenantId = new UUID();
     // lat provided without lon should fail
     expect(() =>
-      Station.create({ title: 'S2', agencyId, latitude: 10 }, { createdBy: actor, updatedBy: actor }),
+      Station.create({ title: 'S2', agencyId, tenantId, latitude: 10 }, { createdBy: actor, updatedBy: actor }),
     ).toThrow(BadValueError);
 
     // invalid latitude range
     expect(() =>
-      Station.create({ title: 'S3', agencyId, latitude: 120, longitude: 10 }, { createdBy: actor, updatedBy: actor }),
+      Station.create(
+        { title: 'S3', agencyId, tenantId, latitude: 120, longitude: 10 },
+        { createdBy: actor, updatedBy: actor },
+      ),
     ).toThrow(BadValueError);
 
     // invalid longitude range
     expect(() =>
-      Station.create({ title: 'S4', agencyId, latitude: 10, longitude: 200 }, { createdBy: actor, updatedBy: actor }),
+      Station.create(
+        { title: 'S4', agencyId, tenantId, latitude: 10, longitude: 200 },
+        { createdBy: actor, updatedBy: actor },
+      ),
     ).toThrow(BadValueError);
   });
 
@@ -71,8 +80,9 @@ describe('Station entity', () => {
     const agencyId = new UUID();
     const actor = new UUID();
     const updater = new UUID();
+    const tenantId = new UUID();
 
-    const station = Station.create({ title: 'Old', agencyId }, { createdBy: actor, updatedBy: actor });
+    const station = Station.create({ title: 'Old', agencyId, tenantId }, { createdBy: actor, updatedBy: actor });
 
     station.updateTitle('New Title', updater);
     expect(station.attributes.title).toBe('New Title');

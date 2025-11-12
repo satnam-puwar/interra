@@ -3,6 +3,7 @@ import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export type StationAttributes = {
+  tenantId: UUID;
   title: string;
   description?: string | null;
   identifier?: string | null;
@@ -30,6 +31,7 @@ export type StationAttributes = {
 export class Station extends Entity<StationAttributes> {
   static create(
     attrs: {
+      tenantId: UUID;
       title: string;
       description?: string | null;
       identifier?: string | null;
@@ -79,6 +81,7 @@ export class Station extends Entity<StationAttributes> {
     }
 
     const attributes: StationAttributes = {
+      tenantId: attrs.tenantId,
       title: attrs.title,
       description: attrs.description ?? null,
       identifier: attrs.identifier ?? null,
