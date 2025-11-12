@@ -179,6 +179,7 @@ export class PgStationRepository implements IStationRepository {
               updatedBy: station.updatedBy.attributes.value,
               updatedAt: sql`now()`,
               version: sql`version + 1`,
+              isDeleted: true,
             })
             .where('stationId', '=', stationId)
             .where('tenantId', '=', tenantIdValue)
@@ -238,6 +239,19 @@ export class PgStationRepository implements IStationRepository {
       lat = null,
       lon = null,
     } = savedRow as { station: Selectable<StationTable>; regionIds: string[]; lat: number | null; lon: number | null };
+    const parseDateOnly = (d: string | Date): Date => {
+      if (typeof d === 'string') {
+        const [y, m, day] = d.split('-').map(Number);
+        return new Date(Date.UTC(y, m - 1, day));
+      }
+      // If driver returned a Date object, use its local Y/M/D components to preserve the
+      // original calendar date rather than relying on toISOString which shifts by timezone.
+      const y = d.getFullYear();
+      const m = d.getMonth() + 1;
+      const day = d.getDate();
+      return new Date(Date.UTC(y, m - 1, day));
+    };
+
     return Station.create(
       {
         title: s.title,
@@ -260,8 +274,8 @@ export class PgStationRepository implements IStationRepository {
         version: s.version,
         active: s.active,
         status: s.status as unknown as StationStatus,
-        startDate: s.startDate != null ? new Date(s.startDate) : null,
-        endDate: s.endDate != null ? new Date(s.endDate) : null,
+        startDate: s.startDate != null ? parseDateOnly(s.startDate) : null,
+        endDate: s.endDate != null ? parseDateOnly(s.endDate) : null,
       },
       {
         id: new UUID(s.id),

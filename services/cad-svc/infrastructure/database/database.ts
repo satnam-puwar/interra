@@ -8,8 +8,8 @@ import type { StatesTable } from './schemas/states-table';
 import type { CountiesTable } from './schemas/counties-table';
 
 export interface CadDatabase {
-  'cad_core.region_types': RegionTypeTable;
-  'cad_core.geometry_styles': GeometryStyleTable;
+  'cad_core.region_type': RegionTypeTable;
+  'cad_core.geometry_style': GeometryStyleTable;
   'cad_core.regions': RegionTable;
   'cad_core.stations': StationTable;
   'cad_core.stations_regions': StationRegionMapTable;

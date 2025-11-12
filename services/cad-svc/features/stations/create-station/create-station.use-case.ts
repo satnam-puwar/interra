@@ -23,7 +23,6 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { stationRepository } = this.deps;
     const { principal, resolvedTenantId } = ctx;
-    console.log('tenant', resolvedTenantId);
 
     // Build entity metadata with the creating actor
     const metadata: EntityMetadata = {
@@ -36,23 +35,24 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
     const { jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id } = request;
 
     // agency must exist
-    const agencyOk = await stationRepository.agencyExists(request.agencyId, resolvedTenantId);
-    if (!agencyOk) throw new NotFoundError(`Agency not found: ${request.agencyId.attributes.value}`);
+    const isAgencyExists = await stationRepository.agencyExists(request.agencyId, resolvedTenantId);
+    if (!isAgencyExists) throw new NotFoundError(`Agency not found: ${request.agencyId.attributes.value}`);
 
     // validate jurisdictions if provided
     const jurisdictions = [jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id];
     for (const rid of jurisdictions) {
       if (rid != null) {
-        const ok = await stationRepository.regionExists(rid, resolvedTenantId);
-        if (!ok) throw new NotFoundError(`Region not found: ${rid.attributes.value}`);
+        const isRegionExists = await stationRepository.regionExists(rid, resolvedTenantId);
+        if (!isRegionExists) throw new NotFoundError(`Region not found: ${rid.attributes.value}`);
       }
     }
 
     // validate state and country lookups if provided (request.state/country are strings)
-    const stateVO = typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null;
-    if (stateVO != null) {
-      const ok = await stationRepository.stateExists(stateVO);
-      if (!ok) throw new NotFoundError(`State not found: ${stateVO.attributes.value}`);
+    const formattedState =
+      typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null;
+    if (formattedState != null) {
+      const isStateExists = await stationRepository.stateExists(formattedState);
+      if (!isStateExists) throw new NotFoundError(`State not found: ${formattedState.attributes.value}`);
     }
 
     const stationEntity = Station.create(

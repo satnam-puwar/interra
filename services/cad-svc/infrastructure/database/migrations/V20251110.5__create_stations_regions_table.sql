@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS "cad_core"."stations_regions"(
   "id" UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
-  "tenant_id" UUID NOT NULL REFERENCES "identity"."tenants"("id"),
+  "tenant_id" UUID NOT NULL,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "created_by" UUID NOT NULL,
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,

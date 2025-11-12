@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS "cad_core"."region_type" (
  "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
- "tenant_id" UUID NOT NULL REFERENCES "identity"."tenants"("id"),
+ "tenant_id" UUID NOT NULL,
  "title" text NOT NULL, -- note:'JURISDICTION, BATTALION, COUNCIL_DISTRICT, DISTRICT, DIVISION, FIRST_DUE, OTHER'
  "description" text,
  "active" boolean default true,

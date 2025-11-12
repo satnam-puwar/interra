@@ -3,7 +3,7 @@ CREATE TYPE "cad_core".statusType AS ENUM ('Operational', 'Under Construction', 
 
 CREATE TABLE IF NOT EXISTS "cad_core"."stations"(
   "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
-  "tenant_id" UUID NOT NULL REFERENCES "identity"."tenants"("id"),
+  "tenant_id" UUID NOT NULL,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "created_by" UUID NOT NULL,
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS "cad_core"."stations"(
   "status" "cad_core".statusType,
   "start_date" DATE,
   "end_date" DATE,
-  "agency_id" UUID NOT NULL REFERENCES "core"."agencies"("id"), 
+  "agency_id" UUID NOT NULL, 
   "address1" TEXT,
   "address2" TEXT,
   "city" TEXT,

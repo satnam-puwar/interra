@@ -74,7 +74,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         'city',
         'state',
         'postalCode',
-        // 'country',
+        'country',
       ];
       const hasAddress = requiredAddressFields.every(f => {
         const v = body[f];
