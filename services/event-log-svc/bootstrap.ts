@@ -11,6 +11,7 @@ import {
 } from '@intterra/authz';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config/environment';
+import { PgEventLogRepository } from '@src/infrastructure/repositories/event-log.repo.pg';
 import { PgEventTypeRepository } from '@src/infrastructure/repositories/event-type.repo.pg';
 import { PiiHandlerService } from '@src/infrastructure/services/pii-handler/pii-handler.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
@@ -93,6 +94,7 @@ export async function createEventLogServiceContainer({
   }
 
   // Create repositories
+  const eventLogRepository = new PgEventLogRepository(db);
   const eventTypeRepository = new PgEventTypeRepository(db);
 
   // Create infrastructure services
@@ -100,8 +102,10 @@ export async function createEventLogServiceContainer({
 
   // Build dependencies
   const deps: Deps = {
+    eventLogRepository,
     eventTypeRepository,
     authorizationService,
+    piiHandler,
   };
 
   // Build mediator

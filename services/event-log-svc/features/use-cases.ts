@@ -2,6 +2,12 @@
 import type { Ctx as CommonContext } from '@intterra/event-log';
 
 import {
+  runtimeUseCases as eventsRuntimeUseCases,
+  type BuiltUseCases as EventsBuiltUseCases,
+  type Deps as EventsDeps,
+} from './events/use-cases';
+
+import {
   runtimeUseCases as eventTypesRuntimeUseCases,
   type BuiltUseCases as EventTypesBuiltUseCases,
   type Deps as EventTypesDeps,
@@ -10,10 +16,10 @@ import {
 // Service-level Context & Deps
 export type Ctx = CommonContext;
 
-export type Deps = EventTypesDeps;
+export type Deps = EventsDeps & EventTypesDeps;
 
 // Types for mediator generics
-export type AllUseCases = EventTypesBuiltUseCases[number];
+export type AllUseCases = EventsBuiltUseCases[number] | EventTypesBuiltUseCases[number];
 export type UseCaseKey = AllUseCases['key'];
 
 /**
@@ -26,6 +32,7 @@ export type UseCaseMap = {
 // Runtime array to inject into the Mediator
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
   return [
+    ...eventsRuntimeUseCases(deps),
     ...eventTypesRuntimeUseCases(deps),
   ];
 }
