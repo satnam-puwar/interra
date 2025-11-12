@@ -9,7 +9,7 @@ export async function setupDatabaseSnapshot() {
   const network = await new Network().start();
 
   const pgContainer = await new PostgreSqlContainer('postgis/postgis:15-3.4')
-    .withDatabase('cad_core')
+    .withDatabase('identity')
     .withNetwork(network)
     .withNetworkAliases('postgres')
     .start();

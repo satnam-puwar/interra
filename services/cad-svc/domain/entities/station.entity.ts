@@ -1,6 +1,6 @@
 import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export type StationAttributes = {
   title: string;
@@ -59,7 +59,7 @@ export class Station extends Entity<StationAttributes> {
       throw new BadValueError('title is required');
     }
 
-    if (typeof (attrs.agencyId as unknown as { attributes?: { value?: string } })?.attributes?.value !== 'string') {
+    if (!(attrs.agencyId instanceof UUID)) {
       throw new BadValueError('agencyId is required');
     }
 

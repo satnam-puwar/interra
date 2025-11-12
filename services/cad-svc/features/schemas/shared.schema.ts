@@ -33,10 +33,10 @@ export const stationResponseSchema = Type.Object({
   createdBy: Type.String({ format: 'uuid' }),
   updatedBy: Type.Optional(Type.String({ format: 'uuid' })),
   attributes: Type.Object({
-    tenantId: Type.Optional(Type.String({ format: 'uuid' })),
+    tenantId: Type.String({ format: 'uuid' }),
     name: Type.String(),
     description: Type.Optional(Type.String()),
-    identifier: Type.Optional(Type.String()),
+    identifier: Type.String(),
     agencyId: Type.String({ format: 'uuid' }),
     jurisdictionLevel1Id: Type.Optional(Type.String({ format: 'uuid' })),
     jurisdictionLevel2Id: Type.Optional(Type.String({ format: 'uuid' })),

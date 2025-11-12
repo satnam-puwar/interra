@@ -68,7 +68,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
         address1: request.address1 ?? null,
         address2: request.address2 ?? null,
         city: request.city ?? null,
-        state: typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null,
+        state: formattedState,
         postalCode: request.postalCode ?? null,
         country:
           typeof request.country === 'string' && request.country.trim() !== '' ? new UUID(request.country) : null,
