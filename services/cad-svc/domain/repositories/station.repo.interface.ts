@@ -34,7 +34,11 @@ export type StationData = {
 };
 
 export interface IStationRepository {
-  // Save a station entity. If the station already exists (id present in DB) it will be updated,
-  // otherwise inserted. tenantId is provided for multi-tenant scoping.
-  save(station: Station, tenantId: UUID): Promise<Station>;
+  save(station: Station, tenantId: UUID, regionIds?: Array<UUID | null>): Promise<Station>;
+
+  // Existence checks for referenced entities. These return true when the given id exists.
+  // tenantId is required for tenant-scoped tables (agencies, regions).
+  agencyExists(agencyId: UUID, tenantId: UUID): Promise<boolean>;
+  regionExists(regionId: UUID, tenantId: UUID): Promise<boolean>;
+  stateExists(stateId: UUID): Promise<boolean>;
 }

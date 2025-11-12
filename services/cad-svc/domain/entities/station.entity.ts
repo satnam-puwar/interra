@@ -7,6 +7,10 @@ export type StationAttributes = {
   description?: string | null;
   identifier?: string | null;
   agencyId: UUID;
+  jurisdictionLevel1Id?: UUID | null;
+  jurisdictionLevel2Id?: UUID | null;
+  jurisdictionLevel3Id?: UUID | null;
+  jurisdictionLevel4Id?: UUID | null;
   address1?: string | null;
   address2?: string | null;
   city?: string | null;
@@ -30,6 +34,10 @@ export class Station extends Entity<StationAttributes> {
       description?: string | null;
       identifier?: string | null;
       agencyId: UUID;
+      jurisdictionLevel1Id?: UUID | null;
+      jurisdictionLevel2Id?: UUID | null;
+      jurisdictionLevel3Id?: UUID | null;
+      jurisdictionLevel4Id?: UUID | null;
       address1?: string | null;
       address2?: string | null;
       city?: string | null;
@@ -75,6 +83,10 @@ export class Station extends Entity<StationAttributes> {
       description: attrs.description ?? null,
       identifier: attrs.identifier ?? null,
       agencyId: attrs.agencyId,
+      jurisdictionLevel1Id: attrs.jurisdictionLevel1Id ?? null,
+      jurisdictionLevel2Id: attrs.jurisdictionLevel2Id ?? null,
+      jurisdictionLevel3Id: attrs.jurisdictionLevel3Id ?? null,
+      jurisdictionLevel4Id: attrs.jurisdictionLevel4Id ?? null,
       address1: attrs.address1 ?? null,
       address2: attrs.address2 ?? null,
       city: attrs.city ?? null,
@@ -87,6 +99,8 @@ export class Station extends Entity<StationAttributes> {
       version: attrs.version ?? 1,
       active: attrs.active ?? true,
       status: attrs.status ?? 'Operational',
+      startDate: attrs.startDate ?? null,
+      endDate: attrs.endDate ?? null,
     };
 
     return new Station(attributes, metadata);
@@ -99,20 +113,3 @@ export class Station extends Entity<StationAttributes> {
     this.touch(actorId);
   }
 }
-
-export type CreateStationRequest = {
-  title: string;
-  description?: string | null;
-  identifier?: string | null;
-  agencyId: UUID;
-  address1?: string | null;
-  address2?: string | null;
-  city?: string | null;
-  state?: UUID | null;
-  postalCode?: string | null;
-  country?: UUID | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  staffingLevel?: number | null;
-  createdBy: UUID;
-};

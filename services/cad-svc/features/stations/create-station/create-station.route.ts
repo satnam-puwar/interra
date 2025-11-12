@@ -11,7 +11,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { createStationRequestSchema, stationResponseSchema } from '../../schemas/shared.schema';
+import {
+  createStationRequestSchema,
+  stationResponseSchema,
+  mapStationResponseToDTO,
+} from '../../schemas/shared.schema';
 
 export interface CreateStationRouteOptions {
   mediator: CadServiceMediator;
@@ -70,7 +74,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         'city',
         'state',
         'postalCode',
-        'country',
+        // 'country',
       ];
       const hasAddress = requiredAddressFields.every(f => {
         const v = body[f];
@@ -130,7 +134,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
       });
 
       // Return 201 with created station (assume mediator returns an object with id and fields)
-      return reply.code(201).send(result);
+      return reply.code(201).send(mapStationResponseToDTO(result));
     },
   });
 

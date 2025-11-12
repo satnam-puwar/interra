@@ -3,6 +3,7 @@ import type { IStationRepository, CreateStationData } from '@domain/repositories
 import { Station } from '@domain/entities/station.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import { NotFoundError } from '@intterra/errors';
 
 export const key = 'station.create' as const;
 
@@ -22,6 +23,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { stationRepository } = this.deps;
     const { principal, resolvedTenantId } = ctx;
+    console.log('tenant', resolvedTenantId);
 
     // Build entity metadata with the creating actor
     const metadata: EntityMetadata = {
@@ -30,12 +32,39 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
     } as EntityMetadata;
 
     // Create domain entity from request DTO
+    // Validate referenced ids before creating entity
+    const { jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id } = request;
+
+    // agency must exist
+    const agencyOk = await stationRepository.agencyExists(request.agencyId, resolvedTenantId);
+    if (!agencyOk) throw new NotFoundError(`Agency not found: ${request.agencyId.attributes.value}`);
+
+    // validate jurisdictions if provided
+    const jurisdictions = [jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id];
+    for (const rid of jurisdictions) {
+      if (rid != null) {
+        const ok = await stationRepository.regionExists(rid, resolvedTenantId);
+        if (!ok) throw new NotFoundError(`Region not found: ${rid.attributes.value}`);
+      }
+    }
+
+    // validate state and country lookups if provided (request.state/country are strings)
+    const stateVO = typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null;
+    if (stateVO != null) {
+      const ok = await stationRepository.stateExists(stateVO);
+      if (!ok) throw new NotFoundError(`State not found: ${stateVO.attributes.value}`);
+    }
+
     const stationEntity = Station.create(
       {
         title: request.title,
         description: request.description ?? null,
         identifier: request.identifier ?? null,
         agencyId: request.agencyId,
+        jurisdictionLevel1Id: request.jurisdictionLevel1Id ?? null,
+        jurisdictionLevel2Id: request.jurisdictionLevel2Id ?? null,
+        jurisdictionLevel3Id: request.jurisdictionLevel3Id ?? null,
+        jurisdictionLevel4Id: request.jurisdictionLevel4Id ?? null,
         address1: request.address1 ?? null,
         address2: request.address2 ?? null,
         city: request.city ?? null,
@@ -55,7 +84,15 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
       metadata,
     );
 
-    const saved = await stationRepository.save(stationEntity, resolvedTenantId);
+    // collect jurisdiction region ids (may be undefined/null)
+    const regionIds = [
+      request.jurisdictionLevel1Id ?? null,
+      request.jurisdictionLevel2Id ?? null,
+      request.jurisdictionLevel3Id ?? null,
+      request.jurisdictionLevel4Id ?? null,
+    ];
+
+    const saved = await stationRepository.save(stationEntity, resolvedTenantId, regionIds);
     return saved;
   };
 }
