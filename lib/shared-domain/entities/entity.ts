@@ -1,4 +1,3 @@
-import { BadValueError } from '@intterra/errors';
 import { UUID } from '../value-objects/uuid';
 
 export interface EntityMetadata {
