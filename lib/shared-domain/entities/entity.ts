@@ -22,16 +22,8 @@ export abstract class Entity<TAttributes = {}> {
   constructor(attributes: TAttributes, metadata: EntityMetadata) {
     this.id = metadata.id ?? new UUID();
     this.createdAt = metadata.createdAt ?? new Date();
-    this.updatedAt = metadata.updatedAt ?? new Date();
-
-    if (metadata.createdBy == null) {
-      throw new BadValueError('createdBy is required in EntityMetadata');
-    }
     this.createdBy = metadata.createdBy;
-
-    if (metadata.updatedBy == null) {
-      throw new BadValueError('updatedBy is required in EntityMetadata');
-    }
+    this.updatedAt = metadata.updatedAt ?? new Date();
     this.updatedBy = metadata.updatedBy;
     this.isDeleted = metadata.isDeleted ?? false;
     this.attributes = attributes;
