@@ -597,9 +597,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Guest Invitations'],
-        summary: 'Delete a guest user invitation',
+        summary: 'Delete guest user invitations',
         description:
-          'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+          'Delete specific guest user invitations by their IDs. This action deletes the invitations and prevents the associated emails from being used to register as guest users.',
         headers: tenantHeaderSchema,
         body: Type.Object({
           invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
