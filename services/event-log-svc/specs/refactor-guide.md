@@ -51,22 +51,99 @@ Current services to convert:
 
 For **each method** in existing services (`app/services/*.service.ts`):
 
-1. **Create a dedicated use case** in `features/{feature-name}/{operation}-{entity}/`
+1. **Create a dedicated use case** implementing `KeyedUseCase` in `features/{feature-name}/{operation}-{entity}/`
    - Example: `EventService.searchEvents()` → `features/events/search-events/search-events.use-case.ts`
    - Example: `EventService.getEventById()` → `features/events/get-event/get-event.use-case.ts`
    - Example: `RetentionPolicyService.createPolicy()` → `features/retention-policies/create-retention-policy/create-retention-policy.use-case.ts`
 
-2. **Extract the business logic** from the service method into the use case
+2. **Use the KeyedUseCase pattern** for all use cases:
+   - Define a unique string literal `key` (e.g., `'event.get'`, `'retention-policy.create'`)
+   - Implement `KeyedUseCase<Ctx, typeof key, Request, Response>` interface
+   - Provide a `handle: Handler<Ctx, Request, Response>` method (NOT `execute`)
+   - Create a factory function `make{UseCaseName}(deps: Deps)` that returns the use case instance
+   - Define `Request` and `Response` types for strong typing
+
+3. **Extract the business logic** from the service method into the use case
    - Keep repository interactions
    - Maintain authorization checks
    - Preserve validation logic
    - **Extract shared utility methods** into dedicated services (see section 2.1)
 
-3. **Create use-case tests** by extracting relevant test cases from `*.service.spec.ts`
+4. **Create use-case tests** by extracting relevant test cases from `*.service.spec.ts`
    - File: `{use-case-name}.use-case.spec.ts`
    - Co-locate with use case implementation
 
-#### 2.1. Extract Shared Service Methods
+#### 2.1. Authorization Pattern: Use IAuthorizationService Directly in Use Cases
+
+**IMPORTANT**: The `EventLogAuthorizationClient` should be **eliminated**. Authorization checks should be handled directly within use cases using **private static methods** and `IAuthorizationService`.
+
+**Pattern to Follow** (from `attachment-svc`):
+
+```typescript
+// Use case Deps - include IAuthorizationService directly
+export type Deps = {
+  eventLogRepository: IEventLogRepository;
+  authorizationService: IAuthorizationService; // ✅ Direct dependency
+  // ... other dependencies
+};
+
+export class GetEvent implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { eventLogRepository, authorizationService } = this.deps;
+
+    // ✅ Call private static method for authorization
+    await GetEvent.enforceEventRead(principal, request.eventId, resolvedTenantId, authorizationService);
+
+    const event = await eventLogRepository.findById(request.eventId, resolvedTenantId);
+    return { event };
+  };
+
+  // ✅ Private static method for authorization logic
+  private static async enforceEventRead(
+    principal: Principal,
+    eventId: string,
+    tenantId: UUID,
+    authorizationService: IAuthorizationService,
+  ): Promise<void> {
+    const resource: Resource = {
+      kind: 'event-log',
+      id: eventId,
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/event/${eventId}`,
+    };
+    await authorizationService.enforceOrThrow(principal, 'read', resource);
+  }
+}
+```
+
+**What to Do**:
+
+1. **Remove `EventLogAuthorizationClient` class** completely from `infrastructure/authorization/authorization-client.ts`
+2. **For each authorization method** in the client (e.g., `enforceEventRead()`, `enforceEventTypeManagement()`):
+   - Move the logic into a **private static method** within the relevant use case
+   - Name it descriptively (e.g., `enforceEventRead`, `enforceEventTypeCreate`)
+   - Accept `IAuthorizationService` as the last parameter
+3. **Update use case dependencies** to include `authorizationService: IAuthorizationService` instead of `authorizationClient: EventLogAuthorizationClient`
+4. **Call the private static method** from the use case's `handle` method
+5. **Delete the authorization client interface** from `domain/interfaces/`
+
+**Benefits**:
+- **Co-location**: Authorization logic lives with the use case that needs it
+- **Explicitness**: Clear what authorization checks each use case performs
+- **Testability**: Easy to test authorization logic independently
+- **No indirection**: Direct use of `IAuthorizationService` without wrapper layer
+- **Follows attachment-svc pattern**: Matches the reference implementation
+
+**Pattern Reference**: 
+- `attachment-svc/features/attachments/create-attachment/create-attachment.use-case.ts` (lines 166-178, 180-194)
+- Shows private static methods `enforceAttachmentCreate()` and `enforceAttachmentLinkCreate()`
+
+#### 2.2. Extract Shared Service Methods
 
 When a service implementation has **private static methods** (e.g., `EventService.applyPIIHandling()`) that would be used across **multiple use cases**:
 
@@ -81,7 +158,7 @@ When a service implementation has **private static methods** (e.g., `EventServic
    - Include any necessary dependencies via constructor injection
 
 3. **Register in dependency injection**
-   - Add to `di.ts` for global availability
+   - Add to `bootstrap.ts` for global availability
    - Inject into use cases that need the functionality
 
 **Pattern Reference**: 
@@ -129,19 +206,47 @@ export class PiiHandlerService implements IPiiHandler {
 **Usage in Use Cases**:
 ```typescript
 // features/events/get-event/get-event.use-case.ts
-export class GetEventUseCase {
-  constructor(
-    private readonly eventLogRepository: IEventLogRepository,
-    private readonly piiHandler: IPiiHandler,
-    private readonly authorizationClient: EventLogAuthorizationClient,
-  ) {}
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
+import type { EventLog } from '@domain/entities/event-log.entity';
 
-  async execute(id: string, principal: Principal, piiLevel = 'masked'): Promise<EventLog> {
-    await this.authorizationClient.enforceEventRead(principal, id, principal.tenantId);
-    const event = await this.eventLogRepository.findById(id, principal.tenantId);
-    return this.piiHandler.applyPIIHandling(event, piiLevel);
-  }
+export const key = 'event.get' as const;
+
+export type Request = {
+  eventId: string;
+  piiLevel?: 'masked' | 'partial' | 'decrypted';
+};
+
+export type Response = {
+  event: EventLog;
+};
+
+export type Deps = {
+  eventLogRepository: IEventLogRepository;
+  piiHandler: IPiiHandler;
+  authorizationClient: EventLogAuthorizationClient;
+};
+
+export class GetEvent implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId } = ctx;
+    const { eventId, piiLevel = 'masked' } = request;
+    const { eventLogRepository, piiHandler, authorizationClient } = this.deps;
+
+    await authorizationClient.enforceEventRead(principal, eventId, resolvedTenantId);
+    const event = await eventLogRepository.findById(eventId, resolvedTenantId);
+    const processedEvent = piiHandler.applyPIIHandling(event, piiLevel);
+
+    return { event: processedEvent };
+  };
 }
+
+// Factory function to create use case instance
+export const makeGetEvent = (deps: Deps): GetEvent => new GetEvent(deps);
 ```
 
 **Goal**: Prevent code duplication across use cases while maintaining clean separation of concerns and testability.
@@ -181,23 +286,46 @@ For **each route** in `adapters/http/routes/*.route.ts`:
      opts,
      done,
    ) => {
+     const { mediator } = opts;
+
      fastify.route({
        method: 'GET',
-       url: '/events/:id',
+       url: '/:id',
        preHandler: [tenantResolutionMiddleware],
-       schema: { /* ... */ },
-       config: { auth: { /* ... */ } },
-       handler: async (req, reply) => {
-         const { id } = req.params;
-         const { mediator } = opts;
-         const ctx = extractCtxFromRequest(req, SERVICE_NAME);
+       schema: {
+         tags: ['Events'],
+         summary: 'Get event by ID',
+         params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+         querystring: Type.Object({
+           piiLevel: Type.Optional(Type.Union([
+             Type.Literal('masked'),
+             Type.Literal('partial'),
+             Type.Literal('decrypted'),
+           ])),
+         }),
+         response: {
+           200: EventResponseSchema,
+         },
+       },
+       config: {
+         auth: {
+           requires: [
+             {
+               action: 'event:read',
+               resource: req => describeResource(req, 'event', SERVICE_NAME),
+             },
+           ],
+         },
+       },
+       handler: async (request, reply) => {
+         const ctx = extractCtxFromRequest(request, SERVICE_NAME);
 
-         const event = await mediator.execute('event.get', ctx, {
-           id,
-           piiLevel: req.query.piiLevel || 'masked',
+         const result = await mediator.execute('event.get', ctx, {
+           eventId: request.params.id,
+           piiLevel: request.query.piiLevel,
          });
 
-         return reply.send(mapEventToResponseDTO(event));
+         return reply.send(result);
        },
      });
      done();
@@ -233,99 +361,152 @@ export * from './get-retention-policy/get-retention-policy.use-case';
 ```
 
 #### `routes.ts` - Route Registration with Mediator
+
 ```typescript
 // Example: features/retention-policies/routes.ts
-import type { FastifyInstance } from 'fastify';
+import type { FastifyPluginCallback } from 'fastify';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { createRetentionPolicyRoute } from './create-retention-policy/create-retention-policy.route';
 import { getRetentionPolicyRoute } from './get-retention-policy/get-retention-policy.route';
 // ... other routes
 
-export async function registerRetentionPolicyRoutes(
-  fastify: FastifyInstance,
-  mediator: EventLogServiceMediator,
-): Promise<void> {
-  await fastify.register(createRetentionPolicyRoute, { mediator });
-  await fastify.register(getRetentionPolicyRoute, { mediator });
-  // ... other routes
+export interface RetentionPolicyRoutesOptions {
+  mediator: EventLogServiceMediator;
 }
+
+export const buildRetentionPolicyRoutes: FastifyPluginCallback<RetentionPolicyRoutesOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
+  const { mediator } = opts;
+  fastify.register(createRetentionPolicyRoute, { mediator });
+  fastify.register(getRetentionPolicyRoute, { mediator });
+  // ... other routes
+  done();
+};
 ```
 
-#### `use-cases.ts` - Strongly Typed Use-Case Registry with Mediator
+**Pattern Reference**: `attachment-svc/features/attachments/routes.ts`
 
-Each feature needs a `use-cases.ts` file that defines:
+#### `use-cases.ts` - Strongly Typed Use-Case Registry with KeyedUseCase
+
+Each feature needs a `use-cases.ts` file that follows the KeyedUseCase aggregation pattern:
 1. **Context type** (`Ctx`) - The request context passed to use cases
 2. **Dependencies type** (`Deps`) - Infrastructure dependencies for use cases
-3. **Use-case map types** - Type definitions for each use case
-4. **Runtime use cases** - Factory function that creates use case instances
-5. **Use-case keys** - String literal union of all use case keys
+3. **BuiltUseCases tuple** - Tuple preserving literal key types
+4. **Type derivations** - `AllUseCases`, `UseCaseKey`, `UseCaseMap`
+5. **Runtime factory** - `runtimeUseCases()` function that creates use case instances
 
 ```typescript
 // Example: features/retention-policies/use-cases.ts
-import type { Principal } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
-import { CreateRetentionPolicyUseCase } from './create-retention-policy/create-retention-policy.use-case';
-import { GetRetentionPolicyUseCase } from './get-retention-policy/get-retention-policy.use-case';
+import type { Ctx } from '@intterra/event-log';
+import {
+  makeCreateRetentionPolicy,
+  type Deps as CreateDeps,
+} from './create-retention-policy/create-retention-policy.use-case';
+import {
+  makeGetRetentionPolicy,
+  type Deps as GetDeps,
+} from './get-retention-policy/get-retention-policy.use-case';
 // ... other use case imports
 
-// Context passed to every use case execution
-export interface Ctx {
-  principal: Principal;
-  resolvedTenantId: UUID;
-}
+export type Ctx = Ctx; // Re-export context type
+export type Deps = CreateDeps & GetDeps; // Combine all deps
 
-// Dependencies required by use cases
-export interface Deps {
-  retentionPolicyRepository: IRetentionPolicyRepository;
-  authorizationClient: EventLogAuthorizationClient;
-  // ... other dependencies
-}
-
-// Use case map with typed execute signatures
-export interface RetentionPolicyUseCaseMap {
-  'retention-policy.create': {
-    execute(ctx: Ctx, params: CreateRetentionPolicyParams): Promise<RetentionPolicy>;
-  };
-  'retention-policy.get': {
-    execute(ctx: Ctx, params: GetRetentionPolicyParams): Promise<RetentionPolicy>;
-  };
+// Tuple preserves literal key types
+export type BuiltUseCases = readonly [
+  ReturnType<typeof makeCreateRetentionPolicy>,
+  ReturnType<typeof makeGetRetentionPolicy>,
   // ... other use cases
+];
+
+function buildUseCases(deps: Deps): BuiltUseCases {
+  return [
+    makeCreateRetentionPolicy(deps),
+    makeGetRetentionPolicy(deps),
+    // ... other use cases
+  ] as const;
 }
 
-// String literal union of all use case keys
-export type RetentionPolicyUseCaseKey = keyof RetentionPolicyUseCaseMap;
+// Derive types from the tuple
+export type AllUseCases = BuiltUseCases[number];
+export type UseCaseKey = AllUseCases['key'];
+export type UseCaseMap = {
+  [P in UseCaseKey]: Extract<AllUseCases, { key: P }>;
+};
 
 // Factory function to create runtime use case instances
-export function runtimeUseCases(deps: Deps): RetentionPolicyUseCaseMap {
-  return {
-    'retention-policy.create': new CreateRetentionPolicyUseCase(
-      deps.retentionPolicyRepository,
-      deps.authorizationClient,
-    ),
-    'retention-policy.get': new GetRetentionPolicyUseCase(
-      deps.retentionPolicyRepository,
-      deps.authorizationClient,
-    ),
-    // ... other use cases
-  };
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return buildUseCases(deps);
 }
 ```
 
-**Pattern Reference**: `attachment-svc/features/attachments/use-cases.ts` and `event-log-svc/features/events/use-cases.ts` (existing implementation)
+**Pattern Reference**: `attachment-svc/features/attachments/use-cases.ts`
 
 ### 5. Consolidate Dependency Injection into Bootstrap
 
 **IMPORTANT**: The `di.ts` file will be **removed** and its functionality consolidated into `bootstrap.ts`.
 
-#### 5.1. Create `bootstrap.ts` with Mediator and DI Container
+#### 5.1. Create Service-Level Use Case Aggregator
+
+First, create a service-level `features/use-cases.ts` that aggregates all feature use cases:
+
+```typescript
+// features/use-cases.ts
+import type { Ctx as CommonContext } from '@intterra/event-log';
+import {
+  runtimeUseCases as eventsRuntimeUseCases,
+  type BuiltUseCases as EventsBuiltUseCases,
+  type Deps as EventsDeps,
+} from './events/use-cases';
+import {
+  runtimeUseCases as eventTypesRuntimeUseCases,
+  type BuiltUseCases as EventTypesBuiltUseCases,
+  type Deps as EventTypesDeps,
+} from './event-types/use-cases';
+import {
+  runtimeUseCases as retentionPoliciesRuntimeUseCases,
+  type BuiltUseCases as RetentionPoliciesBuiltUseCases,
+  type Deps as RetentionPoliciesDeps,
+} from './retention-policies/use-cases';
+// ... other feature imports
+
+export type Ctx = CommonContext;
+export type Deps = EventsDeps & EventTypesDeps & RetentionPoliciesDeps /* & ... */;
+
+export type AllUseCases =
+  | EventsBuiltUseCases[number]
+  | EventTypesBuiltUseCases[number]
+  | RetentionPoliciesBuiltUseCases[number];
+  /* | ... */
+
+export type UseCaseKey = AllUseCases['key'];
+
+export type UseCaseMap = {
+  [P in UseCaseKey]: Extract<AllUseCases, { key: P }>;
+};
+
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return [
+    ...eventsRuntimeUseCases(deps),
+    ...eventTypesRuntimeUseCases(deps),
+    ...retentionPoliciesRuntimeUseCases(deps),
+    // ... other features
+  ];
+}
+```
+
+**Pattern Reference**: `attachment-svc/features/use-cases.ts`
+
+#### 5.2. Create `bootstrap.ts` with Mediator and DI Container
 
 The `bootstrap.ts` file should:
-1. Define the **Mediator type** for the service
-2. Provide a **`buildMediator()`** function that creates the mediator with use cases
-3. Define a **DI Container interface** that extends `Deps` from use cases
-4. Provide a **`createEventLogServiceContainer()`** function for initializing all dependencies
+1. Import the service-level use case aggregator
+2. Define the **Mediator type** for the service
+3. Provide a **`buildMediator()`** function that creates the mediator with use cases
+4. Define a **DI Container interface** that extends `Deps` from use cases
+5. Provide a **`createEventLogServiceContainer()`** function for initializing all dependencies
 
 **Pattern Reference**: `attachment-svc/bootstrap.ts`
 
@@ -347,45 +528,29 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 
-// Import all feature use-case types and runtime factories
+// Import service-level use case aggregator
 import {
-  runtimeUseCases as eventUseCases,
+  runtimeUseCases,
   type Ctx,
-  type Deps as EventDeps,
-  type UseCaseKey as EventUseCaseKey,
-  type UseCaseMap as EventUseCaseMap,
-} from './features/events/use-cases';
-import {
-  runtimeUseCases as eventTypeUseCases,
-  type UseCaseKey as EventTypeUseCaseKey,
-  type UseCaseMap as EventTypeUseCaseMap,
-} from './features/event-types/use-cases';
-// ... import other features
+  type Deps,
+  type UseCaseKey,
+  type UseCaseMap,
+} from './features/use-cases';
 
 // Import repositories, services, clients
 import type { EventLogDatabase } from '@infrastructure/database/database';
-import { PgEventLogRepository } from '@infrastructure/repositories/-event-log.repo.pg';
-import { PgEventTypeRepository } from '@infrastructure/repositories/-event-type.repo.pg';
+import { PgEventLogRepository } from '@infrastructure/repositories/event-log.repo.pg';
+import { PgEventTypeRepository } from '@infrastructure/repositories/event-type.repo.pg';
 import { EventLogAuthorizationClient } from '@infrastructure/authorization/authorization-client';
 import { PiiHandlerService } from '@infrastructure/services/pii-handler/pii-handler.service';
 // ... other imports
-
-/** Combined use-case map for all features */
-export type UseCaseMap = EventUseCaseMap & EventTypeUseCaseMap /* & ... */;
-
-/** Combined use-case key union */
-export type UseCaseKey = EventUseCaseKey | EventTypeUseCaseKey /* | ... */;
 
 /** Concrete mediator type for this service */
 export type EventLogServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
 /** Build and return the mediator instance for this service */
 export function buildMediator(deps: Deps): EventLogServiceMediator {
-  const useCases = {
-    ...eventUseCases(deps),
-    ...eventTypeUseCases(deps),
-    // ... other feature use cases
-  };
+  const useCases = runtimeUseCases(deps);
 
   return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
     useCases,
@@ -398,23 +563,6 @@ export interface EventLogServiceDIContainer extends Deps {
   database: Kysely<EventLogDatabase>;
   mediator: EventLogServiceMediator;
   serviceBusConsumer?: IServiceBusConsumer;
-}
-
-/** Dependencies required by all use cases */
-export interface Deps {
-  // Repositories
-  eventLogRepository: IEventLogRepository;
-  eventTypeRepository: IEventTypeRepository;
-  retentionPolicyRepository: IRetentionPolicyRepository;
-  piiAccessLogRepository: IPIIAccessLogRepository;
-  piiClassificationRuleRepository: IPIIClassificationRuleRepository;
-  eventLogProcessingRepository: IEventLogProcessingRepository;
-
-  // Infrastructure services
-  authorizationService: IAuthorizationService;
-  authorizationClient: EventLogAuthorizationClient;
-  piiHandler: IPiiHandler;
-  // ... other shared services
 }
 
 /** Create and configure the DI container */
@@ -501,35 +649,6 @@ export async function createEventLogServiceContainer(
 }
 ```
 
-#### 5.2. Update Main Entry Point
-
-In `main.ts`, use the consolidated bootstrap:
-
-```typescript
-// main.ts
-import { createEventLogServiceContainer } from './bootstrap';
-
-async function start() {
-  const logger = createLogger();
-  const container = await createEventLogServiceContainer(logger);
-  
-  const fastify = createFastifyServer(logger);
-  
-  // Register routes with mediator
-  await registerEventRoutes(fastify, container.mediator);
-  await registerEventTypeRoutes(fastify, container.mediator);
-  await registerRetentionPolicyRoutes(fastify, container.mediator);
-  await registerPiiManagementRoutes(fastify, container.mediator);
-  
-  // Start service bus consumer if configured
-  if (container.serviceBusConsumer) {
-    await container.serviceBusConsumer.start();
-  }
-  
-  await fastify.listen({ port: 3000, host: '0.0.0.0' });
-}
-```
-
 #### 5.3. Remove `di.ts`
 
 After consolidating into `bootstrap.ts`:
@@ -574,27 +693,28 @@ After consolidating into `bootstrap.ts`:
    import { createLogger } from './logging';
    import { createEventLogServiceContainer } from './bootstrap';
    import { createServer } from './adapters/http/server';
-   import { registerEventRoutes } from './features/events/routes';
-   import { registerEventTypeRoutes } from './features/event-types/routes';
-   import { registerRetentionPolicyRoutes } from './features/retention-policies/routes';
-   import { registerPiiManagementRoutes } from './features/pii-management/routes';
-   import { registerHealthRoutes } from './features/health/routes';
+   import { buildEventRoutes } from './features/events/routes';
+   import { buildEventTypeRoutes } from './features/event-types/routes';
+   import { buildRetentionPolicyRoutes } from './features/retention-policies/routes';
+   import { buildPiiManagementRoutes } from './features/pii-management/routes';
+   import { buildHealthRoutes } from './features/health/routes';
 
    async function start() {
      const logger = createLogger();
+     const config = getConfigFromEnvironment();
      
      // Create DI container with mediator
-     const container = await createEventLogServiceContainer(logger);
+     const container = await createEventLogServiceContainer(logger, config);
      
      // Create Fastify server
      const fastify = createServer(logger);
      
      // Register feature routes, passing mediator to each
-     await fastify.register(registerEventRoutes, { mediator: container.mediator });
-     await fastify.register(registerEventTypeRoutes, { mediator: container.mediator });
-     await fastify.register(registerRetentionPolicyRoutes, { mediator: container.mediator });
-     await fastify.register(registerPiiManagementRoutes, { mediator: container.mediator });
-     await fastify.register(registerHealthRoutes);
+     await fastify.register(buildEventRoutes, { mediator: container.mediator, prefix: '/events' });
+     await fastify.register(buildEventTypeRoutes, { mediator: container.mediator, prefix: '/event-types' });
+     await fastify.register(buildRetentionPolicyRoutes, { mediator: container.mediator, prefix: '/retention-policies' });
+     await fastify.register(buildPiiManagementRoutes, { mediator: container.mediator, prefix: '/pii' });
+     await fastify.register(buildHealthRoutes, { mediator: container.mediator, prefix: '/health' });
      
      // Start service bus consumer if configured
      if (container.serviceBusConsumer) {
@@ -603,8 +723,8 @@ After consolidating into `bootstrap.ts`:
      }
      
      // Start HTTP server
-     await fastify.listen({ port: 3000, host: '0.0.0.0' });
-     logger.info('✅ Event Log Service started on port 3000');
+     await fastify.listen({ port: config.server.port, host: '0.0.0.0' });
+     logger.info(`✅ Event Log Service started on port ${config.server.port}`);
    }
 
    start().catch(console.error);
@@ -650,20 +770,38 @@ After consolidating into `bootstrap.ts`:
 
 ## Implementation Checklist
 
+- [ ] **Eliminate EventLogAuthorizationClient** completely:
+  - [ ] Move each authorization method to a private static method in the relevant use case
+  - [ ] Update use case `Deps` to include `authorizationService: IAuthorizationService` instead of `authorizationClient`
+  - [ ] Call private static authorization methods from `handle` method
+  - [ ] Delete `infrastructure/authorization/authorization-client.ts`
+  - [ ] Remove `IEventLogAuthorizationClient` interface from `domain/interfaces/`
 - [ ] Identify and extract shared service methods into domain interfaces and infrastructure implementations
 - [ ] Create feature folder structure for all features
-- [ ] Create `use-cases.ts` for each feature with `Ctx`, `Deps`, `UseCaseMap`, `UseCaseKey`, and `runtimeUseCases()`
-- [ ] Decompose each service into individual use cases
+- [ ] Create service-level `features/use-cases.ts` aggregator that combines all feature use cases
+- [ ] Create `use-cases.ts` for each feature with KeyedUseCase pattern:
+  - [ ] Define `Ctx`, `Deps` types
+  - [ ] Define `BuiltUseCases` tuple with factory return types
+  - [ ] Derive `AllUseCases`, `UseCaseKey`, `UseCaseMap` types
+  - [ ] Implement `runtimeUseCases()` factory function
+- [ ] Decompose each service into individual KeyedUseCase implementations:
+  - [ ] Define unique string literal `key` for each use case
+  - [ ] Implement `KeyedUseCase<Ctx, typeof key, Request, Response>` interface
+  - [ ] Provide `handle: Handler<Ctx, Request, Response>` method
+  - [ ] Create factory function `make{UseCaseName}(deps: Deps)`
+  - [ ] Define `Request` and `Response` types
+  - [ ] Add private static authorization methods if use case requires authorization
 - [ ] Move and refactor each route to its use-case folder with mediator pattern
 - [ ] Update routes to use `FastifyPluginCallback` with mediator in options
+- [ ] Routes execute use cases via `mediator.execute(key, ctx, request)`
 - [ ] Embed or consolidate schemas (prefer embedding in route files)
 - [ ] Create shared.schema.ts files only where truly needed
 - [ ] Extract and co-locate all tests with their implementations
-- [ ] Generate feature index.ts and routes.ts files
+- [ ] Generate feature index.ts and routes.ts files using `FastifyPluginCallback` pattern
 - [ ] Consolidate `di.ts` into `bootstrap.ts` with mediator setup
-- [ ] Create `buildMediator()` function that combines all feature use cases
+- [ ] Create `buildMediator()` function that uses service-level `runtimeUseCases()`
 - [ ] Create `createEventLogServiceContainer()` function for DI initialization
-- [ ] Update `main.ts` to use consolidated bootstrap and pass mediator to routes
+- [ ] Update `main.ts` to use consolidated bootstrap and register routes with mediator
 - [ ] Remove old service files from `app/services/`
 - [ ] Remove old route files from `adapters/http/routes/`
 - [ ] Remove old schema files from `adapters/http/schemas/`
@@ -676,11 +814,16 @@ After consolidating into `bootstrap.ts`:
 ## Quality Standards
 
 - **Follow attachment-svc patterns exactly** for consistency
-- **Use mediator pattern** - All routes invoke use cases via mediator.execute()
+- **Use KeyedUseCase pattern** - All use cases implement `KeyedUseCase` with unique string literal keys
+- **Use mediator pattern** - All routes invoke use cases via `mediator.execute(key, ctx, request)`
+- **Service-level aggregation** - Create `features/use-cases.ts` that combines all feature use cases
+- **Tuple-based type derivation** - Use tuple with `as const` to preserve literal key types
+- **Factory functions** - Each use case has `make{UseCaseName}(deps)` factory
+- **Authorization in use cases** - Use private static methods in use cases with `IAuthorizationService` (NOT centralized authorization client)
 - **Consolidate DI in bootstrap** - No separate `di.ts`, all dependency setup in `bootstrap.ts`
 - **Maintain test coverage** - every use case and route must have tests
 - **Preserve all business logic** - no functionality should be lost
-- **Keep authorization** - all auth checks must remain
+- **Keep authorization** - all auth checks must remain (moved to private static methods in use cases)
 - **Maintain tenant isolation** - all tenant boundary enforcement must be preserved
 - **Use named exports** - no default exports
 - **TypeScript strict mode** - all code must type-check
@@ -691,18 +834,19 @@ After consolidating into `bootstrap.ts`:
 
 Key files to reference from `attachment-svc`:
 - `features/attachments/` - Complete feature structure
-- `features/attachments/use-cases.ts` - Use-case registry with mediator pattern (Ctx, Deps, UseCaseMap, runtimeUseCases)
-- `features/attachments/routes.ts` - Route registration with mediator parameter
-- `features/attachment-links/create-attachment-link/create-attachment-link.route.ts` - **Route with mediator pattern**
-- `features/attachments/create-attachment/create-attachment.use-case.ts` - Use case implementation
+- `features/attachments/use-cases.ts` - Feature-level use case aggregation with KeyedUseCase tuple pattern
+- `features/use-cases.ts` - **Service-level use case aggregation** combining all features
+- `features/attachments/routes.ts` - Route registration with `FastifyPluginCallback` and mediator
+- `features/attachments/create-attachment/create-attachment.use-case.ts` - KeyedUseCase implementation with `key`, `handle`, and factory function
+- `features/attachments/create-attachment/create-attachment.route.ts` - Route with `mediator.execute(key, ctx, request)`
 - `features/attachments/get-attachment/get-attachment.route.ts` - Entity<T> response pattern
-- `domain/interfaces/url-generator.interface.ts` - Shared service interface pattern
+- `domain/interfaces/url-generator.interface.ts` - Shared service interface pattern (use for PII handler)
 - `infrastructure/services/url-generator/azure-storage-url-generator.ts` - Shared service implementation pattern
-- `bootstrap.ts` - **Consolidated DI container with mediator setup**
+- `bootstrap.ts` - **Consolidated DI container with service-level mediator setup**
 - `tests/server-factory.ts` - Testing utilities
 
 Key files from existing `event-log-svc`:
-- `features/events/use-cases.ts` - **Existing mediator pattern implementation** (already correct!)
+- `features/events/use-cases.ts` - **Existing KeyedUseCase implementation** (already following the correct pattern!)
 - `bootstrap.ts` - Current mediator setup (needs consolidation from `di.ts`)
 
 ## Success Criteria
