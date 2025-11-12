@@ -96,7 +96,6 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
 
       validEvents.push(parsed);
     }
-    }
 
     if (validEvents.length === 0) {
       logger.info({ invalidCount }, 'No valid events after validation; nothing to process');
