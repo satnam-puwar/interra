@@ -13,7 +13,7 @@ import {
   createMockUserRepository,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantService, transformToDTO } from './tenant';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
@@ -51,7 +51,8 @@ describe('TenantService', () => {
     userRepo = createMockUserRepository();
     roleRepo = createMockRoleRepository();
     externalAuthRepo = createMockOauth2Repository();
-    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo);
+    const passwordValidationService = { validatePassword: vi.fn(), validatePasswordOrThrow: vi.fn() } as any;
+    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo, passwordValidationService);
   });
 
   describe('createTenant', () => {

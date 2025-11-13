@@ -111,6 +111,7 @@ describe('group routes', () => {
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
       eventLogPublisher: mockEventPublisher,
+      passwordValidationService: {} as any,
     };
 
     fastify = buildFastifyTestServer();
@@ -1852,6 +1853,7 @@ describe('group routes', () => {
         notificationService: {} as any,
         staffTenantRepo: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),
+        passwordValidationService: {} as any,
       };
 
       server.decorate('diContainer', altDi);

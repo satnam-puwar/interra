@@ -34,7 +34,9 @@ describe('PasswordPolicyService', () => {
   beforeEach(() => {
     repo = createMockPasswordPolicyRepository();
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
-    service = new PasswordPolicyService(repo, authz as any);
+    const tenantRepo = {} as any;
+    const externalAuthRepo = {} as any;
+    service = new PasswordPolicyService(repo, tenantRepo, externalAuthRepo, authz as any);
     principal = {
       authenticated: true,
       userId: new UUID(),
