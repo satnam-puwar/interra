@@ -67,7 +67,22 @@ describe('TenantService', () => {
     // and allow individual tests to override behaviour via jest/vitest mocks.
     passwordRepo = {
       getByTenantId: vi.fn().mockResolvedValue(null),
-      save: vi.fn().mockResolvedValue(undefined),
+      save: vi.fn().mockResolvedValue({
+        id: new UUID(),
+        attributes: {
+          tenantId: new UUID(),
+          minLength: 8,
+          maxLength: null,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          history: { enabled: false, count: 0 },
+          maxAge: { enabled: false, days: null },
+          minAge: { enabled: false, days: null },
+          requireChangeOnFirstLogin: false,
+        },
+      }),
     } as any;
 
     defaultPasswordRepo = {

@@ -517,6 +517,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async createExternalTenant(tenantName: string, policy?: FusionAuthPasswordPolicy): Promise<AuthTenantResponseData> {
     try {
+      // Validate password policy compatibility with FusionAuth
+      if (policy && policy.requireUppercase !== policy.requireLowercase) {
+        throw new ConfigurationError(
+          'FusionAuth can only enforce mixed-case passwords; update the password policy to require both uppercase and lowercase or neither.',
+        );
+      }
+
       const tenantBody: FusionAuthTenantBody = {
         tenant: {
           name: tenantName,
@@ -524,7 +531,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
             passwordValidationRules: {
               minLength: policy.minLength,
               maxLength: policy.maxLength,
-              requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),
+              requireMixedCase: policy.requireUppercase && policy.requireLowercase,
               requireNonAlpha: Boolean(policy.requireSpecialChar),
               requireNumber: Boolean(policy.requireNumber),
               rememberPreviousPasswords: {

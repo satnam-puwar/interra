@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
-import { UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -311,6 +311,79 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({ ok: false, status: 500 } as any);
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(UnauthorizedError);
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow('Failed to create external auth tenant');
+    });
+
+    it('throws ConfigurationError when requireUppercase and requireLowercase differ', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: true,
+        requireLowercase: false, // Differs from requireUppercase
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'FusionAuth can only enforce mixed-case passwords',
+      );
+    });
+
+    it('accepts valid password policy with both uppercase and lowercase required', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: true,
+        requireLowercase: true, // Both true is valid
+        requireNumber: true,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('Secure Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+    });
+
+    it('accepts valid password policy with neither uppercase nor lowercase required', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 6,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false, // Both false is valid
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('Simple Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
     });
   });
 
