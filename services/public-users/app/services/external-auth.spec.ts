@@ -107,9 +107,7 @@ describe('ExternalAuthService', () => {
       expect(mockGoogleAuthService.verifyToken).toHaveBeenCalledWith('valid-google-token');
       expect(mockUserRepo.getByEmail).toHaveBeenCalledWith('john@example.com');
       expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
-      const calls1 = (mockUserRepo.save as any).mock.calls as unknown[];
-      const [firstCall1] = calls1 as [unknown[]];
-      const [savedUser] = firstCall1 as [User];
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
       expect({
         providerId: savedUser.attributes.providerId,
         password: savedUser.password,
@@ -142,12 +140,10 @@ describe('ExternalAuthService', () => {
       );
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
-
-      const [firstAccessCall] = mockTokenStore.storeAccessToken.mock.calls as unknown as [unknown[]];
-      const [, , accessTokenTTL] = firstAccessCall as [unknown, unknown, number];
-
-      const [firstRefreshCall] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [unknown[]];
-      const [, , refreshTokenTTL] = firstRefreshCall as [unknown, unknown, number];
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const accessTokenTTL = mockTokenStore.storeAccessToken.mock.calls[0][2];
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const refreshTokenTTL = mockTokenStore.storeRefreshToken.mock.calls[0][2];
 
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
       expect(accessTokenTTL).toBeLessThanOrEqual(3602);
@@ -181,9 +177,7 @@ describe('ExternalAuthService', () => {
 
       // Assert
       expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
-      const calls2 = (mockUserRepo.save as any).mock.calls as unknown[];
-      const [firstCall2] = calls2 as [unknown[]];
-      const [updatedUser] = firstCall2 as [User];
+      const updatedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
       expect(updatedUser).toBe(mockUser); // existing user instance reused
       expect(updatedUser.attributes.lastLoginAt).toBeInstanceOf(Date);
       expect(result.accessToken).toBe('mock-jwt-token');
@@ -201,12 +195,10 @@ describe('ExternalAuthService', () => {
       );
 
       // Verify TTL values are within expected range (allowing for timing tolerance)
-
-      const [firstAccessCall2] = mockTokenStore.storeAccessToken.mock.calls as unknown as [unknown[]]; // First call in this test
-      const [, , accessTokenTTL] = firstAccessCall2 as [unknown, unknown, number];
-
-      const [firstRefreshCall2] = mockTokenStore.storeRefreshToken.mock.calls as unknown as [unknown[]];
-      const [, , refreshTokenTTL] = firstRefreshCall2 as [unknown, unknown, number];
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const accessTokenTTL = mockTokenStore.storeAccessToken.mock.calls[0][2]; // First call in this test
+      // eslint-disable-next-line @typescript-eslint/prefer-destructuring
+      const refreshTokenTTL = mockTokenStore.storeRefreshToken.mock.calls[0][2];
 
       expect(accessTokenTTL).toBeGreaterThanOrEqual(3598); // Allow 2s tolerance
       expect(accessTokenTTL).toBeLessThanOrEqual(3602);
@@ -244,9 +236,7 @@ describe('ExternalAuthService', () => {
       // Assert
       expect(mockFirebaseAuthService.verifyFirebaseToken).toHaveBeenCalledWith('firebase-token');
       expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
-      const calls3 = (mockUserRepo.save as any).mock.calls as unknown[];
-      const [firstCall3] = calls3 as [unknown[]];
-      const [savedUser] = firstCall3 as [User];
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
       expect({
         providerId: savedUser.attributes.providerId,
         password: savedUser.password,
@@ -296,9 +286,7 @@ describe('ExternalAuthService', () => {
 
       // Assert
       expect(mockUserRepo.save).toHaveBeenCalledWith(expect.any(User));
-      const calls4 = (mockUserRepo.save as any).mock.calls as unknown[];
-      const [firstCall4] = calls4 as [unknown[]];
-      const [savedUser] = firstCall4 as [User];
+      const savedUser = (mockUserRepo.save as any).mock.calls[0][0] as User;
       expect({
         providerId: savedUser.attributes.providerId,
         password: savedUser.password,
