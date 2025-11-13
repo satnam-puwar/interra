@@ -152,7 +152,7 @@ const userListResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, externalAuthRepo } = fastify.diContainer;
+  const { userService, externalAuthRepo, passwordValidationService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -438,6 +438,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (internalUser == null) {
         throw new BadValueError('validation_error: user_not_found');
       }
+
+      // Validate new password against tenant's password policy
+      await passwordValidationService.validatePasswordOrThrow(newPassword, internalUser.attributes.tenantId);
+
       const currentValid = await externalAuthRepo.verifyUserPassword(internalUser.attributes.email, currentPassword);
       if (!Boolean(currentValid)) {
         throw new IncorrectCurrentPasswordError('incorrect_current_password');

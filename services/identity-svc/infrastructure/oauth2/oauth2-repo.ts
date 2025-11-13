@@ -12,8 +12,9 @@ import type {
   AuthUserCreatePayloadData,
   ChangePasswordPayload,
 } from '@domain/interfaces';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
-import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
+import { ConfigurationError, UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -433,13 +434,100 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(tenantName: string): Promise<AuthTenantResponseData> {
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
+  private mapPasswordPolicyToFusionAuth(policy: Omit<PasswordAttributes, 'tenantId'>): {
+    passwordValidationRules: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin: boolean;
+    };
+    maximumPasswordAge: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin: boolean;
+  } {
+    return {
+      passwordValidationRules: {
+        minLength: policy.minLength,
+        maxLength: policy.maxLength ?? policy.minLength,
+        requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),
+        requireNonAlpha: Boolean(policy.requireSpecialChar),
+        requireNumber: Boolean(policy.requireNumber),
+        rememberPreviousPasswords: {
+          enabled: Boolean(policy.enforceHistory),
+          count: policy.historyCount ?? 0,
+        },
+        validateOnLogin: false,
+      },
+      maximumPasswordAge: {
+        enabled: Boolean(policy.enableMaxAge),
+        days: policy.maxAgeDays ?? 0,
+      },
+      minimumPasswordAge: {
+        enabled: Boolean(policy.enableMinAge),
+        seconds: policy.minAgeDays != null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
+      },
+      requireChangePasswordOnFirstLogin: Boolean(policy.requireChangeOnFirstLogin),
+    };
+  }
+
+  async createExternalTenant(
+    tenantName: string,
+    policy?: Omit<PasswordAttributes, 'tenantId'>,
+  ): Promise<AuthTenantResponseData> {
     try {
-      const tenantData = {
+      interface FusionAuthTenantBody {
+        tenant: {
+          name: string;
+          passwordValidationRules?: {
+            minLength: number;
+            maxLength: number;
+            requireMixedCase: boolean;
+            requireNonAlpha: boolean;
+            requireNumber: boolean;
+            rememberPreviousPasswords: {
+              enabled: boolean;
+              count: number;
+            };
+            validateOnLogin: boolean;
+          };
+          maximumPasswordAge?: {
+            enabled: boolean;
+            days: number;
+          };
+          minimumPasswordAge?: {
+            enabled: boolean;
+            seconds: number;
+          };
+          requireChangePasswordOnFirstLogin?: boolean;
+        };
+      }
+
+      const tenantData: FusionAuthTenantBody = {
         tenant: {
           name: tenantName,
         },
       };
+
+      if (policy) {
+        const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
+        tenantData.tenant.passwordValidationRules = mappedPolicy.passwordValidationRules;
+        tenantData.tenant.maximumPasswordAge = mappedPolicy.maximumPasswordAge;
+        tenantData.tenant.minimumPasswordAge = mappedPolicy.minimumPasswordAge;
+        tenantData.tenant.requireChangePasswordOnFirstLogin = mappedPolicy.requireChangePasswordOnFirstLogin;
+      }
 
       const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
         method: 'POST',
@@ -463,6 +551,120 @@ export class ExternalAuthRepository implements IOauth2Repository {
     } catch (error) {
       throw new UnauthorizedError(
         `Failed to create external auth tenant: ${error instanceof Error ? error.message : ''}`,
+      );
+    }
+  }
+
+  async updateExternalTenantPasswordPolicy(
+    tenantId: UUID,
+    policy: Omit<PasswordAttributes, 'tenantId'>,
+  ): Promise<void> {
+    if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
+      throw new ConfigurationError('FusionAuth super key is not configured or is invalid');
+    }
+
+    try {
+      const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
+
+      interface FusionAuthTenantUpdateBody {
+        tenant: {
+          passwordValidationRules: {
+            minLength: number;
+            maxLength: number;
+            requireMixedCase: boolean;
+            requireNonAlpha: boolean;
+            requireNumber: boolean;
+            rememberPreviousPasswords: {
+              enabled: boolean;
+              count: number;
+            };
+            validateOnLogin: boolean;
+          };
+          maximumPasswordAge: {
+            enabled: boolean;
+            days: number;
+          };
+          minimumPasswordAge: {
+            enabled: boolean;
+            seconds: number;
+          };
+          requireChangePasswordOnFirstLogin: boolean;
+        };
+      }
+
+      const updateBody: FusionAuthTenantUpdateBody = {
+        tenant: {
+          passwordValidationRules: mappedPolicy.passwordValidationRules,
+          maximumPasswordAge: mappedPolicy.maximumPasswordAge,
+          minimumPasswordAge: mappedPolicy.minimumPasswordAge,
+          requireChangePasswordOnFirstLogin: mappedPolicy.requireChangePasswordOnFirstLogin,
+        },
+      };
+
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: this.config.superKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateBody),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `Failed to update FusionAuth tenant password policy (${response.status})`;
+
+        try {
+          const errorData = JSON.parse(errorText) as {
+            fieldErrors?: Record<string, unknown>;
+            generalErrors?: string[];
+            message?: string;
+          };
+          if (errorData.fieldErrors != null) {
+            errorMessage = `Invalid password policy configuration: ${JSON.stringify(errorData.fieldErrors)}`;
+          } else if (errorData.generalErrors != null && errorData.generalErrors.length > 0) {
+            errorMessage = `FusionAuth error: ${errorData.generalErrors.join(', ')}`;
+          } else if (errorData.message != null && errorData.message.trim() !== '') {
+            errorMessage = `FusionAuth error: ${errorData.message}`;
+          }
+        } catch {
+          // If parsing fails, use the raw error text
+          if (errorText) {
+            errorMessage = `${errorMessage}: ${errorText}`;
+          }
+        }
+
+        // Use specific error types based on HTTP status
+        if (response.status === 400) {
+          throw new BadValueError(errorMessage);
+        }
+        if (response.status === 401 || response.status === 403) {
+          throw new UnauthorizedError('Unauthorized to update FusionAuth tenant password policy');
+        }
+        if (response.status === 404) {
+          throw new UnauthorizedError(`FusionAuth tenant not found: ${tenantId.attributes.value}`);
+        }
+        if (response.status === 422) {
+          throw new UnprocessableEntityError(errorMessage);
+        }
+
+        // For other errors, throw UnprocessableEntityError as it's likely a validation or business rule issue
+        throw new UnprocessableEntityError(errorMessage);
+      }
+    } catch (error) {
+      // Re-throw specific errors as-is
+      if (
+        error instanceof ConfigurationError ||
+        error instanceof BadValueError ||
+        error instanceof UnauthorizedError ||
+        error instanceof UnprocessableEntityError
+      ) {
+        throw error;
+      }
+
+      // For unexpected errors, wrap in UnprocessableEntityError
+      throw new UnprocessableEntityError(
+        `Failed to update FusionAuth tenant password policy: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
     }
   }

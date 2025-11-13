@@ -1,16 +1,27 @@
 import type { UpdatePasswordPolicyPayload, IPasswordPolicyService } from '@domain/interfaces/password-service';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { IOauth2Repository } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { PasswordPolicy } from '@domain/entities/password-policy';
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import type { IAuthorizationService, Principal } from '@intterra/authz/src/authorization-service.types';
 import { SERVICE_NAME } from 'service-name';
 
 export class PasswordPolicyService implements IPasswordPolicyService {
   private readonly _passwordPolicyRepo: IPasswordRepository;
+  private readonly _tenantRepository: ITenantRepository;
+  private readonly _externalAuthRepository: IOauth2Repository;
   private readonly authz: IAuthorizationService;
-  constructor(passwordPolicyRepo: IPasswordRepository, authz: IAuthorizationService) {
+  constructor(
+    passwordPolicyRepo: IPasswordRepository,
+    tenantRepository: ITenantRepository,
+    externalAuthRepository: IOauth2Repository,
+    authz: IAuthorizationService,
+  ) {
     this._passwordPolicyRepo = passwordPolicyRepo;
+    this._tenantRepository = tenantRepository;
+    this._externalAuthRepository = externalAuthRepository;
     this.authz = authz;
   }
 
@@ -62,6 +73,33 @@ export class PasswordPolicyService implements IPasswordPolicyService {
 
     // if maxLength is not provided, set it to minLength
     payload.maxLength = payload.maxLength ?? payload.minLength;
+
+    // Sync password policy to FusionAuth FIRST to ensure it succeeds before updating DB
+    const tenant = await this._tenantRepository.getById(tenantId);
+    if (!tenant) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    if (tenant.attributes.externalAuthId) {
+      // Sync to FusionAuth first - if this fails, we don't update our DB
+      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(tenant.attributes.externalAuthId, {
+        minLength: payload.minLength,
+        maxLength: payload.maxLength,
+        requireUppercase: payload.requireUppercase,
+        requireLowercase: payload.requireLowercase,
+        requireNumber: payload.requireNumber,
+        requireSpecialChar: payload.requireSpecialChar,
+        enforceHistory: payload.history.enabled,
+        historyCount,
+        enableMaxAge: payload.maxAge.enabled,
+        maxAgeDays,
+        enableMinAge: payload.minAge.enabled,
+        minAgeDays,
+        requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
+      });
+    }
+
+    // Only save to DB if FusionAuth sync succeeded (or tenant has no externalAuthId)
     const result = await this._passwordPolicyRepo.save(
       {
         minLength: payload.minLength,
