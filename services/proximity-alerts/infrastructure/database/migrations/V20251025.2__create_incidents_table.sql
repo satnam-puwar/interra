@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS proximity.incidents (
     description TEXT,
     location GEOGRAPHY(POINT, 4326) NOT NULL,
     radius_meters INTEGER NOT NULL CHECK (radius_meters > 0),
-    status TEXT NOT NULL DEFAULT 'active',
+    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','inactive','resolved')),
     incident_creation_timestamp TIMESTAMPTZ NOT NULL DEFAULT now(),
     ended_at TIMESTAMPTZ,
     metadata JSONB,

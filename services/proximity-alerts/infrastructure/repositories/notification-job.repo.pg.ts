@@ -2,7 +2,7 @@ import type { INotificationJobRepository } from '@domain/repositories';
 import type { NotificationJob } from '@domain/types/jobs';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { getEnvironment } from '@infrastructure/config/environment';
-import type { Kysely, Selectable, Insertable } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 
 export class PgNotificationJobRepository implements INotificationJobRepository {
   constructor(private readonly _client: Kysely<ProximityDatabase>) {}
@@ -18,12 +18,12 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
       .values({
         userId: ensured.userId,
         incidentId: ensured.incidentId,
-        shardId: ensured.shardId!,
+        shardId: ensured.shardId, // ensured now guarantees shardId is present
         status: ensured.status,
         errorMessage: ensured.errorMessage ?? null,
         retryCount: ensured.retryCount ?? null,
         metadata: ensured.metadata ?? null,
-      } as unknown as Insertable<ProximityDatabase['proximity.notification_jobs']>)
+      })
       .returningAll()
       .execute();
   }
@@ -158,8 +158,8 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
     return result != null;
   }
 
-  private static ensureShard(job: NotificationJob): NotificationJob {
-    if (typeof job.shardId === 'number' && job.shardId >= 0) return job;
+  private static ensureShard(job: NotificationJob): NotificationJob & { shardId: number } {
+    if (typeof job.shardId === 'number' && job.shardId >= 0) return job as NotificationJob & { shardId: number };
     const shardId = PgNotificationJobRepository.computeShard(`${job.userId}:${job.incidentId}`);
     return { ...job, shardId };
   }

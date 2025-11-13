@@ -44,7 +44,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
       isInside: state.isInside,
       distanceMeters: state.distanceMeters,
       enteredAt: state.enteredAt ?? null,
-      lastNotifiedAt: hasExplicitLast ? (explicitLast as Date | null) : bump ? now : null,
+      lastNotifiedAt: hasExplicitLast ? (explicitLast ?? null) : bump ? now : null,
       notificationCount: hasExplicitCount ? (explicitCount ?? 0) : bump ? 1 : 0,
       updatedAt: now,
     };
