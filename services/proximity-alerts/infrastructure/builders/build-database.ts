@@ -13,33 +13,20 @@ export interface DatabaseConfig {
 
 export interface DatabaseConnections {
   db: Kysely<ProximityDatabase>;
-  readDb: Kysely<ProximityDatabase>;
 }
 
 export function buildDatabase(config: DatabaseConfig): DatabaseConnections {
-  const writePool = new Pool({
+  const pool = new Pool({
     connectionString: config.connectionString,
     max: config.maxConnectionsWrite ?? 20,
     idleTimeoutMillis: config.idleTimeoutMs ?? 30000,
     connectionTimeoutMillis: config.connectionTimeoutMs ?? 10000,
   });
 
-  const readPool = new Pool({
-    connectionString: config.readConnectionString ?? config.connectionString,
-    max: config.maxConnectionsRead ?? 10,
-    idleTimeoutMillis: config.idleTimeoutMs ?? 30000,
-    connectionTimeoutMillis: config.connectionTimeoutMs ?? 10000,
-  });
-
   const db = new Kysely<ProximityDatabase>({
-    dialect: new PostgresDialect({ pool: writePool }),
+    dialect: new PostgresDialect({ pool }),
     plugins: [new CamelCasePlugin()],
   });
 
-  const readDb = new Kysely<ProximityDatabase>({
-    dialect: new PostgresDialect({ pool: readPool }),
-    plugins: [new CamelCasePlugin()],
-  });
-
-  return { db, readDb };
+  return { db };
 }

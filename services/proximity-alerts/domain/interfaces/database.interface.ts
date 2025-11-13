@@ -7,12 +7,6 @@ export interface IDatabaseService {
   readonly db: unknown;
 
   /**
-   * Read-optimized database handle.
-   * Typed at unknown to keep the domain layer decoupled from specific DB libraries.
-   */
-  readonly readDb: unknown;
-
-  /**
    * Perform any asynchronous initialization and readiness verification.
    * Should throw on failure to ensure callers can await readiness.
    */

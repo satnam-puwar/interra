@@ -79,20 +79,17 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
 
   try {
     // Build database connections directly
-    const { db: writeDb, readDb } = buildDatabase({
+    const { db: builtDb } = buildDatabase({
       connectionString: env.pgConnectionString,
-      readConnectionString: env.pgRoConnectionString,
       maxConnectionsWrite: env.pgMaxConnectionsWrite,
-      maxConnectionsRead: env.pgMaxConnectionsRead,
       idleTimeoutMs: env.pgIdleTimeoutMs,
       connectionTimeoutMs: env.pgConnectionTimeoutMs,
     });
-    db = writeDb;
+    db = builtDb;
 
     // Test database connection
     try {
       await db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
-      await readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       logger.info('✅ Database connection successful');
     } catch (error) {
       logger.error({ error }, '❌ Database connection failed');
@@ -100,7 +97,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     }
 
     // Database Service (only for health checks and closing connections)
-    databaseService = new DatabaseService(writeDb, readDb);
+    databaseService = new DatabaseService(db);
 
     // Redis
     redisService = buildRedis(env);

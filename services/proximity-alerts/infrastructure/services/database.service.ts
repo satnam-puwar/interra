@@ -10,18 +10,11 @@ const logger = pino({
 });
 
 export class DatabaseService implements IDatabaseService {
-  constructor(
-    private readonly _db: Kysely<ProximityDatabase>,
-    private readonly _readDb: Kysely<ProximityDatabase>,
-  ) {}
+  constructor(private readonly _db: Kysely<ProximityDatabase>) {}
 
   // Keep getters for internal infra usage; not part of domain port
   get db(): unknown {
     return this._db;
-  }
-
-  get readDb(): unknown {
-    return this._readDb;
   }
 
   async initialize(): Promise<void> {
@@ -34,7 +27,6 @@ export class DatabaseService implements IDatabaseService {
   async healthCheck(): Promise<boolean> {
     try {
       await this._db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
-      await this._readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
       return true;
     } catch (error) {
       logger.error({ error }, 'Database health check failed');
@@ -44,6 +36,5 @@ export class DatabaseService implements IDatabaseService {
 
   async close(): Promise<void> {
     await this._db.destroy();
-    await this._readDb.destroy();
   }
 }

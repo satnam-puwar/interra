@@ -29,26 +29,24 @@ describe('DatabaseService (with Testcontainers Postgres)', () => {
   });
 
   it('healthCheck returns true on success', async () => {
-    const { db, readDb } = buildDatabase({ connectionString });
-    svc = new DatabaseService(db, readDb);
+    const { db } = buildDatabase({ connectionString });
+    svc = new DatabaseService(db);
     await expect(svc.healthCheck()).resolves.toBe(true);
   });
 
   it('healthCheck returns false on connection error', async () => {
     const badConnectionString = 'postgresql://invalid:invalid@127.0.0.1:9999/doesnotexist';
-    const { db, readDb } = buildDatabase({ connectionString: badConnectionString });
-    const badSvc = new DatabaseService(db, readDb);
+    const { db } = buildDatabase({ connectionString: badConnectionString });
+    const badSvc = new DatabaseService(db);
     await expect(badSvc.healthCheck()).resolves.toBe(false);
     await badSvc.close();
   });
 
-  it('close destroys both connections', async () => {
-    const { db, readDb } = buildDatabase({ connectionString });
+  it('close destroys connection', async () => {
+    const { db } = buildDatabase({ connectionString });
     const destroyDbSpy = vi.spyOn(db, 'destroy');
-    const destroyReadDbSpy = vi.spyOn(readDb, 'destroy');
-    const local = new DatabaseService(db, readDb);
+    const local = new DatabaseService(db);
     await local.close();
     expect(destroyDbSpy).toHaveBeenCalledTimes(1);
-    expect(destroyReadDbSpy).toHaveBeenCalledTimes(1);
   });
 });

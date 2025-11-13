@@ -22,7 +22,7 @@ vi.mock('@src/di', async () => {
 vi.mock('@azure/functions', () => {
   return {
     app: { generic: vi.fn() },
-    trigger: { generic: vi.fn(cfg => cfg) },
+    trigger: { generic: vi.fn((cfg: unknown) => cfg) },
   };
 });
 
@@ -39,18 +39,13 @@ describe('af2 processLocationEventsHandler (integration)', () => {
     process.env.PG_CONNECTION_STRING = `postgresql://${snapshot.connectionConfig.user}:${snapshot.connectionConfig.password}@${snapshot.connectionConfig.host}:${snapshot.connectionConfig.port}/${snapshot.connectionConfig.database}`;
     process.env.PG_RO_CONNECTION_STRING = process.env.PG_CONNECTION_STRING;
     process.env.REDIS_URL = redis.url;
-    process.env.EH_CONN = 'Endpoint=sb://local/;SharedAccessKeyName=test;SharedAccessKey=test';
-    process.env.EH_LOCATIONS = 'locations-eh';
-    process.env.EH_CONSUMER_GROUP = 'af2-cg';
-    process.env.EH_MAX_BATCH_SIZE = '10';
-    process.env.EH_MAX_WAIT_TIME_SEC = '1';
     process.env.CATCHUP_MIN_DISTANCE_METERS = '200';
     process.env.CATCHUP_MIN_INTERVAL_MS = '300000';
     process.env.USER_LOCATIONS_GEOHASH_PRECISION = '5';
   }, 180_000);
 
   afterAll(async () => {
-    // Ensure any infra clients (DB, Redis, EventHub) are closed before stopping containers
+    // Ensure any infra clients (DB, Redis, Service Bus) are closed before stopping containers
     if (capturedContainer) {
       try {
         await capturedContainer.locationEventPublisher.close?.();
@@ -77,12 +72,12 @@ describe('af2 processLocationEventsHandler (integration)', () => {
   });
 
   it('returns early when events array is empty', async () => {
-    const { processLocationEventsHandler } = await import('./index.ts');
+    const { processLocationEventsHandler } = await import('./index');
     await processLocationEventsHandler([], {} as any);
   });
 
   it('filters invalid events and processes only valid ones', async () => {
-    const { processLocationEventsHandler } = await import('./index.ts');
+    const { processLocationEventsHandler } = await import('./index');
 
     const valid = JSON.stringify({
       userId: '11111111-1111-1111-1111-111111111111',
@@ -91,7 +86,7 @@ describe('af2 processLocationEventsHandler (integration)', () => {
     });
     const invalid = JSON.stringify({ userId: 'not-a-uuid', lat: 200, lon: 0 });
 
-    const ctx: any = { partitionContext: { partitionId: 'p0' } };
+    const ctx: any = { partitionId: 'p0' };
     await processLocationEventsHandler([valid, invalid], ctx as any);
     // If no throw, handler processed successfully; deeper assertions would require
     // reading side-effects (e.g., Redis geo, queue) which is beyond scope here.

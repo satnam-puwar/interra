@@ -1,6 +1,6 @@
 # Proximity Alerts Service
 
-The Proximity Alerts service provides real-time location-based incident notifications through the AF2 Azure Function. It processes user location events from Azure Event Hubs and detects when users enter, exit, or remain within incident perimeters, triggering appropriate notifications.
+The Proximity Alerts service provides real-time location-based incident notifications through the AF2 Azure Function. It processes user location events from Azure Service Bus and detects when users enter, exit, or remain within incident perimeters, triggering appropriate notifications.
 
 The service uses a multi-layered architecture with PostgreSQL for data persistence, Redis for performance caching, and Cosmos DB for notification queuing, ensuring reliable and scalable proximity detection.
 
@@ -9,7 +9,7 @@ The service uses a multi-layered architecture with PostgreSQL for data persisten
 - **[Architecture Guide](docs/ARCHITECTURE.md)** - DDD architecture, type safety, and design patterns
 - **[Standards Compliance](docs/STANDARDS-COMPLIANCE.md)** - Phase 1.1 standards and best practices
 - **[Development Guide](docs/DEVELOPMENT-GUIDE.md)** - How to contribute and add features
-- **[AF2 Features](docs/AF2-FEATURES.md)** - Technical and business features overview
+- AF2 Features — see the "AF2 Location Processor Features" section below
 - **[Data Flow](docs/DATA-FLOW.md)** - Architecture and data storage explanation
 - **[Local Testing](docs/LOCAL-TESTING.md)** - Comprehensive local testing guide (all approaches)
 - **[Azure Deployment](docs/DEPLOYMENT-AZURE.md)** - Production deployment guide
@@ -21,7 +21,7 @@ services/proximity-alerts/
 ├── adapters/                            # External interface adapters
 │   └── azure-functions/
 │       └── af2-location-processor/
-│           ├── index.ts                 # Azure Functions v4 (code‑first) Event Hub trigger
+│           ├── index.ts                 # Azure Functions v4 (code‑first) Service Bus queue trigger
 │           ├── host.json                # Functions host configuration
 │           └── Dockerfile.af2           # AF2 container image
 ├── app/                                 # Application services and utilities
@@ -54,6 +54,45 @@ Tests are co‑located next to source files using the pattern `*.spec.ts`.
 - **Centralized Notification Queue**: Reliable deduplication and delivery
 - **Multi-Layer Architecture**: PostgreSQL + Redis + Cosmos DB for optimal performance
 
+## AF2 Location Processor Features
+
+The AF2 (Azure Function 2) Location Processor is the core component of the proximity alerts service, providing real-time location event processing and incident perimeter detection capabilities.
+
+### Architecture
+
+- Event Boundary: Receives events from Azure Service Bus queue with string IDs
+- Type Conversion: Converts string IDs to UUID types for internal processing
+- Application Layer: Orchestrates multiple services for location processing
+- Infrastructure: Uses PostgreSQL (PostGIS), Redis, and Cosmos DB
+
+### Type Safety
+
+- Zero `any` in production code
+- UUID types internally; strings only at queue/DB boundaries
+- Helper functions convert string ↔ UUID
+
+### Technical Features
+
+- Azure Functions v4 code-first model (Service Bus queue trigger)
+- Batched processing
+- DI container lazy initialization
+- Containerized deployment (multi-stage Docker build)
+
+### Business Features
+
+- Static incident perimeter checks (entry/exit/stay + reminders)
+- Dynamic catch-up guardrail (movement/time thresholds)
+- Geohash-sharded user locations in Redis
+- RGI-based fast incident lookups for LOI updates
+- Centralized notification deduplication + queueing
+
+### Selected Configuration
+
+- SB_CONN, SB_LOCATIONS_QUEUE
+- PG_CONNECTION_STRING, REDIS_URL
+- PERIMETER_REMINDER_INTERVAL_MS, CATCHUP_MIN_DISTANCE_METERS, CATCHUP_MIN_INTERVAL_MS
+- USER_LOCATIONS_GEOHASH_PRECISION
+
 ## Environment variables
 
 The service reads configuration from env vars. Tests auto-fill safe defaults (see `infrastructure/config/environment.ts`).
@@ -74,17 +113,17 @@ The service reads configuration from env vars. Tests auto-fill safe defaults (se
   - COSMOS_AUTO_PROVISION: default `true` (tests force `false`)
   - COSMOS_REQUEST_TIMEOUT_MS, COSMOS_MAX_WAIT_TIME_SEC
   - SKIP_COSMOS_VERIFY: default `false` (tests force `true`)
-- Event Hubs
-  - EH_CONN: connection string (required)
-  - EH_LOCATIONS: hub name for locations (default `locations-eh`)
-  - EH_CONSUMER_GROUP: default `af2-cg`
+- Service Bus
+  - SB_CONN: connection string (required)
+  - SB_LOCATIONS_QUEUE: queue name for locations (e.g., `location-processor`)
+  - SB_NOTIFICATIONS_QUEUE: queue name for notifications (e.g., `notification`)
 - Processor tuning
   - CATCHUP_MIN_DISTANCE_METERS: default `200`
   - CATCHUP_MIN_INTERVAL_MS: default `300000`
   - USER_LOCATIONS_GEOHASH_PRECISION: default `5`
   - PERIMETER_REMINDER_INTERVAL_MS: optional
 
-Tip: For local tests you typically only need `PG_CONNECTION_STRING` and `EH_CONN`; the rest default to test-friendly values.
+Tip: For local tests you typically only need `PG_CONNECTION_STRING`, `REDIS_URL`, and `SB_CONN`; the rest have sample defaults.
 
 ## Testing Options
 
@@ -125,7 +164,7 @@ The service follows a **Domain-Driven Design (DDD)** pattern with clear layer se
 
 - **Domain**: Pure business logic, entities with UUID types, no framework dependencies
 - **Application**: Service orchestration and use cases, dependency injection
-- **Adapters**: External interface implementations (Azure Functions, Event Hub)
+- **Adapters**: External interface implementations (Azure Functions, Service Bus)
 - **Infrastructure**: Repositories, database (Kysely), and external services
 
 **Key Architectural Highlights**:
