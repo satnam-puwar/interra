@@ -14,7 +14,7 @@ import type {
 } from '@domain/interfaces';
 import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
-import { ConfigurationError, UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
+import { ConfigurationError, UnauthorizedError, BadValueError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -639,10 +639,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
           throw new BadValueError(errorMessage);
         }
         if (response.status === 401 || response.status === 403) {
-          throw new UnauthorizedError('Unauthorized to update FusionAuth tenant password policy');
+          throw new UnauthorizedError('Unauthorized to update tenant password policy in FusionAuth');
         }
         if (response.status === 404) {
-          throw new UnauthorizedError(`FusionAuth tenant not found: ${tenantId.attributes.value}`);
+          throw new NotFoundError(`Tenant with id ${tenantId.attributes.value} not found in FusionAuth`);
         }
         if (response.status === 422) {
           throw new UnprocessableEntityError(errorMessage);

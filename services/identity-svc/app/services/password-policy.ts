@@ -77,7 +77,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     // Sync password policy to FusionAuth FIRST to ensure it succeeds before updating DB
     const tenant = await this._tenantRepository.getById(tenantId);
     if (!tenant) {
-      throw new NotFoundError('Tenant not found');
+      throw new NotFoundError(`Tenant with id ${tenantId.attributes.value} not found`);
     }
 
     if (tenant.attributes.externalAuthId) {
