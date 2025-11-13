@@ -529,6 +529,24 @@ export class ExternalAuthRepository implements IOauth2Repository {
         throw new ConfigurationError('historyCount must be specified when enforceHistory is true.');
       }
 
+      // Validate maximum password age configuration
+      if (
+        policy &&
+        policy.enableMaxAge &&
+        (policy.maxAgeDays === null || policy.maxAgeDays === undefined || policy.maxAgeDays <= 0)
+      ) {
+        throw new ConfigurationError('maxAgeDays must be a positive number when enableMaxAge is true.');
+      }
+
+      // Validate minimum password age configuration
+      if (
+        policy &&
+        policy.enableMinAge &&
+        (policy.minAgeDays === null || policy.minAgeDays === undefined || policy.minAgeDays <= 0)
+      ) {
+        throw new ConfigurationError('minAgeDays must be a positive number when enableMinAge is true.');
+      }
+
       const tenantBody: FusionAuthTenantBody = {
         tenant: {
           name: tenantName,
@@ -541,17 +559,17 @@ export class ExternalAuthRepository implements IOauth2Repository {
               requireNumber: Boolean(policy.requireNumber),
               rememberPreviousPasswords: {
                 enabled: Boolean(policy.enforceHistory),
-                count: policy.historyCount ?? 0,
+                count: policy.historyCount!,
               },
               validateOnLogin: false,
             },
             maximumPasswordAge: {
               enabled: Boolean(policy.enableMaxAge),
-              days: policy.maxAgeDays ?? 0,
+              days: policy.maxAgeDays!,
             },
             minimumPasswordAge: {
               enabled: Boolean(policy.enableMinAge),
-              seconds: policy.minAgeDays !== null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
+              seconds: Math.floor(policy.minAgeDays! * 24 * 60 * 60),
             },
             requireChangePasswordOnFirstLogin: policy.requireChangeOnFirstLogin,
           }),

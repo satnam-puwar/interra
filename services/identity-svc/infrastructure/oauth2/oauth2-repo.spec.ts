@@ -456,6 +456,173 @@ describe('ExternalAuthRepository', () => {
       expect(res.tenantId).toBeDefined();
       expect(res.tenantName).toBe('Acme');
     });
+
+    it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is null', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: true,
+        maxAgeDays: null, // Invalid: enabled but null
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'maxAgeDays must be a positive number when enableMaxAge is true',
+      );
+    });
+
+    it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is 0', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: true,
+        maxAgeDays: 0, // Invalid: cannot be 0
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'maxAgeDays must be a positive number when enableMaxAge is true',
+      );
+    });
+
+    it('throws ConfigurationError when enableMinAge is true but minAgeDays is null', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: true,
+        minAgeDays: null, // Invalid: enabled but null
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'minAgeDays must be a positive number when enableMinAge is true',
+      );
+    });
+
+    it('throws ConfigurationError when enableMinAge is true but minAgeDays is 0', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: true,
+        minAgeDays: 0, // Invalid: cannot be 0
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'minAgeDays must be a positive number when enableMinAge is true',
+      );
+    });
+
+    it('accepts valid password policy with enableMaxAge true and valid maxAgeDays', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: true,
+        maxAgeDays: 90, // Valid: positive number
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('MaxAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+    });
+
+    it('accepts valid password policy with enableMinAge true and valid minAgeDays', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: true,
+        minAgeDays: 1, // Valid: positive number
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('MinAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+    });
+
+    it('accepts valid password policy with both age constraints enabled', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: true,
+        maxAgeDays: 90, // Valid
+        enableMinAge: true,
+        minAgeDays: 1, // Valid
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('BothAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+    });
   });
 
   describe('deleteExternalTenant', () => {
