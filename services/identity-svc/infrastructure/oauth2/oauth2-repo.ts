@@ -464,24 +464,26 @@ export class ExternalAuthRepository implements IOauth2Repository {
     requireChangePasswordOnFirstLogin: boolean;
   } {
     // Ensure maxLength is always greater than minLength as required by FusionAuth
+    const { maxLength: providedMaxLength, minLength } = policy;
     let maxLength: number;
-    if (policy.maxLength != null && policy.maxLength > 0) {
+    
+    if (providedMaxLength != null && providedMaxLength > 0) {
       // If maxLength is provided, validate it's greater than minLength
-      if (policy.maxLength <= policy.minLength) {
+      if (providedMaxLength <= minLength) {
         throw new BadValueError(
-          `Password maxLength (${policy.maxLength}) must be greater than minLength (${policy.minLength})`,
+          `Password maxLength (${providedMaxLength}) must be greater than minLength (${minLength})`,
         );
       }
-      maxLength = policy.maxLength;
+      maxLength = providedMaxLength;
     } else {
       // If maxLength is not provided, use a safe default that's greater than minLength
       // Use 256 as a reasonable upper limit, but ensure it's > minLength
-      maxLength = Math.max(policy.minLength + 1, 256);
+      maxLength = Math.max(minLength + 1, 256);
     }
 
     return {
       passwordValidationRules: {
-        minLength: policy.minLength,
+        minLength,
         maxLength,
         requireMixedCase: Boolean(policy.requireUppercase || policy.requireLowercase),
         requireNonAlpha: Boolean(policy.requireSpecialChar),
