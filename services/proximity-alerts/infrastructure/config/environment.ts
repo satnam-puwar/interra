@@ -115,7 +115,10 @@ export function loadEnvironment(): EnvironmentConfig {
   });
 
   // Redis
-  const redisUrl = (process.env.REDIS_URL ?? 'redis://localhost:6379').trim();
+  const redisUrl = process.env.REDIS_URL?.trim();
+  if (redisUrl == null || redisUrl === '') {
+    throw new ConfigurationError('REDIS_URL must be set');
+  }
   const redisReconnectMultiplier = parseIntWithDefault(process.env.REDIS_RECONNECT_MULTIPLIER, 50, {
     min: 1,
   });
