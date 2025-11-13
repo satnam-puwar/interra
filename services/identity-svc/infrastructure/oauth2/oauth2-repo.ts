@@ -679,7 +679,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
         error instanceof ConfigurationError ||
         error instanceof BadValueError ||
         error instanceof UnauthorizedError ||
-        error instanceof UnprocessableEntityError
+        error instanceof UnprocessableEntityError ||
+        error instanceof NotFoundError
       ) {
         throw error;
       }
