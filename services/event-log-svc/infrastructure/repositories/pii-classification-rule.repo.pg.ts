@@ -8,7 +8,7 @@ import type {
 } from '@domain/entities/pii-classification.entity';
 import { PIIClassificationRule as PIIClassificationRuleEntity } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
-import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
@@ -20,20 +20,19 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
     private readonly systemTenantId: UUID,
   ) {}
 
-  async save(rule: PIIClassificationRule, principal: Principal): Promise<PIIClassificationRule> {
-    // Update the metadata before persisting
-    rule.updatedBy = principal.userId;
-    rule.updatedAt = new Date();
-
+  async save(rule: PIIClassificationRule): Promise<PIIClassificationRule> {
     // Check if the rule already exists in the database
     const existing = await this.db
       .selectFrom('event_log.pii_classification_rules')
-      .select('id')
+      .select(['id', 'tenantId'])
       .where('id', '=', rule.id.attributes.value)
       .where('tenantId', '=', rule.attributes.tenantId.attributes.value)
       .executeTakeFirst();
 
     if (existing != null) {
+      if (existing.tenantId !== rule.attributes.tenantId.attributes.value) {
+        throw new BadValueError('Tenant ID mismatch on update');
+      }
       // UPDATE existing rule
       const result = await this.db
         .updateTable('event_log.pii_classification_rules')
