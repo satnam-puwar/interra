@@ -10,6 +10,7 @@ const external = [
   'tedious',
   'oracledb',
   'pg-query-stream',
+  '@azure/functions-core',
 ];
 
 // Get service from command line arguments
@@ -42,6 +43,16 @@ const serviceConfig = {
     entryPoint: 'services/attachment-svc/main.ts',
     outfile: 'dist/attachment-svc.cjs',
     tsconfig: 'services/attachment-svc/tsconfig.json',
+  },
+  'proximity-alerts-af2-di': {
+    entryPoint: 'services/proximity-alerts/di.ts',
+    outfile: 'dist/proximity-alerts-af2-di.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
+  'proximity-alerts-af2-func': {
+    entryPoint: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts',
+    outfile: 'dist/proximity-alerts-af2-func.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
   },
   'cad-svc': {
     entryPoint: 'services/cad-svc/main.ts',
