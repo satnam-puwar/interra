@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS proximity.incidents (
     ended_at TIMESTAMPTZ,
     metadata JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by UUID NOT NULL,
+    updated_by UUID NOT NULL
 );
 
 -- Create indexes for incidents
@@ -40,3 +42,5 @@ COMMENT ON TABLE proximity.incidents IS 'Stores incident data for proximity noti
 COMMENT ON COLUMN proximity.incidents.location IS 'PostGIS GEOGRAPHY point for incident location';
 COMMENT ON COLUMN proximity.incidents.radius_meters IS 'Notification radius in meters for this incident';
 COMMENT ON COLUMN proximity.incidents.incident_creation_timestamp IS 'Timestamp from incident for partitioning and cleanup purposes';
+COMMENT ON COLUMN proximity.incidents.created_by IS 'Actor that created the row';
+COMMENT ON COLUMN proximity.incidents.updated_by IS 'Actor that last updated the row';

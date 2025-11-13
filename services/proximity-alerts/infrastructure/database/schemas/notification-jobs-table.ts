@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 export interface NotificationJobsTable {
-  id: string;
+  id: Generated<string>;
   userId: string;
   incidentId: string;
   shardId: number;

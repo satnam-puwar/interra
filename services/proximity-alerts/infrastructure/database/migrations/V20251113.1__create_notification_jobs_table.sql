@@ -1,9 +1,7 @@
 -- Create notification_jobs table for queuing notification processing
 -- This table stores jobs for processing proximity notifications with sharding support
 
-DROP TABLE IF EXISTS proximity.notification_jobs CASCADE;
-
-CREATE TABLE proximity.notification_jobs (
+CREATE TABLE IF NOT EXISTS proximity.notification_jobs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
     incident_id UUID NOT NULL,

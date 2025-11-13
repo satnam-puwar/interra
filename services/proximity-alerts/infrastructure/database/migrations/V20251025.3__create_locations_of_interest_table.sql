@@ -13,7 +13,9 @@ CREATE TABLE IF NOT EXISTS proximity.locations_of_interest (
     incident_creation_timestamp TIMESTAMPTZ,
     notification_methods TEXT[] NOT NULL DEFAULT ARRAY['push']::TEXT[],
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_by UUID NOT NULL,
+    updated_by UUID NOT NULL
 );
 
 -- Create indexes for locations_of_interest
@@ -38,3 +40,5 @@ COMMENT ON TABLE proximity.locations_of_interest IS 'Stores user locations of in
 COMMENT ON COLUMN proximity.locations_of_interest.location IS 'PostGIS GEOGRAPHY point for spatial proximity queries';
 COMMENT ON COLUMN proximity.locations_of_interest.radius_meters IS 'Notification radius in meters for this location of interest';
 COMMENT ON COLUMN proximity.locations_of_interest.notification_methods IS 'Array of notification methods: push, email, sms';
+COMMENT ON COLUMN proximity.locations_of_interest.created_by IS 'Actor that created the row';
+COMMENT ON COLUMN proximity.locations_of_interest.updated_by IS 'Actor that last updated the row';

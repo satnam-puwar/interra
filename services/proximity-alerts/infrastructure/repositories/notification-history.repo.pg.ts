@@ -1,16 +1,12 @@
 import type { INotificationHistoryRepository } from '@domain/repositories';
 import type { NotificationHistory } from '@domain/types/jobs';
 import type { ProximityDatabase } from '@infrastructure/database';
-import type { Kysely, Selectable, Insertable } from 'kysely';
+import type { Kysely, Selectable } from 'kysely';
 
 export class PgNotificationHistoryRepository implements INotificationHistoryRepository {
   constructor(private readonly _client: Kysely<ProximityDatabase>) {}
 
   async create(history: NotificationHistory): Promise<void> {
-    // id and createdAt are generated automatically by the database
-    // Kysely's Insertable type requires all fields including Generated ones, but at runtime
-    // Kysely accepts objects without Generated fields. This assertion is safe because we're
-    // omitting only database-generated fields that Kysely will handle automatically.
     await this._client
       .insertInto('proximity.notification_history')
       .values({
@@ -21,7 +17,7 @@ export class PgNotificationHistoryRepository implements INotificationHistoryRepo
         status: history.status,
         errorMessage: history.errorMessage ?? null,
         metadata: history.metadata ?? null,
-      } as unknown as Insertable<ProximityDatabase['proximity.notification_history']>)
+      })
       .returningAll()
       .execute();
   }

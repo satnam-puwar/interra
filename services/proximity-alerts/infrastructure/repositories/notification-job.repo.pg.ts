@@ -100,7 +100,7 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
     return rows.map(PgNotificationJobRepository.mapToNotificationJob);
   }
 
-  async updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string): Promise<void> {
+  async updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string | null): Promise<void> {
     // Get current version from database
     const current = await this._client
       .selectFrom('proximity.notification_jobs')
@@ -121,10 +121,15 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
       version: current.version + 1,
     };
 
-    if (errorMessage != null && errorMessage !== '') {
-      updateData.errorMessage = errorMessage;
-    } else if (errorMessage === null) {
+    // Allow explicit null to clear the error message.
+    // Undefined or empty string -> no change.
+    if (errorMessage === null) {
       updateData.errorMessage = null;
+    } else if (typeof errorMessage === 'string') {
+      const trimmed = errorMessage.trim();
+      if (trimmed.length > 0) {
+        updateData.errorMessage = trimmed;
+      }
     }
 
     // Use optimistic concurrency: increment version and check it matches

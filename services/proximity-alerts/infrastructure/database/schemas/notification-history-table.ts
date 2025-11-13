@@ -1,7 +1,7 @@
 import type { Generated } from 'kysely';
 
 export interface NotificationHistoryTable {
-  id: string;
+  id: Generated<string>;
   userId: string;
   incidentId: string;
   deliveredAt: Date;

@@ -33,16 +33,19 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     const incidentIdValue = state.incidentId.attributes.value;
     const bump = !!state.bumpNotification;
     const now = state.now ?? new Date();
-    const explicitCount = state.notificationCount ?? null;
-    const explicitLast = state.lastNotifiedAt ?? null;
+    // Detect explicit overrides, including explicit nulls
+    const hasExplicitCount = Object.prototype.hasOwnProperty.call(state, 'notificationCount');
+    const hasExplicitLast = Object.prototype.hasOwnProperty.call(state, 'lastNotifiedAt');
+    const explicitCount = hasExplicitCount ? state.notificationCount : undefined;
+    const explicitLast = hasExplicitLast ? state.lastNotifiedAt : undefined;
     const upsertData = {
       userId: userIdValue,
       incidentId: incidentIdValue,
       isInside: state.isInside,
       distanceMeters: state.distanceMeters,
       enteredAt: state.enteredAt ?? null,
-      lastNotifiedAt: explicitLast ?? (bump ? now : null),
-      notificationCount: explicitCount ?? (bump ? 1 : 0),
+      lastNotifiedAt: hasExplicitLast ? (explicitLast as Date | null) : bump ? now : null,
+      notificationCount: hasExplicitCount ? (explicitCount ?? 0) : bump ? 1 : 0,
       updatedAt: now,
     };
     const [upserted] = await this._client
@@ -53,12 +56,12 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
           isInside: upsertData.isInside,
           distanceMeters: upsertData.distanceMeters,
           enteredAt: sql`COALESCE(EXCLUDED.entered_at, "proximity"."user_perimeter_state".entered_at)`,
-          lastNotifiedAt:
-            explicitLast ??
-            sql`CASE WHEN ${bump} THEN ${now} ELSE "proximity"."user_perimeter_state".last_notified_at END`,
-          notificationCount:
-            explicitCount ??
-            sql`CASE WHEN ${bump} THEN COALESCE("proximity"."user_perimeter_state".notification_count, 0) + 1 ELSE "proximity"."user_perimeter_state".notification_count END`,
+          lastNotifiedAt: hasExplicitLast
+            ? sql`EXCLUDED.last_notified_at`
+            : sql`CASE WHEN ${bump} THEN ${now} ELSE "proximity"."user_perimeter_state".last_notified_at END`,
+          notificationCount: hasExplicitCount
+            ? sql`EXCLUDED.notification_count`
+            : sql`CASE WHEN ${bump} THEN COALESCE("proximity"."user_perimeter_state".notification_count, 0) + 1 ELSE "proximity"."user_perimeter_state".notification_count END`,
           updatedAt: sql`GREATEST(EXCLUDED.updated_at, "proximity"."user_perimeter_state".updated_at)`,
         }),
       )

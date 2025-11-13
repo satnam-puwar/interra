@@ -1,9 +1,7 @@
 -- Create notification_history table for tracking notification delivery
 -- This table stores history of notifications that have been delivered
 
-DROP TABLE IF EXISTS proximity.notification_history CASCADE;
-
-CREATE TABLE proximity.notification_history (
+CREATE TABLE IF NOT EXISTS proximity.notification_history (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL,
     incident_id UUID NOT NULL,
