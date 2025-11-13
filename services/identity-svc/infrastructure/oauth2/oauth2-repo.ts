@@ -466,7 +466,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     // Ensure maxLength is always greater than minLength as required by FusionAuth
     const { maxLength: providedMaxLength, minLength } = policy;
     let maxLength: number;
-    
+
     if (providedMaxLength != null && providedMaxLength > 0) {
       // If maxLength is provided, validate it's greater than minLength
       if (providedMaxLength <= minLength) {
