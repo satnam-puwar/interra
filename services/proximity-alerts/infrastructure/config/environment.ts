@@ -18,16 +18,8 @@ export interface EnvironmentConfig {
   redisReconnectMultiplier: number;
   redisReconnectMaxDelayMs: number;
 
-  // Cosmos
-  cosmosEndpoint?: string;
-  cosmosKey?: string;
-  cosmosConnectionString?: string;
-  cosmosDb: string;
-  cosmosAutoProvision: boolean;
-  cosmosJobShards: number;
-  cosmosRequestTimeoutMs: number;
-  cosmosMaxWaitTimeSec: number;
-  skipCosmosVerify: boolean;
+  // Notification Job Sharding
+  notificationJobShards: number;
 
   // Event Hubs
   eventHubConnectionString: string;
@@ -36,6 +28,10 @@ export interface EnvironmentConfig {
   eventHubConsumerGroup: string;
   eventHubMaxBatchSize: number;
   eventHubMaxWaitTimeSec: number;
+
+  // Service Bus (Notification)
+  notificationServiceBusConnectionString?: string;
+  notificationServiceBusTopicName?: string;
 
   // Processor tuning
   catchupMinDistanceMeters: number;
@@ -92,24 +88,17 @@ export function loadEnvironment(): EnvironmentConfig {
     if (process.env.REDIS_URL == null || process.env.REDIS_URL.trim() === '') {
       process.env.REDIS_URL = 'redis://localhost:6379';
     }
-    // Avoid provisioning in unit tests
-    if (process.env.COSMOS_AUTO_PROVISION == null || process.env.COSMOS_AUTO_PROVISION.trim() === '') {
-      process.env.COSMOS_AUTO_PROVISION = 'false';
-    }
-    // Provide a valid, local Cosmos endpoint/key to satisfy SDK URL validation without making network calls
-    if (process.env.COSMOS_ENDPOINT == null || process.env.COSMOS_ENDPOINT.trim() === '') {
-      process.env.COSMOS_ENDPOINT = 'https://localhost:8081';
-    }
-    if (process.env.COSMOS_KEY == null || process.env.COSMOS_KEY.trim() === '') {
-      process.env.COSMOS_KEY = 'local-test-key';
-    }
-    // Ensure any optional verification logic is skipped in tests
-    if (process.env.SKIP_COSMOS_VERIFY == null || process.env.SKIP_COSMOS_VERIFY.trim() === '') {
-      process.env.SKIP_COSMOS_VERIFY = 'true';
-    }
     // Quieter logs in tests
     if (process.env.LOG_LEVEL == null || process.env.LOG_LEVEL.trim() === '') {
       process.env.LOG_LEVEL = 'warn';
+    }
+    // Service Bus test defaults
+    if (
+      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING == null ||
+      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING.trim() === ''
+    ) {
+      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING =
+        'Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local';
     }
   }
 
@@ -141,45 +130,14 @@ export function loadEnvironment(): EnvironmentConfig {
   });
   const redisReconnectMaxDelayMs = parseIntWithDefault(process.env.REDIS_RECONNECT_MAX_DELAY_MS, 500, { min: 0 });
 
-  // Cosmos
-  let cosmosEndpoint = process.env.COSMOS_ENDPOINT?.trim();
-  let cosmosKey = process.env.COSMOS_KEY?.trim();
-  const cosmosConnectionString = process.env.COSMOS_CONNECTION_STRING?.trim();
-  const hasCosmosEndpoint = typeof cosmosEndpoint === 'string' && cosmosEndpoint !== '';
-  const hasCosmosKey = typeof cosmosKey === 'string' && cosmosKey !== '';
-  const hasCosmosConnStr = typeof cosmosConnectionString === 'string' && cosmosConnectionString !== '';
-  if ((!hasCosmosEndpoint || !hasCosmosKey) && hasCosmosConnStr) {
-    const parts = cosmosConnectionString
-      .split(';')
-      .map(p => p.trim())
-      .filter(Boolean);
-    const map: Record<string, string> = {};
-    for (const p of parts) {
-      const eq = p.indexOf('=');
-      if (eq > 0) map[p.slice(0, eq).trim()] = p.slice(eq + 1).trim();
-    }
-    cosmosEndpoint = cosmosEndpoint ?? map.AccountEndpoint ?? map.Endpoint;
-    cosmosKey = cosmosKey ?? map.AccountKey ?? map.Key;
-  }
-  // Final safety net for tests: ensure valid defaults if still missing
-  if (isTestRun) {
-    if (cosmosEndpoint == null || cosmosEndpoint === '') {
-      cosmosEndpoint = 'https://localhost:8081';
-    }
-    if (cosmosKey == null || cosmosKey === '') {
-      cosmosKey = 'local-test-key';
-    }
-  }
-  const cosmosDb = (process.env.COSMOS_DB ?? 'cosnodb-pub').trim();
-  const cosmosAutoProvision = parseBool(process.env.COSMOS_AUTO_PROVISION, true);
-  const cosmosJobShards = parseIntWithDefault(process.env.COSMOS_JOB_SHARDS, 10, { min: 1 });
-  const cosmosRequestTimeoutMs = parseIntWithDefault(process.env.COSMOS_REQUEST_TIMEOUT_MS, 10000, {
-    min: 0,
-  });
-  const cosmosMaxWaitTimeSec = parseIntWithDefault(process.env.COSMOS_MAX_WAIT_TIME_SEC, 30, {
-    min: 0,
-  });
-  const skipCosmosVerify = parseBool(process.env.SKIP_COSMOS_VERIFY, false);
+  // Notification Job Sharding
+  const notificationJobShards = parseIntWithDefault(
+    process.env.NOTIFICATION_JOB_SHARDS ?? process.env.COSMOS_JOB_SHARDS,
+    10,
+    {
+      min: 1,
+    },
+  );
 
   // Event Hubs
   const eventHubConnectionString = process.env.EH_CONN?.trim();
@@ -193,6 +151,10 @@ export function loadEnvironment(): EnvironmentConfig {
   const eventHubMaxWaitTimeSec = parseIntWithDefault(process.env.EH_MAX_WAIT_TIME_SEC, 5, {
     min: 0,
   });
+
+  // Service Bus (Notification)
+  const notificationServiceBusConnectionString = process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING?.trim();
+  const notificationServiceBusTopicName = process.env.NOTIFICATION_SERVICE_BUS_TOPIC_NAME?.trim() ?? 'notification';
 
   // Processor tuning
   const catchupMinDistanceMeters = parseIntWithDefault(process.env.CATCHUP_MIN_DISTANCE_METERS, 200, { min: 0 });
@@ -228,21 +190,15 @@ export function loadEnvironment(): EnvironmentConfig {
     redisUrl,
     redisReconnectMultiplier,
     redisReconnectMaxDelayMs,
-    cosmosEndpoint,
-    cosmosKey,
-    cosmosConnectionString,
-    cosmosDb,
-    cosmosAutoProvision,
-    cosmosJobShards,
-    cosmosRequestTimeoutMs,
-    cosmosMaxWaitTimeSec,
-    skipCosmosVerify,
+    notificationJobShards,
     eventHubConnectionString,
     incidentsEventHubName,
     locationsEventHubName,
     eventHubConsumerGroup,
     eventHubMaxBatchSize,
     eventHubMaxWaitTimeSec,
+    notificationServiceBusConnectionString,
+    notificationServiceBusTopicName,
     catchupMinDistanceMeters,
     catchupMinIntervalMs,
     userLocationsGeohashPrecision,

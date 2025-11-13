@@ -62,7 +62,7 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
           notificationCount: hasExplicitCount
             ? sql`EXCLUDED.notification_count`
             : sql`CASE WHEN ${bump} THEN COALESCE("proximity"."user_perimeter_state".notification_count, 0) + 1 ELSE "proximity"."user_perimeter_state".notification_count END`,
-          updatedAt: sql`GREATEST(EXCLUDED.updated_at, "proximity"."user_perimeter_state".updated_at)`,
+          updatedAt: sql`EXCLUDED.updated_at`,
         }),
       )
       .returningAll()

@@ -34,6 +34,9 @@
     "AzureWebJobs.locationProcessor.Disabled": "true",
     "PROXIMITY_KM": 2,
     "COSMOS_REQUEST_TIMEOUT_MS": 10000,
-    "COSMOS_MAX_WAIT_TIME_SEC": 30
+    "COSMOS_MAX_WAIT_TIME_SEC": 30,
+
+    "NOTIFICATION_SERVICE_BUS_CONNECTION_STRING": "Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local",
+    "NOTIFICATION_SERVICE_BUS_TOPIC_NAME": "notification"
   }
 }

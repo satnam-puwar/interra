@@ -17,13 +17,6 @@ interface MockRedisService {
   healthCheck?: ReturnType<typeof vi.fn>;
 }
 
-interface MockCosmosService {
-  shouldEnqueue?: ReturnType<typeof vi.fn>;
-  enqueueNotification: ReturnType<typeof vi.fn>;
-  verifyInfrastructure?: ReturnType<typeof vi.fn>;
-  close?: ReturnType<typeof vi.fn>;
-}
-
 interface MockPerimeterStateService {
   checkPerimeterTransition?: ReturnType<typeof vi.fn>;
   upsertState?: ReturnType<typeof vi.fn>;
@@ -73,7 +66,6 @@ interface MockLoiUpdateProcessorService {
 
 interface MockLocationProcessorContainer {
   redisService: MockRedisService;
-  cosmosService: MockCosmosService;
   perimeterStateService: MockPerimeterStateService;
   incidentPerimeterService: MockIncidentPerimeterService;
   reverseGeofenceService: MockReverseGeofenceService;
@@ -97,10 +89,6 @@ describe('LocationProcessorCoreService', () => {
         geoAdd: vi.fn(async () => Promise.resolve(1)),
         setField: vi.fn(async () => Promise.resolve(1)),
         expire: vi.fn(async () => Promise.resolve(1)),
-      },
-      cosmosService: {
-        shouldEnqueue: vi.fn(async () => Promise.resolve(true)),
-        enqueueNotification: vi.fn(async () => Promise.resolve(undefined)),
       },
       perimeterStateService: {
         checkPerimeterTransition: vi.fn(async () => Promise.resolve([] as unknown[])),
@@ -176,10 +164,6 @@ describe('LocationProcessorCoreService', () => {
   });
 
   it('still computes RGI and writes to redis when shouldEnqueue=false (only notifications are gated)', async () => {
-    container.cosmosService.shouldEnqueue = vi.fn(async () => {
-      await Promise.resolve();
-      return false;
-    });
     await svc.processEvents(
       [
         {

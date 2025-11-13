@@ -13,6 +13,7 @@ import type {
   IReverseGeofenceService,
   IRGIIndexService,
 } from '@domain/interfaces';
+import type { INotificationPublisher } from '@domain/interfaces/notification-publisher.interface';
 import type {
   IIncidentRepository,
   ILocationOfInterestRepository,
@@ -25,6 +26,7 @@ import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildLocationPublisher } from '@infrastructure/builders/build-eventhub';
+import { buildNotificationPublisher } from '@infrastructure/builders/build-service-bus';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
 import { buildDatabase } from '@infrastructure/builders/build-database';
@@ -44,6 +46,7 @@ export interface ProximityAlertsDIContainer {
   databaseService: IDatabaseService;
   redisService: IKeyValueService;
   locationEventPublisher: IEventPublisher<LocationEvent>;
+  notificationPublisher?: INotificationPublisher;
 
   // Repository Services
   incidentRepository: IIncidentRepository;
@@ -71,6 +74,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   let databaseService: IDatabaseService | undefined;
   let redisService: IKeyValueService | undefined;
   let locationEventPublisher: IEventPublisher<LocationEvent> | undefined;
+  let notificationPublisher: INotificationPublisher | undefined;
   let db: Kysely<ProximityDatabase> | undefined;
 
   try {
@@ -105,8 +109,11 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     // Event Hub - Only locations publisher is required
     locationEventPublisher = buildLocationPublisher(env);
 
+    // Service Bus - Notification publisher (optional)
+    notificationPublisher = await buildNotificationPublisher(env);
+
     // Repositories
-    const repos = buildRepositories(db);
+    const repos = buildRepositories(db, notificationPublisher);
 
     // App services
     const services = buildApplicationServices(env, repos, {
@@ -118,6 +125,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       databaseService,
       redisService,
       locationEventPublisher: locationEventPublisher!,
+      ...(notificationPublisher ? { notificationPublisher } : {}),
       ...repos,
       ...services,
     };
@@ -128,6 +136,11 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       await locationEventPublisher?.close();
     } catch (ehErr) {
       logger.warn({ error: ehErr }, '⚠️ Error closing event hub service during cleanup');
+    }
+    try {
+      await notificationPublisher?.close();
+    } catch (sbErr) {
+      logger.warn({ error: sbErr }, '⚠️ Error closing service bus publisher during cleanup');
     }
     try {
       await redisService?.close();
@@ -152,6 +165,9 @@ export async function disposeContainer(container: ProximityAlertsDIContainer): P
     await container.databaseService.close();
     await container.redisService.close();
     await container.locationEventPublisher.close();
+    if (container.notificationPublisher) {
+      await container.notificationPublisher.close();
+    }
     logger.info('✅ Container disposed successfully');
   } catch (error) {
     logger.error({ error }, '❌ Error disposing container');

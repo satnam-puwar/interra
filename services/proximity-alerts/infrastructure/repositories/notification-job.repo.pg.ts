@@ -2,10 +2,21 @@ import type { INotificationJobRepository } from '@domain/repositories';
 import type { NotificationJob } from '@domain/types/jobs';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { getEnvironment } from '@infrastructure/config/environment';
+import type { INotificationPublisher } from '@domain/interfaces/notification-publisher.interface';
+import type { NotificationJobEvent } from '@domain/types/notification-events';
 import type { Kysely, Selectable } from 'kysely';
+import pino from 'pino';
+
+const logger = pino({
+  level: getEnvironment().logLevel ?? 'info',
+  base: { service: 'proximity-alerts-repo' },
+});
 
 export class PgNotificationJobRepository implements INotificationJobRepository {
-  constructor(private readonly _client: Kysely<ProximityDatabase>) {}
+  constructor(
+    private readonly _client: Kysely<ProximityDatabase>,
+    private readonly notificationPublisher?: INotificationPublisher,
+  ) {}
 
   async create(job: NotificationJob): Promise<void> {
     const ensured = PgNotificationJobRepository.ensureShard(job);
@@ -13,7 +24,7 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
     // Kysely's Insertable type requires all fields including Generated ones, but at runtime
     // Kysely accepts objects without Generated fields. This assertion is safe because we're
     // omitting only database-generated fields that Kysely will handle automatically.
-    await this._client
+    const result = await this._client
       .insertInto('proximity.notification_jobs')
       .values({
         userId: ensured.userId,
@@ -25,7 +36,32 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
         metadata: ensured.metadata ?? null,
       })
       .returningAll()
-      .execute();
+      .executeTakeFirstOrThrow();
+
+    // Publish event after successful creation
+    if (this.notificationPublisher) {
+      try {
+        const event: NotificationJobEvent = {
+          jobId: result.id,
+          userId: result.userId,
+          incidentId: result.incidentId,
+          status: result.status,
+          eventType: 'notification.job.created',
+          occurredAt: result.createdAt.toISOString(),
+          ...(result.metadata ? { metadata: result.metadata } : {}),
+        };
+        await this.notificationPublisher.publish(event);
+      } catch (error) {
+        // Log but don't throw - database operation succeeded
+        logger.warn(
+          {
+            error: error instanceof Error ? error.message : String(error),
+            jobId: result.id,
+          },
+          'Failed to publish notification.job.created event',
+        );
+      }
+    }
   }
 
   async createIdempotent(job: NotificationJob): Promise<NotificationJob | null> {
@@ -54,7 +90,12 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
         .orderBy('createdAt', 'desc')
         .limit(1)
         .executeTakeFirst();
-      return created != null ? PgNotificationJobRepository.mapToNotificationJob(created) : null;
+      const job = created != null ? PgNotificationJobRepository.mapToNotificationJob(created) : null;
+
+      // Note: Event publishing is handled in create() method, so we don't need to publish here
+      // unless we want to publish even when an existing job is returned (which we don't)
+
+      return job;
     } catch (error: unknown) {
       // Check if it's a unique constraint violation (PostgreSQL error code 23505)
       if (
@@ -138,11 +179,37 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
       .set(updateData)
       .where('id', '=', jobId)
       .where('version', '=', current.version)
-      .execute();
+      .returningAll()
+      .executeTakeFirst();
 
     // If no rows were updated, version mismatch occurred (concurrent modification)
-    if (result[0]?.numUpdatedRows === 0n) {
+    if (!result) {
       throw new Error(`Concurrent modification detected for job ${jobId}. Version mismatch.`);
+    }
+
+    // Publish event after successful update
+    if (this.notificationPublisher) {
+      try {
+        const event: NotificationJobEvent = {
+          jobId: result.id,
+          userId: result.userId,
+          incidentId: result.incidentId,
+          status: result.status,
+          eventType: 'notification.job.updated',
+          occurredAt: result.updatedAt.toISOString(),
+          ...(result.metadata ? { metadata: result.metadata } : {}),
+        };
+        await this.notificationPublisher.publish(event);
+      } catch (error) {
+        // Log but don't throw - database operation succeeded
+        logger.warn(
+          {
+            error: error instanceof Error ? error.message : String(error),
+            jobId: result.id,
+          },
+          'Failed to publish notification.job.updated event',
+        );
+      }
     }
   }
 
@@ -165,7 +232,7 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
   }
 
   private static computeShard(key: string): number {
-    const shards = getEnvironment().cosmosJobShards;
+    const shards = getEnvironment().notificationJobShards;
     let hash = 0;
     for (let i = 0; i < key.length; i++) {
       hash = (hash << 5) - hash + key.charCodeAt(i);

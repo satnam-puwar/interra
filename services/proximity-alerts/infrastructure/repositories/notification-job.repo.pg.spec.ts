@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PgNotificationJobRepository } from './notification-job.repo.pg';
 import type { NotificationJob } from '@domain/types/jobs';
 import type { ProximityDatabase } from '@infrastructure/database';
@@ -7,6 +7,8 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { PgIncidentRepository } from './incident.repo.pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { INotificationPublisher } from '@domain/interfaces/notification-publisher.interface';
+import type { NotificationJobEvent } from '@domain/types/notification-events';
 
 describe('PgNotificationJobRepository (integration)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
@@ -78,6 +80,91 @@ describe('PgNotificationJobRepository (integration)', () => {
     expect(found?.status).toBe('PENDING');
     expect(typeof found?.shardId).toBe('number');
     expect(found?.shardId).toBeGreaterThanOrEqual(0);
+  });
+
+  it('create() publishes notification.job.created event when publisher is provided', async () => {
+    const mockPublisher: INotificationPublisher = {
+      publish: vi.fn().mockResolvedValue(undefined),
+      healthCheck: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const repoWithPublisher = new PgNotificationJobRepository(db, mockPublisher);
+
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000010'),
+        name: 'Test Incident Publisher',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000010';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000010',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await repoWithPublisher.create(job);
+
+    // Verify publisher was called
+    expect(mockPublisher.publish).toHaveBeenCalledTimes(1);
+    const publishedEvent = (mockPublisher.publish as ReturnType<typeof vi.fn>).mock.calls[0][0] as NotificationJobEvent;
+    expect(publishedEvent.eventType).toBe('notification.job.created');
+    expect(publishedEvent.userId).toBe(userId);
+    expect(publishedEvent.incidentId).toBe(incident.incidentId.attributes.value);
+    expect(publishedEvent.status).toBe('PENDING');
+    expect(publishedEvent.jobId).toBeDefined();
+    expect(publishedEvent.occurredAt).toBeDefined();
+  });
+
+  it('create() succeeds even if publisher fails', async () => {
+    const mockPublisher: INotificationPublisher = {
+      publish: vi.fn().mockRejectedValue(new Error('Publish failed')),
+      healthCheck: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const repoWithPublisher = new PgNotificationJobRepository(db, mockPublisher);
+
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000011'),
+        name: 'Test Incident Publisher Fail',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000011';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000011',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Should not throw even if publisher fails
+    await expect(repoWithPublisher.create(job)).resolves.toBeUndefined();
+
+    // Verify job was still created
+    const found = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(found).not.toBeNull();
+    expect(found?.status).toBe('PENDING');
   });
 
   it('createIdempotent() creates when shardId already present', async () => {
@@ -284,6 +371,112 @@ describe('PgNotificationJobRepository (integration)', () => {
     const updated = await repo.getById(jobId);
     expect(updated?.status).toBe('FAILED');
     expect(updated?.errorMessage).toBe('boom');
+  });
+
+  it('updateStatus() publishes notification.job.updated event when publisher is provided', async () => {
+    const mockPublisher: INotificationPublisher = {
+      publish: vi.fn().mockResolvedValue(undefined),
+      healthCheck: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const repoWithPublisher = new PgNotificationJobRepository(db, mockPublisher);
+
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000012'),
+        name: 'Test Incident Update Publisher',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000012';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000012',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await repoWithPublisher.create(job);
+
+    // Get the actual generated ID
+    const created = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(created).not.toBeNull();
+    const jobId = created!.id;
+
+    // Clear previous publish calls
+    vi.clearAllMocks();
+
+    await repoWithPublisher.updateStatus(jobId, 'PROCESSING');
+
+    // Verify publisher was called with update event
+    expect(mockPublisher.publish).toHaveBeenCalledTimes(1);
+    const publishedEvent = (mockPublisher.publish as ReturnType<typeof vi.fn>).mock.calls[0][0] as NotificationJobEvent;
+    expect(publishedEvent.eventType).toBe('notification.job.updated');
+    expect(publishedEvent.jobId).toBe(jobId);
+    expect(publishedEvent.userId).toBe(userId);
+    expect(publishedEvent.incidentId).toBe(incident.incidentId.attributes.value);
+    expect(publishedEvent.status).toBe('PROCESSING');
+    expect(publishedEvent.occurredAt).toBeDefined();
+  });
+
+  it('updateStatus() succeeds even if publisher fails', async () => {
+    const mockPublisher: INotificationPublisher = {
+      publish: vi.fn().mockRejectedValue(new Error('Publish failed')),
+      healthCheck: vi.fn().mockResolvedValue(undefined),
+      close: vi.fn().mockResolvedValue(undefined),
+    };
+    const repoWithPublisher = new PgNotificationJobRepository(db, mockPublisher);
+
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000013'),
+        name: 'Test Incident Update Publisher Fail',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000013';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000013',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await repoWithPublisher.create(job);
+
+    // Get the actual generated ID
+    const created = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(created).not.toBeNull();
+    const jobId = created!.id;
+
+    // Should not throw even if publisher fails
+    await expect(repoWithPublisher.updateStatus(jobId, 'DONE')).resolves.toBeUndefined();
+
+    // Verify status was still updated
+    const updated = await repoWithPublisher.getById(jobId);
+    expect(updated?.status).toBe('DONE');
   });
 
   it('getById() returns null when no document found', async () => {

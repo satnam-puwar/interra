@@ -8,6 +8,7 @@ import type {
   INotificationJobRepository,
   INotificationHistoryRepository,
 } from '@domain/repositories';
+import type { INotificationPublisher } from '@domain/interfaces/notification-publisher.interface';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
@@ -26,12 +27,15 @@ export interface Repositories {
   notificationHistoryRepository: INotificationHistoryRepository;
 }
 
-export function buildRepositories(db: Kysely<ProximityDatabase>): Repositories {
+export function buildRepositories(
+  db: Kysely<ProximityDatabase>,
+  notificationPublisher?: INotificationPublisher,
+): Repositories {
   const incidentRepository = new PgIncidentRepository(db);
   const locationOfInterestRepository = new PgLocationOfInterestRepository(db);
   const reverseGeofenceIndexRepository = new PgReverseGeofenceIndexRepository(db);
   const userPerimeterStateRepository = new PgUserPerimeterStateRepository(db);
-  const notificationJobRepository = new PgNotificationJobRepository(db);
+  const notificationJobRepository = new PgNotificationJobRepository(db, notificationPublisher);
   const notificationHistoryRepository = new PgNotificationHistoryRepository(db);
 
   return {

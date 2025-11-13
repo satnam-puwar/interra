@@ -17,13 +17,6 @@ interface MockRedisService {
   healthCheck?: ReturnType<typeof vi.fn>;
 }
 
-interface MockCosmosService {
-  shouldEnqueue?: ReturnType<typeof vi.fn>;
-  enqueueNotification: ReturnType<typeof vi.fn>;
-  verifyInfrastructure?: ReturnType<typeof vi.fn>;
-  close?: ReturnType<typeof vi.fn>;
-}
-
 interface MockPerimeterStateService {
   checkPerimeterTransition?: ReturnType<typeof vi.fn>;
   upsertState?: ReturnType<typeof vi.fn>;
@@ -73,7 +66,6 @@ interface MockLoiUpdateProcessorService {
 
 interface MockLocationProcessorContainer {
   redisService: MockRedisService;
-  cosmosService: MockCosmosService;
   perimeterStateService: MockPerimeterStateService;
   incidentPerimeterService: MockIncidentPerimeterService;
   reverseGeofenceService: MockReverseGeofenceService;
@@ -142,16 +134,6 @@ describe('LocationProcessorService', () => {
       expire: vi.fn(async () => {
         await Promise.resolve();
         return 1;
-      }),
-    },
-    cosmosService: {
-      shouldEnqueue: vi.fn(async () => {
-        await Promise.resolve();
-        return true;
-      }),
-      enqueueNotification: vi.fn(async () => {
-        await Promise.resolve();
-        return undefined;
       }),
     },
     perimeterStateService: {
@@ -250,10 +232,7 @@ describe('LocationProcessorService', () => {
   });
 
   it('still computes RGI and writes to redis when shouldEnqueue=false (only notifications are gated)', async () => {
-    container.cosmosService.shouldEnqueue = vi.fn(async () => {
-      await Promise.resolve();
-      return false;
-    });
+    // Cosmos removed - notification queueing now handled by NotificationQueueService
     // Access private method for unit test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
       [
@@ -448,14 +427,6 @@ describe('LocationProcessorService', () => {
         { shouldNotify: false, incidentId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa2' },
       ];
     });
-    container.cosmosService.shouldEnqueue = vi.fn(async () => {
-      await Promise.resolve();
-      return true;
-    });
-    container.cosmosService.enqueueNotification = vi.fn(async () => {
-      await Promise.resolve();
-      return undefined;
-    });
 
     // Access private method for test
     await (svc as unknown as LocationProcessorServicePrivate).processLocationEvents(
@@ -493,10 +464,6 @@ describe('LocationProcessorService', () => {
           incidentId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
         },
       ];
-    });
-    container.cosmosService.shouldEnqueue = vi.fn(async () => {
-      await Promise.resolve();
-      return true;
     });
     container.notificationQueueService.enqueueTransitions = vi.fn(async () => {
       await Promise.resolve();
@@ -577,11 +544,6 @@ describe('LocationProcessorService', () => {
         close: vi.fn(async () => Promise.resolve()),
         healthCheck: vi.fn(async () => Promise.resolve()),
       },
-      cosmosService: {
-        enqueueNotification: vi.fn(),
-        verifyInfrastructure: vi.fn(),
-        close: vi.fn(async () => Promise.resolve()),
-      },
       perimeterStateService: {
         upsertState: vi.fn(),
         getState: vi.fn(),
@@ -648,11 +610,6 @@ describe('LocationProcessorService', () => {
         connect: vi.fn(async () => Promise.resolve()),
         close: vi.fn(async () => Promise.resolve()),
         healthCheck: vi.fn(async () => Promise.resolve()),
-      },
-      cosmosService: {
-        enqueueNotification: vi.fn(),
-        verifyInfrastructure: vi.fn(),
-        close: vi.fn(async () => Promise.resolve()),
       },
       perimeterStateService: {
         upsertState: vi.fn(),
