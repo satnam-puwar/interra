@@ -225,12 +225,19 @@ describe('TenantService', () => {
       expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith(
         'New Tenant',
         expect.objectContaining({
-          minLength: expect.any(Number),
-          maxLength: expect.any(Number),
-          requireUppercase: expect.any(Boolean),
-          requireLowercase: expect.any(Boolean),
-          requireNumber: expect.any(Boolean),
-          requireSpecialChar: expect.any(Boolean),
+          minLength: 8,
+          maxLength: null,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          enforceHistory: false,
+          historyCount: null,
+          enableMaxAge: false,
+          maxAgeDays: null,
+          enableMinAge: false,
+          minAgeDays: null,
+          requireChangeOnFirstLogin: false,
         }),
       );
       expect(tenantRepo.save).toHaveBeenCalledTimes(1);
