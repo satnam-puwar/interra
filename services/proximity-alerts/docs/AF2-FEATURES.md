@@ -6,7 +6,7 @@ The AF2 (Azure Function 2) Location Processor is the core component of the proxi
 
 The AF2 Location Processor is an **event-driven service** following Domain-Driven Design (DDD) principles:
 
-- **Event Boundary**: Receives events from Azure Event Hub with string IDs
+- **Event Boundary**: Receives events from Azure Service Bus queue with string IDs
 - **Type Conversion**: Converts string IDs to UUID types for internal processing
 - **Application Layer**: Orchestrates multiple services for location processing
 - **Infrastructure**: Uses PostgreSQL (PostGIS), Redis, and Cosmos DB
@@ -19,7 +19,7 @@ The service maintains strict type safety throughout:
 
 - ✅ **Zero `any` in production code** - All code is fully typed
 - ✅ **UUID types internally** - Domain and application layers use `UUID` type
-- ✅ **String at boundaries** - Event Hub events use `string` IDs
+- ✅ **String at boundaries** - Service Bus events use `string` IDs
 - ✅ **Automatic conversion** - Helper functions handle string ↔ UUID conversion
 
 For type handling patterns, see [Standards Compliance](STANDARDS-COMPLIANCE.md).
@@ -27,20 +27,19 @@ For type handling patterns, see [Standards Compliance](STANDARDS-COMPLIANCE.md).
 ## Technical Features
 
 ### Azure Functions v4 Code-First Model
-- **Event Hub Trigger**: Processes location events from Azure Event Hubs using the `locations-eh` hub
+- **Service Bus Queue Trigger**: Processes location events from Azure Service Bus queue
 - **Batch Processing**: Handles multiple events per invocation for improved throughput
 - **Code-First Configuration**: Uses TypeScript code-first approach instead of `function.json`
 - **DI Container Integration**: Lazy-loads dependency injection container for optimal cold start performance
 
 ```typescript
-// Event Hub trigger configuration
-const ehTrigger = trigger.generic({
-  type: 'eventHubTrigger',
+// Service Bus queue trigger configuration
+const sbTrigger = trigger.generic({
+  type: 'serviceBusTrigger',
   name: 'events',
   direction: 'in',
-  eventHubName: '%EH_LOCATIONS%',
-  connection: 'EH_CONN',
-  consumerGroup: '%EH_CONSUMER_GROUP%',
+  queueName: '%SB_LOCATIONS_QUEUE%',
+  connection: 'SB_CONN',
   cardinality: 'many',
 });
 ```
@@ -124,7 +123,7 @@ Handles Location of Interest (LOI) updates efficiently using precomputed indices
 
 #### Mixed Event Routing
 - **Optional Feature**: Controlled by `ENABLE_LOI_EVENTS_IN_LOCATION_STREAM`
-- **Single Stream**: Processes both location and LOI events on the same Event Hub
+- **Single Stream**: Processes both location and LOI events on the same Service Bus queue
 - **Event Validation**: Automatically routes events based on payload structure
 
 ### Centralized Notification Deduplication + Queueing
@@ -144,10 +143,9 @@ Ensures reliable notification delivery without duplicates.
 
 ### Core Service Variables
 ```bash
-# Event Hub Configuration
-EH_CONN="Endpoint=sb://namespace.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=..."
-EH_LOCATIONS="locations-eh"
-EH_CONSUMER_GROUP="af2-cg"
+# Service Bus Configuration (Locations)
+SB_CONN="Endpoint=sb://namespace.servicebus.windows.net/;SharedAccessKeyName=...;SharedAccessKey=..."
+SB_LOCATIONS_QUEUE="location-processor"
 
 # Storage Configuration
 PG_CONNECTION_STRING="postgresql://user:pass@host:port/db"

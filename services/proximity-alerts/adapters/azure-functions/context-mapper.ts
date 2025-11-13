@@ -4,16 +4,17 @@
  */
 
 import type { InvocationContext } from '@azure/functions';
-import type { EventHubContext } from '@domain/types';
+import type { MessageContext } from '@domain/types';
 
 /**
- * Safely extracts Event Hub context information from Azure Functions InvocationContext
- * and maps it to the domain-agnostic EventHubContext type
+ * Safely extracts context information from Azure Functions InvocationContext
+ * and maps it to the domain-agnostic MessageContext type.
+ * Service Bus triggers typically don't provide partitionId, so it will be undefined.
  *
  * @param context - Azure Functions InvocationContext
- * @returns Domain-agnostic EventHubContext with partition ID if available
+ * @returns Domain-agnostic MessageContext with partition ID if available
  */
-export function mapAzureContextToDomain(context: InvocationContext): EventHubContext {
+export function mapAzureContextToDomain(context: InvocationContext): MessageContext {
   const isObject = (v: unknown): v is Record<string, unknown> => v != null && typeof v === 'object';
 
   const hasPartitionId = (v: unknown): v is { partitionId?: unknown } => isObject(v) && 'partitionId' in v;

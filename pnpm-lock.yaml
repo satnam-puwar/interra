@@ -499,9 +499,6 @@ importers:
 
   services/proximity-alerts:
     dependencies:
-      '@azure/event-hubs':
-        specifier: ^5.12.0
-        version: 5.12.2
       '@azure/functions':
         specifier: ^4.8.0
         version: 4.8.0
@@ -572,12 +569,12 @@ importers:
 
   services/proximity-alerts/adapters/azure-functions/af2-location-processor:
     dependencies:
-      '@azure/event-hubs':
-        specifier: ^5.11.4
-        version: 5.12.2
       '@azure/functions':
         specifier: ^4.0.0
         version: 4.8.0
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
       pino:
         specifier: ^9.5.0
         version: 9.7.0

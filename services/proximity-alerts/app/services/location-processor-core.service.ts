@@ -42,10 +42,9 @@ export interface LocationProcessorDeps {
 }
 
 /**
- * Core location processing service - pure business logic without EventHub consumer
+ * Core location processing service - pure business logic without message queue consumer
  * This service handles the actual processing of location events and is used by:
- * - Azure Functions v4 Event Hub trigger (AF2)
- * - Traditional EventHub consumer (LocationProcessorService wrapper)
+ * - Azure Functions v4 Service Bus queue trigger (AF2)
  */
 export class LocationProcessorCoreService implements IProcessorCoreService<LocationEvent> {
   private loiUpdateProcessorService?: ILoiUpdateProcessorService;

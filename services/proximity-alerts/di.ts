@@ -25,8 +25,7 @@ import type {
 import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
-import { buildLocationPublisher } from '@infrastructure/builders/build-eventhub';
-import { buildNotificationPublisher } from '@infrastructure/builders/build-service-bus';
+import { buildNotificationPublisher, buildLocationPublisher } from '@infrastructure/builders/build-service-bus';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
 import { buildDatabase } from '@infrastructure/builders/build-database';
@@ -106,8 +105,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     redisService = buildRedis(env);
     await redisService.connect();
 
-    // Event Hub - Only locations publisher is required
-    locationEventPublisher = buildLocationPublisher(env);
+    // Service Bus - Locations publisher is required
+    locationEventPublisher = await buildLocationPublisher(env);
 
     // Service Bus - Notification publisher (optional)
     notificationPublisher = await buildNotificationPublisher(env);
@@ -134,8 +133,8 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     logger.error({ error }, '❌ Error during container initialization; cleaning up partial resources');
     try {
       await locationEventPublisher?.close();
-    } catch (ehErr) {
-      logger.warn({ error: ehErr }, '⚠️ Error closing event hub service during cleanup');
+    } catch (sbErr) {
+      logger.warn({ error: sbErr }, '⚠️ Error closing service bus location publisher during cleanup');
     }
     try {
       await notificationPublisher?.close();

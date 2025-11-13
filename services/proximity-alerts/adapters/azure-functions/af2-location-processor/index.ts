@@ -13,6 +13,11 @@ import type { LocationEvent } from '@src/domain/interfaces';
 import { mapAzureContextToDomain } from '../context-mapper';
 import { locationEventSchema } from '@adapters/events/schemas/location-event.schema';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { FormatRegistry } from '@sinclair/typebox';
+import { validate as validateUuid } from 'uuid';
+
+// Register UUID format validator for TypeBox (required for format: 'uuid' validation)
+FormatRegistry.Set('uuid', validateUuid);
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
@@ -25,8 +30,8 @@ let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
 export const processLocationEventsHandler = async (events: unknown[], context: InvocationContext): Promise<void> => {
   try {
     // Map Azure-specific context to domain-agnostic type
-    const eventHubContext = mapAzureContextToDomain(context);
-    const { partitionId } = eventHubContext;
+    const contextData = mapAzureContextToDomain(context);
+    const { partitionId } = contextData;
 
     logger.info({ count: Array.isArray(events) ? events.length : 0, partitionId }, 'Received location events');
 
@@ -75,10 +80,13 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
     const { locationProcessorService } = resolvedContainer;
 
     // Parse and validate each event with TypeBox; skip invalid entries but log details
+    // Service Bus messages may have a 'body' property, so extract it if present
     const C = TypeCompiler.Compile(locationEventSchema);
     const validEvents: LocationEvent[] = [];
     let invalidCount = 0;
-    for (const raw of events) {
+    for (const item of events) {
+      // Extract body from Service Bus message if present, otherwise use item directly
+      const raw = typeof item === 'object' && item != null && 'body' in item ? (item as { body: unknown }).body : item;
       let parsed: unknown = raw;
       try {
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -90,7 +98,7 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
 
       if (!C.Check(parsed)) {
         invalidCount += 1;
-        logger.warn({ validationErrors: [...C.Errors(parsed)] }, 'Event failed schema validation');
+        logger.warn({ validationErrors: Array.from(C.Errors(parsed)) }, 'Event failed schema validation');
         continue;
       }
 
@@ -119,21 +127,21 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
   }
 };
 
-// Define an Event Hub trigger using the v4 code-first model.
-// Env-based config mirrors the previous function.json.
-const ehTrigger = trigger.generic({
-  type: 'eventHubTrigger',
+// Define a Service Bus queue trigger using the v4 code-first generic interface so tests don't require app.serviceBusQueue()
+const sbTrigger = trigger.generic({
+  type: 'serviceBusTrigger',
   name: 'events',
   direction: 'in',
-  eventHubName: '%EH_LOCATIONS%',
-  connection: 'EH_CONN',
-  consumerGroup: '%EH_CONSUMER_GROUP%',
-  cardinality: 'many',
+  queueName: '%SB_LOCATIONS_QUEUE%',
+  connection: 'SB_CONN',
 });
 
 app.generic('locationProcessor', {
-  trigger: ehTrigger,
-  handler: async (events: unknown[], context: InvocationContext) => processLocationEventsHandler(events, context),
+  trigger: sbTrigger,
+  handler: async (eventOrEvents: unknown | unknown[], context: InvocationContext) => {
+    const batch = Array.isArray(eventOrEvents) ? eventOrEvents : [eventOrEvents];
+    await processLocationEventsHandler(batch, context);
+  },
 });
 
 // Cleanup on process termination (Azure Functions may not always invoke this)

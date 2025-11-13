@@ -72,7 +72,6 @@ The service reads configuration from env vars. Tests auto-fill safe defaults (se
   - COSMOS_ENDPOINT and COSMOS_KEY, or COSMOS_CONNECTION_STRING (auto-parsed)
   - COSMOS_DB: default `cosnodb-pub`
   - COSMOS_AUTO_PROVISION: default `true` (tests force `false`)
-  - COSMOS_JOB_SHARDS: default `10`
   - COSMOS_REQUEST_TIMEOUT_MS, COSMOS_MAX_WAIT_TIME_SEC
   - SKIP_COSMOS_VERIFY: default `false` (tests force `true`)
 - Event Hubs

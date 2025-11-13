@@ -1,8 +1,9 @@
 /**
- * Domain-agnostic event hub context information
- * This type is framework-independent and represents only the data the domain layer needs
+ * Domain-agnostic message context information
+ * This type is framework-independent and represents only the data the domain layer needs.
+ * partitionId is optional and may not be available for all message queue types (e.g., Service Bus).
  */
-export interface EventHubContext {
+export interface MessageContext {
   partitionId?: string;
 }
 
@@ -11,5 +12,5 @@ export interface EventHubContext {
  */
 export type EventHandler<TInput = unknown[], TOutput = void> = (
   input: TInput,
-  context: EventHubContext,
+  context: MessageContext,
 ) => Promise<TOutput>;

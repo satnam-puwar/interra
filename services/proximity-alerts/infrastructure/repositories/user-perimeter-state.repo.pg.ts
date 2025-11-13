@@ -36,14 +36,17 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
     // Detect explicit overrides, including explicit nulls
     const hasExplicitCount = Object.prototype.hasOwnProperty.call(state, 'notificationCount');
     const hasExplicitLast = Object.prototype.hasOwnProperty.call(state, 'lastNotifiedAt');
+    const hasExplicitEntered = Object.prototype.hasOwnProperty.call(state, 'enteredAt');
     const explicitCount = hasExplicitCount ? state.notificationCount : undefined;
     const explicitLast = hasExplicitLast ? state.lastNotifiedAt : undefined;
+    const explicitEntered = hasExplicitEntered ? state.enteredAt : undefined;
     const upsertData = {
       userId: userIdValue,
       incidentId: incidentIdValue,
       isInside: state.isInside,
       distanceMeters: state.distanceMeters,
-      enteredAt: state.enteredAt ?? null,
+      // Respect explicit null to clear enteredAt; otherwise leave null for insert
+      enteredAt: hasExplicitEntered ? (explicitEntered ?? null) : null,
       lastNotifiedAt: hasExplicitLast ? (explicitLast ?? null) : bump ? now : null,
       notificationCount: hasExplicitCount ? (explicitCount ?? 0) : bump ? 1 : 0,
       updatedAt: now,
@@ -55,7 +58,11 @@ export class PgUserPerimeterStateRepository implements IUserPerimeterStateReposi
         oc.columns(['userId', 'incidentId']).doUpdateSet({
           isInside: upsertData.isInside,
           distanceMeters: upsertData.distanceMeters,
-          enteredAt: sql`COALESCE(EXCLUDED.entered_at, "proximity"."user_perimeter_state".entered_at)`,
+          // If caller explicitly provided enteredAt (including null), use EXCLUDED to allow clearing.
+          // Otherwise, preserve existing value when EXCLUDED.entered_at is null.
+          enteredAt: hasExplicitEntered
+            ? sql`EXCLUDED.entered_at`
+            : sql`COALESCE(EXCLUDED.entered_at, "proximity"."user_perimeter_state".entered_at)`,
           lastNotifiedAt: hasExplicitLast
             ? sql`EXCLUDED.last_notified_at`
             : sql`CASE WHEN ${bump} THEN ${now} ELSE "proximity"."user_perimeter_state".last_notified_at END`,

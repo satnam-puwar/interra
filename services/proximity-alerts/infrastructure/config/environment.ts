@@ -21,17 +21,10 @@ export interface EnvironmentConfig {
   // Notification Job Sharding
   notificationJobShards: number;
 
-  // Event Hubs
-  eventHubConnectionString: string;
-  incidentsEventHubName: string;
-  locationsEventHubName: string;
-  eventHubConsumerGroup: string;
-  eventHubMaxBatchSize: number;
-  eventHubMaxWaitTimeSec: number;
-
-  // Service Bus (Notification)
-  notificationServiceBusConnectionString?: string;
-  notificationServiceBusTopicName?: string;
+  // Service Bus (shared connection for both notifications and locations)
+  serviceBusConnectionString: string;
+  notificationServiceBusQueueName: string;
+  locationsServiceBusQueueName: string;
 
   // Processor tuning
   catchupMinDistanceMeters: number;
@@ -81,10 +74,6 @@ export function loadEnvironment(): EnvironmentConfig {
     if (process.env.PG_RO_CONNECTION_STRING == null || process.env.PG_RO_CONNECTION_STRING.trim() === '') {
       process.env.PG_RO_CONNECTION_STRING = process.env.PG_CONNECTION_STRING;
     }
-    if (process.env.EH_CONN == null || process.env.EH_CONN.trim() === '') {
-      process.env.EH_CONN =
-        'Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local;EntityPath=events';
-    }
     if (process.env.REDIS_URL == null || process.env.REDIS_URL.trim() === '') {
       process.env.REDIS_URL = 'redis://localhost:6379';
     }
@@ -93,12 +82,14 @@ export function loadEnvironment(): EnvironmentConfig {
       process.env.LOG_LEVEL = 'warn';
     }
     // Service Bus test defaults
-    if (
-      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING == null ||
-      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING.trim() === ''
-    ) {
-      process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING =
-        'Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local';
+    if (process.env.SB_CONN == null || process.env.SB_CONN.trim() === '') {
+      process.env.SB_CONN = 'Endpoint=sb://local/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local';
+    }
+    if (process.env.SB_NOTIFICATIONS_QUEUE == null || process.env.SB_NOTIFICATIONS_QUEUE.trim() === '') {
+      process.env.SB_NOTIFICATIONS_QUEUE = 'notification';
+    }
+    if (process.env.SB_LOCATIONS_QUEUE == null || process.env.SB_LOCATIONS_QUEUE.trim() === '') {
+      process.env.SB_LOCATIONS_QUEUE = 'location-processor';
     }
   }
 
@@ -131,30 +122,23 @@ export function loadEnvironment(): EnvironmentConfig {
   const redisReconnectMaxDelayMs = parseIntWithDefault(process.env.REDIS_RECONNECT_MAX_DELAY_MS, 500, { min: 0 });
 
   // Notification Job Sharding
-  const notificationJobShards = parseIntWithDefault(
-    process.env.NOTIFICATION_JOB_SHARDS ?? process.env.COSMOS_JOB_SHARDS,
-    10,
-    {
-      min: 1,
-    },
-  );
-
-  // Event Hubs
-  const eventHubConnectionString = process.env.EH_CONN?.trim();
-  if (eventHubConnectionString == null || eventHubConnectionString === '') {
-    throw new ConfigurationError('EH_CONN must be set');
-  }
-  const incidentsEventHubName = (process.env.EH_INCIDENTS ?? 'incidents-eh').trim();
-  const locationsEventHubName = (process.env.EH_LOCATIONS ?? 'locations-eh').trim();
-  const eventHubConsumerGroup = (process.env.EH_CONSUMER_GROUP ?? 'af2-cg').trim();
-  const eventHubMaxBatchSize = parseIntWithDefault(process.env.EH_MAX_BATCH_SIZE, 10, { min: 1 });
-  const eventHubMaxWaitTimeSec = parseIntWithDefault(process.env.EH_MAX_WAIT_TIME_SEC, 5, {
-    min: 0,
+  const notificationJobShards = parseIntWithDefault(process.env.NOTIFICATION_JOB_SHARDS, 1, {
+    min: 1,
   });
 
-  // Service Bus (Notification)
-  const notificationServiceBusConnectionString = process.env.NOTIFICATION_SERVICE_BUS_CONNECTION_STRING?.trim();
-  const notificationServiceBusTopicName = process.env.NOTIFICATION_SERVICE_BUS_TOPIC_NAME?.trim() ?? 'notification';
+  // Service Bus (shared connection for both notifications and locations)
+  const serviceBusConnectionString = process.env.SB_CONN?.trim();
+  if (serviceBusConnectionString == null || serviceBusConnectionString === '') {
+    throw new ConfigurationError('SB_CONN must be set');
+  }
+  const notificationServiceBusQueueName = process.env.SB_NOTIFICATIONS_QUEUE?.trim();
+  if (notificationServiceBusQueueName == null || notificationServiceBusQueueName === '') {
+    throw new ConfigurationError('SB_NOTIFICATIONS_QUEUE must be set');
+  }
+  const locationsServiceBusQueueName = process.env.SB_LOCATIONS_QUEUE?.trim();
+  if (locationsServiceBusQueueName == null || locationsServiceBusQueueName === '') {
+    throw new ConfigurationError('SB_LOCATIONS_QUEUE must be set');
+  }
 
   // Processor tuning
   const catchupMinDistanceMeters = parseIntWithDefault(process.env.CATCHUP_MIN_DISTANCE_METERS, 200, { min: 0 });
@@ -191,14 +175,9 @@ export function loadEnvironment(): EnvironmentConfig {
     redisReconnectMultiplier,
     redisReconnectMaxDelayMs,
     notificationJobShards,
-    eventHubConnectionString,
-    incidentsEventHubName,
-    locationsEventHubName,
-    eventHubConsumerGroup,
-    eventHubMaxBatchSize,
-    eventHubMaxWaitTimeSec,
-    notificationServiceBusConnectionString,
-    notificationServiceBusTopicName,
+    serviceBusConnectionString,
+    notificationServiceBusQueueName,
+    locationsServiceBusQueueName,
     catchupMinDistanceMeters,
     catchupMinIntervalMs,
     userLocationsGeohashPrecision,
