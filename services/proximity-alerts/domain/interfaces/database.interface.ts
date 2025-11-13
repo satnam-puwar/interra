@@ -7,11 +7,8 @@ export interface IDatabaseService {
   readonly db: unknown;
 
   /**
-   * Perform any asynchronous initialization and readiness verification.
-   * Should throw on failure to ensure callers can await readiness.
+   * Health check to verify connectivity/readiness.
    */
-  initialize(): Promise<void>;
-
   healthCheck(): Promise<boolean>;
   close(): Promise<void>;
 }

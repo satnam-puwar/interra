@@ -81,7 +81,7 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     // Build database connections directly
     const { db: builtDb } = buildDatabase({
       connectionString: env.pgConnectionString,
-      maxConnectionsWrite: env.pgMaxConnectionsWrite,
+      maxConnections: env.pgMaxConnections,
       idleTimeoutMs: env.pgIdleTimeoutMs,
       connectionTimeoutMs: env.pgConnectionTimeoutMs,
     });

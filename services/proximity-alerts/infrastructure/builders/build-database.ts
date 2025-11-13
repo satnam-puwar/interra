@@ -4,9 +4,7 @@ import { Pool } from 'pg';
 
 export interface DatabaseConfig {
   connectionString: string;
-  readConnectionString?: string | undefined;
-  maxConnectionsWrite?: number | undefined;
-  maxConnectionsRead?: number | undefined;
+  maxConnections?: number | undefined;
   idleTimeoutMs?: number | undefined;
   connectionTimeoutMs?: number | undefined;
 }
@@ -18,7 +16,7 @@ export interface DatabaseConnections {
 export function buildDatabase(config: DatabaseConfig): DatabaseConnections {
   const pool = new Pool({
     connectionString: config.connectionString,
-    max: config.maxConnectionsWrite ?? 20,
+    max: config.maxConnections ?? 20,
     idleTimeoutMillis: config.idleTimeoutMs ?? 30000,
     connectionTimeoutMillis: config.connectionTimeoutMs ?? 10000,
   });

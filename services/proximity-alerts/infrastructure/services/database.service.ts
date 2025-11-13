@@ -17,13 +17,6 @@ export class DatabaseService implements IDatabaseService {
     return this._db;
   }
 
-  async initialize(): Promise<void> {
-    const ok = await this.healthCheck();
-    if (!ok) {
-      throw new Error('Database initialization failed');
-    }
-  }
-
   async healthCheck(): Promise<boolean> {
     try {
       await this._db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
