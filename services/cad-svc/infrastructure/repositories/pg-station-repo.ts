@@ -75,7 +75,10 @@ export class PgStationRepository implements IStationRepository {
         postalCode: station.attributes.postalCode ?? null,
         county: null,
         country: station.attributes.country?.attributes?.value ?? null,
-        geom: null,
+        geom:
+          station.attributes.latitude != null && station.attributes.longitude != null
+            ? sql`ST_SetSRID(ST_MakePoint(${station.attributes.longitude}, ${station.attributes.latitude}), 4326)`
+            : null,
         createdBy: station.createdBy.attributes.value,
         updatedBy: station.updatedBy.attributes.value,
       } as const;
@@ -112,10 +115,7 @@ export class PgStationRepository implements IStationRepository {
             state: row.state,
             postalCode: row.postalCode,
             country: row.country,
-            geom:
-              row.latitude != null && row.longitude != null
-                ? sql`ST_SetSRID(ST_MakePoint(${row.longitude}, ${row.latitude}), 4326)`
-                : null,
+            geom: row.geom,
             createdBy: row.createdBy,
             updatedBy: row.updatedBy,
           })
@@ -141,10 +141,7 @@ export class PgStationRepository implements IStationRepository {
             state: row.state,
             postalCode: row.postalCode,
             country: row.country,
-            geom:
-              row.latitude != null && row.longitude != null
-                ? sql`ST_SetSRID(ST_MakePoint(${row.longitude}, ${row.latitude}), 4326)`
-                : null,
+            geom: row.geom,
             updatedBy: row.updatedBy,
             updatedAt: sql`now()`,
           })
