@@ -3,9 +3,10 @@ import type {
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
 } from '@domain/interfaces/location-of-interest-service';
-import { LocationOfInterest } from '@domain/entities';
+import { LocationOfInterest, type LocationOfInterestAttributes } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgLocationOfInterestRepository implements ILocationOfInterestRepository {
@@ -15,8 +16,9 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
-  async create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest> {
+  async create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest> {
     const userIdValue = loi.userId.attributes.value;
+    const actorIdValue = actorId.attributes.value;
     const locationValue = loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
     const values = {
       userId: userIdValue,
@@ -27,6 +29,8 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       incidentCreationTimestamp: loi.incidentCreationTimestamp ?? null,
       location: locationValue,
       notificationMethods: ['push'],
+      createdBy: actorIdValue,
+      updatedBy: actorIdValue,
     };
     const [created] = await this._client
       .insertInto('proximity.locations_of_interest')
@@ -66,9 +70,14 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     return lois.map(PgLocationOfInterestRepository.mapToLocationOfInterest);
   }
 
-  async update(loiId: UUID, updates: UpdateLocationOfInterestPayload): Promise<LocationOfInterest | null> {
+  async update(
+    loiId: UUID,
+    updates: UpdateLocationOfInterestPayload,
+    actorId: UUID,
+  ): Promise<LocationOfInterest | null> {
     const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
+      updatedBy: actorId.attributes.value,
     };
     if (updates.userId !== undefined) updateData.userId = updates.userId.attributes.value;
     if (updates.name !== undefined) updateData.name = updates.name;
@@ -101,8 +110,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   private static mapToLocationOfInterest(
     data: Selectable<ProximityDatabase['proximity.locations_of_interest']>,
   ): LocationOfInterest {
-    return LocationOfInterest.fromRepository({
-      loiId: new UUID(data.loiId),
+    const attributes: LocationOfInterestAttributes = {
       userId: new UUID(data.userId),
       name: data.name,
       description: data.description ?? undefined,
@@ -110,9 +118,17 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
       radiusMeters: data.radiusMeters,
       enabled: data.enabled,
       incidentCreationTimestamp: data.incidentCreationTimestamp ?? undefined,
+    };
+
+    const metadata: EntityMetadata = {
+      id: new UUID(data.loiId),
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
-    });
+      createdBy: new UUID(data.createdBy),
+      updatedBy: new UUID(data.updatedBy),
+    };
+
+    return new LocationOfInterest(attributes, metadata);
   }
 
   async findEnabledWithinDistanceOfPoint(

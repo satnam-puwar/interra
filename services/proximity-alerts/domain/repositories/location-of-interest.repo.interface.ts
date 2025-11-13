@@ -6,11 +6,11 @@ import type {
 } from '@domain/interfaces/location-of-interest-service';
 
 export interface ILocationOfInterestRepository {
-  create(loi: CreateLocationOfInterestPayload): Promise<LocationOfInterest>;
+  create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest>;
   getById(loiId: UUID): Promise<LocationOfInterest | null>;
   getByUserId(userId: UUID): Promise<LocationOfInterest[]>;
   getEnabledByUserId(userId: UUID): Promise<LocationOfInterest[]>;
-  update(loiId: UUID, updates: UpdateLocationOfInterestPayload): Promise<LocationOfInterest | null>;
+  update(loiId: UUID, updates: UpdateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest | null>;
   delete(loiId: UUID): Promise<boolean>;
   findEnabledWithinDistanceOfPoint(
     pointWkt: string,

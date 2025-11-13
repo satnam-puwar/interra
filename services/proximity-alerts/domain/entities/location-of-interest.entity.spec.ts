@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { LocationOfInterest } from './location-of-interest.entity';
+import { LocationOfInterest, type LocationOfInterestAttributes } from './location-of-interest.entity';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
 
 const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+const actorId = new UUID('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
 
 describe('LocationOfInterest entity', () => {
   it('creates a valid LOI and trims name', () => {
@@ -97,14 +99,13 @@ describe('LocationOfInterest entity', () => {
     expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(before.getTime());
   });
 
-  it('fromRepository creates entity with all fields', () => {
+  it('creates entity with all fields from repository data', () => {
     const loiId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     const createdAt = new Date('2024-01-01T00:00:00.000Z');
     const updatedAt = new Date('2024-01-02T00:00:00.000Z');
     const incidentTimestamp = new Date('2024-01-03T00:00:00.000Z');
 
-    const loi = LocationOfInterest.fromRepository({
-      loiId,
+    const attributes: LocationOfInterestAttributes = {
       userId,
       name: 'Test Location',
       description: 'Test Description',
@@ -112,9 +113,15 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 500,
       enabled: true,
       incidentCreationTimestamp: incidentTimestamp,
+    };
+    const metadata: EntityMetadata = {
+      id: loiId,
       createdAt,
       updatedAt,
-    });
+      createdBy: actorId,
+      updatedBy: actorId,
+    };
+    const loi = new LocationOfInterest(attributes, metadata);
 
     expect(loi.loiId).toEqual(loiId);
     expect(loi.userId).toEqual(userId);
@@ -128,21 +135,26 @@ describe('LocationOfInterest entity', () => {
     expect(loi.updatedAt).toEqual(updatedAt);
   });
 
-  it('fromRepository handles optional fields as undefined', () => {
+  it('handles optional fields as undefined when creating from repository data', () => {
     const loiId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
     const createdAt = new Date('2024-01-01T00:00:00.000Z');
     const updatedAt = new Date('2024-01-02T00:00:00.000Z');
 
-    const loi = LocationOfInterest.fromRepository({
-      loiId,
+    const attributes: LocationOfInterestAttributes = {
       userId,
       name: 'Test Location',
       location: 'POINT(-122.4 37.8)',
       radiusMeters: 500,
       enabled: true,
+    };
+    const metadata: EntityMetadata = {
+      id: loiId,
       createdAt,
       updatedAt,
-    });
+      createdBy: actorId,
+      updatedBy: actorId,
+    };
+    const loi = new LocationOfInterest(attributes, metadata);
 
     expect(loi.description).toBeUndefined();
     expect(loi.incidentCreationTimestamp).toBeUndefined();
@@ -222,8 +234,7 @@ describe('LocationOfInterest entity', () => {
     const createdAt = new Date('2024-01-01T00:00:00.000Z');
     const updatedAt = new Date('2024-01-02T00:00:00.000Z');
 
-    const loi = LocationOfInterest.fromRepository({
-      loiId,
+    const attributes: LocationOfInterestAttributes = {
       userId,
       name: 'Test Location',
       description: 'Test Description',
@@ -231,9 +242,15 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 500,
       enabled: true,
       incidentCreationTimestamp: incidentTimestamp,
+    };
+    const metadata: EntityMetadata = {
+      id: loiId,
       createdAt,
       updatedAt,
-    });
+      createdBy: actorId,
+      updatedBy: actorId,
+    };
+    const loi = new LocationOfInterest(attributes, metadata);
 
     const plain = loi.toPlainObject();
 

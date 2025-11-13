@@ -1,6 +1,6 @@
 import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from '../interfaces/incident-service';
 
 export interface IncidentAttributes {
@@ -14,10 +14,6 @@ export interface IncidentAttributes {
   endedAt?: Date;
   metadata?: Record<string, unknown>;
 }
-
-// Fallback system actor when an explicit actor is not provided by the caller
-// This ensures audit fields do not misuse tenantId as an actor surrogate.
-const SYSTEM_ACTOR_ID: UUID = new UUID('00000000-0000-0000-0000-000000000000');
 
 export class Incident extends Entity<IncidentAttributes> {
   // Keep the previous external API via getters
@@ -60,47 +56,6 @@ export class Incident extends Entity<IncidentAttributes> {
 
   get metadata(): Record<string, unknown> | undefined {
     return this.attributes.metadata ?? undefined;
-  }
-
-  /**
-   * Create a new Incident entity from repository data
-   */
-  static fromRepository(data: {
-    incidentId: UUID;
-    tenantId: UUID;
-    name: string;
-    description?: string | undefined;
-    location: string;
-    radiusMeters: number;
-    status: 'active' | 'inactive' | 'resolved';
-    incidentCreationTimestamp: Date;
-    endedAt?: Date | undefined;
-    metadata?: Record<string, unknown> | undefined;
-    createdAt: Date;
-    updatedAt: Date;
-  }): Incident {
-    const attributes: IncidentAttributes = {
-      tenantId: data.tenantId,
-      name: data.name,
-      ...(data.description !== undefined ? { description: data.description } : {}),
-      location: data.location,
-      radiusMeters: data.radiusMeters,
-      status: data.status,
-      incidentCreationTimestamp: data.incidentCreationTimestamp,
-      ...(data.endedAt !== undefined ? { endedAt: data.endedAt } : {}),
-      ...(data.metadata !== undefined ? { metadata: data.metadata } : {}),
-    };
-
-    const metadata: EntityMetadata = {
-      id: data.incidentId,
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      // Repository does not provide actor fields yet; use a dedicated system actor instead of tenantId
-      createdBy: SYSTEM_ACTOR_ID,
-      updatedBy: SYSTEM_ACTOR_ID,
-    };
-
-    return new Incident(attributes, metadata);
   }
 
   /**

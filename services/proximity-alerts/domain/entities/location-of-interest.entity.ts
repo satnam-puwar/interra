@@ -51,41 +51,6 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
   }
 
   /**
-   * Create a LocationOfInterest entity from repository data
-   */
-  static fromRepository(data: {
-    loiId: UUID;
-    userId: UUID;
-    name: string;
-    description?: string | undefined;
-    location: string;
-    radiusMeters: number;
-    enabled: boolean;
-    incidentCreationTimestamp?: Date | undefined;
-    createdAt: Date;
-    updatedAt: Date;
-  }): LocationOfInterest {
-    const attributes: LocationOfInterestAttributes = {
-      userId: data.userId,
-      name: data.name,
-      description: data.description ?? undefined,
-      location: data.location,
-      radiusMeters: data.radiusMeters,
-      enabled: data.enabled,
-      incidentCreationTimestamp: data.incidentCreationTimestamp ?? undefined,
-    };
-    const metadata: EntityMetadata = {
-      id: data.loiId,
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      // Use userId as actor until proper actor context is provided
-      createdBy: data.userId,
-      updatedBy: data.userId,
-    };
-    return new LocationOfInterest(attributes, metadata);
-  }
-
-  /**
    * Create a new LocationOfInterest from creation payload
    */
   static create(payload: CreateLocationOfInterestPayload, createdAt?: Date): LocationOfInterest {

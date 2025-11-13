@@ -16,6 +16,13 @@ export interface ReverseGeofenceIndexAttributes {
 }
 
 export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes> {
+  constructor(attributes: ReverseGeofenceIndexAttributes, metadata: EntityMetadata) {
+    if (attributes.distanceMeters < 0) {
+      throw new BadValueError('distanceMeters cannot be negative');
+    }
+    super(attributes, metadata);
+  }
+
   get incidentId(): UUID {
     return this.attributes.incidentId;
   }
@@ -34,42 +41,6 @@ export class ReverseGeofenceIndex extends Entity<ReverseGeofenceIndexAttributes>
 
   get incidentCreationTimestamp(): Date | undefined {
     return this.attributes.incidentCreationTimestamp ?? undefined;
-  }
-
-  /**
-   * Create a ReverseGeofenceIndex entity from repository data
-   */
-  static fromRepository(data: {
-    incidentId: UUID;
-    loiId: UUID;
-    userId: UUID;
-    distanceMeters: number;
-    incidentCreationTimestamp?: Date | null;
-    createdAt: Date;
-    updatedAt: Date;
-  }): ReverseGeofenceIndex {
-    if (data.distanceMeters < 0) {
-      throw new BadValueError('distanceMeters cannot be negative');
-    }
-
-    const attributes: ReverseGeofenceIndexAttributes = {
-      incidentId: data.incidentId,
-      loiId: data.loiId,
-      userId: data.userId,
-      distanceMeters: data.distanceMeters,
-      incidentCreationTimestamp:
-        data.incidentCreationTimestamp === null ? undefined : (data.incidentCreationTimestamp ?? undefined),
-    };
-
-    const metadata: EntityMetadata = {
-      createdAt: data.createdAt,
-      updatedAt: data.updatedAt,
-      // Use userId as actor placeholder
-      createdBy: data.userId,
-      updatedBy: data.userId,
-    };
-
-    return new ReverseGeofenceIndex(attributes, metadata);
   }
 
   /**

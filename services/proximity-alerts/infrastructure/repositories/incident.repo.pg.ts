@@ -1,8 +1,9 @@
 import type { IIncidentRepository } from '@domain/repositories';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from '@domain/interfaces/incident-service';
-import { Incident } from '@domain/entities';
+import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgIncidentRepository implements IIncidentRepository {
@@ -58,8 +59,9 @@ export class PgIncidentRepository implements IIncidentRepository {
     }));
   }
 
-  async create(incident: CreateIncidentPayload): Promise<Incident> {
+  async create(incident: CreateIncidentPayload, actorId: UUID): Promise<Incident> {
     const tenantIdValue = incident.tenantId.attributes.value;
+    const actorIdValue = actorId.attributes.value;
     const locationValue =
       incident.location != null ? sql<string>`ST_GeogFromText(${incident.location})` : sql<string>`NULL`;
     const values = {
@@ -72,6 +74,8 @@ export class PgIncidentRepository implements IIncidentRepository {
       endedAt: incident.endedAt ?? null,
       metadata: incident.metadata ?? null,
       location: locationValue,
+      createdBy: actorIdValue,
+      updatedBy: actorIdValue,
     };
     const [created] = await this._client.insertInto('proximity.incidents').values(values).returningAll().execute();
     return PgIncidentRepository.mapToIncident(created);
@@ -108,9 +112,10 @@ export class PgIncidentRepository implements IIncidentRepository {
     return incidents.map(PgIncidentRepository.mapToIncident);
   }
 
-  async update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null> {
+  async update(incidentId: UUID, updates: UpdateIncidentPayload, actorId: UUID): Promise<Incident | null> {
     const updateData: Record<string, unknown> = {
       updatedAt: new Date(),
+      updatedBy: actorId.attributes.value,
     };
     if (updates.tenantId !== undefined) updateData.tenantId = updates.tenantId.attributes.value;
     if (updates.name !== undefined) updateData.name = updates.name;
@@ -143,19 +148,26 @@ export class PgIncidentRepository implements IIncidentRepository {
   }
 
   private static mapToIncident(data: Selectable<ProximityDatabase['proximity.incidents']>): Incident {
-    return Incident.fromRepository({
-      incidentId: new UUID(data.incidentId),
+    const attributes: IncidentAttributes = {
       tenantId: new UUID(data.tenantId),
       name: data.name,
-      description: data.description ?? undefined,
+      ...(data.description !== undefined && data.description !== null ? { description: data.description } : {}),
       location: data.location,
       radiusMeters: data.radiusMeters,
       status: data.status,
       incidentCreationTimestamp: data.incidentCreationTimestamp ?? data.createdAt,
-      endedAt: data.endedAt ?? undefined,
-      metadata: data.metadata ?? undefined,
+      ...(data.endedAt !== undefined && data.endedAt !== null ? { endedAt: data.endedAt } : {}),
+      ...(data.metadata !== undefined && data.metadata !== null ? { metadata: data.metadata } : {}),
+    };
+
+    const metadata: EntityMetadata = {
+      id: new UUID(data.incidentId),
       createdAt: data.createdAt,
       updatedAt: data.updatedAt,
-    });
+      createdBy: new UUID(data.createdBy),
+      updatedBy: new UUID(data.updatedBy),
+    };
+
+    return new Incident(attributes, metadata);
   }
 }

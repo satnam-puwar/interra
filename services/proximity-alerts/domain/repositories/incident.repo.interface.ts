@@ -3,11 +3,11 @@ import type { Incident } from '@domain/entities/incident.entity';
 import type { CreateIncidentPayload, UpdateIncidentPayload } from '@domain/interfaces/incident-service';
 
 export interface IIncidentRepository {
-  create(incident: CreateIncidentPayload): Promise<Incident>;
+  create(incident: CreateIncidentPayload, actorId: UUID): Promise<Incident>;
   getById(incidentId: UUID): Promise<Incident | null>;
   getByTenantId(tenantId: UUID): Promise<Incident[]>;
   getActiveByTenantId(tenantId: UUID): Promise<Incident[]>;
-  update(incidentId: UUID, updates: UpdateIncidentPayload): Promise<Incident | null>;
+  update(incidentId: UUID, updates: UpdateIncidentPayload, actorId: UUID): Promise<Incident | null>;
   delete(incidentId: UUID): Promise<boolean>;
   findActiveWithinPerimeter(
     pointWkt: string,

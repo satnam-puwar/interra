@@ -11,6 +11,7 @@ describe('PgIncidentRepository (integration)', () => {
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let db: Kysely<ProximityDatabase>;
   let repo: PgIncidentRepository;
+  const actorId = new UUID('ffffffff-ffff-4fff-8fff-ffffffffffff'); // Test actor ID
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -40,15 +41,18 @@ describe('PgIncidentRepository (integration)', () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a1');
     const wkt = 'POINT(-122.4194 37.7749)';
 
-    const created = await repo.create({
-      tenantId,
-      name: 'Incident Alpha',
-      description: 'desc',
-      location: wkt,
-      radiusMeters: 1500,
-      status: 'active',
-      metadata: { a: 1 },
-    });
+    const created = await repo.create(
+      {
+        tenantId,
+        name: 'Incident Alpha',
+        description: 'desc',
+        location: wkt,
+        radiusMeters: 1500,
+        status: 'active',
+        metadata: { a: 1 },
+      },
+      actorId,
+    );
 
     expect(created.incidentId).toBeInstanceOf(UUID);
     expect(created.tenantId.attributes.value).toBe(tenantId.attributes.value);
@@ -73,20 +77,26 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('getByTenantId returns incidents ordered by createdAt desc', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a2');
-    const first = await repo.create({
-      tenantId,
-      name: 'Older',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      status: 'active',
-    });
-    const second = await repo.create({
-      tenantId,
-      name: 'Newer',
-      location: 'POINT(1 1)',
-      radiusMeters: 200,
-      status: 'active',
-    });
+    const first = await repo.create(
+      {
+        tenantId,
+        name: 'Older',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        status: 'active',
+      },
+      actorId,
+    );
+    const second = await repo.create(
+      {
+        tenantId,
+        name: 'Newer',
+        location: 'POINT(1 1)',
+        radiusMeters: 200,
+        status: 'active',
+      },
+      actorId,
+    );
 
     const baseTime = new Date('2025-01-01T00:00:00.000Z');
     await db
@@ -108,20 +118,26 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('getActiveByTenantId returns only active incidents', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a3');
-    await repo.create({
-      tenantId,
-      name: 'Active',
-      location: 'POINT(2 2)',
-      radiusMeters: 50,
-      status: 'active',
-    });
-    await repo.create({
-      tenantId,
-      name: 'Inactive',
-      location: 'POINT(3 3)',
-      radiusMeters: 50,
-      status: 'inactive',
-    });
+    await repo.create(
+      {
+        tenantId,
+        name: 'Active',
+        location: 'POINT(2 2)',
+        radiusMeters: 50,
+        status: 'active',
+      },
+      actorId,
+    );
+    await repo.create(
+      {
+        tenantId,
+        name: 'Inactive',
+        location: 'POINT(3 3)',
+        radiusMeters: 50,
+        status: 'inactive',
+      },
+      actorId,
+    );
 
     const res = await repo.getActiveByTenantId(tenantId);
     expect(res).toHaveLength(1);
@@ -130,27 +146,34 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('update() updates fields and can clear nullable ones via null', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a4');
-    const created = await repo.create({
-      tenantId,
-      name: 'Mutable',
-      description: 'd',
-      location: 'POINT(0 0)',
-      radiusMeters: 10,
-      status: 'active',
-      metadata: { x: 1 },
-    });
+    const created = await repo.create(
+      {
+        tenantId,
+        name: 'Mutable',
+        description: 'd',
+        location: 'POINT(0 0)',
+        radiusMeters: 10,
+        status: 'active',
+        metadata: { x: 1 },
+      },
+      actorId,
+    );
 
     const ts = new Date('2025-01-01T00:00:00.000Z');
-    const updated = await repo.update(created.incidentId, {
-      name: 'Updated',
-      radiusMeters: 20,
-      status: 'inactive',
-      description: null,
-      metadata: null,
-      endedAt: null,
-      incidentCreationTimestamp: ts,
-      location: 'POINT(0.5 0.5)',
-    } as UpdateIncidentPayload);
+    const updated = await repo.update(
+      created.incidentId,
+      {
+        name: 'Updated',
+        radiusMeters: 20,
+        status: 'inactive',
+        description: null,
+        metadata: null,
+        endedAt: null,
+        incidentCreationTimestamp: ts,
+        location: 'POINT(0.5 0.5)',
+      } as UpdateIncidentPayload,
+      actorId,
+    );
 
     expect(updated?.name).toBe('Updated');
     expect(updated?.radiusMeters).toBe(20);
@@ -170,20 +193,26 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('findActiveWithinPerimeter returns rows with distance and timestamp', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a5');
-    const i1 = await repo.create({
-      tenantId,
-      name: 'Near',
-      location: 'POINT(-73.9851 40.7589)',
-      radiusMeters: 500,
-      status: 'active',
-    });
-    await repo.create({
-      tenantId,
-      name: 'Far',
-      location: 'POINT(-0.1278 51.5074)',
-      radiusMeters: 500,
-      status: 'active',
-    });
+    const i1 = await repo.create(
+      {
+        tenantId,
+        name: 'Near',
+        location: 'POINT(-73.9851 40.7589)',
+        radiusMeters: 500,
+        status: 'active',
+      },
+      actorId,
+    );
+    await repo.create(
+      {
+        tenantId,
+        name: 'Far',
+        location: 'POINT(-0.1278 51.5074)',
+        radiusMeters: 500,
+        status: 'active',
+      },
+      actorId,
+    );
 
     const point = 'POINT(-73.9852 40.7590)';
     const results = await repo.findActiveWithinPerimeter(point, 2000);
@@ -196,13 +225,16 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('findRecentActiveWithinPerimeter filters by since timestamp', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a6');
-    const created = await repo.create({
-      tenantId,
-      name: 'Recent',
-      location: 'POINT(0 0)',
-      radiusMeters: 1000,
-      status: 'active',
-    });
+    const created = await repo.create(
+      {
+        tenantId,
+        name: 'Recent',
+        location: 'POINT(0 0)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
     const since = new Date(Date.now() - 60_000);
     const results = await repo.findRecentActiveWithinPerimeter('POINT(0 0)', 10_000, since);
     expect(results.find(r => r.incidentId.attributes.value === created.incidentId.attributes.value)).toBeTruthy();
@@ -210,13 +242,16 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('delete() removes a row and returns true, and false when no row', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a7');
-    const created = await repo.create({
-      tenantId,
-      name: 'To Delete',
-      location: 'POINT(0 0)',
-      radiusMeters: 10,
-      status: 'active',
-    });
+    const created = await repo.create(
+      {
+        tenantId,
+        name: 'To Delete',
+        location: 'POINT(0 0)',
+        radiusMeters: 10,
+        status: 'active',
+      },
+      actorId,
+    );
 
     await expect(repo.delete(created.incidentId)).resolves.toBe(true);
     await expect(repo.delete(created.incidentId)).resolves.toBe(false);
@@ -224,13 +259,16 @@ describe('PgIncidentRepository (integration)', () => {
 
   it('handles different numDeletedRows types in delete operation', async () => {
     const tenantId = new UUID('00000000-0000-4000-8000-0000000000a8');
-    const created = await repo.create({
-      tenantId,
-      name: 'To Delete',
-      location: 'POINT(0 0)',
-      radiusMeters: 10,
-      status: 'active',
-    });
+    const created = await repo.create(
+      {
+        tenantId,
+        name: 'To Delete',
+        location: 'POINT(0 0)',
+        radiusMeters: 10,
+        status: 'active',
+      },
+      actorId,
+    );
 
     const deleted = await repo.delete(created.incidentId);
     expect(deleted).toBe(true);

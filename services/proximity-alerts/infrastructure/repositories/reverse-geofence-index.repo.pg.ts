@@ -1,8 +1,10 @@
 import type { IReverseGeofenceIndexRepository } from '@domain/repositories';
 import type { CreateReverseGeofenceIndexPayload } from '@domain/interfaces/reverse-geofence-service';
-import { ReverseGeofenceIndex } from '@domain/entities';
+import { ReverseGeofenceIndex, type ReverseGeofenceIndexAttributes } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import { BadValueError } from '@intterra/errors';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
 export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRepository {
@@ -142,15 +144,27 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
   private static mapToReverseGeofenceIndex(
     data: Selectable<ProximityDatabase['proximity.reverse_geofence_index']>,
   ): ReverseGeofenceIndex {
-    return ReverseGeofenceIndex.fromRepository({
+    if (data.distanceMeters < 0) {
+      throw new BadValueError('distanceMeters cannot be negative');
+    }
+
+    const attributes: ReverseGeofenceIndexAttributes = {
       incidentId: new UUID(data.incidentId),
       loiId: new UUID(data.loiId),
       userId: new UUID(data.userId),
       distanceMeters: data.distanceMeters,
-      incidentCreationTimestamp: data.incidentCreationTimestamp,
+      incidentCreationTimestamp:
+        data.incidentCreationTimestamp === null ? undefined : (data.incidentCreationTimestamp ?? undefined),
+    };
+
+    const metadata: EntityMetadata = {
       createdAt: data.createdAt,
       updatedAt: data.updatedAt ?? data.createdAt,
-    });
+      createdBy: new UUID(data.createdBy),
+      updatedBy: new UUID(data.updatedBy),
+    };
+
+    return new ReverseGeofenceIndex(attributes, metadata);
   }
 
   async replaceForLoiUser(

@@ -16,6 +16,7 @@ let incidentRepo: PgIncidentRepository;
 
 describe('PgUserPerimeterStateRepository (integration)', () => {
   const baseUser = new UUID('11111111-1111-4111-8111-111111111111');
+  const actorId = new UUID('ffffffff-ffff-4fff-8fff-ffffffffffff'); // Test actor ID
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -43,13 +44,16 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('getState returns row when present and null when missing', async () => {
-    const incident = await incidentRepo.create({
-      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001'),
-      name: 'UPS A',
-      location: 'POINT(-122.4194 37.7749)',
-      radiusMeters: 100,
-      status: 'active',
-    });
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0001'),
+        name: 'UPS A',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 100,
+        status: 'active',
+      },
+      actorId,
+    );
 
     await repo.upsertState({
       userId: baseUser,
@@ -70,13 +74,16 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('upsertState inserts new then updates existing and maps fields', async () => {
-    const incident = await incidentRepo.create({
-      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002'),
-      name: 'UPS B',
-      location: 'POINT(-73.9851 40.7589)',
-      radiusMeters: 200,
-      status: 'active',
-    });
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0002'),
+        name: 'UPS B',
+        location: 'POINT(-73.9851 40.7589)',
+        radiusMeters: 200,
+        status: 'active',
+      },
+      actorId,
+    );
 
     const created = await repo.upsertState({
       userId: baseUser,
@@ -111,13 +118,16 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('deleteState returns true when a row is deleted', async () => {
-    const incident = await incidentRepo.create({
-      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0003'),
-      name: 'UPS C',
-      location: 'POINT(-0.1278 51.5074)',
-      radiusMeters: 300,
-      status: 'active',
-    });
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0003'),
+        name: 'UPS C',
+        location: 'POINT(-0.1278 51.5074)',
+        radiusMeters: 300,
+        status: 'active',
+      },
+      actorId,
+    );
     await repo.upsertState({
       userId: baseUser,
       incidentId: incident.incidentId,
@@ -134,20 +144,26 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
   });
 
   it('getActiveStatesForUser returns only isInside=true states', async () => {
-    const inc1 = await incidentRepo.create({
-      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0004'),
-      name: 'UPS D1',
-      location: 'POINT(2.3522 48.8566)',
-      radiusMeters: 400,
-      status: 'active',
-    });
-    const inc2 = await incidentRepo.create({
-      tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0005'),
-      name: 'UPS D2',
-      location: 'POINT(151.2093 -33.8688)',
-      radiusMeters: 400,
-      status: 'active',
-    });
+    const inc1 = await incidentRepo.create(
+      {
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0004'),
+        name: 'UPS D1',
+        location: 'POINT(2.3522 48.8566)',
+        radiusMeters: 400,
+        status: 'active',
+      },
+      actorId,
+    );
+    const inc2 = await incidentRepo.create(
+      {
+        tenantId: new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaa0005'),
+        name: 'UPS D2',
+        location: 'POINT(151.2093 -33.8688)',
+        radiusMeters: 400,
+        status: 'active',
+      },
+      actorId,
+    );
 
     await repo.upsertState({
       userId: baseUser,

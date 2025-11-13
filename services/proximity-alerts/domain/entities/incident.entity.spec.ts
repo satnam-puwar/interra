@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Incident } from './incident.entity';
+import { Incident, type IncidentAttributes } from './incident.entity';
+import type { EntityMetadata } from '@intterra/shared-domain/entities';
 
 // Minimal test doubles for payloads
 const tenantId = new UUID('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
@@ -55,17 +56,22 @@ describe('Incident entity', () => {
   });
 
   it('isActive reflects status and endedAt', () => {
-    const base = Incident.fromRepository({
-      incidentId: new UUID('11111111-1111-4111-8111-111111111111'),
+    const attributes: IncidentAttributes = {
       tenantId,
       name: 'Test',
       location: 'POINT(0 0)',
       radiusMeters: 100,
       status: 'active',
       incidentCreationTimestamp: new Date(Date.now() - 60_000),
+    };
+    const metadata: EntityMetadata = {
+      id: new UUID('11111111-1111-4111-8111-111111111111'),
       createdAt: new Date(Date.now() - 60_000),
       updatedAt: new Date(),
-    });
+      createdBy: actorId,
+      updatedBy: actorId,
+    };
+    const base = new Incident(attributes, metadata);
 
     expect(base.isActive()).toBe(true);
 
@@ -86,17 +92,22 @@ describe('Incident entity', () => {
   });
 
   it('isWithinEffectiveRadius returns true when distance <= radius', () => {
-    const inc = Incident.fromRepository({
-      incidentId: new UUID('11111111-1111-4111-8111-111111111111'),
+    const attributes: IncidentAttributes = {
       tenantId,
       name: 'Test',
       location: 'POINT(0 0)',
       radiusMeters: 100,
       status: 'active',
       incidentCreationTimestamp: new Date(),
+    };
+    const metadata: EntityMetadata = {
+      id: new UUID('11111111-1111-4111-8111-111111111111'),
       createdAt: new Date(),
       updatedAt: new Date(),
-    });
+      createdBy: actorId,
+      updatedBy: actorId,
+    };
+    const inc = new Incident(attributes, metadata);
     expect(inc.isWithinEffectiveRadius(100)).toBe(true);
     expect(inc.isWithinEffectiveRadius(50)).toBe(true);
     expect(inc.isWithinEffectiveRadius(101)).toBe(false);
