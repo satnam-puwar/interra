@@ -1,5 +1,5 @@
 import type { IKeyValueService } from '@domain/interfaces';
-import { createClient, type RedisClientType } from 'redis';
+import type { RedisClientType } from 'redis';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -9,28 +9,8 @@ const logger = pino({
 });
 
 export class RedisService implements IKeyValueService {
-  private readonly _client: RedisClientType;
-
-  constructor(
-    url: string = 'redis://localhost:6379',
-    reconnectMultiplier: number = 50,
-    reconnectMaxDelayMs: number = 500,
-  ) {
-    this._client = RedisService.createRedisClient(url, reconnectMultiplier, reconnectMaxDelayMs);
+  constructor(private readonly _client: RedisClientType) {
     this.attachEventHandlers();
-  }
-
-  private static createRedisClient(
-    url: string,
-    reconnectMultiplier: number,
-    reconnectMaxDelayMs: number,
-  ): RedisClientType {
-    return createClient({
-      url,
-      socket: {
-        reconnectStrategy: retries => Math.min(retries * reconnectMultiplier, reconnectMaxDelayMs),
-      },
-    });
   }
 
   private attachEventHandlers(): void {

@@ -1,7 +1,6 @@
 import type { IDatabaseService } from '@domain/interfaces';
 import type { ProximityDatabase } from '@infrastructure/database';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import { Pool } from 'pg';
+import type { Kysely } from 'kysely';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -11,69 +10,17 @@ const logger = pino({
 });
 
 export class DatabaseService implements IDatabaseService {
-  private readonly _db!: Kysely<ProximityDatabase>;
-  private readonly _readDb!: Kysely<ProximityDatabase>;
-
   constructor(
-    connectionString: string,
-    readConnectionString?: string,
-    maxConnectionsWrite: number = 20,
-    maxConnectionsRead: number = 10,
-    idleTimeoutMs: number = 30000,
-    connectionTimeoutMs: number = 10000,
-  ) {
-    const { db, readDb } = DatabaseService.buildClients(
-      connectionString,
-      readConnectionString,
-      maxConnectionsWrite,
-      maxConnectionsRead,
-      idleTimeoutMs,
-      connectionTimeoutMs,
-    );
-    this._db = db;
-    this._readDb = readDb;
-  }
-
-  private static buildClients(
-    connectionString: string,
-    readConnectionString: string | undefined,
-    maxConnectionsWrite: number,
-    maxConnectionsRead: number,
-    idleTimeoutMs: number,
-    connectionTimeoutMs: number,
-  ): { db: Kysely<ProximityDatabase>; readDb: Kysely<ProximityDatabase> } {
-    const writePool = new Pool({
-      connectionString,
-      max: maxConnectionsWrite,
-      idleTimeoutMillis: idleTimeoutMs,
-      connectionTimeoutMillis: connectionTimeoutMs,
-    });
-
-    const readPool = new Pool({
-      connectionString: readConnectionString ?? connectionString,
-      max: maxConnectionsRead,
-      idleTimeoutMillis: idleTimeoutMs,
-      connectionTimeoutMillis: connectionTimeoutMs,
-    });
-
-    const db = new Kysely<ProximityDatabase>({
-      dialect: new PostgresDialect({ pool: writePool }),
-      plugins: [new CamelCasePlugin()],
-    });
-
-    const readDb = new Kysely<ProximityDatabase>({
-      dialect: new PostgresDialect({ pool: readPool }),
-      plugins: [new CamelCasePlugin()],
-    });
-    return { db, readDb };
-  }
+    private readonly _db: Kysely<ProximityDatabase>,
+    private readonly _readDb: Kysely<ProximityDatabase>,
+  ) {}
 
   // Keep getters for internal infra usage; not part of domain port
-  get db(): Kysely<ProximityDatabase> {
+  get db(): unknown {
     return this._db;
   }
 
-  get readDb(): Kysely<ProximityDatabase> {
+  get readDb(): unknown {
     return this._readDb;
   }
 

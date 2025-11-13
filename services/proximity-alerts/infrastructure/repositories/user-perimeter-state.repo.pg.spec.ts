@@ -113,8 +113,7 @@ describe('PgUserPerimeterStateRepository (integration)', () => {
     expect(updated.isInside).toBe(false);
     expect(updated.distanceMeters).toBe(5);
     expect(updated.notificationCount).toBe(2);
-    const toleranceMs = 1000;
-    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime() - toleranceMs);
+    expect(updated.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime());
   });
 
   it('deleteState returns true when a row is deleted', async () => {

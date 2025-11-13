@@ -27,6 +27,7 @@ import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildLocationPublisher } from '@infrastructure/builders/build-eventhub';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
+import { buildDatabase } from '@infrastructure/builders/build-database';
 import { DatabaseService } from '@infrastructure/services/database.service';
 import pino from 'pino';
 
@@ -73,21 +74,29 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
   let db: Kysely<ProximityDatabase> | undefined;
 
   try {
-    // Infra - Database Service (single source of truth for DB connections)
-    databaseService = new DatabaseService(
-      env.pgConnectionString,
-      env.pgRoConnectionString,
-      env.pgMaxConnectionsWrite,
-      env.pgMaxConnectionsRead,
-      env.pgIdleTimeoutMs,
-      env.pgConnectionTimeoutMs,
-    );
+    // Build database connections directly
+    const { db: writeDb, readDb } = buildDatabase({
+      connectionString: env.pgConnectionString,
+      readConnectionString: env.pgRoConnectionString,
+      maxConnectionsWrite: env.pgMaxConnectionsWrite,
+      maxConnectionsRead: env.pgMaxConnectionsRead,
+      idleTimeoutMs: env.pgIdleTimeoutMs,
+      connectionTimeoutMs: env.pgConnectionTimeoutMs,
+    });
+    db = writeDb;
 
-    // Initialize and verify database readiness
-    await databaseService.initialize();
-    logger.info('✅ Database connection successful');
+    // Test database connection
+    try {
+      await db.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
+      await readDb.selectNoFrom(eb => eb.val(1).as('ok')).executeTakeFirst();
+      logger.info('✅ Database connection successful');
+    } catch (error) {
+      logger.error({ error }, '❌ Database connection failed');
+      throw error;
+    }
 
-    db = databaseService.db as Kysely<ProximityDatabase>;
+    // Database Service (only for health checks and closing connections)
+    databaseService = new DatabaseService(writeDb, readDb);
 
     // Redis
     redisService = buildRedis(env);
@@ -97,12 +106,11 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     locationEventPublisher = buildLocationPublisher(env);
 
     // Repositories
-    const repos = buildRepositories(databaseService);
+    const repos = buildRepositories(db);
 
     // App services
     const services = buildApplicationServices(env, repos, {
       redisService,
-      databaseService,
     });
 
     return {

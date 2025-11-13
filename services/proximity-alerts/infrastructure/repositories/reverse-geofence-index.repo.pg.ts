@@ -183,13 +183,15 @@ export class PgReverseGeofenceIndexRepository implements IReverseGeofenceIndexRe
         .where('userId', '=', userId.attributes.value)
         .execute();
       if (entries.length > 0) {
+        const now = new Date();
         const userIdValue = userId.attributes.value;
         const rows = entries.map(e => ({
           incidentId: e.incidentId.attributes.value,
           loiId: loiId.attributes.value,
           userId: userIdValue,
-          incidentCreationTimestamp: e.incidentCreationTimestamp ?? new Date(),
+          incidentCreationTimestamp: e.incidentCreationTimestamp ?? now,
           distanceMeters: e.distanceMeters,
+          createdAt: now,
           createdBy: userIdValue,
           updatedBy: userIdValue,
         }));

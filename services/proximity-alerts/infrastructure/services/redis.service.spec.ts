@@ -22,7 +22,9 @@ describe('RedisService (with Testcontainers Redis)', () => {
   }, 60_000);
 
   beforeEach(async () => {
-    svc = new RedisService(redisUrl);
+    const { createClient } = await import('redis');
+    const client = createClient({ url: redisUrl });
+    svc = new RedisService(client);
     await svc.connect();
   });
 

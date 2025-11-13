@@ -9,20 +9,21 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
 
   async create(job: NotificationJob): Promise<void> {
     const ensured = PgNotificationJobRepository.ensureShard(job);
-    // id is generated automatically by the database, so we omit it from the insert
-    // Using type assertion because Kysely requires id even though it's Generated
-    const insertValues = {
-      userId: ensured.userId,
-      incidentId: ensured.incidentId,
-      shardId: ensured.shardId!,
-      status: ensured.status,
-      errorMessage: ensured.errorMessage ?? null,
-      retryCount: ensured.retryCount ?? null,
-      metadata: ensured.metadata ?? null,
-    };
+    // id, createdAt, updatedAt, and version are generated automatically by the database
+    // Kysely's Insertable type requires all fields including Generated ones, but at runtime
+    // Kysely accepts objects without Generated fields. This assertion is safe because we're
+    // omitting only database-generated fields that Kysely will handle automatically.
     await this._client
       .insertInto('proximity.notification_jobs')
-      .values(insertValues as unknown as Insertable<ProximityDatabase['proximity.notification_jobs']>)
+      .values({
+        userId: ensured.userId,
+        incidentId: ensured.incidentId,
+        shardId: ensured.shardId!,
+        status: ensured.status,
+        errorMessage: ensured.errorMessage ?? null,
+        retryCount: ensured.retryCount ?? null,
+        metadata: ensured.metadata ?? null,
+      } as unknown as Insertable<ProximityDatabase['proximity.notification_jobs']>)
       .returningAll()
       .execute();
   }

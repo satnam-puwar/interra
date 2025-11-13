@@ -1,14 +1,10 @@
-import { EventHubProducerClient } from '@azure/event-hubs';
+import type { EventHubProducerClient } from '@azure/event-hubs';
 import { BadValueError } from '@intterra/errors';
 import type { IEventPublisher } from '@domain/interfaces';
 
 // Azure-specific generic publisher for a single Event Hub
 export class AzureEventPublisher<T> implements IEventPublisher<T> {
-  private readonly producer: EventHubProducerClient;
-
-  constructor(connectionString: string, eventHubName: string) {
-    this.producer = new EventHubProducerClient(connectionString, eventHubName);
-  }
+  constructor(private readonly producer: EventHubProducerClient) {}
 
   async publish(event: T): Promise<void> {
     const batch = await this.producer.createBatch();

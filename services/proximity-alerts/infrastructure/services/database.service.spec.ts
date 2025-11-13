@@ -1,5 +1,5 @@
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
-import { Kysely } from 'kysely';
+import { buildDatabase } from '@infrastructure/builders/build-database';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DatabaseService } from '@infrastructure/services/database.service';
 
@@ -29,20 +29,26 @@ describe('DatabaseService (with Testcontainers Postgres)', () => {
   });
 
   it('healthCheck returns true on success', async () => {
-    svc = new DatabaseService(connectionString);
+    const { db, readDb } = buildDatabase({ connectionString });
+    svc = new DatabaseService(db, readDb);
     await expect(svc.healthCheck()).resolves.toBe(true);
   });
 
   it('healthCheck returns false on connection error', async () => {
-    const badSvc = new DatabaseService('postgresql://invalid:invalid@127.0.0.1:9999/doesnotexist');
+    const badConnectionString = 'postgresql://invalid:invalid@127.0.0.1:9999/doesnotexist';
+    const { db, readDb } = buildDatabase({ connectionString: badConnectionString });
+    const badSvc = new DatabaseService(db, readDb);
     await expect(badSvc.healthCheck()).resolves.toBe(false);
     await badSvc.close();
   });
 
   it('close destroys both connections', async () => {
-    const destroySpy = vi.spyOn(Kysely.prototype as unknown as { destroy: () => Promise<void> }, 'destroy');
-    const local = new DatabaseService(connectionString);
+    const { db, readDb } = buildDatabase({ connectionString });
+    const destroyDbSpy = vi.spyOn(db, 'destroy');
+    const destroyReadDbSpy = vi.spyOn(readDb, 'destroy');
+    const local = new DatabaseService(db, readDb);
     await local.close();
-    expect(destroySpy).toHaveBeenCalledTimes(2);
+    expect(destroyDbSpy).toHaveBeenCalledTimes(1);
+    expect(destroyReadDbSpy).toHaveBeenCalledTimes(1);
   });
 });

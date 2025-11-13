@@ -94,7 +94,9 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
         continue;
       }
 
-      validEvents.push(parsed);
+      // After validation, parsed is guaranteed to match LocationEvent schema
+      const event = parsed as LocationEvent;
+      validEvents.push(event);
     }
 
     if (validEvents.length === 0) {

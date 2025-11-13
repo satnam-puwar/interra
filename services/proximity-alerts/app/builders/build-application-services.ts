@@ -8,7 +8,6 @@ import type {
   ILoiUpdateProcessorService,
   INotificationQueueService,
   IKeyValueService,
-  IDatabaseService,
 } from '@domain/interfaces';
 import type {
   INotificationJobRepository,
@@ -54,7 +53,6 @@ export function buildApplicationServices(
   },
   infra: {
     redisService: IKeyValueService;
-    databaseService: IDatabaseService;
   },
 ): ApplicationServices {
   const {

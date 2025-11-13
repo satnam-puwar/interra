@@ -24,6 +24,7 @@ export class PgIncidentRepository implements IIncidentRepository {
         sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
+      .where('i.status', '=', 'active')
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
       .execute();
@@ -47,6 +48,7 @@ export class PgIncidentRepository implements IIncidentRepository {
         sql<Date>`COALESCE(i.incident_creation_timestamp, i.created_at)`.as('incidentCreationTimestamp'),
         sql<number>`ST_Distance(i.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
       ])
+      .where('i.status', '=', 'active')
       .where(eb => eb.or([eb('i.endedAt', 'is', null), eb('i.endedAt', '>', new Date())]))
       .where(sql<boolean>`ST_DWithin(i.location, ST_GeogFromText(${pointWkt}), ${radiusMeters})`)
       .where(sql<boolean>`i.incident_creation_timestamp > ${since}`)

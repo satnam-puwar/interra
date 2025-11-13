@@ -4,10 +4,10 @@
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
-      "@src/*": ["./../proximity-alerts/*"],
+      "@src/*": ["./*"],
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
-      "@config/*": ["infrastructure/config/*"],
+      "@config/*": ["./infrastructure/config/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
       "@tests/*": ["./tests/*"]

@@ -7,20 +7,21 @@ export class PgNotificationHistoryRepository implements INotificationHistoryRepo
   constructor(private readonly _client: Kysely<ProximityDatabase>) {}
 
   async create(history: NotificationHistory): Promise<void> {
-    // id is generated automatically by the database, so we omit it from the insert
-    // Using type assertion because Kysely requires id even though it's Generated
-    const insertValues = {
-      userId: history.userId,
-      incidentId: history.incidentId,
-      deliveredAt: new Date(history.deliveredAt),
-      provider: history.provider,
-      status: history.status,
-      errorMessage: history.errorMessage ?? null,
-      metadata: history.metadata ?? null,
-    };
+    // id and createdAt are generated automatically by the database
+    // Kysely's Insertable type requires all fields including Generated ones, but at runtime
+    // Kysely accepts objects without Generated fields. This assertion is safe because we're
+    // omitting only database-generated fields that Kysely will handle automatically.
     await this._client
       .insertInto('proximity.notification_history')
-      .values(insertValues as unknown as Insertable<ProximityDatabase['proximity.notification_history']>)
+      .values({
+        userId: history.userId,
+        incidentId: history.incidentId,
+        deliveredAt: new Date(history.deliveredAt),
+        provider: history.provider,
+        status: history.status,
+        errorMessage: history.errorMessage ?? null,
+        metadata: history.metadata ?? null,
+      } as unknown as Insertable<ProximityDatabase['proximity.notification_history']>)
       .returningAll()
       .execute();
   }
