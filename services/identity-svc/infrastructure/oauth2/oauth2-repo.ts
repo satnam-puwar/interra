@@ -14,7 +14,13 @@ import type {
 } from '@domain/interfaces';
 import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
-import { ConfigurationError, UnauthorizedError, BadValueError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
+import {
+  ConfigurationError,
+  UnauthorizedError,
+  BadValueError,
+  UnprocessableEntityError,
+  NotFoundError,
+} from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -462,7 +468,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       passwordValidationRules: {
         minLength: policy.minLength,
         maxLength: policy.maxLength ?? policy.minLength,
-        requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),
+        requireMixedCase: Boolean(policy.requireUppercase || policy.requireLowercase),
         requireNonAlpha: Boolean(policy.requireSpecialChar),
         requireNumber: Boolean(policy.requireNumber),
         rememberPreviousPasswords: {

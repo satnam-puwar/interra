@@ -198,7 +198,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
-  const passwordValidationService = new PasswordValidationService(passwordPolicyRepo);
+  const passwordValidationService = new PasswordValidationService(passwordPolicyRepo, defaultPasswordPolicyRepo);
   const tenantService = new TenantService(
     authorizationService,
     tenantRepo,
