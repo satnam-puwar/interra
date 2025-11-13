@@ -5,7 +5,7 @@ import type {
 } from '@domain/entities/retention-policy.entity';
 import { RetentionPolicy as RetentionPolicyEntity } from '@domain/entities/retention-policy.entity';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
-import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
@@ -35,12 +35,8 @@ type RetentionPolicyRow = {
 export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async save(entity: RetentionPolicy, principal: Principal): Promise<RetentionPolicy> {
+  async save(entity: RetentionPolicy): Promise<RetentionPolicy> {
     const now = new Date();
-
-    // Update entity metadata
-    entity.updatedBy = principal.userId;
-    entity.updatedAt = now;
 
     // Wrap in transaction to ensure atomicity when unsetting other defaults
     return await this.db.transaction().execute(async trx => {
@@ -51,7 +47,7 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
           .set({
             isDefault: false,
             updatedAt: now,
-            updatedBy: principal.userId.attributes.value,
+            updatedBy: entity.updatedBy.attributes.value,
           })
           .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
           .where('isDefault', '=', true)
@@ -63,12 +59,16 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
       // Check if entity exists in database
       const existing = await trx
         .selectFrom('event_log.retention_policies')
-        .select('id')
+        .select(['id', 'tenantId'])
         .where('id', '=', entity.id.attributes.value)
         .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
         .executeTakeFirst();
 
       if (existing) {
+        if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
+          throw new BadValueError('Tenant ID mismatch on update');
+        }
+
         // Update existing entity
         const result = await trx
           .updateTable('event_log.retention_policies')
