@@ -6,17 +6,22 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { EventLogServiceDIContainer } from '../../di';
-import { registerEventLogRoutes } from './routes';
-import { healthRoutes } from './routes/health.route';
+import type { EventLogServiceDIContainer, EventLogServiceMediator } from '../../bootstrap';
+import { buildEventTypeRoutes } from '../../features/event-types/routes';
+import { buildEventsRoutes } from '../../features/events/routes';
+import { buildRetentionPoliciesRoutes } from '../../features/retention-policies/routes';
+import { buildHealthRoutes } from '../../features/health/routes';
+import { buildPIIManagementRoutes } from '../../features/pii-management/routes';
 
 // Function to build and configure the Fastify server
 export async function buildServer({
   config,
-  container,
+  diContainer,
+  mediator,
 }: {
   config: ServiceConfig;
-  container: EventLogServiceDIContainer;
+  diContainer: EventLogServiceDIContainer;
+  mediator: EventLogServiceMediator;
 }): Promise<FastifyInstance> {
   // Create Fastify instance with TypeBox for schema validation
   const fastify = Fastify({
@@ -98,23 +103,15 @@ export async function buildServer({
 
   // Apply authorization middleware
   fastify.register(fastifyAuthz, {
-    authorizationService: container.authorizationService,
+    authorizationService: diContainer.authorizationService,
   });
 
-  // Register health routes
-  await fastify.register(healthRoutes, {
-    databaseService: container.databaseService,
-    ...(container.serviceBusConsumer != null && { serviceBusConsumer: container.serviceBusConsumer }),
-  });
-
-  // Register application routes if DI container is provided
-  await registerEventLogRoutes(fastify, {
-    retentionPolicyService: container.retentionPolicyService,
-    piiAccessLogService: container.piiAccessLogService,
-    piiClassificationService: container.piiClassificationService,
-    eventTypeService: container.eventTypeService,
-    eventService: container.eventService,
-  });
+  // Register new feature-based routes with mediator pattern
+  await fastify.register(buildHealthRoutes, { mediator, prefix: '/health' });
+  await fastify.register(buildEventTypeRoutes, { mediator, prefix: '/event-types' });
+  await fastify.register(buildEventsRoutes, { mediator, prefix: '/events' });
+  await fastify.register(buildRetentionPoliciesRoutes, { mediator, prefix: '/retention-policies' });
+  await fastify.register(buildPIIManagementRoutes, { mediator, prefix: '/pii' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
