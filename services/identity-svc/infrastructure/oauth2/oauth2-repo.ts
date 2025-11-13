@@ -470,9 +470,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     if (providedMaxLength != null && providedMaxLength > 0) {
       // If maxLength is provided, validate it's greater than minLength
       if (providedMaxLength <= minLength) {
-        throw new BadValueError(
-          `Password maxLength (${providedMaxLength}) must be greater than minLength (${minLength})`,
-        );
+        throw new BadValueError('Password maximum length must be greater than minimum length');
       }
       maxLength = providedMaxLength;
     } else {
@@ -661,10 +659,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
           throw new BadValueError(errorMessage);
         }
         if (response.status === 401 || response.status === 403) {
-          throw new UnauthorizedError('Unauthorized to update tenant password policy in FusionAuth');
+          throw new UnauthorizedError('Unauthorized to update tenant password policy');
         }
         if (response.status === 404) {
-          throw new NotFoundError(`Tenant with id ${tenantId.attributes.value} not found in FusionAuth`);
+          throw new NotFoundError('Tenant password policy not found');
         }
         if (response.status === 422) {
           throw new UnprocessableEntityError(errorMessage);

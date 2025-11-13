@@ -128,7 +128,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const result = await passwordPolicy.getPasswordPoliciesByTenantId(new UUID(tenantId), principal);
 
       if (result === null) {
-        throw new NotFoundError(`Password policy for tenant ${tenantId} not found`);
+        throw new NotFoundError('Password policy for tenant not found');
       }
 
       return reply.code(200).send(transformPasswordPolicyToDTO(result));

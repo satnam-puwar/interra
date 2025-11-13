@@ -1402,7 +1402,7 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
-          message: expect.stringContaining('must be greater than minLength'),
+          message: 'Password maximum length must be greater than minimum length',
         }),
       );
 
@@ -1430,7 +1430,7 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
-          message: expect.stringContaining('must be greater than minLength'),
+          message: 'Password maximum length must be greater than minimum length',
         }),
       );
 
