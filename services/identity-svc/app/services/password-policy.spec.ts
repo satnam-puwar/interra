@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PasswordPolicyService } from './password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { IOauth2Repository } from '@domain/interfaces';
 import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import { createMockPasswordPolicyRepository } from 'tests/fixtures';
+import {
+  createMockPasswordPolicyRepository,
+  createMockTenantRepository,
+  createMockOauth2Repository,
+} from 'tests/fixtures';
 
 // Helper to build a valid base payload which individual tests can override
 function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
@@ -26,6 +32,8 @@ function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): Upd
 
 describe('PasswordPolicyService', () => {
   let repo: IPasswordRepository;
+  let tenantRepo: ITenantRepository;
+  let externalAuthRepo: IOauth2Repository;
   let authz: { enforceOrThrow: ReturnType<typeof vi.fn> };
   let service: PasswordPolicyService;
   let principal: Principal;
@@ -33,9 +41,9 @@ describe('PasswordPolicyService', () => {
 
   beforeEach(() => {
     repo = createMockPasswordPolicyRepository();
+    tenantRepo = createMockTenantRepository();
+    externalAuthRepo = createMockOauth2Repository();
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
-    const tenantRepo = {} as any;
-    const externalAuthRepo = {} as any;
     service = new PasswordPolicyService(repo, tenantRepo, externalAuthRepo, authz as any);
     principal = {
       authenticated: true,
@@ -48,6 +56,19 @@ describe('PasswordPolicyService', () => {
   describe('updatePasswordPolicy', () => {
     it('creates a password policy (with explicit values) when none exists', async () => {
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+
+      // Mock tenant repository to return a tenant with externalAuthId
+      (tenantRepo.getById as any).mockResolvedValue({
+        id: tenantId,
+        attributes: {
+          externalAuthId: new UUID(),
+          name: 'Test Tenant',
+        },
+      });
+
+      // Mock external auth repository
+      (externalAuthRepo.updateExternalTenantPasswordPolicy as any).mockResolvedValue(undefined);
+
       const payload = buildPayload();
 
       const result = await service.updatePasswordPolicy(payload, principal, tenantId);
@@ -77,6 +98,19 @@ describe('PasswordPolicyService', () => {
 
     it('applies defaults when optional fields omitted and disabled features zero out related values', async () => {
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+
+      // Mock tenant repository to return a tenant with externalAuthId
+      (tenantRepo.getById as any).mockResolvedValue({
+        id: tenantId,
+        attributes: {
+          externalAuthId: new UUID(),
+          name: 'Test Tenant',
+        },
+      });
+
+      // Mock external auth repository
+      (externalAuthRepo.updateExternalTenantPasswordPolicy as any).mockResolvedValue(undefined);
+
       const payload = buildPayload({
         maxLength: undefined as any, // will be set to minLength by service
         history: { enabled: false, count: 10 }, // count should be forced to 0
