@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LoiUpdateProcessorService } from './loi-update-processor.service';
 import type { LoiUpdateProcessorDeps } from './loi-update-processor.service';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { LoiUpdateEvent } from '@domain/types/events';
 
 // Type definitions for LOI Update Processor mock interfaces
 interface MockReverseGeofenceService {
@@ -26,15 +27,6 @@ interface MockLoiUpdateContainer {
   incidentRepository: MockIncidentRepository;
   perimeterStateService: MockPerimeterStateService;
   notificationQueueService: MockNotificationQueueService;
-}
-
-interface LoiUpdateEvent {
-  userId: string;
-  loiId: string;
-  enabled: boolean;
-  lat: number;
-  lon: number;
-  radiusMeters: number;
 }
 
 function makeContainer(overrides: Partial<MockLoiUpdateContainer> = {}): MockLoiUpdateContainer {
@@ -84,13 +76,13 @@ describe('LoiUpdateProcessorService', () => {
     const container = makeContainer();
     const svc = new LoiUpdateProcessorService(container as unknown as LoiUpdateProcessorDeps);
     await svc.processLoiUpdate({
-      userId: 'u',
-      loiId: 'l',
+      userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      loiId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       enabled: false,
       lat: 37.1,
       lon: -122.1,
       radiusMeters: 1000,
-    } as LoiUpdateEvent);
+    });
     expect(container.reverseGeofenceService.findIncidentsForLoi).not.toHaveBeenCalled();
   });
 
