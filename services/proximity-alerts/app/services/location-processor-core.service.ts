@@ -260,16 +260,21 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       logger.error({ userId, error: err }, 'Catch-up guardrail execution error for user');
     }
 
-    const nearbyIncidents = await incidentPerimeterService.findIncidentsWithinPerimeter(lat, lon, proximityKm * 1000);
-
-    if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
-      logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
-    }
-
-    logger.info(
-      { userId: userIdStr, count: nearbyIncidents.length, proximityKm },
-      'Found incidents within proximity for user',
+    const nearbyIncidentsRaw = await incidentPerimeterService.findIncidentsWithinPerimeter(
+      lat,
+      lon,
+      proximityKm * 1000,
     );
+    const nearbyIncidents = Array.isArray(nearbyIncidentsRaw) ? nearbyIncidentsRaw : [];
+
+    if (nearbyIncidents.length === 0) {
+      logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
+    } else {
+      logger.info(
+        { userId: userIdStr, count: nearbyIncidents.length, proximityKm },
+        'Found incidents within proximity for user',
+      );
+    }
 
     const incidentsWithRadius: Array<{ incident: Incident; distanceMeters: number }> = [];
     for (const { incidentId, distanceMeters } of nearbyIncidents) {
