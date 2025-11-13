@@ -1,89 +1,186 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PgNotificationHistoryRepository } from './notification-history.repo.pg';
 import type { NotificationHistory } from '@domain/types/jobs';
-import { CosmosNotificationHistoryRepository } from './notification-history.repo.pg';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { PgIncidentRepository } from './incident.repo.pg';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
-interface MockContainer {
-  create: (...args: unknown[]) => unknown;
-  query: (...args: unknown[]) => unknown;
-}
-interface MockDb {
-  container: (name: string) => MockContainer;
-}
-interface MockCosmos {
-  getDatabase: () => MockDb;
-}
+describe('PgNotificationHistoryRepository (integration)', () => {
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let db: Kysely<ProximityDatabase>;
+  let repo: PgNotificationHistoryRepository;
+  let incidentRepo: PgIncidentRepository;
+  const actorId = new UUID('ffffffff-ffff-4fff-8fff-ffffffffffff'); // Test actor ID
 
-function createMockCosmos(): {
-  cosmos: MockCosmos;
-  mockCreate: ReturnType<typeof vi.fn>;
-  mockQuery: ReturnType<typeof vi.fn>;
-  container: ReturnType<typeof vi.fn>;
-} {
-  const mockCreate = vi.fn();
-  const mockQuery = vi.fn();
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+  }, 120_000);
 
-  const container = vi.fn().mockReturnValue({
-    create: mockCreate,
-    query: mockQuery,
+  afterAll(async () => {
+    await db?.destroy?.().catch(() => undefined);
+    await snapshot?.pgContainer?.stop();
+  }, 60_000);
+
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgNotificationHistoryRepository(db);
+    incidentRepo = new PgIncidentRepository(db);
   });
 
-  const db: MockDb = { container };
+  afterEach(async () => {
+    await db?.destroy?.().catch(() => undefined);
+  });
 
-  const cosmos: MockCosmos = {
-    getDatabase: vi.fn().mockReturnValue(db),
-  };
+  it('create() inserts a history record', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000001'),
+        name: 'Test Incident',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-  return { cosmos, mockCreate, mockQuery, container };
-}
+    const userId = '10000000-0000-4000-8000-000000000001';
+    const history: NotificationHistory = {
+      id: 'h1',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      deliveredAt: new Date().toISOString(),
+      provider: 'push',
+      status: 'SUCCESS',
+    };
 
-describe('CosmosNotificationHistoryRepository', () => {
-  it('create inserts a history record', async () => {
-    const { cosmos, mockCreate } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    const history = { id: 'h1' } as unknown as NotificationHistory;
-    mockCreate.mockResolvedValueOnce(undefined);
     await repo.create(history);
-    expect(mockCreate).toHaveBeenCalledTimes(1);
+
+    const found = await repo.get(userId, incident.incidentId.attributes.value);
+    expect(found).not.toBeNull();
+    expect(found?.id).toBeDefined(); // ID is auto-generated
+    expect(found?.userId).toBe(userId);
+    expect(found?.incidentId).toBe(incident.incidentId.attributes.value);
+    expect(found?.provider).toBe('push');
+    expect(found?.status).toBe('SUCCESS');
   });
 
-  it('get returns the first matching history', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    const history = { id: 'h1' } as unknown as NotificationHistory;
-    mockQuery.mockResolvedValueOnce({ resources: [history] });
-    const result = await repo.get('user-1', 'incident-1');
-    expect(result).toEqual(history);
+  it('get() returns the first matching history ordered by deliveredAt desc', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000002'),
+        name: 'Test Incident 2',
+        location: 'POINT(-73.9851 40.7589)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000002';
+    const history1: NotificationHistory = {
+      id: 'h2a',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      deliveredAt: new Date('2024-01-01T00:00:00Z').toISOString(),
+      provider: 'push',
+      status: 'SUCCESS',
+    };
+
+    const history2: NotificationHistory = {
+      id: 'h2b',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      deliveredAt: new Date('2024-01-02T00:00:00Z').toISOString(),
+      provider: 'email',
+      status: 'SUCCESS',
+    };
+
+    await repo.create(history1);
+    await repo.create(history2);
+
+    const result = await repo.get(userId, incident.incidentId.attributes.value);
+    expect(result).not.toBeNull();
+    // Should return the most recent one (ordered by deliveredAt desc)
+    expect(result?.id).toBeDefined(); // ID is auto-generated
+    expect(result?.provider).toBe('email');
   });
 
-  it('exists returns false when no resources', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    mockQuery.mockResolvedValueOnce({ resources: [] });
-    const exists = await repo.exists('user-1', 'incident-1');
+  it('exists() returns false when no resources', async () => {
+    const exists = await repo.exists('10000000-0000-4000-8000-ffffffffffff', '00000000-0000-4000-8000-ffffffffffff');
     expect(exists).toBe(false);
   });
 
-  it('exists returns true when a resource exists', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    mockQuery.mockResolvedValueOnce({ resources: [{}] });
-    const exists = await repo.exists('user-2', 'incident-2');
+  it('exists() returns true when a resource exists', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000003'),
+        name: 'Test Incident 3',
+        location: 'POINT(-118.2437 34.0522)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000003';
+    const history: NotificationHistory = {
+      id: 'h3',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      deliveredAt: new Date().toISOString(),
+      provider: 'push',
+      status: 'SUCCESS',
+    };
+
+    await repo.create(history);
+
+    const exists = await repo.exists(userId, incident.incidentId.attributes.value);
     expect(exists).toBe(true);
   });
 
-  it('get returns null when no matching history', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    mockQuery.mockResolvedValueOnce({ resources: [] });
-    const result = await repo.get('user-x', 'incident-x');
+  it('get() returns null when no matching history', async () => {
+    const result = await repo.get('10000000-0000-4000-8000-ffffffffffff', '00000000-0000-4000-8000-ffffffffffff');
     expect(result).toBeNull();
   });
 
-  it('exists handles undefined resources gracefully', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationHistoryRepository(cosmos as unknown as any);
-    mockQuery.mockResolvedValueOnce({} as any);
-    const exists = await repo.exists('user-undef', 'incident-undef');
-    expect(exists).toBe(false);
+  it('create() handles optional fields', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000004'),
+        name: 'Test Incident 4',
+        location: 'POINT(-0.1278 51.5074)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000004';
+    const history: NotificationHistory = {
+      id: 'h4',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      deliveredAt: new Date().toISOString(),
+      provider: 'sms',
+      status: 'FAILED',
+      errorMessage: 'Delivery failed',
+      metadata: { attempt: 1 },
+    };
+
+    await repo.create(history);
+
+    const found = await repo.get(userId, incident.incidentId.attributes.value);
+    expect(found).not.toBeNull();
+    expect(found?.errorMessage).toBe('Delivery failed');
+    expect(found?.metadata).toEqual({ attempt: 1 });
   });
 });

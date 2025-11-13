@@ -2,7 +2,7 @@ export interface NotificationJob {
   id: string;
   userId: string;
   incidentId: string;
-  shardId: number;
+  shardId?: number; // Optional - will be computed by repository if not provided
   status: 'PENDING' | 'PROCESSING' | 'DONE' | 'FAILED';
   createdAt: string;
   updatedAt: string;

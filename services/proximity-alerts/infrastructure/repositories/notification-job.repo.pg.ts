@@ -1,87 +1,160 @@
 import type { INotificationJobRepository } from '@domain/repositories';
 import type { NotificationJob } from '@domain/types/jobs';
-import type { CosmosService } from '@infrastructure/services/cosmos.service';
+import type { ProximityDatabase } from '@infrastructure/database';
 import { getEnvironment } from '@infrastructure/config/environment';
+import type { Kysely, Selectable, Insertable } from 'kysely';
 
-export class CosmosNotificationJobRepository implements INotificationJobRepository {
-  constructor(private readonly cosmos: CosmosService) {}
+export class PgNotificationJobRepository implements INotificationJobRepository {
+  constructor(private readonly _client: Kysely<ProximityDatabase>) {}
 
   async create(job: NotificationJob): Promise<void> {
-    const db = this.cosmos.getDatabase();
-    const ensured = CosmosNotificationJobRepository.ensureShard(job);
-    await db.container<NotificationJob>('notification_jobs').create(ensured);
+    const ensured = PgNotificationJobRepository.ensureShard(job);
+    // id is generated automatically by the database, so we omit it from the insert
+    // Using type assertion because Kysely requires id even though it's Generated
+    const insertValues = {
+      userId: ensured.userId,
+      incidentId: ensured.incidentId,
+      shardId: ensured.shardId!,
+      status: ensured.status,
+      errorMessage: ensured.errorMessage ?? null,
+      retryCount: ensured.retryCount ?? null,
+      metadata: ensured.metadata ?? null,
+    };
+    await this._client
+      .insertInto('proximity.notification_jobs')
+      .values(insertValues as unknown as Insertable<ProximityDatabase['proximity.notification_jobs']>)
+      .returningAll()
+      .execute();
   }
 
   async createIdempotent(job: NotificationJob): Promise<NotificationJob | null> {
-    const ensured = CosmosNotificationJobRepository.ensureShard(job);
+    const ensured = PgNotificationJobRepository.ensureShard(job);
+    // Check if job already exists (idempotency check by userId/incidentId/status)
+    const existing = await this._client
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', ensured.userId)
+      .where('incidentId', '=', ensured.incidentId)
+      .where('status', 'in', ['PENDING', 'PROCESSING'])
+      .selectAll()
+      .limit(1)
+      .executeTakeFirst();
+    if (existing) {
+      return PgNotificationJobRepository.mapToNotificationJob(existing);
+    }
     try {
       await this.create(ensured);
-      return ensured;
+      // Get the created job by userId/incidentId/status
+      const created = await this._client
+        .selectFrom('proximity.notification_jobs')
+        .where('userId', '=', ensured.userId)
+        .where('incidentId', '=', ensured.incidentId)
+        .where('status', '=', ensured.status)
+        .selectAll()
+        .orderBy('createdAt', 'desc')
+        .limit(1)
+        .executeTakeFirst();
+      return created != null ? PgNotificationJobRepository.mapToNotificationJob(created) : null;
     } catch (error: unknown) {
-      if (typeof error === 'object' && error !== null && 'code' in error && error.code === 409) {
-        return await this.getById(ensured.id);
+      // Check if it's a unique constraint violation (PostgreSQL error code 23505)
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        (error.code === '23505' || error.code === 23505)
+      ) {
+        // Find existing job by userId/incidentId/status
+        const existingAfterError = await this._client
+          .selectFrom('proximity.notification_jobs')
+          .where('userId', '=', ensured.userId)
+          .where('incidentId', '=', ensured.incidentId)
+          .where('status', 'in', ['PENDING', 'PROCESSING'])
+          .selectAll()
+          .orderBy('createdAt', 'desc')
+          .limit(1)
+          .executeTakeFirst();
+        return existingAfterError != null ? PgNotificationJobRepository.mapToNotificationJob(existingAfterError) : null;
       }
       throw error;
     }
   }
 
   async getById(id: string): Promise<NotificationJob | null> {
-    const db = this.cosmos.getDatabase();
-    const { resources } = await db.container<NotificationJob>('notification_jobs').query({
-      query: 'SELECT * FROM c WHERE c.id = @id',
-      parameters: [{ name: '@id', value: id }],
-    });
-    return resources.length > 0 ? resources[0] : null;
+    const row = await this._client
+      .selectFrom('proximity.notification_jobs')
+      .where('id', '=', id)
+      .selectAll()
+      .executeTakeFirst();
+    return row != null ? PgNotificationJobRepository.mapToNotificationJob(row) : null;
   }
 
   async getByShard(shardId: number, status: NotificationJob['status'], limit: number): Promise<NotificationJob[]> {
-    const db = this.cosmos.getDatabase();
-    const { resources } = await db.container<NotificationJob>('notification_jobs').query({
-      query: 'SELECT TOP @limit * FROM c WHERE c.shardId = @shardId AND c.status = @status ORDER BY c.createdAt',
-      parameters: [
-        { name: '@shardId', value: shardId },
-        { name: '@status', value: status },
-        { name: '@limit', value: limit },
-      ],
-      maxItemCount: limit,
-    });
-    return resources;
+    const rows = await this._client
+      .selectFrom('proximity.notification_jobs')
+      .where('shardId', '=', shardId)
+      .where('status', '=', status)
+      .selectAll()
+      .orderBy('createdAt', 'asc')
+      .limit(limit)
+      .execute();
+    return rows.map(PgNotificationJobRepository.mapToNotificationJob);
   }
 
   async updateStatus(jobId: string, status: NotificationJob['status'], errorMessage?: string): Promise<void> {
-    const job = await this.getById(jobId);
-    if (!job) return;
-    const jobWithoutEtag = { ...job };
-    delete jobWithoutEtag._etag;
-    const updated: NotificationJob = {
-      ...jobWithoutEtag,
+    // Get current version from database
+    const current = await this._client
+      .selectFrom('proximity.notification_jobs')
+      .select(['version'])
+      .where('id', '=', jobId)
+      .executeTakeFirst();
+
+    if (!current) return;
+
+    const updateData: {
+      status: NotificationJob['status'];
+      updatedAt: Date;
+      version: number;
+      errorMessage?: string | null;
+    } = {
       status,
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(),
+      version: current.version + 1,
     };
+
     if (errorMessage != null && errorMessage !== '') {
-      updated.errorMessage = errorMessage;
+      updateData.errorMessage = errorMessage;
+    } else if (errorMessage === null) {
+      updateData.errorMessage = null;
     }
-    const db = this.cosmos.getDatabase();
-    await db.container<NotificationJob>('notification_jobs').replace(jobId, updated, job.shardId);
+
+    // Use optimistic concurrency: increment version and check it matches
+    const result = await this._client
+      .updateTable('proximity.notification_jobs')
+      .set(updateData)
+      .where('id', '=', jobId)
+      .where('version', '=', current.version)
+      .execute();
+
+    // If no rows were updated, version mismatch occurred (concurrent modification)
+    if (result.length === 0) {
+      throw new Error(`Concurrent modification detected for job ${jobId}. Version mismatch.`);
+    }
   }
 
   async exists(userId: string, incidentId: string): Promise<boolean> {
-    const db = this.cosmos.getDatabase();
-    const { resources } = await db.container<NotificationJob>('notification_jobs').query({
-      query:
-        "SELECT TOP 1 c.id FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId AND c.status IN ('PENDING', 'PROCESSING')",
-      parameters: [
-        { name: '@userId', value: userId },
-        { name: '@incidentId', value: incidentId },
-      ],
-      maxItemCount: 1,
-    });
-    return (resources?.length ?? 0) > 0;
+    const result = await this._client
+      .selectFrom('proximity.notification_jobs')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incidentId)
+      .where('status', 'in', ['PENDING', 'PROCESSING'])
+      .limit(1)
+      .executeTakeFirst();
+    return result != null;
   }
 
   private static ensureShard(job: NotificationJob): NotificationJob {
     if (typeof job.shardId === 'number' && job.shardId >= 0) return job;
-    const shardId = CosmosNotificationJobRepository.computeShard(`${job.userId}:${job.incidentId}`);
+    const shardId = PgNotificationJobRepository.computeShard(`${job.userId}:${job.incidentId}`);
     return { ...job, shardId };
   }
 
@@ -93,5 +166,32 @@ export class CosmosNotificationJobRepository implements INotificationJobReposito
       hash |= 0;
     }
     return ((hash % shards) + shards) % shards;
+  }
+
+  private static mapToNotificationJob(
+    row: Selectable<ProximityDatabase['proximity.notification_jobs']>,
+  ): NotificationJob {
+    const job: NotificationJob = {
+      id: row.id,
+      userId: row.userId,
+      incidentId: row.incidentId,
+      shardId: row.shardId,
+      status: row.status,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    };
+
+    // Add optional fields if present
+    if (row.errorMessage != null) {
+      job.errorMessage = row.errorMessage;
+    }
+    if (row.retryCount != null) {
+      job.retryCount = row.retryCount;
+    }
+    if (row.metadata != null) {
+      job.metadata = row.metadata;
+    }
+
+    return job;
   }
 }

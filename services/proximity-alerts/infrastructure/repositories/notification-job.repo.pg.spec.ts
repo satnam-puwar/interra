@@ -1,189 +1,388 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PgNotificationJobRepository } from './notification-job.repo.pg';
 import type { NotificationJob } from '@domain/types/jobs';
-import { CosmosNotificationJobRepository } from './notification-job.repo.pg';
+import type { ProximityDatabase } from '@infrastructure/database';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { Pool } from 'pg';
+import { PgIncidentRepository } from './incident.repo.pg';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
-interface MockContainer {
-  create: (...args: unknown[]) => unknown;
-  query: (...args: unknown[]) => unknown;
-  replace: (...args: unknown[]) => unknown;
-}
-interface MockDb {
-  container: (name: string) => MockContainer;
-}
-interface MockCosmos {
-  getDatabase: () => MockDb;
-}
+describe('PgNotificationJobRepository (integration)', () => {
+  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let db: Kysely<ProximityDatabase>;
+  let repo: PgNotificationJobRepository;
+  let incidentRepo: PgIncidentRepository;
+  const actorId = new UUID('ffffffff-ffff-4fff-8fff-ffffffffffff'); // Test actor ID
 
-function createMockCosmos(): {
-  cosmos: MockCosmos;
-  mockCreate: ReturnType<typeof vi.fn>;
-  mockQuery: ReturnType<typeof vi.fn>;
-  mockReplace: ReturnType<typeof vi.fn>;
-  container: ReturnType<typeof vi.fn>;
-} {
-  const mockCreate = vi.fn();
-  const mockQuery = vi.fn();
-  const mockReplace = vi.fn();
+  beforeAll(async () => {
+    snapshot = await setupDatabaseSnapshot();
+  }, 120_000);
 
-  const container = vi.fn().mockReturnValue({
-    create: mockCreate,
-    query: mockQuery,
-    replace: mockReplace,
+  afterAll(async () => {
+    await db?.destroy?.().catch(() => undefined);
+    await snapshot?.pgContainer?.stop();
+  }, 60_000);
+
+  beforeEach(async () => {
+    await snapshot.pgContainer.restoreSnapshot();
+    db = new Kysely<ProximityDatabase>({
+      dialect: new PostgresDialect({
+        pool: new Pool(snapshot.connectionConfig),
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgNotificationJobRepository(db);
+    incidentRepo = new PgIncidentRepository(db);
   });
 
-  const db: MockDb = { container };
+  afterEach(async () => {
+    await db?.destroy?.().catch(() => undefined);
+  });
 
-  const cosmos: MockCosmos = {
-    getDatabase: vi.fn().mockReturnValue(db),
-  };
+  it('create() inserts job with computed shardId when not provided', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000001'),
+        name: 'Test Incident',
+        location: 'POINT(-122.4194 37.7749)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-  return { cosmos, mockCreate, mockQuery, mockReplace, container };
-}
-
-describe('CosmosNotificationJobRepository', () => {
-  let baseJob: NotificationJob;
-
-  beforeEach(() => {
-    baseJob = {
-      id: 'job-1',
-      incidentId: 'incident-1',
-      userId: 'user-1',
+    const userId = '10000000-0000-4000-8000-000000000001';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000001', // Will be ignored, auto-generated
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
       status: 'PENDING',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    } as unknown as NotificationJob;
+    };
+
+    await repo.create(job);
+
+    // Find the created job by userId/incidentId since ID is auto-generated
+    const found = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(found).not.toBeNull();
+    expect(found?.id).toBeDefined(); // ID is auto-generated
+    expect(found?.userId).toBe(userId);
+    expect(found?.incidentId).toBe(incident.incidentId.attributes.value);
+    expect(found?.status).toBe('PENDING');
+    expect(typeof found?.shardId).toBe('number');
+    expect(found?.shardId).toBeGreaterThanOrEqual(0);
   });
 
-  it('createIdempotent creates when shardId already present (no compute path)', async () => {
-    const { cosmos, mockCreate } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
+  it('createIdempotent() creates when shardId already present', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000002'),
+        name: 'Test Incident 2',
+        location: 'POINT(-73.9851 40.7589)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-    const jobWithShard: NotificationJob = { ...baseJob, shardId: 3 } as NotificationJob;
-    mockCreate.mockResolvedValueOnce(undefined);
+    const jobWithShard: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000002',
+      userId: '10000000-0000-4000-8000-000000000002',
+      incidentId: incident.incidentId.attributes.value,
+      shardId: 3,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
     const result = await repo.createIdempotent(jobWithShard);
-
-    expect(result).toEqual(jobWithShard);
-    expect(mockCreate).toHaveBeenCalledTimes(1);
-    expect(mockCreate.mock.calls[0][0]).toMatchObject({ shardId: 3 });
+    expect(result).not.toBeNull();
+    expect(result?.shardId).toBe(3);
   });
 
-  it('createIdempotent returns existing on conflict (covers 409 path and getById)', async () => {
-    const { cosmos, mockCreate, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
+  it('createIdempotent() returns existing on conflict', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000003'),
+        name: 'Test Incident 3',
+        location: 'POINT(-118.2437 34.0522)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-    mockCreate.mockRejectedValueOnce({ code: 409 });
-    const existing: NotificationJob = { ...baseJob, shardId: 1 } as NotificationJob;
-    mockQuery.mockResolvedValueOnce({ resources: [existing] });
+    const userId = '10000000-0000-4000-8000-000000000003';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000003', // Will be ignored, auto-generated
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
-    const result = await repo.createIdempotent({ ...baseJob } as NotificationJob);
+    // Create first time
+    await repo.create(job);
 
-    expect(result).toEqual(existing);
-    expect(mockQuery).toHaveBeenCalledTimes(1);
+    // Try to create again (should return existing)
+    const result = await repo.createIdempotent(job);
+    expect(result).not.toBeNull();
+    expect(result?.id).toBeDefined(); // ID is auto-generated
+    expect(result?.userId).toBe(userId);
   });
 
-  it('exists returns true when a matching job is found', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
+  it('exists() returns true when a matching job is found', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000004'),
+        name: 'Test Incident 4',
+        location: 'POINT(-0.1278 51.5074)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-    mockQuery.mockResolvedValueOnce({ resources: [{ id: 'x' }] });
+    const userId = '10000000-0000-4000-8000-000000000004';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000004',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
-    const exists = await repo.exists('user-1', 'incident-1');
+    await repo.create(job);
+
+    const exists = await repo.exists(userId, incident.incidentId.attributes.value);
     expect(exists).toBe(true);
   });
 
-  it('exists returns false when no job is found', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-
-    mockQuery.mockResolvedValueOnce({ resources: [] });
-
-    const exists = await repo.exists('user-1', 'incident-1');
+  it('exists() returns false when no job is found', async () => {
+    const exists = await repo.exists('10000000-0000-4000-8000-ffffffffffff', '00000000-0000-4000-8000-ffffffffffff');
     expect(exists).toBe(false);
   });
 
-  it('updateStatus returns early when job not found', async () => {
-    const { cosmos } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-    vi.spyOn(repo, 'getById').mockResolvedValue(null);
-    await expect(repo.updateStatus('missing', 'DONE')).resolves.toBeUndefined();
-  });
+  it('exists() returns false for DONE status jobs', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000005'),
+        name: 'Test Incident 5',
+        location: 'POINT(2.3522 48.8566)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
 
-  it('updateStatus does not set errorMessage when undefined/empty', async () => {
-    const { cosmos } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-
-    const job = {
-      id: 'j4',
-      userId: 'u4',
-      incidentId: 'i4',
-      shardId: 2,
-      status: 'PENDING' as const,
+    const userId = '10000000-0000-4000-8000-000000000005';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000005',
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'DONE',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      _etag: 'etag',
-    } as any;
+    };
 
-    vi.spyOn(repo, 'getById').mockResolvedValue(job);
-    const replaceSpy = vi.fn().mockResolvedValue(undefined);
-    (cosmos.getDatabase() as any).container = vi.fn().mockReturnValue({
-      replace: replaceSpy,
-    });
+    await repo.create(job);
 
-    await repo.updateStatus('j4', 'DONE', '');
-
-    const [[, updatedJob]] = replaceSpy.mock.calls;
-    expect('errorMessage' in updatedJob).toBe(false);
+    const exists = await repo.exists(userId, incident.incidentId.attributes.value);
+    expect(exists).toBe(false);
   });
 
-  it('createIdempotent rethrows non-409 errors', async () => {
-    const { cosmos } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-    const err = Object.assign(new Error('boom'), { code: 500 });
-    vi.spyOn(repo, 'create').mockRejectedValue(err);
-    await expect(repo.createIdempotent({ id: 'x' } as any)).rejects.toBe(err);
+  it('updateStatus() returns early when job not found', async () => {
+    await expect(repo.updateStatus('00000000-0000-4000-8000-ffffffffffff', 'DONE')).resolves.toBeUndefined();
   });
 
-  it('getById returns null when no document found', async () => {
-    const { cosmos, mockQuery } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-    mockQuery.mockResolvedValueOnce({ resources: [] });
-    const found = await repo.getById('missing');
+  it('updateStatus() does not set errorMessage when undefined/empty', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000006'),
+        name: 'Test Incident 6',
+        location: 'POINT(151.2093 -33.8688)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000006';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000006', // Will be ignored, auto-generated
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await repo.create(job);
+
+    // Get the actual generated ID
+    const created = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(created).not.toBeNull();
+    const jobId = created!.id;
+
+    await repo.updateStatus(jobId, 'DONE', '');
+
+    const updated = await repo.getById(jobId);
+    expect(updated?.status).toBe('DONE');
+    expect(updated?.errorMessage).toBeUndefined();
+  });
+
+  it('updateStatus() sets errorMessage when provided', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000007'),
+        name: 'Test Incident 7',
+        location: 'POINT(-46.6333 -23.5505)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000007';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000007', // Will be ignored, auto-generated
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    await repo.create(job);
+
+    // Get the actual generated ID
+    const created = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(created).not.toBeNull();
+    const jobId = created!.id;
+
+    await repo.updateStatus(jobId, 'FAILED', 'boom');
+
+    const updated = await repo.getById(jobId);
+    expect(updated?.status).toBe('FAILED');
+    expect(updated?.errorMessage).toBe('boom');
+  });
+
+  it('getById() returns null when no document found', async () => {
+    const found = await repo.getById('00000000-0000-4000-8000-ffffffffffff');
     expect(found).toBeNull();
   });
 
-  it('getByShard returns resources ordered by createdAt (delegated to query)', async () => {
-    const { cosmos } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-    const rows = [
-      { id: 'a', shardId: 1, status: 'PENDING', createdAt: '2024-01-01T00:00:00Z' },
-      { id: 'b', shardId: 1, status: 'PENDING', createdAt: '2024-01-02T00:00:00Z' },
-    ];
-    (cosmos.getDatabase() as any).container = vi.fn().mockReturnValue({
-      query: vi.fn().mockResolvedValue({ resources: rows }),
-    });
+  it('getByShard() returns resources ordered by createdAt', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000008'),
+        name: 'Test Incident 8',
+        location: 'POINT(-73.935242 40.73061)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId1 = '10000000-0000-4000-8000-000000000081';
+    const userId2 = '10000000-0000-4000-8000-000000000082';
+    const job1: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000081', // Will be ignored, auto-generated
+      userId: userId1,
+      incidentId: incident.incidentId.attributes.value,
+      shardId: 1,
+      status: 'PENDING',
+      createdAt: new Date('2024-01-01T00:00:00Z').toISOString(),
+      updatedAt: new Date('2024-01-01T00:00:00Z').toISOString(),
+    };
+
+    const job2: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000082', // Will be ignored, auto-generated
+      userId: userId2,
+      incidentId: incident.incidentId.attributes.value,
+      shardId: 1,
+      status: 'PENDING',
+      createdAt: new Date('2024-01-02T00:00:00Z').toISOString(),
+      updatedAt: new Date('2024-01-02T00:00:00Z').toISOString(),
+    };
+
+    await repo.create(job1);
+    await repo.create(job2);
+
     const result = await repo.getByShard(1, 'PENDING', 10);
-    expect(result).toEqual(rows as any);
+    expect(result.length).toBeGreaterThanOrEqual(2);
+    // Find jobs by userId since IDs are auto-generated
+    const foundJob1 = result.find(j => j.userId === userId1);
+    const foundJob2 = result.find(j => j.userId === userId2);
+    expect(foundJob1).toBeDefined();
+    expect(foundJob2).toBeDefined();
+    // Verify ordering (job1 should come before job2 based on createdAt)
+    const foundJobs = result.filter(j => j.userId === userId1 || j.userId === userId2);
+    expect(foundJobs[0].userId).toBe(userId1);
+    expect(foundJobs[1].userId).toBe(userId2);
   });
 
-  it('updateStatus sets errorMessage when provided', async () => {
-    const { cosmos } = createMockCosmos();
-    const repo = new CosmosNotificationJobRepository(cosmos as unknown as any);
-    const job = {
-      id: 'j5',
-      userId: 'u5',
-      incidentId: 'i5',
-      shardId: 4,
-      status: 'PENDING' as const,
+  it('updateStatus() handles optimistic concurrency with version', async () => {
+    const incident = await incidentRepo.create(
+      {
+        tenantId: new UUID('00000000-0000-4000-8000-000000000009'),
+        name: 'Test Incident 9',
+        location: 'POINT(139.691711 35.689487)',
+        radiusMeters: 1000,
+        status: 'active',
+      },
+      actorId,
+    );
+
+    const userId = '10000000-0000-4000-8000-000000000009';
+    const job: NotificationJob = {
+      id: '00000000-0000-4000-8000-000000000009', // Will be ignored, auto-generated
+      userId: userId,
+      incidentId: incident.incidentId.attributes.value,
+      status: 'PENDING',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      _etag: 'etag',
-    } as any;
-    vi.spyOn(repo, 'getById').mockResolvedValue(job);
-    const replaceSpy = vi.fn().mockResolvedValue(undefined);
-    (cosmos.getDatabase() as any).container = vi.fn().mockReturnValue({ replace: replaceSpy });
-    await repo.updateStatus('j5', 'FAILED', 'boom');
-    const [[, updatedJob]] = replaceSpy.mock.calls;
-    expect(updatedJob.errorMessage).toBe('boom');
+    };
+
+    await repo.create(job);
+
+    // Get the actual generated ID
+    const created = await db
+      .selectFrom('proximity.notification_jobs')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incident.incidentId.attributes.value)
+      .selectAll()
+      .executeTakeFirst();
+    expect(created).not.toBeNull();
+    const jobId = created!.id;
+
+    // First update should succeed
+    await repo.updateStatus(jobId, 'PROCESSING');
+    const firstUpdate = await repo.getById(jobId);
+    expect(firstUpdate?.status).toBe('PROCESSING');
+
+    // Second update should also succeed (version increments)
+    await repo.updateStatus(jobId, 'DONE');
+    const secondUpdate = await repo.getById(jobId);
+    expect(secondUpdate?.status).toBe('DONE');
   });
 });

@@ -9,14 +9,13 @@ import type {
   INotificationJobRepository,
   INotificationHistoryRepository,
 } from '@domain/repositories';
-import type { CosmosService } from '@infrastructure/services/cosmos.service';
 import {
   PgIncidentRepository,
   PgLocationOfInterestRepository,
   PgReverseGeofenceIndexRepository,
   PgUserPerimeterStateRepository,
-  CosmosNotificationJobRepository,
-  CosmosNotificationHistoryRepository,
+  PgNotificationJobRepository,
+  PgNotificationHistoryRepository,
 } from '@infrastructure/repositories';
 
 export interface Repositories {
@@ -28,14 +27,14 @@ export interface Repositories {
   notificationHistoryRepository: INotificationHistoryRepository;
 }
 
-export function buildRepositories(databaseService: IDatabaseService, cosmosService: CosmosService): Repositories {
+export function buildRepositories(databaseService: IDatabaseService): Repositories {
   const db = databaseService.db as Kysely<ProximityDatabase>;
   const incidentRepository = new PgIncidentRepository(db);
   const locationOfInterestRepository = new PgLocationOfInterestRepository(db);
   const reverseGeofenceIndexRepository = new PgReverseGeofenceIndexRepository(db);
   const userPerimeterStateRepository = new PgUserPerimeterStateRepository(db);
-  const notificationJobRepository = new CosmosNotificationJobRepository(cosmosService);
-  const notificationHistoryRepository = new CosmosNotificationHistoryRepository(cosmosService);
+  const notificationJobRepository = new PgNotificationJobRepository(db);
+  const notificationHistoryRepository = new PgNotificationHistoryRepository(db);
 
   return {
     incidentRepository,

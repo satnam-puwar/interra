@@ -24,7 +24,6 @@ import type {
 import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
 import { buildRedis } from '@infrastructure/builders/build-redis';
-import { buildCosmos } from '@infrastructure/builders/build-cosmos';
 import { buildLocationPublisher } from '@infrastructure/builders/build-eventhub';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
 import { buildApplicationServices } from '@app/builders/build-application-services';
@@ -94,21 +93,11 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     redisService = buildRedis(env);
     await redisService.connect();
 
-    // Cosmos (no close method; best-effort verify)
-    const cosmosService = buildCosmos(env);
-    if (!env.skipCosmosVerify) {
-      try {
-        await cosmosService.verifyInfrastructure();
-      } catch {
-        // ignore optional verification failures in some environments
-      }
-    }
-
     // Event Hub - Only locations publisher is required
     locationEventPublisher = buildLocationPublisher(env);
 
     // Repositories
-    const repos = buildRepositories(databaseService, cosmosService);
+    const repos = buildRepositories(databaseService);
 
     // App services
     const services = buildApplicationServices(env, repos, {

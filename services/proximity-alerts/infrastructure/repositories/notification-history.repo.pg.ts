@@ -1,38 +1,73 @@
 import type { INotificationHistoryRepository } from '@domain/repositories';
 import type { NotificationHistory } from '@domain/types/jobs';
-import type { CosmosService } from '@infrastructure/services/cosmos.service';
+import type { ProximityDatabase } from '@infrastructure/database';
+import type { Kysely, Selectable, Insertable } from 'kysely';
 
-export class CosmosNotificationHistoryRepository implements INotificationHistoryRepository {
-  constructor(private readonly cosmos: CosmosService) {}
+export class PgNotificationHistoryRepository implements INotificationHistoryRepository {
+  constructor(private readonly _client: Kysely<ProximityDatabase>) {}
 
   async create(history: NotificationHistory): Promise<void> {
-    const db = this.cosmos.getDatabase();
-    await db.container<NotificationHistory>('notification_history').create(history);
+    // id is generated automatically by the database, so we omit it from the insert
+    // Using type assertion because Kysely requires id even though it's Generated
+    const insertValues = {
+      userId: history.userId,
+      incidentId: history.incidentId,
+      deliveredAt: new Date(history.deliveredAt),
+      provider: history.provider,
+      status: history.status,
+      errorMessage: history.errorMessage ?? null,
+      metadata: history.metadata ?? null,
+    };
+    await this._client
+      .insertInto('proximity.notification_history')
+      .values(insertValues as unknown as Insertable<ProximityDatabase['proximity.notification_history']>)
+      .returningAll()
+      .execute();
   }
 
   async get(userId: string, incidentId: string): Promise<NotificationHistory | null> {
-    const db = this.cosmos.getDatabase();
-    const { resources } = await db.container<NotificationHistory>('notification_history').query({
-      query: 'SELECT TOP 1 * FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId',
-      parameters: [
-        { name: '@userId', value: userId },
-        { name: '@incidentId', value: incidentId },
-      ],
-      maxItemCount: 1,
-    });
-    return resources.length > 0 ? resources[0] : null;
+    const row = await this._client
+      .selectFrom('proximity.notification_history')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incidentId)
+      .selectAll()
+      .orderBy('deliveredAt', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return row != null ? PgNotificationHistoryRepository.mapToNotificationHistory(row) : null;
   }
 
   async exists(userId: string, incidentId: string): Promise<boolean> {
-    const db = this.cosmos.getDatabase();
-    const { resources } = await db.container<NotificationHistory>('notification_history').query({
-      query: 'SELECT TOP 1 c.id FROM c WHERE c.userId = @userId AND c.incidentId = @incidentId',
-      parameters: [
-        { name: '@userId', value: userId },
-        { name: '@incidentId', value: incidentId },
-      ],
-      maxItemCount: 1,
-    });
-    return (resources?.length ?? 0) > 0;
+    const result = await this._client
+      .selectFrom('proximity.notification_history')
+      .select('id')
+      .where('userId', '=', userId)
+      .where('incidentId', '=', incidentId)
+      .limit(1)
+      .executeTakeFirst();
+    return result != null;
+  }
+
+  private static mapToNotificationHistory(
+    row: Selectable<ProximityDatabase['proximity.notification_history']>,
+  ): NotificationHistory {
+    const history: NotificationHistory = {
+      id: row.id,
+      userId: row.userId,
+      incidentId: row.incidentId,
+      deliveredAt: row.deliveredAt.toISOString(),
+      provider: row.provider,
+      status: row.status,
+    };
+
+    // Add optional fields if present
+    if (row.errorMessage != null) {
+      history.errorMessage = row.errorMessage;
+    }
+    if (row.metadata != null) {
+      history.metadata = row.metadata;
+    }
+
+    return history;
   }
 }
