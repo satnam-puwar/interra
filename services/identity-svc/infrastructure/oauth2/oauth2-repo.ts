@@ -559,7 +559,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
               requireNumber: Boolean(policy.requireNumber),
               rememberPreviousPasswords: {
                 enabled: Boolean(policy.enforceHistory),
-                count: policy.historyCount!,
+                count: policy.enforceHistory ? policy.historyCount! : 0,
               },
               validateOnLogin: false,
             },
