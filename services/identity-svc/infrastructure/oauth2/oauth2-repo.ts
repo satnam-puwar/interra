@@ -524,6 +524,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
         );
       }
 
+      // Validate password history configuration
+      if (policy && policy.enforceHistory && (policy.historyCount === null || policy.historyCount === undefined)) {
+        throw new ConfigurationError(
+          'historyCount must be specified when enforceHistory is true.',
+        );
+      }
+
       const tenantBody: FusionAuthTenantBody = {
         tenant: {
           name: tenantName,

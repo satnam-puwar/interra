@@ -385,6 +385,77 @@ describe('ExternalAuthRepository', () => {
       expect(res.tenantId).toBeDefined();
       expect(res.tenantName).toBe('Acme');
     });
+
+    it('throws ConfigurationError when enforceHistory is true but historyCount is null', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: true,
+        historyCount: null, // Invalid: null when enforceHistory is true
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'historyCount must be specified when enforceHistory is true',
+      );
+    });
+
+    it('throws ConfigurationError when enforceHistory is true but historyCount is undefined', async () => {
+      const invalidPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: true,
+        // historyCount intentionally omitted to test runtime validation
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      } as any; // Use 'as any' to bypass TypeScript check and test runtime validation
+
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
+      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
+        'historyCount must be specified when enforceHistory is true',
+      );
+    });
+
+    it('accepts valid password policy with enforceHistory true and valid historyCount', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: null,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: true,
+        historyCount: 5, // Valid: has a positive count
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('History Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+    });
   });
 
   describe('deleteExternalTenant', () => {
