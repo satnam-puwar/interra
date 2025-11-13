@@ -65,7 +65,7 @@ describe('LoiUpdateProcessorService', () => {
 
   it('returns early on invalid event', async () => {
     const svc = new LoiUpdateProcessorService(makeContainer() as unknown as LoiUpdateProcessorDeps);
-    await svc.processLoiUpdate({ bogus: true } as unknown);
+    await svc.processLoiUpdate({ bogus: true } as unknown as LoiUpdateEvent);
     expect(true).toBe(true);
   });
 
@@ -76,7 +76,7 @@ describe('LoiUpdateProcessorService', () => {
     const svc = LoiUpdateProcessorService.fromContainer(
       container as unknown as Parameters<typeof LoiUpdateProcessorService.fromContainer>[0],
     );
-    await svc.processLoiUpdate({ bogus: true } as unknown);
+    await svc.processLoiUpdate({ bogus: true } as unknown as LoiUpdateEvent);
     expect(true).toBe(true);
   });
 
