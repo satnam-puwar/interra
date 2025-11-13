@@ -14,6 +14,8 @@ import type { ServiceConfig } from '@src/config/environment';
 import { PgEventLogRepository } from '@src/infrastructure/repositories/event-log.repo.pg';
 import { PgEventTypeRepository } from '@src/infrastructure/repositories/event-type.repo.pg';
 import { PgRetentionPolicyRepository } from '@src/infrastructure/repositories/retention-policy.repo.pg';
+import { PgPIIAccessLogRepository } from '@src/infrastructure/repositories/pii-access-log.repo.pg';
+import { PgPIIClassificationRuleRepository } from '@src/infrastructure/repositories/pii-classification-rule.repo.pg';
 import { PgDatabaseService } from '@src/infrastructure/services/database/pg-database-service';
 import { PiiHandlerService } from '@src/infrastructure/services/pii-handler/pii-handler.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
@@ -99,6 +101,8 @@ export async function createEventLogServiceContainer({
   const eventLogRepository = new PgEventLogRepository(db);
   const eventTypeRepository = new PgEventTypeRepository(db);
   const retentionPolicyRepository = new PgRetentionPolicyRepository(db);
+  const piiAccessLogRepository = new PgPIIAccessLogRepository(db);
+  const piiClassificationRuleRepository = new PgPIIClassificationRuleRepository(db);
 
   // Create infrastructure services
   const piiHandler = new PiiHandlerService();
@@ -109,6 +113,8 @@ export async function createEventLogServiceContainer({
     eventLogRepository,
     eventTypeRepository,
     retentionPolicyRepository,
+    piiAccessLogRepository,
+    piiClassificationRuleRepository,
     authorizationService,
     piiHandler,
     databaseService,

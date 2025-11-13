@@ -25,17 +25,24 @@ import {
   type Deps as HealthDeps,
 } from './health/use-cases';
 
+import {
+  runtimeUseCases as piiManagementRuntimeUseCases,
+  type BuiltUseCases as PIIManagementBuiltUseCases,
+  type Deps as PIIManagementDeps,
+} from './pii-management/use-cases';
+
 // Service-level Context & Deps
 export type Ctx = CommonContext;
 
-export type Deps = EventsDeps & EventTypesDeps & RetentionPoliciesDeps & HealthDeps;
+export type Deps = EventsDeps & EventTypesDeps & RetentionPoliciesDeps & HealthDeps & PIIManagementDeps;
 
 // Types for mediator generics
 export type AllUseCases =
   | EventsBuiltUseCases[number]
   | EventTypesBuiltUseCases[number]
   | RetentionPoliciesBuiltUseCases[number]
-  | HealthBuiltUseCases[number];
+  | HealthBuiltUseCases[number]
+  | PIIManagementBuiltUseCases[number];
 export type UseCaseKey = AllUseCases['key'];
 
 /**
@@ -52,5 +59,6 @@ export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
     ...eventTypesRuntimeUseCases(deps),
     ...retentionPoliciesRuntimeUseCases(deps),
     ...healthRuntimeUseCases(deps),
+    ...piiManagementRuntimeUseCases(deps),
   ];
 }
