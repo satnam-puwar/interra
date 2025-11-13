@@ -80,42 +80,17 @@ export class PgStationRepository implements IStationRepository {
         updatedBy: station.updatedBy.attributes.value,
       } as const;
 
-      // Try update first
-      const updated = await trx
-        .updateTable('cad_core.stations')
-        .set({
-          title: row.title,
-          description: row.description,
-          identifier: row.identifier,
-          version: sql`version + 1`,
-          active: row.active,
-          status: row.status,
-          startDate: row.startDate,
-          endDate: row.endDate,
-          agencyId: row.agencyId,
-          address1: row.address1,
-          address2: row.address2,
-          city: row.city,
-          state: row.state,
-          postalCode: row.postalCode,
-          country: row.country,
-          geom:
-            row.latitude != null && row.longitude != null
-              ? sql`ST_SetSRID(ST_MakePoint(${row.longitude}, ${row.latitude}), 4326)`
-              : null,
-          updatedBy: row.updatedBy,
-          updatedAt: sql`now()`,
-        })
-        .where('id', '=', id)
-        .where('tenantId', '=', tenantIdValue)
-        .returningAll()
+      // First check if the record is present in the DB or not.
+      const existing = await trx
+        .selectFrom('cad_core.stations')
+        .select('id')
+        .where('id', '=', row.id)
+        .where('tenantId', '=', row.tenantId)
         .executeTakeFirst();
 
       let saved: Selectable<StationTable> | null = null;
 
-      if (updated != null) {
-        saved = updated;
-      } else {
+      if (existing == null) {
         // insert
         const inserted = await trx
           .insertInto('cad_core.stations')
@@ -146,8 +121,38 @@ export class PgStationRepository implements IStationRepository {
           })
           .returningAll()
           .executeTakeFirstOrThrow();
-
         saved = inserted;
+      } else {
+        const updated = await trx
+          .updateTable('cad_core.stations')
+          .set({
+            title: row.title,
+            description: row.description,
+            identifier: row.identifier,
+            version: sql`version + 1`,
+            active: row.active,
+            status: row.status,
+            startDate: row.startDate,
+            endDate: row.endDate,
+            agencyId: row.agencyId,
+            address1: row.address1,
+            address2: row.address2,
+            city: row.city,
+            state: row.state,
+            postalCode: row.postalCode,
+            country: row.country,
+            geom:
+              row.latitude != null && row.longitude != null
+                ? sql`ST_SetSRID(ST_MakePoint(${row.longitude}, ${row.latitude}), 4326)`
+                : null,
+            updatedBy: row.updatedBy,
+            updatedAt: sql`now()`,
+          })
+          .where('id', '=', id)
+          .where('tenantId', '=', tenantIdValue)
+          .returningAll()
+          .executeTakeFirst();
+        if (updated !== null && updated !== undefined) saved = updated;
       }
 
       // saved should always be set to either updated or inserted row
