@@ -93,6 +93,14 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
       logger.info('✅ Database connection successful');
     } catch (error) {
       logger.error({ error }, '❌ Database connection failed');
+      // If databaseService is not yet initialized, ensure we destroy the raw db to avoid leaking the pool.
+      if (databaseService == null && db != null) {
+        try {
+          await db.destroy();
+        } catch (destroyErr) {
+          logger.warn({ error: destroyErr }, '⚠️ Error destroying raw db after failed connection test');
+        }
+      }
       throw error;
     }
 

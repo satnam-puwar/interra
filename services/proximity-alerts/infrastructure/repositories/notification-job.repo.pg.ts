@@ -226,7 +226,9 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
   }
 
   private static ensureShard(job: NotificationJob): NotificationJob & { shardId: number } {
-    if (typeof job.shardId === 'number' && job.shardId >= 0) return job as NotificationJob & { shardId: number };
+    if (typeof job.shardId === 'number' && job.shardId >= 0) {
+      return { ...job, shardId: job.shardId };
+    }
     const shardId = PgNotificationJobRepository.computeShard(`${job.userId}:${job.incidentId}`);
     return { ...job, shardId };
   }

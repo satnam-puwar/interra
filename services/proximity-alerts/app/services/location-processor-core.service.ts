@@ -80,12 +80,12 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       try {
         // If LOI-in-location-stream is enabled, prefer routing LOI events first
         if (this.config.enableLoiEventsInLocationStream === true && isValidLoiUpdateEvent(payload)) {
-          validLoiEvents.push(payload as LoiUpdateEvent);
+          validLoiEvents.push(payload);
           continue;
         }
 
         if (isValidLocationEvent(payload)) {
-          validLocationEvents.push(payload as LocationEvent);
+          validLocationEvents.push(payload);
           continue;
         }
 
