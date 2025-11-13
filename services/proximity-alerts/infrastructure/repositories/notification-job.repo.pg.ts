@@ -134,9 +134,15 @@ export class PgNotificationJobRepository implements INotificationJobRepository {
       .where('id', '=', jobId)
       .where('version', '=', current.version)
       .execute();
+    const result = await this._client
+      .updateTable('proximity.notification_jobs')
+      .set(updateData)
+      .where('id', '=', jobId)
+      .where('version', '=', current.version)
+      .execute();
 
     // If no rows were updated, version mismatch occurred (concurrent modification)
-    if (result.length === 0) {
+    if (result[0]?.numUpdatedRows === 0n) {
       throw new Error(`Concurrent modification detected for job ${jobId}. Version mismatch.`);
     }
   }
