@@ -38,15 +38,24 @@ export async function buildNotificationPublisher(env: EnvironmentConfig): Promis
  * Builds a location event publisher instance using Service Bus queue.
  *
  * @param env - Environment configuration
- * @returns Location event publisher instance
+ * @returns Location event publisher instance or undefined if not configured
  */
-export async function buildLocationPublisher(env: EnvironmentConfig): Promise<IEventPublisher<LocationEvent>> {
-  // Dynamically import Azure Service Bus SDK
+export async function buildLocationPublisher(
+  env: EnvironmentConfig,
+): Promise<IEventPublisher<LocationEvent> | undefined> {
+  // Validate configuration
+  const connectionString = env.serviceBusConnectionString;
+  const queueName = env.locationsServiceBusQueueName;
+  if (connectionString == null || connectionString.trim() === '' || queueName == null || queueName.trim() === '') {
+    return undefined;
+  }
+
+  // Dynamically import Azure Service Bus SDK only when configured
   const { ServiceBusClient: serviceBusClient } = await import('@azure/service-bus');
 
   // Create Service Bus client and sender for locations queue
-  const client = new serviceBusClient(env.serviceBusConnectionString);
-  const sender = client.createSender(env.locationsServiceBusQueueName);
+  const client = new serviceBusClient(connectionString);
+  const sender = client.createSender(queueName);
 
   // Create Service Bus publisher
   return new ServiceBusEventPublisher<LocationEvent>(client, sender);

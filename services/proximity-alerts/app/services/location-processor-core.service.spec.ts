@@ -336,7 +336,7 @@ describe('LocationProcessorCoreService', () => {
     expect(container.notificationQueueService.enqueueTransitions).toHaveBeenCalled();
   });
 
-  it('returns early and skips downstream work when no incidents within proximity', async () => {
+  it('continues Redis persistence and RGI when no incidents within proximity', async () => {
     container.incidentPerimeterService.findIncidentsWithinPerimeter = vi.fn(
       async (): Promise<Array<{ incidentId: UUID; distanceMeters: number }>> => {
         await Promise.resolve();
@@ -352,11 +352,15 @@ describe('LocationProcessorCoreService', () => {
       sourcePartitionId: '0',
     });
 
-    expect(container.redisService.geoAdd!).not.toHaveBeenCalled();
-    expect(container.rgiIndexService.computeIncidentsForLoi).not.toHaveBeenCalled();
-    // Catch-up updates may have written to hSet, but location storage should not
+    // Redis persistence should still occur
+    expect(container.redisService.geoAdd!).toHaveBeenCalled();
     const hsetCalls: unknown[][] = container.redisService.setField!.mock.calls;
-    expect(hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:'))).toBe(false);
+    expect(hsetCalls.some(call => typeof call[0] === 'string' && call[0].startsWith('user:location:'))).toBe(true);
+    // RGI update should still execute
+    expect(container.rgiIndexService.computeIncidentsForLoi).toHaveBeenCalled();
+    // Perimeter transition/notification should be skipped
+    expect(container.perimeterStateService.checkPerimeterTransition).not.toHaveBeenCalled();
+    expect(container.notificationQueueService.enqueueTransitions).not.toHaveBeenCalled();
   });
 
   it('processes LOI events when enabled in location stream', async () => {

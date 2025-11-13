@@ -264,7 +264,6 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
 
     if (!Array.isArray(nearbyIncidents) || nearbyIncidents.length === 0) {
       logger.info({ userId: userIdStr, proximityKm }, 'No incidents found within proximity for user');
-      return;
     }
 
     logger.info(
@@ -283,40 +282,41 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       incidentsWithRadius.push({ incident, distanceMeters });
     }
 
+    // Guard perimeter transition/notification work; always continue with Redis and RGI
     if (userUUID == null) {
       logger.warn({ userId: userIdStr }, 'Skipping perimeter transition check: invalid userId');
-      return;
-    }
-    const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
+    } else if (incidentsWithRadius.length > 0) {
+      const transitions = await perimeterStateService.checkPerimeterTransition(userUUID, incidentsWithRadius);
 
-    const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: PerimeterNotificationType }> = [];
-    let skippedInvalidIds = 0;
-    for (const t of transitions) {
-      if (t.shouldNotify !== true || !t.notificationType) continue;
+      const queueItems: Array<{ userId: UUID; incidentId: UUID; notificationType: PerimeterNotificationType }> = [];
+      let skippedInvalidIds = 0;
+      for (const t of transitions) {
+        if (t.shouldNotify !== true || !t.notificationType) continue;
 
-      const resolvedUser: UUID = userUUID;
-      const incidentIdStr = extractEventDataValue(t.incidentId);
-      const resolvedIncident = createUUIDFromEventData(t.incidentId);
-      if (!resolvedIncident) {
-        skippedInvalidIds++;
-        logger.warn({ incidentId: incidentIdStr }, 'Skipping transition due to invalid incidentId');
-        continue;
+        const resolvedUser: UUID = userUUID;
+        const incidentIdStr = extractEventDataValue(t.incidentId);
+        const resolvedIncident = createUUIDFromEventData(t.incidentId);
+        if (!resolvedIncident) {
+          skippedInvalidIds++;
+          logger.warn({ incidentId: incidentIdStr }, 'Skipping transition due to invalid incidentId');
+          continue;
+        }
+
+        // Ensure dedupe key uses the incident UUID string, not an object
+        // Deduplication is handled inside NotificationQueueService via repositories
+
+        queueItems.push({
+          userId: resolvedUser,
+          incidentId: resolvedIncident,
+          notificationType: t.notificationType,
+        });
       }
-
-      // Ensure dedupe key uses the incident UUID string, not an object
-      // Deduplication is handled inside NotificationQueueService via repositories
-
-      queueItems.push({
-        userId: resolvedUser,
-        incidentId: resolvedIncident,
-        notificationType: t.notificationType,
-      });
-    }
-    if (skippedInvalidIds > 0) {
-      logger.warn({ skippedCount: skippedInvalidIds }, 'Skipped transitions due to invalid user/incident IDs');
-    }
-    if (queueItems.length > 0) {
-      await notificationQueueService.enqueueTransitions(queueItems);
+      if (skippedInvalidIds > 0) {
+        logger.warn({ skippedCount: skippedInvalidIds }, 'Skipped transitions due to invalid user/incident IDs');
+      }
+      if (queueItems.length > 0) {
+        await notificationQueueService.enqueueTransitions(queueItems);
+      }
     }
 
     // Persist user location in Redis; failures should not stop overall processing

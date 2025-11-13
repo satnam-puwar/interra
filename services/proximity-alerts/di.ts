@@ -24,6 +24,7 @@ import type {
 } from '@domain/repositories';
 import type { LocationEvent } from '@domain/types/events';
 import { getEnvironment } from '@infrastructure/config/environment';
+import { ConfigurationError } from '@intterra/errors';
 import { buildRedis } from '@infrastructure/builders/build-redis';
 import { buildNotificationPublisher, buildLocationPublisher } from '@infrastructure/builders/build-service-bus';
 import { buildRepositories } from '@infrastructure/builders/build-repositories';
@@ -105,8 +106,13 @@ export async function createProximityAlertsContainer(): Promise<ProximityAlertsD
     redisService = buildRedis(env);
     await redisService.connect();
 
-    // Service Bus - Locations publisher is required
+    // Service Bus - Locations publisher (required). Validate configuration early for clarity.
     locationEventPublisher = await buildLocationPublisher(env);
+    if (!locationEventPublisher) {
+      throw new ConfigurationError(
+        'Service Bus is not configured for location publisher: ensure SB_CONN and SB_LOCATIONS_QUEUE are set',
+      );
+    }
 
     // Service Bus - Notification publisher (optional)
     notificationPublisher = await buildNotificationPublisher(env);
