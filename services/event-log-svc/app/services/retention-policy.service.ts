@@ -56,7 +56,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
     const policy = RetentionPolicy.create(attributes, metadata);
 
-    return this.repository.save(policy, principal);
+    return this.repository.save(policy);
   }
 
   async getPolicyById(id: string, principal: Principal, tenantId?: UUID): Promise<RetentionPolicy | null> {
@@ -137,7 +137,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
     policy.updatePolicy(updates, principal.userId);
 
-    return this.repository.save(policy, principal);
+    return this.repository.save(policy);
   }
 
   async setAsDefault(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -153,7 +153,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
     policy.setAsDefault(principal.userId);
 
-    await this.repository.save(policy, principal);
+    await this.repository.save(policy);
   }
 
   async deactivatePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -169,7 +169,7 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
     policy.deactivate(principal.userId);
 
-    await this.repository.save(policy, principal);
+    await this.repository.save(policy);
   }
 
   async deletePolicy(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -187,6 +187,6 @@ export class RetentionPolicyService implements IRetentionPolicyService {
 
     policy.deactivate(principal.userId);
 
-    await this.repository.save(policy, principal);
+    await this.repository.save(policy);
   }
 }

@@ -1,5 +1,4 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
 import type {
   PIIClassificationRule,
   PIIClassificationRuleSearchCriteria,
@@ -7,7 +6,7 @@ import type {
 } from '../entities/pii-classification.entity';
 
 export interface IPIIClassificationRuleRepository {
-  save(entity: PIIClassificationRule, principal: Principal): Promise<PIIClassificationRule>;
+  save(entity: PIIClassificationRule): Promise<PIIClassificationRule>;
   findById(id: UUID, tenantId: UUID): Promise<PIIClassificationRule | null>;
   findMany(
     criteria: PIIClassificationRuleSearchCriteria,
