@@ -14,6 +14,7 @@ import type { ServiceConfig } from '@src/config/environment';
 import { PgEventLogRepository } from '@src/infrastructure/repositories/event-log.repo.pg';
 import { PgEventTypeRepository } from '@src/infrastructure/repositories/event-type.repo.pg';
 import { PgRetentionPolicyRepository } from '@src/infrastructure/repositories/retention-policy.repo.pg';
+import { PgDatabaseService } from '@src/infrastructure/services/database/pg-database-service';
 import { PiiHandlerService } from '@src/infrastructure/services/pii-handler/pii-handler.service';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -101,6 +102,7 @@ export async function createEventLogServiceContainer({
 
   // Create infrastructure services
   const piiHandler = new PiiHandlerService();
+  const databaseService = new PgDatabaseService(db);
 
   // Build dependencies
   const deps: Deps = {
@@ -109,6 +111,8 @@ export async function createEventLogServiceContainer({
     retentionPolicyRepository,
     authorizationService,
     piiHandler,
+    databaseService,
+    // serviceBusConsumer is optional and set later if configured
   };
 
   // Build mediator
