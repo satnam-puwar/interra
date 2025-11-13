@@ -174,7 +174,7 @@ describe('LoiUpdateProcessorService', () => {
   it('does not enqueue when transitions are not notifiable', async () => {
     const container = makeContainer();
     container.reverseGeofenceService.findIncidentsForLoi.mockResolvedValueOnce([
-      { incidentId: '33333333-3333-4333-8333-333333333333', distanceMeters: 100 },
+      { incidentId: new UUID('33333333-3333-4333-8333-333333333333'), distanceMeters: 100 },
     ]);
     container.incidentRepository.getById.mockResolvedValueOnce({
       incidentId: { attributes: { value: '33333333-3333-4333-8333-333333333333' } },
