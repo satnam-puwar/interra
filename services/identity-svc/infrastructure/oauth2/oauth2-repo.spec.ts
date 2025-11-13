@@ -788,7 +788,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(400\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(400\)/);
     });
 
     it('throws when API returns error without body', async () => {
@@ -804,7 +804,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(500\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(500\)/);
     });
 
     it('throws error on 409', async () => {
@@ -820,7 +820,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(409\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(409\)/);
     });
 
     it('throws error on 401', async () => {
@@ -836,7 +836,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(401\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(401\)/);
     });
 
     it('throws error on 403', async () => {
@@ -852,7 +852,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(403\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(403\)/);
     });
 
     it('throws error on 404', async () => {
@@ -868,7 +868,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(404\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(404\)/);
     });
 
     it('throws error on 422', async () => {
@@ -884,7 +884,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(422\)/);
+      ).rejects.toThrowError(/Failed to change password in FusionAuth \(422\)/);
     });
 
     it('throws on network error', async () => {
@@ -910,7 +910,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrow('Password change failed: timeout');
+      ).rejects.toThrow('Password change request timed out');
     });
 
     it('sends password change email when template configured', async () => {
