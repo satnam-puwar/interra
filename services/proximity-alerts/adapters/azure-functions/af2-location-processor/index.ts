@@ -86,7 +86,7 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
     let invalidCount = 0;
     for (const item of events) {
       // Extract body from Service Bus message if present, otherwise use item directly
-      const raw = typeof item === 'object' && item != null && 'body' in item ? (item as { body: unknown }).body : item;
+      const raw = typeof item === 'object' && item != null && 'body' in item ? item.body : item;
       let parsed: unknown = raw;
       try {
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -103,7 +103,7 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
       }
 
       // After validation, parsed is guaranteed to match LocationEvent schema
-      const event = parsed as LocationEvent;
+      const event = parsed;
       validEvents.push(event);
     }
 
