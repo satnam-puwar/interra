@@ -12,7 +12,11 @@ import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
 import type { IEventLogPublisher } from '@intterra/event-log';
-import { createMockEventLogPublisher, createMockGroupService } from 'tests/fixtures';
+import {
+  createMockEventLogPublisher,
+  createMockGroupService,
+  createMockPasswordValidationService,
+} from 'tests/fixtures';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -111,7 +115,7 @@ describe('group routes', () => {
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
       eventLogPublisher: mockEventPublisher,
-      passwordValidationService: {} as any,
+      passwordValidationService: createMockPasswordValidationService(),
     };
 
     fastify = buildFastifyTestServer();
@@ -1853,7 +1857,7 @@ describe('group routes', () => {
         notificationService: {} as any,
         staffTenantRepo: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),
-        passwordValidationService: {} as any,
+        passwordValidationService: createMockPasswordValidationService(),
       };
 
       server.decorate('diContainer', altDi);

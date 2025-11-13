@@ -410,7 +410,7 @@ export function createMockPasswordValidationService(): MockedObject<PasswordVali
   return {
     validatePassword: vi.fn(),
     validatePasswordOrThrow: vi.fn(),
-  };
+  } as unknown as MockedObject<PasswordValidationService>;
 }
 
 export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
