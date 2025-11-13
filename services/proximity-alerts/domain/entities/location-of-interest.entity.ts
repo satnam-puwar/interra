@@ -54,7 +54,11 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
    * Create a new LocationOfInterest from creation payload
    * actorId identifies the principal performing the action and is used for audit fields.
    */
-  static create(payload: CreateLocationOfInterestPayload, actorId: UUID, createdAt: Date = new Date()): LocationOfInterest {
+  static create(
+    payload: CreateLocationOfInterestPayload,
+    actorId: UUID,
+    createdAt: Date = new Date(),
+  ): LocationOfInterest {
     const now = createdAt;
 
     // Validation

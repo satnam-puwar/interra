@@ -54,13 +54,16 @@ describe('LocationOfInterest entity', () => {
   });
 
   it('isEnabled reflects enable/disable transitions', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Park',
-      location: 'POINT(0 0)',
-      radiusMeters: 50,
-      enabled: false,
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Park',
+        location: 'POINT(0 0)',
+        radiusMeters: 50,
+        enabled: false,
+      },
+      actorId,
+    );
 
     expect(loi.isEnabled()).toBe(false);
     const enabled = loi.enable(actorId);
@@ -70,26 +73,32 @@ describe('LocationOfInterest entity', () => {
   });
 
   it('isWithinEffectiveRadius returns true when distance <= radius', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Gym',
-      location: 'POINT(0 0)',
-      radiusMeters: 30,
-      enabled: true,
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Gym',
+        location: 'POINT(0 0)',
+        radiusMeters: 30,
+        enabled: true,
+      },
+      actorId,
+    );
     expect(loi.isWithinEffectiveRadius(30)).toBe(true);
     expect(loi.isWithinEffectiveRadius(10)).toBe(true);
     expect(loi.isWithinEffectiveRadius(31)).toBe(false);
   });
 
   it('update preserves createdAt and changes updatedAt', () => {
-    const created = LocationOfInterest.create({
-      userId,
-      name: 'Cafe',
-      location: 'POINT(1 1)',
-      radiusMeters: 20,
-      enabled: true,
-    }, actorId);
+    const created = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Cafe',
+        location: 'POINT(1 1)',
+        radiusMeters: 20,
+        enabled: true,
+      },
+      actorId,
+    );
 
     const before = created.updatedAt;
     const updated = created.update({ name: 'New Cafe Name' }, actorId);
@@ -161,14 +170,17 @@ describe('LocationOfInterest entity', () => {
   });
 
   it('update clears description when set to null', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Test',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      enabled: true,
-      description: 'Original description',
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Test',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        enabled: true,
+        description: 'Original description',
+      },
+      actorId,
+    );
 
     expect(loi.description).toBe('Original description');
 
@@ -177,27 +189,33 @@ describe('LocationOfInterest entity', () => {
   });
 
   it('update keeps existing description when undefined', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Test',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      enabled: true,
-      description: 'Original description',
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Test',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        enabled: true,
+        description: 'Original description',
+      },
+      actorId,
+    );
 
     const updated = loi.update({ name: 'New Name' }, actorId);
     expect(updated.description).toBe('Original description');
   });
 
   it('update sets new description when provided', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Test',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      enabled: true,
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Test',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        enabled: true,
+      },
+      actorId,
+    );
 
     const updated = loi.update({ description: 'New description' }, actorId);
     expect(updated.description).toBe('New description');
@@ -205,14 +223,17 @@ describe('LocationOfInterest entity', () => {
 
   it('update handles incidentCreationTimestamp with three-state semantics', () => {
     const incidentTimestamp = new Date('2024-01-01T00:00:00.000Z');
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Test',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      enabled: true,
-      incidentCreationTimestamp: incidentTimestamp,
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Test',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        enabled: true,
+        incidentCreationTimestamp: incidentTimestamp,
+      },
+      actorId,
+    );
 
     // Keep existing when undefined
     const updated1 = loi.update({ name: 'New Name' }, actorId);
@@ -267,13 +288,16 @@ describe('LocationOfInterest entity', () => {
   });
 
   it('toPlainObject handles undefined optional fields', () => {
-    const loi = LocationOfInterest.create({
-      userId,
-      name: 'Test',
-      location: 'POINT(0 0)',
-      radiusMeters: 100,
-      enabled: true,
-    }, actorId);
+    const loi = LocationOfInterest.create(
+      {
+        userId,
+        name: 'Test',
+        location: 'POINT(0 0)',
+        radiusMeters: 100,
+        enabled: true,
+      },
+      actorId,
+    );
 
     const plain = loi.toPlainObject();
     expect(plain.description).toBeUndefined();
