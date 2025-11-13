@@ -19,7 +19,7 @@ describe('LocationOfInterest entity', () => {
       // optional fields omitted
     };
 
-    const loi = LocationOfInterest.create(payload, createdAt);
+    const loi = LocationOfInterest.create(payload, actorId, createdAt);
 
     expect(loi.loiId).toBeInstanceOf(UUID);
     expect(loi.userId).toEqual(userId);
@@ -39,7 +39,7 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 100,
       enabled: true,
     };
-    expect(() => LocationOfInterest.create(payload)).toThrow(BadValueError);
+    expect(() => LocationOfInterest.create(payload, actorId)).toThrow(BadValueError);
   });
 
   it('throws when radiusMeters <= 0', () => {
@@ -50,7 +50,7 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 0,
       enabled: true,
     };
-    expect(() => LocationOfInterest.create(payload)).toThrow(BadValueError);
+    expect(() => LocationOfInterest.create(payload, actorId)).toThrow(BadValueError);
   });
 
   it('isEnabled reflects enable/disable transitions', () => {
@@ -60,12 +60,12 @@ describe('LocationOfInterest entity', () => {
       location: 'POINT(0 0)',
       radiusMeters: 50,
       enabled: false,
-    });
+    }, actorId);
 
     expect(loi.isEnabled()).toBe(false);
-    const enabled = loi.enable();
+    const enabled = loi.enable(actorId);
     expect(enabled.isEnabled()).toBe(true);
-    const disabled = enabled.disable();
+    const disabled = enabled.disable(actorId);
     expect(disabled.isEnabled()).toBe(false);
   });
 
@@ -76,7 +76,7 @@ describe('LocationOfInterest entity', () => {
       location: 'POINT(0 0)',
       radiusMeters: 30,
       enabled: true,
-    });
+    }, actorId);
     expect(loi.isWithinEffectiveRadius(30)).toBe(true);
     expect(loi.isWithinEffectiveRadius(10)).toBe(true);
     expect(loi.isWithinEffectiveRadius(31)).toBe(false);
@@ -89,10 +89,10 @@ describe('LocationOfInterest entity', () => {
       location: 'POINT(1 1)',
       radiusMeters: 20,
       enabled: true,
-    });
+    }, actorId);
 
     const before = created.updatedAt;
-    const updated = created.update({ name: 'New Cafe Name' });
+    const updated = created.update({ name: 'New Cafe Name' }, actorId);
 
     expect(updated.name).toBe('New Cafe Name');
     expect(updated.createdAt).toEqual(created.createdAt);
@@ -168,11 +168,11 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 100,
       enabled: true,
       description: 'Original description',
-    });
+    }, actorId);
 
     expect(loi.description).toBe('Original description');
 
-    const updated = loi.update({ description: null });
+    const updated = loi.update({ description: null }, actorId);
     expect(updated.description).toBeUndefined();
   });
 
@@ -184,9 +184,9 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 100,
       enabled: true,
       description: 'Original description',
-    });
+    }, actorId);
 
-    const updated = loi.update({ name: 'New Name' });
+    const updated = loi.update({ name: 'New Name' }, actorId);
     expect(updated.description).toBe('Original description');
   });
 
@@ -197,9 +197,9 @@ describe('LocationOfInterest entity', () => {
       location: 'POINT(0 0)',
       radiusMeters: 100,
       enabled: true,
-    });
+    }, actorId);
 
-    const updated = loi.update({ description: 'New description' });
+    const updated = loi.update({ description: 'New description' }, actorId);
     expect(updated.description).toBe('New description');
   });
 
@@ -212,19 +212,19 @@ describe('LocationOfInterest entity', () => {
       radiusMeters: 100,
       enabled: true,
       incidentCreationTimestamp: incidentTimestamp,
-    });
+    }, actorId);
 
     // Keep existing when undefined
-    const updated1 = loi.update({ name: 'New Name' });
+    const updated1 = loi.update({ name: 'New Name' }, actorId);
     expect(updated1.incidentCreationTimestamp).toEqual(incidentTimestamp);
 
     // Clear when null
-    const updated2 = loi.update({ incidentCreationTimestamp: null });
+    const updated2 = loi.update({ incidentCreationTimestamp: null }, actorId);
     expect(updated2.incidentCreationTimestamp).toBeUndefined();
 
     // Set new value
     const newTimestamp = new Date('2024-02-01T00:00:00.000Z');
-    const updated3 = loi.update({ incidentCreationTimestamp: newTimestamp });
+    const updated3 = loi.update({ incidentCreationTimestamp: newTimestamp }, actorId);
     expect(updated3.incidentCreationTimestamp).toEqual(newTimestamp);
   });
 
@@ -273,7 +273,7 @@ describe('LocationOfInterest entity', () => {
       location: 'POINT(0 0)',
       radiusMeters: 100,
       enabled: true,
-    });
+    }, actorId);
 
     const plain = loi.toPlainObject();
     expect(plain.description).toBeUndefined();

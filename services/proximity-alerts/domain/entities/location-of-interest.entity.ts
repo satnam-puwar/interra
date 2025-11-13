@@ -52,9 +52,10 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
 
   /**
    * Create a new LocationOfInterest from creation payload
+   * actorId identifies the principal performing the action and is used for audit fields.
    */
-  static create(payload: CreateLocationOfInterestPayload, createdAt?: Date): LocationOfInterest {
-    const now = createdAt ?? new Date();
+  static create(payload: CreateLocationOfInterestPayload, actorId: UUID, createdAt: Date = new Date()): LocationOfInterest {
+    const now = createdAt;
 
     // Validation
     if (payload.name.trim().length === 0) {
@@ -89,8 +90,8 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
     const metadata: EntityMetadata = {
       createdAt: now,
       updatedAt: now,
-      createdBy: payload.userId,
-      updatedBy: payload.userId,
+      createdBy: actorId,
+      updatedBy: actorId,
     };
 
     return new LocationOfInterest(attributes, metadata);
@@ -113,7 +114,7 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
   /**
    * Create updated version of the LOI
    */
-  update(payload: UpdateLocationOfInterestPayload, actorId?: UUID): this {
+  update(payload: UpdateLocationOfInterestPayload, actorId: UUID): this {
     // Validate provided fields similar to create()
     if (payload.name !== undefined) {
       const trimmed = payload.name.trim();
@@ -158,21 +159,21 @@ export class LocationOfInterest extends Entity<LocationOfInterestAttributes> {
       this.attributes.incidentCreationTimestamp = payload.incidentCreationTimestamp ?? undefined;
 
     // Touch metadata
-    this.touch(actorId ?? this.attributes.userId);
+    this.touch(actorId);
     return this;
   }
 
   /**
    * Enable the LOI
    */
-  enable(actorId?: UUID): this {
+  enable(actorId: UUID): this {
     return this.update({ enabled: true }, actorId);
   }
 
   /**
    * Disable the LOI
    */
-  disable(actorId?: UUID): this {
+  disable(actorId: UUID): this {
     return this.update({ enabled: false }, actorId);
   }
 
