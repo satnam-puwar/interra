@@ -54,7 +54,7 @@ export class PIIClassificationService implements IPIIClassificationService {
       },
     );
 
-    return this.ruleRepository.save(rule, principal);
+    return this.ruleRepository.save(rule);
   }
 
   async getRuleById(id: string, principal: Principal, tenantId?: UUID): Promise<PIIClassificationRule | null> {
@@ -96,7 +96,7 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     rule.updateRule(updates, principal.userId);
 
-    return this.ruleRepository.save(rule, principal);
+    return this.ruleRepository.save(rule);
   }
 
   async deleteRule(id: string, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -114,7 +114,7 @@ export class PIIClassificationService implements IPIIClassificationService {
 
     rule.deactivate(principal.userId);
 
-    await this.ruleRepository.save(rule, principal);
+    await this.ruleRepository.save(rule);
   }
 
   async classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult> {
