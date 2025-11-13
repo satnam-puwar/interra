@@ -452,7 +452,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
         enabled: boolean;
         count: number;
       };
-      validateOnLogin: boolean;
     };
     maximumPasswordAge: {
       enabled: boolean;
@@ -475,7 +474,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
           enabled: Boolean(policy.enforceHistory),
           count: policy.historyCount ?? 0,
         },
-        validateOnLogin: false,
       },
       maximumPasswordAge: {
         enabled: Boolean(policy.enableMaxAge),
@@ -507,7 +505,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
               enabled: boolean;
               count: number;
             };
-            validateOnLogin: boolean;
+            validateOnLogin?: boolean;
           };
           maximumPasswordAge?: {
             enabled: boolean;
@@ -584,7 +582,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
               enabled: boolean;
               count: number;
             };
-            validateOnLogin: boolean;
+            validateOnLogin?: boolean;
           };
           maximumPasswordAge: {
             enabled: boolean;
