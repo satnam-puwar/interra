@@ -214,7 +214,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         let errorMessage = `Failed to create user in FusionAuth. Status: ${response.status}`;
         try {
           const errorData = JSON.parse(errorText);
-          if (errorData.fieldErrors) {
+          if (errorData.fieldErrors !== null && errorData.fieldErrors !== undefined) {
             errorMessage += ` - Field errors: ${JSON.stringify(errorData.fieldErrors)}`;
           } else {
             errorMessage += ` - ${JSON.stringify(errorData)}`;
@@ -279,9 +279,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new UnauthorizedError(
-          `Failed to delete user from FusionAuth. Status: ${response.status} - ${errorText}`,
-        );
+        throw new UnauthorizedError(`Failed to delete user from FusionAuth. Status: ${response.status} - ${errorText}`);
       }
 
       return Promise.resolve();
@@ -311,7 +309,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       // Step 2: If not found → create user
-      if (userId === null || userId === undefined || userId.trim() === '') {
+      if (userId === null || userId === undefined || (typeof userId === 'string' && userId.trim() === '')) {
         const userData = {
           user: {
             email: payload.email,
@@ -367,7 +365,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!emailRes.ok) {
         const errText = await emailRes.text();
-        throw new ConfigurationError(`Failed to send magic link email from FusionAuth: ${emailRes.status} - ${errText}`);
+        throw new ConfigurationError(
+          `Failed to send magic link email from FusionAuth: ${emailRes.status} - ${errText}`,
+        );
       }
 
       return {
@@ -393,7 +393,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!emailRes.ok) {
         const errText = await emailRes.text();
-        throw new ConfigurationError(`Failed to send forgot password email from FusionAuth: ${emailRes.status} - ${errText}`);
+        throw new ConfigurationError(
+          `Failed to send forgot password email from FusionAuth: ${emailRes.status} - ${errText}`,
+        );
       }
       return Promise.resolve();
     } catch (err) {
@@ -513,10 +515,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(
-    tenantName: string,
-    policy?: FusionAuthPasswordPolicy,
-  ): Promise<AuthTenantResponseData> {
+  async createExternalTenant(tenantName: string, policy?: FusionAuthPasswordPolicy): Promise<AuthTenantResponseData> {
     try {
       const tenantBody: FusionAuthTenantBody = {
         tenant: {
@@ -540,7 +539,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
             },
             minimumPasswordAge: {
               enabled: Boolean(policy.enableMinAge),
-              seconds: policy.minAgeDays != null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
+              seconds: policy.minAgeDays !== null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
             },
             requireChangePasswordOnFirstLogin: policy.requireChangeOnFirstLogin,
           }),
@@ -561,9 +560,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
         let errorMessage = `Failed to create tenant in FusionAuth. Status: ${response.status}`;
         try {
           const errorData = JSON.parse(errorText);
-          if (errorData.fieldErrors) {
+          if (errorData.fieldErrors !== null && errorData.fieldErrors !== undefined) {
             errorMessage += ` - Field errors: ${JSON.stringify(errorData.fieldErrors)}`;
-          } else if (errorData.generalErrors) {
+          } else if (errorData.generalErrors !== null && errorData.generalErrors !== undefined) {
             errorMessage += ` - Errors: ${JSON.stringify(errorData.generalErrors)}`;
           }
         } catch {
@@ -603,7 +602,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
         });
         if (!emailRes.ok) {
           const errText = await emailRes.text();
-          throw new ConfigurationError(`Failed to send account status email from FusionAuth: ${emailRes.status} - ${errText}`);
+          throw new ConfigurationError(
+            `Failed to send account status email from FusionAuth: ${emailRes.status} - ${errText}`,
+          );
         }
         return Promise.resolve();
       } catch (err) {
@@ -628,7 +629,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new UnauthorizedError(`Failed to delete tenant from FusionAuth. Status: ${response.status} - ${errorText}`);
+        throw new UnauthorizedError(
+          `Failed to delete tenant from FusionAuth. Status: ${response.status} - ${errorText}`,
+        );
       }
 
       return Promise.resolve();
@@ -662,7 +665,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unable to read response');
         console.error(`Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`);
-        throw new ConfigurationError(`Failed to send magic login email from FusionAuth: ${response.status} - ${errorText}`);
+        throw new ConfigurationError(
+          `Failed to send magic login email from FusionAuth: ${response.status} - ${errorText}`,
+        );
       }
     } catch (error) {
       // Re-throw if it's already one of our custom error types
