@@ -37,8 +37,8 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
-    if (payload.maxLength !== null && payload.maxLength < payload.minLength)
-      throw new BadValueError('Password maximum length should be more than minimum length');
+    if (payload.maxLength !== null && payload.maxLength !== undefined && payload.maxLength <= payload.minLength)
+      throw new BadValueError('Password maximum length must be greater than minimum length');
 
     if (
       payload.history.enabled === true &&
@@ -71,8 +71,9 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     const maxAgeDays: number | null = Boolean(payload.maxAge.enabled) ? (payload.maxAge.days as number) : null;
     const minAgeDays: number | null = Boolean(payload.minAge.enabled) ? (payload.minAge.days as number) : null;
 
-    // if maxLength is not provided, set it to minLength
-    payload.maxLength = payload.maxLength ?? payload.minLength;
+    // If maxLength is not provided, use a safe default greater than minLength
+    // Use 256 as a reasonable upper limit, but ensure it's > minLength
+    const maxLength = payload.maxLength ?? Math.max(payload.minLength + 1, 256);
 
     // Sync password policy to FusionAuth FIRST to ensure it succeeds before updating DB
     const tenant = await this._tenantRepository.getById(tenantId);
@@ -84,7 +85,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       // Sync to FusionAuth first - if this fails, we don't update our DB
       await this._externalAuthRepository.updateExternalTenantPasswordPolicy(tenant.attributes.externalAuthId, {
         minLength: payload.minLength,
-        maxLength: payload.maxLength,
+        maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
@@ -103,7 +104,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     const result = await this._passwordPolicyRepo.save(
       {
         minLength: payload.minLength,
-        maxLength: payload.maxLength,
+        maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
