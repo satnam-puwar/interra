@@ -1,9 +1,4 @@
-import type {
-  IUser2FaService,
-  User2FaRequest,
-  UserActivate2FaRequest,
-  UserDeactivate2FaRequest,
-} from '@domain/interfaces/user-2fa-service';
+import type { IUser2FaService } from '@domain/interfaces/user-2fa-service';
 import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -79,9 +74,9 @@ describe('user2Fa routes', () => {
       mockUser2FaService.send2FaCode.mockResolvedValue({
         message: '2FA code sent successfully. Please check your email.',
       });
-      const payload: User2FaRequest = {
-        tenantId: fixedTenantId,
-        userId: fixedUserId,
+      const payload = {
+        tenantId: fixedTenantId.attributes.value,
+        userId: fixedUserId.attributes.value,
         method: 'email',
         email: 'user@example.com',
       };
@@ -94,7 +89,15 @@ describe('user2Fa routes', () => {
       expect(JSON.parse(res.body)).toEqual({
         message: '2FA code sent successfully. Please check your email.',
       });
-      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
+      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          tenantId: expect.any(UUID),
+          userId: expect.any(UUID),
+          method: 'email',
+          email: 'user@example.com',
+        }),
+      );
     });
   });
 
@@ -104,9 +107,9 @@ describe('user2Fa routes', () => {
         message: '2FA activated successfully',
         twoFactorId: 'test-id',
       });
-      const payload: UserActivate2FaRequest = {
-        tenantId: fixedTenantId,
-        userId: fixedUserId,
+      const payload = {
+        tenantId: fixedTenantId.attributes.value,
+        userId: fixedUserId.attributes.value,
         method: 'email',
         email: 'user@example.com',
         code: '123456',
@@ -121,16 +124,25 @@ describe('user2Fa routes', () => {
         message: '2FA activated successfully',
         twoFactorId: 'test-id',
       });
-      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
+      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          tenantId: expect.any(UUID),
+          userId: expect.any(UUID),
+          method: 'email',
+          email: 'user@example.com',
+          code: '123456',
+        }),
+      );
     });
   });
 
   describe('DELETE /user/deactivate', () => {
     it('deactivates 2FA for user', async () => {
       mockUser2FaService.deactivate2Fa.mockResolvedValue('Deactivated');
-      const payload: UserDeactivate2FaRequest = {
-        tenantId: fixedTenantId,
-        userId: fixedUserId,
+      const payload = {
+        tenantId: fixedTenantId.attributes.value,
+        userId: fixedUserId.attributes.value,
         method: 'email',
         code: '123456',
       };
@@ -143,7 +155,12 @@ describe('user2Fa routes', () => {
       expect(JSON.parse(res.body)).toEqual({ message: 'Deactivated' });
       expect(mockUser2FaService.deactivate2Fa).toHaveBeenCalledWith(
         expect.anything(),
-        expect.objectContaining(payload),
+        expect.objectContaining({
+          tenantId: expect.any(UUID),
+          userId: expect.any(UUID),
+          method: 'email',
+          code: '123456',
+        }),
       );
     });
   });
