@@ -11,7 +11,7 @@ describe('PgPerimeterRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let perimeterRepo: PgPerimeterRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -23,14 +23,19 @@ describe('PgPerimeterRepo', () => {
   const testIncidentId = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({

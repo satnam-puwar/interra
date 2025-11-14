@@ -10,13 +10,14 @@ import {
   updateIncidentRequestSchema,
   incidentListResponseSchema,
   incidentListQuerySchema,
+  type UpdateIncidentRequestDTO,
 } from '../schemas/incidents.schema';
 import { transformIncidentToDTO, transformIncidentDetailsToDTO, transformIncidentListToDTO } from '@app/dtos';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Point, Polygon } from 'geojson';
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import type { UpdateIncidentPayload, IncidentListQuery, IncidentListSortField } from '@domain/interfaces';
+import type { Point } from 'geojson';
 
 // HTTP Request DTO - lives in the route layer
 interface CreateIncidentRequestDTO {
@@ -88,58 +89,6 @@ function transformCreateIncidentDTOToPayload(dto: CreateIncidentRequestDTO): Cre
     ...(dto.parentIncidentId !== undefined && { parentIncidentId: new UUID(dto.parentIncidentId) }),
     ...(dto.hyperlinks !== undefined && { hyperlinks: dto.hyperlinks }),
   };
-}
-
-// HTTP Request DTO for update - lives in the route layer
-interface UpdateIncidentRequestDTO {
-  // Core incident fields
-  name?: string;
-  description?: string;
-  incidentTypeId?: string;
-  incidentSubTypeId?: string;
-  incidentStatus?: string;
-  state?: string;
-  startedAt?: string;
-  endedAt?: string;
-  workspaceId?: string;
-  incidentCommandTeam?: string;
-  locationDescription?: string;
-  geom?: Point;
-  isPublic?: boolean;
-  hasAttachments?: boolean;
-  parentIncidentId?: string;
-  hyperlinks?: unknown[];
-  imageUrls?: string[];
-
-  // Related entities
-  countyIds?: string[];
-  agencyIds?: string[];
-
-  // Wildfire metadata
-  wildfireMetadata?: {
-    cause?: string;
-    acresBurned?: number;
-    fuelType?: string;
-    containmentPercentage?: number;
-    expectedFullContainmentDate?: string;
-    controlDate?: string;
-  };
-
-  // Perimeter data
-  perimeter?: {
-    name?: string;
-    description?: string;
-    active?: boolean;
-    affectedArea?: number;
-    affectedAreaUnitOfMeasure?: string;
-    geom?: Polygon;
-  };
-
-  // Resource URLs to add
-  resourceUrls?: Array<{
-    name: string;
-    link: string;
-  }>;
 }
 
 // Transform HTTP DTO to service payload for update - lives in the route layer

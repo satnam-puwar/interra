@@ -51,4 +51,54 @@ export class WildfireMetadata extends Entity<WildfireMetadataAttributes> {
   get controlDate(): Date | undefined {
     return this.attributes.controlDate;
   }
+
+  updateCause(cause: UUID | undefined, actorId: UUID): void {
+    if (cause !== undefined) {
+      this.attributes.cause = cause;
+    } else {
+      delete this.attributes.cause;
+    }
+    this.touch(actorId);
+  }
+
+  updateAcresBurned(acresBurned: number | undefined, actorId: UUID): void {
+    if (acresBurned !== undefined) {
+      this.attributes.acresBurned = acresBurned;
+    } else {
+      delete this.attributes.acresBurned;
+    }
+    this.touch(actorId);
+  }
+
+  updateFuelType(fuelType: string | undefined, actorId: UUID): void {
+    if (fuelType !== undefined) {
+      this.attributes.fuelType = fuelType;
+    } else {
+      delete this.attributes.fuelType;
+    }
+    this.touch(actorId);
+  }
+
+  updateContainmentPercentage(containmentPercentage: number, actorId: UUID): void {
+    this.attributes.containmentPercentage = containmentPercentage;
+    this.touch(actorId);
+  }
+
+  updateExpectedFullContainmentDate(expectedDate: Date | undefined, actorId: UUID): void {
+    if (expectedDate !== undefined) {
+      this.attributes.expectedFullContainmentDate = expectedDate;
+    } else {
+      delete this.attributes.expectedFullContainmentDate;
+    }
+    this.touch(actorId);
+  }
+
+  updateControlDate(controlDate: Date | undefined, actorId: UUID): void {
+    if (controlDate !== undefined) {
+      this.attributes.controlDate = controlDate;
+    } else {
+      delete this.attributes.controlDate;
+    }
+    this.touch(actorId);
+  }
 }

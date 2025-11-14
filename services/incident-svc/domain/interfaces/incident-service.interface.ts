@@ -10,6 +10,7 @@ import type {
   Perimeter,
   WildfireMetadata,
   ResourceUrl,
+  IncidentAttributes,
 } from '@domain/entities';
 import type { Point, Polygon } from 'geojson';
 
@@ -63,25 +64,7 @@ export interface IncidentDetailsServiceData {
   resourceUrls: ResourceUrl[];
 }
 
-export interface UpdateIncidentPayload {
-  // Core incident fields
-  name?: string;
-  description?: string;
-  incidentTypeId?: UUID;
-  incidentSubTypeId?: UUID;
-  incidentStatus?: UUID;
-  state?: string;
-  startedAt?: Date;
-  endedAt?: Date;
-  workspaceId?: UUID;
-  incidentCommandTeam?: UUID;
-  locationDescription?: string;
-  geom?: Point;
-  isPublic?: boolean;
-  hasAttachments?: boolean;
-  parentIncidentId?: UUID;
-  hyperlinks?: unknown[];
-
+export interface UpdateIncidentPayload extends Partial<IncidentAttributes> {
   // Related entities - these will replace existing ones
   countyIds?: UUID[];
   agencyIds?: UUID[];

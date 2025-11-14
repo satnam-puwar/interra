@@ -125,7 +125,7 @@ export class IncidentService implements IIncidentService {
       throw new NotFoundError(`Incident with id ${incidentId.attributes.value} not found`);
     }
 
-    // Update incident fields if provided
+    // Update incident fields using entity methods
     if (payload.name !== undefined) {
       incident.updateName(payload.name, userId);
     }
@@ -148,73 +148,54 @@ export class IncidentService implements IIncidentService {
         incident.markAsPrivate(userId);
       }
     }
-
-    // Update other fields directly on attributes
-    let hasUpdates = false;
     if (payload.incidentTypeId !== undefined) {
-      incident.attributes.incidentTypeId = payload.incidentTypeId;
-      hasUpdates = true;
+      incident.updateIncidentType(payload.incidentTypeId, userId);
     }
     if (payload.incidentSubTypeId !== undefined) {
-      incident.attributes.incidentSubTypeId = payload.incidentSubTypeId;
-      hasUpdates = true;
+      incident.updateIncidentSubType(payload.incidentSubTypeId, userId);
     }
     if (payload.state !== undefined) {
-      incident.attributes.state = payload.state;
-      hasUpdates = true;
+      incident.updateState(payload.state, userId);
     }
     if (payload.workspaceId !== undefined) {
-      incident.attributes.workspaceId = payload.workspaceId;
-      hasUpdates = true;
+      incident.updateWorkspace(payload.workspaceId, userId);
     }
     if (payload.incidentCommandTeam !== undefined) {
-      incident.attributes.incidentCommandTeam = payload.incidentCommandTeam;
-      hasUpdates = true;
+      incident.updateIncidentCommandTeam(payload.incidentCommandTeam, userId);
     }
     if (payload.locationDescription !== undefined) {
-      incident.attributes.locationDescription = payload.locationDescription;
-      hasUpdates = true;
+      incident.updateLocationDescription(payload.locationDescription, userId);
     }
     if (payload.geom !== undefined) {
-      incident.attributes.geom = payload.geom;
-      hasUpdates = true;
+      incident.updateGeometry(payload.geom, userId);
     }
     if (payload.hasAttachments !== undefined) {
-      incident.attributes.hasAttachments = payload.hasAttachments;
-      hasUpdates = true;
+      incident.updateHasAttachments(payload.hasAttachments, userId);
     }
     if (payload.parentIncidentId !== undefined) {
-      incident.attributes.parentIncidentId = payload.parentIncidentId;
-      hasUpdates = true;
+      incident.updateParentIncident(payload.parentIncidentId, userId);
     }
     if (payload.hyperlinks !== undefined) {
-      incident.attributes.hyperlinks = payload.hyperlinks;
-      hasUpdates = true;
+      incident.updateHyperlinks(payload.hyperlinks, userId);
     }
     if (payload.imageUrls !== undefined) {
-      incident.attributes.hyperlinks = payload.imageUrls;
-      hasUpdates = true;
+      incident.updateHyperlinks(payload.imageUrls, userId);
     }
 
-    // Set updatedBy for any manual attribute updates
-    if (hasUpdates) {
-      incident.updatedBy = userId;
-    }
-
-    // Update the incident in the database
-    const updatedIncident = await this.incidentRepo.update(incident);
+    // Save the incident in the database (using upsert)
+    const updatedIncident = await this.incidentRepo.save(incident);
 
     // Handle related entities updates in parallel where possible
     const updatePromises: Promise<unknown>[] = [];
 
     // Update counties if provided
     if (payload.countyIds !== undefined) {
-      updatePromises.push(this.countyRepo.replaceIncidentCounties(incidentId, payload.countyIds, tenantId, userId));
+      updatePromises.push(this.incidentRepo.replaceIncidentCounties(incidentId, payload.countyIds, tenantId, userId));
     }
 
     // Update agencies if provided
     if (payload.agencyIds !== undefined) {
-      updatePromises.push(this.agencyRepo.replaceIncidentAgencies(incidentId, payload.agencyIds, tenantId, userId));
+      updatePromises.push(this.incidentRepo.replaceIncidentAgencies(incidentId, payload.agencyIds, tenantId, userId));
     }
 
     // Update wildfire metadata if provided
@@ -222,27 +203,28 @@ export class IncidentService implements IIncidentService {
       const existingWildfireMetadata = await this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId);
 
       if (existingWildfireMetadata) {
-        // Update existing wildfire metadata
+        // Update existing wildfire metadata using entity methods
         if (payload.wildfireMetadata.cause !== undefined) {
-          existingWildfireMetadata.attributes.cause = payload.wildfireMetadata.cause;
+          existingWildfireMetadata.updateCause(payload.wildfireMetadata.cause, userId);
         }
         if (payload.wildfireMetadata.acresBurned !== undefined) {
-          existingWildfireMetadata.attributes.acresBurned = payload.wildfireMetadata.acresBurned;
+          existingWildfireMetadata.updateAcresBurned(payload.wildfireMetadata.acresBurned, userId);
         }
         if (payload.wildfireMetadata.fuelType !== undefined) {
-          existingWildfireMetadata.attributes.fuelType = payload.wildfireMetadata.fuelType;
+          existingWildfireMetadata.updateFuelType(payload.wildfireMetadata.fuelType, userId);
         }
         if (payload.wildfireMetadata.containmentPercentage !== undefined) {
-          existingWildfireMetadata.attributes.containmentPercentage = payload.wildfireMetadata.containmentPercentage;
+          existingWildfireMetadata.updateContainmentPercentage(payload.wildfireMetadata.containmentPercentage, userId);
         }
         if (payload.wildfireMetadata.expectedFullContainmentDate !== undefined) {
-          existingWildfireMetadata.attributes.expectedFullContainmentDate =
-            payload.wildfireMetadata.expectedFullContainmentDate;
+          existingWildfireMetadata.updateExpectedFullContainmentDate(
+            payload.wildfireMetadata.expectedFullContainmentDate,
+            userId,
+          );
         }
         if (payload.wildfireMetadata.controlDate !== undefined) {
-          existingWildfireMetadata.attributes.controlDate = payload.wildfireMetadata.controlDate;
+          existingWildfireMetadata.updateControlDate(payload.wildfireMetadata.controlDate, userId);
         }
-        existingWildfireMetadata.updatedBy = userId;
         updatePromises.push(this.wildfireMetadataRepo.save(existingWildfireMetadata));
       } else {
         // Create new wildfire metadata
@@ -270,26 +252,25 @@ export class IncidentService implements IIncidentService {
       const activePerimeter = existingPerimeters.find(p => p.attributes.active);
 
       if (activePerimeter) {
-        // Update existing active perimeter
+        // Update existing active perimeter using entity methods
         if (payload.perimeter.name !== undefined) {
-          activePerimeter.attributes.name = payload.perimeter.name;
+          activePerimeter.updateName(payload.perimeter.name, userId);
         }
         if (payload.perimeter.description !== undefined) {
-          activePerimeter.attributes.description = payload.perimeter.description;
+          activePerimeter.updateDescription(payload.perimeter.description, userId);
         }
         if (payload.perimeter.active !== undefined) {
-          activePerimeter.attributes.active = payload.perimeter.active;
+          activePerimeter.updateActive(payload.perimeter.active, userId);
         }
         if (payload.perimeter.affectedArea !== undefined) {
-          activePerimeter.attributes.affectedArea = payload.perimeter.affectedArea;
+          activePerimeter.updateAffectedArea(payload.perimeter.affectedArea, userId);
         }
         if (payload.perimeter.affectedAreaUnitOfMeasure !== undefined) {
-          activePerimeter.attributes.affectedAreaUnitOfMeasure = payload.perimeter.affectedAreaUnitOfMeasure;
+          activePerimeter.updateAffectedAreaUnitOfMeasure(payload.perimeter.affectedAreaUnitOfMeasure, userId);
         }
         if (payload.perimeter.geom !== undefined) {
-          activePerimeter.attributes.geom = payload.perimeter.geom;
+          activePerimeter.updateGeometry(payload.perimeter.geom, userId);
         }
-        activePerimeter.updatedBy = userId;
         updatePromises.push(this.perimeterRepo.save(activePerimeter));
       } else {
         // Create new perimeter

@@ -26,9 +26,6 @@ function mockCountyRepo(): MockedObject<ICountyRepository> {
   return {
     getAll: vi.fn(),
     getByIncidentId: vi.fn(),
-    addCountiesToIncident: vi.fn(),
-    removeAllCountiesFromIncident: vi.fn(),
-    replaceIncidentCounties: vi.fn(),
   };
 }
 

@@ -52,4 +52,54 @@ export class Perimeter extends Entity<PerimeterAttributes> {
   get description(): string | undefined {
     return this.attributes.description;
   }
+
+  updateName(name: string | undefined, actorId: UUID): void {
+    if (name !== undefined) {
+      this.attributes.name = name;
+    } else {
+      delete this.attributes.name;
+    }
+    this.touch(actorId);
+  }
+
+  updateDescription(description: string | undefined, actorId: UUID): void {
+    if (description !== undefined) {
+      this.attributes.description = description;
+    } else {
+      delete this.attributes.description;
+    }
+    this.touch(actorId);
+  }
+
+  updateActive(active: boolean, actorId: UUID): void {
+    this.attributes.active = active;
+    this.touch(actorId);
+  }
+
+  updateAffectedArea(affectedArea: number | undefined, actorId: UUID): void {
+    if (affectedArea !== undefined) {
+      this.attributes.affectedArea = affectedArea;
+    } else {
+      delete this.attributes.affectedArea;
+    }
+    this.touch(actorId);
+  }
+
+  updateAffectedAreaUnitOfMeasure(unit: string | undefined, actorId: UUID): void {
+    if (unit !== undefined) {
+      this.attributes.affectedAreaUnitOfMeasure = unit;
+    } else {
+      delete this.attributes.affectedAreaUnitOfMeasure;
+    }
+    this.touch(actorId);
+  }
+
+  updateGeometry(geom: Polygon | undefined, actorId: UUID): void {
+    if (geom !== undefined) {
+      this.attributes.geom = geom;
+    } else {
+      delete this.attributes.geom;
+    }
+    this.touch(actorId);
+  }
 }

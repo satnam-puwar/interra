@@ -12,7 +12,7 @@ describe('PgIncidentRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let incidentRepo: PgIncidentRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -26,14 +26,19 @@ describe('PgIncidentRepo', () => {
   let testIncidentStatusId: string;
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({
@@ -518,7 +523,7 @@ describe('PgIncidentRepo', () => {
     });
   });
 
-  describe('update', () => {
+  describe('save (update existing)', () => {
     it('should update an existing incident with new values', async () => {
       const incident = createMockIncident({
         name: 'Original Incident Name',
@@ -531,7 +536,7 @@ describe('PgIncidentRepo', () => {
       savedIncident.updateName('Updated Incident Name', new UUID(systemUserId));
       savedIncident.updateDescription('Updated description', new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident).toBeInstanceOf(Incident);
       expect(updatedIncident.attributes.name).toBe('Updated Incident Name');
@@ -561,7 +566,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateName('Modified Name', updateUser);
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.updatedBy.attributes.value).toBe(updateUser.attributes.value);
       expect(updatedIncident.createdBy.attributes.value).toBe(originalUser.attributes.value);
@@ -576,7 +581,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateDescription('New description', new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.attributes.description).toBe('New description');
     });
@@ -591,7 +596,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateDescription(undefined, new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       // When updating with undefined, the field remains unchanged in the database
       expect(updatedIncident.attributes.description).toBe('Has description');
@@ -609,7 +614,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateEndedAt(newEndDate, new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.attributes.startedAt.toISOString()).toBe(originalStartDate.toISOString());
       expect(updatedIncident.attributes.endedAt?.toISOString()).toBe(newEndDate.toISOString());
@@ -633,7 +638,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateStatus(new UUID(newStatusId.id), new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.attributes.incidentStatus.attributes.value).toBe(newStatusId.id);
     });
@@ -650,7 +655,7 @@ describe('PgIncidentRepo', () => {
 
       savedIncident.updateName('New Name', new UUID(systemUserId));
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.id.attributes.value).toBe(originalId.attributes.value);
       expect(updatedIncident.createdAt).toEqual(originalCreatedAt);
@@ -679,7 +684,7 @@ describe('PgIncidentRepo', () => {
         },
       );
 
-      await expect(incidentRepo.update(wrongTenantIncident)).rejects.toThrow();
+      await expect(incidentRepo.save(wrongTenantIncident)).rejects.toThrow();
     });
 
     it('should update multiple fields at once', async () => {
@@ -697,7 +702,7 @@ describe('PgIncidentRepo', () => {
       savedIncident.updateDescription('New description', userId);
       savedIncident.markAsPublic(userId);
 
-      const updatedIncident = await incidentRepo.update(savedIncident);
+      const updatedIncident = await incidentRepo.save(savedIncident);
 
       expect(updatedIncident.attributes.name).toBe('New Name');
       expect(updatedIncident.attributes.description).toBe('New description');

@@ -8,6 +8,7 @@ import { commandTeamSchema } from './command-team.schema';
 import { resourceUrlSchema } from './resource-url.schema';
 import { incidentStatusSchema } from './incident-status.schema';
 import { incidentTypeSchema } from './incident-type.schema';
+import type { Point, Polygon } from 'geojson';
 
 const incidentAttributes = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
@@ -188,3 +189,55 @@ export const incidentListQuerySchema = Type.Object({
   ),
   sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
 });
+
+// TypeScript interface for UpdateIncidentRequestDTO
+export interface UpdateIncidentRequestDTO {
+  // Core incident fields
+  name?: string;
+  description?: string;
+  incidentTypeId?: string;
+  incidentSubTypeId?: string;
+  incidentStatus?: string;
+  state?: string;
+  startedAt?: string;
+  endedAt?: string;
+  workspaceId?: string;
+  incidentCommandTeam?: string;
+  locationDescription?: string;
+  geom?: Point;
+  isPublic?: boolean;
+  hasAttachments?: boolean;
+  parentIncidentId?: string;
+  hyperlinks?: unknown[];
+  imageUrls?: string[];
+
+  // Related entities
+  countyIds?: string[];
+  agencyIds?: string[];
+
+  // Wildfire metadata
+  wildfireMetadata?: {
+    cause?: string;
+    acresBurned?: number;
+    fuelType?: string;
+    containmentPercentage?: number;
+    expectedFullContainmentDate?: string;
+    controlDate?: string;
+  };
+
+  // Perimeter data
+  perimeter?: {
+    name?: string;
+    description?: string;
+    active?: boolean;
+    affectedArea?: number;
+    affectedAreaUnitOfMeasure?: string;
+    geom?: Polygon;
+  };
+
+  // Resource URLs to add
+  resourceUrls?: Array<{
+    name: string;
+    link: string;
+  }>;
+}
