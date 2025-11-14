@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { Type } from '@sinclair/typebox';
+import { Type, type Static } from '@sinclair/typebox';
 import { errorResponseSchemas, describeResource } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
@@ -9,21 +9,47 @@ import type {
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
 
-const activationCodeRequestSchema = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
-  userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
-  email: Type.String({ format: 'email' }),
-});
+const activationCodeRequestSchema = Type.Union([
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('email'),
+    email: Type.String({ format: 'email' }),
+  }),
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('sms'),
+  }),
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('authenticator'),
+  }),
+]);
 
-const activate2faRequestSchema = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
-  userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
-  email: Type.String({ format: 'email' }),
-  code: Type.String(),
-  secret: Type.Optional(Type.String()),
-});
+const activate2faRequestSchema = Type.Union([
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('email'),
+    email: Type.String({ format: 'email' }),
+    code: Type.String(),
+  }),
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('sms'),
+    code: Type.String(),
+  }),
+  Type.Object({
+    tenantId: Type.String({ format: 'uuid' }),
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('authenticator'),
+    code: Type.String(),
+    secret: Type.String(),
+  }),
+]);
 
 const deactivate2faRequestSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
@@ -38,7 +64,9 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Fusion auth 2FA setup will be handled in a separate task
 
   // === Send 2FA activation code in user email ID ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof activationCodeRequestSchema>;
+  }>(
     '/send-code',
     {
       schema: {
@@ -48,7 +76,13 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         security: [{ bearerAuth: [] }],
         body: activationCodeRequestSchema,
         response: {
-          200: Type.Object({ message: Type.String() }),
+          200: Type.Object({
+            message: Type.String(),
+            secret: Type.Optional(Type.String()),
+            secretBase32Encoded: Type.Optional(
+              Type.String({ description: 'Base32 encoded secret for authenticator app (frontend generates QR code)' }),
+            ),
+          }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -70,15 +104,15 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal } = request;
       const result = await user2FaService.send2FaCode(principal, request.body as User2FaRequest);
-      if (result === '') {
-        return reply.code(401).send('Failed to send 2FA code');
-      }
-      return reply.code(200).send({ message: '2FA code sent successfully. Please check your email.' });
+      // Ensure we return the full result including secret fields
+      return reply.code(200).send(result);
     },
   );
 
   // === Activate 2FA  ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof activate2faRequestSchema>;
+  }>(
     '/activate',
     {
       schema: {
@@ -88,7 +122,9 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         security: [{ bearerAuth: [] }],
         body: activate2faRequestSchema,
         response: {
-          200: Type.Object({ recoveryCodes: Type.Array(Type.String()) }),
+          200: Type.Object({
+            recoveryCodes: Type.Array(Type.String()),
+          }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -114,7 +150,9 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   );
 
   // === de-activate 2FA  ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof deactivate2faRequestSchema>;
+  }>(
     '/deactivate',
     {
       schema: {
