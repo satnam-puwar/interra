@@ -273,7 +273,7 @@ describe('PgInvitationRepo', async () => {
     expect(events.some(e => e.eventType === 'REVOKED')).toBe(true);
   });
 
-  it('deleteGuestInvitation: marks invitation and events as deleted or throws when not found', async () => {
+  it('deleteGuestInvitations: marks invitation and events as deleted or throws when not found', async () => {
     const created = await invitationRepo.saveMany([
       {
         type: 'create' as const,

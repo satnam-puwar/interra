@@ -30,6 +30,7 @@ import {
 } from 'tests/fixtures';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
 import { InvitationService } from './invitation';
+import type { IInvitationService } from '@domain/interfaces/invitation-service';
 
 // Deterministic tokens for readability
 vi.mock('crypto', () => ({
@@ -51,13 +52,15 @@ describe('InvitationService', () => {
   let externalAuth: MockedObject<IOauth2Repository>;
   let userRepo: MockedObject<IUserRepository>;
   let tenantRepo: MockedObject<ITenantRepository>;
-  let service: InvitationService;
+  let service: IInvitationService;
 
   beforeEach(() => {
     process.env.INVITATION_BASE_URL = baseUrl;
     process.env.AGENCY_URL = agencyUrl;
 
     invitationRepo = createMockInvitationRepository();
+    // Ensure getActiveGuestInvitationsByEmail returns an empty array by default (DB returns [] when no rows)
+    (invitationRepo.getActiveGuestInvitationsByEmail as any).mockResolvedValue([]);
     roleRepo = createMockRoleRepository();
     groupRepo = createMockGroupRepository();
     notifier = createMockInvitationNotifier();
@@ -65,16 +68,15 @@ describe('InvitationService', () => {
     externalAuth = createMockOauth2Repository();
     userRepo = createMockUserRepository();
     tenantRepo = createMockTenantRepository();
-
     service = new InvitationService(
-      invitationRepo,
-      roleRepo,
-      groupRepo,
-      notifier,
-      authz,
-      externalAuth,
-      userRepo,
-      tenantRepo,
+      invitationRepo as any,
+      roleRepo as any,
+      groupRepo as any,
+      notifier as any,
+      authz as any,
+      externalAuth as any,
+      userRepo as any,
+      tenantRepo as any,
     );
   });
 
@@ -963,14 +965,14 @@ describe('InvitationService', () => {
     });
   });
 
-  describe('deleteGuestInvitation', () => {
+  describe('deleteGuestInvitations', () => {
     it('calls repository with correct params', async () => {
       const id = new UUID();
       // Mock repo lookup so the service thinks the invitation exists and is not deleted
       invitationRepo.getGuestInvitationsById.mockResolvedValue([
         { id } as Partial<GetGuestInvitationById> as GetGuestInvitationById,
       ]);
-      await service.deleteGuestInvitation([id], principal, principal.tenantId);
+      await service.deleteGuestInvitations([id], principal, principal.tenantId);
       expect(invitationRepo.deleteGuestInvitations).toHaveBeenCalledWith([id], principal.userId, principal.tenantId);
     });
   });

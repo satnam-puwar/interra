@@ -635,7 +635,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       const { invitationIds } = req.body;
       const { principal, resolvedTenantId } = req;
 
-      await invitationService.deleteGuestInvitation(
+      await invitationService.deleteGuestInvitations(
         invitationIds.map(id => new UUID(id)),
         principal,
         resolvedTenantId,

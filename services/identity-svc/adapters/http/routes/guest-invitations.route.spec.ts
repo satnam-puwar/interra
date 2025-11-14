@@ -510,7 +510,7 @@ describe('guest invitations routes', () => {
         headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
       });
       expect(res.statusCode).toBe(200);
-      expect(invitationService.deleteGuestInvitation).toHaveBeenCalledWith(
+      expect(invitationService.deleteGuestInvitations).toHaveBeenCalledWith(
         expect.arrayContaining([expect.any(UUID)]),
         expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
         expect.any(UUID),
@@ -522,7 +522,7 @@ describe('guest invitations routes', () => {
     it('returns 404 when service throws NotFoundError (bulk)', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
       const id = new UUID().attributes.value;
-      invitationService.deleteGuestInvitation.mockRejectedValueOnce(
+      invitationService.deleteGuestInvitations.mockRejectedValueOnce(
         new (class extends Error {
           statusCode = 404;
         })('not found'),

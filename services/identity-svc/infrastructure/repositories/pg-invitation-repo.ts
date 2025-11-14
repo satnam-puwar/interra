@@ -1248,7 +1248,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .returning('id')
         .execute();
 
-      const updatedIds = (updatedRows ?? []).map(r => r.id as string);
+      const updatedIds = updatedRows.map(r => r.id as string);
 
       // If nothing was updated, treat as not found
       if (updatedIds.length === 0) {

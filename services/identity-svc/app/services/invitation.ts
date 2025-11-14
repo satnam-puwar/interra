@@ -121,8 +121,8 @@ export class InvitationService implements IInvitationService {
     // Check for existing active invitations
     const duplicateEmails: string[] = [];
     for (const email of payload.emails) {
-      const activeInvitations = (await this.invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email)) ?? [];
-      if (Array.isArray(activeInvitations) && activeInvitations.length > 0) {
+      const activeInvitations = await this.invitationRepo.getActiveGuestInvitationsByEmail(tenantId, email);
+      if (activeInvitations.length > 0) {
         duplicateEmails.push(email);
       }
     }
@@ -581,7 +581,7 @@ export class InvitationService implements IInvitationService {
     await this.invitationRepo.saveMany(updateItems);
   }
 
-  async deleteGuestInvitation(ids: UUID[], principal: Principal, tenantId: UUID): Promise<void> {
+  async deleteGuestInvitations(ids: UUID[], principal: Principal, tenantId: UUID): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:delete', {
       kind: 'guest-invitation',
       tenant: tenantId,

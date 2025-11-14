@@ -349,7 +349,7 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     acceptGuestInvitation: vi.fn(),
     revokeGuestInvitation: vi.fn(),
     extendGuestInvitationExpiry: vi.fn(),
-    deleteGuestInvitation: vi.fn(),
+    deleteGuestInvitations: vi.fn(),
   };
 }
 
