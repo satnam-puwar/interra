@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fas
 import { Type, type Static } from '@sinclair/typebox';
 import { errorResponseSchemas, describeResource } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type {
   User2FaRequest,
@@ -102,7 +103,26 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.send2FaCode(principal, request.body as unknown as User2FaRequest);
+      const body: User2FaRequest =
+        request.body.method === 'email'
+          ? {
+              tenantId: new UUID(request.body.tenantId),
+              userId: new UUID(request.body.userId),
+              method: 'email',
+              email: request.body.email,
+            }
+          : request.body.method === 'sms'
+            ? {
+                tenantId: new UUID(request.body.tenantId),
+                userId: new UUID(request.body.userId),
+                method: 'sms',
+              }
+            : {
+                tenantId: new UUID(request.body.tenantId),
+                userId: new UUID(request.body.userId),
+                method: 'authenticator',
+              };
+      const result = await user2FaService.send2FaCode(principal, body);
       // Ensure we return the full result including secret fields
       return reply.code(200).send(result);
     },
@@ -144,7 +164,30 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.activate2Fa(principal, request.body as unknown as UserActivate2FaRequest);
+      const body: UserActivate2FaRequest =
+        request.body.method === 'email'
+          ? {
+              tenantId: new UUID(request.body.tenantId),
+              userId: new UUID(request.body.userId),
+              method: 'email',
+              email: request.body.email,
+              code: request.body.code,
+            }
+          : request.body.method === 'sms'
+            ? {
+                tenantId: new UUID(request.body.tenantId),
+                userId: new UUID(request.body.userId),
+                method: 'sms',
+                code: request.body.code,
+              }
+            : {
+                tenantId: new UUID(request.body.tenantId),
+                userId: new UUID(request.body.userId),
+                method: 'authenticator',
+                code: request.body.code,
+                secret: request.body.secret,
+              };
+      const result = await user2FaService.activate2Fa(principal, body);
       return reply.code(200).send(result);
     },
   );
@@ -182,7 +225,13 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.deactivate2Fa(principal, request.body as unknown as UserDeactivate2FaRequest);
+      const body: UserDeactivate2FaRequest = {
+        tenantId: new UUID(request.body.tenantId),
+        userId: new UUID(request.body.userId),
+        method: request.body.method,
+        code: request.body.code,
+      };
+      const result = await user2FaService.deactivate2Fa(principal, body);
       return reply.code(200).send({ message: result });
     },
   );

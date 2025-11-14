@@ -80,8 +80,8 @@ describe('user2Fa routes', () => {
         message: '2FA code sent successfully. Please check your email.',
       });
       const payload: User2FaRequest = {
-        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-        userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId,
+        userId: fixedUserId,
         method: 'email',
         email: 'user@example.com',
       };
@@ -105,8 +105,8 @@ describe('user2Fa routes', () => {
         twoFactorId: 'test-id',
       });
       const payload: UserActivate2FaRequest = {
-        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-        userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId,
+        userId: fixedUserId,
         method: 'email',
         email: 'user@example.com',
         code: '123456',
@@ -129,8 +129,8 @@ describe('user2Fa routes', () => {
     it('deactivates 2FA for user', async () => {
       mockUser2FaService.deactivate2Fa.mockResolvedValue('Deactivated');
       const payload: UserDeactivate2FaRequest = {
-        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-        userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId,
+        userId: fixedUserId,
         method: 'email',
         code: '123456',
       };
