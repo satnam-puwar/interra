@@ -159,7 +159,7 @@ describe('PgUser2FaRepo', () => {
       ok: true,
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
-    fetchMock.mockResolvedValueOnce({ status: 200 });
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
     const body: UserDeactivate2FaRequest = {
       tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
@@ -411,7 +411,7 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
-    fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });
+    fetchMock.mockResolvedValueOnce({ status: 500, ok: false, text: textMock });
     const body: UserDeactivate2FaRequest = {
       tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
       userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,

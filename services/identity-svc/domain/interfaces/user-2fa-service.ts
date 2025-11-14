@@ -1,18 +1,22 @@
 import type { Principal } from '@intterra/authz'; // Adjust import path as needed
-import type { UUID } from 'crypto';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export type User2FaRequest =
   | {
       tenantId: UUID;
       userId: UUID;
-      method: 'email' | 'sms';
+      method: 'email';
       email: string;
     }
   | {
       tenantId: UUID;
       userId: UUID;
+      method: 'sms';
+    }
+  | {
+      tenantId: UUID;
+      userId: UUID;
       method: 'authenticator';
-      email?: string;
     };
 export interface UserActivate2FaRequest {
   tenantId: UUID;
@@ -46,7 +50,7 @@ export interface Send2FaCodeResponse {
 export interface Activate2FaResponse {
   message: string;
   twoFactorId?: string;
-  code?: number;
+  code?: string;
 }
 
 export interface IUser2FaService {

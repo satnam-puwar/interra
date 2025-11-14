@@ -35,7 +35,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   async send2FaCode(body: User2FaRequest): Promise<Send2FaCodeResponse> {
     // For authenticator method, generate and return secret (no code sent)
     if (body.method === 'authenticator') {
-      const secret = await this.generateTotpSecret(body.tenantId);
+      const secret = await this.generateTotpSecret(body.tenantId.attributes.value);
 
       const response: Send2FaCodeResponse = {
         message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
@@ -45,13 +45,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       return response;
     }
 
-    if (!body.userId) {
+    if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
     }
     const userData = await this._client
       .selectFrom('identity.users')
       .select(['authId'])
-      .where('id', '=', body.userId)
+      .where('id', '=', body.userId.attributes.value)
       .executeTakeFirst();
     if (userData === undefined) {
       throw new NotFoundError('User not found');
@@ -60,13 +60,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-FusionAuth-TenantId': body.tenantId,
+        'X-FusionAuth-TenantId': body.tenantId.attributes.value,
         Authorization: this.config.apiKey ?? '',
       },
       body: JSON.stringify({
         userId: userData.authId,
         method: body.method,
-        email: body.email, // temporary email to bypass validation (body.email)
+        ...(body.method === 'email' && 'email' in body && { email: body.email }),
       }),
     });
 
@@ -129,8 +129,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    */
   async activate2Fa(body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
     // Validate required fields based on method
-    if ((body.method === 'email' || body.method === 'sms') && (body.email?.trim() ?? '') === '') {
-      throw new BadValueError('Email is required for email/sms method');
+    if (body.method === 'email' && (body.email?.trim() ?? '') === '') {
+      throw new BadValueError('Email is required for email method');
     }
 
     if (body.method === 'authenticator' && (body.secret?.trim() ?? '') === '') {
@@ -139,13 +139,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     let fusionAuthActivated = false;
 
-    if (!body.userId) {
+    if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
     }
     const userData = await this._client
       .selectFrom('identity.users')
       .select(['authId'])
-      .where('id', '=', body.userId)
+      .where('id', '=', body.userId.attributes.value)
       .executeTakeFirst();
     if (userData === undefined) {
       throw new NotFoundError('User not found');
@@ -154,16 +154,21 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       const payload: User2FaPayload = {
         method: body.method,
         code: body.code,
-        ...((body.method === 'email' || body.method === 'sms') &&
-          (body.email?.trim() ?? '').length > 0 && { email: body.email }),
-        ...(body.method === 'authenticator' && (body.secret?.trim() ?? '').length > 0 && { secret: body.secret }),
+        ...(body.method === 'email' &&
+          body.email !== undefined &&
+          body.email !== null &&
+          body.email.trim().length > 0 && { email: body.email }),
+        ...(body.method === 'authenticator' &&
+          body.secret !== undefined &&
+          body.secret !== null &&
+          body.secret.trim().length > 0 && { secret: body.secret }),
       };
 
       const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId,
+          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
         body: JSON.stringify(payload),
@@ -212,13 +217,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    */
   async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
     let fusionAuthDeactivated = false;
-    if (!body.userId) {
+    if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
     }
     const userData = await this._client
       .selectFrom('identity.users')
       .select(['authId'])
-      .where('id', '=', body.userId)
+      .where('id', '=', body.userId.attributes.value)
       .executeTakeFirst();
     if (userData === undefined) {
       throw new NotFoundError('User not found');
@@ -228,7 +233,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId,
+          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
       });
@@ -256,7 +261,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId,
+          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
         body: JSON.stringify({

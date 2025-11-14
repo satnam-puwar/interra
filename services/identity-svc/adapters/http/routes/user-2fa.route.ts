@@ -102,7 +102,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.send2FaCode(principal, request.body as User2FaRequest);
+      const result = await user2FaService.send2FaCode(principal, request.body as unknown as User2FaRequest);
       // Ensure we return the full result including secret fields
       return reply.code(200).send(result);
     },
@@ -123,7 +123,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           200: Type.Object({
             message: Type.String(),
             twoFactorId: Type.Optional(Type.String()),
-            code: Type.Optional(Type.Number()),
+            code: Type.Optional(Type.String()),
           }),
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
@@ -144,7 +144,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.activate2Fa(principal, request.body as UserActivate2FaRequest);
+      const result = await user2FaService.activate2Fa(principal, request.body as unknown as UserActivate2FaRequest);
       return reply.code(200).send(result);
     },
   );
@@ -182,7 +182,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const result = await user2FaService.deactivate2Fa(principal, request.body as UserDeactivate2FaRequest);
+      const result = await user2FaService.deactivate2Fa(principal, request.body as unknown as UserDeactivate2FaRequest);
       return reply.code(200).send({ message: result });
     },
   );
