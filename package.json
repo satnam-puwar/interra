@@ -30,6 +30,9 @@
     "build:incident-svc": "tsx esbuild.config.ts --service=incident-svc",
     "build:public-users": "tsx esbuild.config.ts --service=public-users",
     "build:cad-svc": "tsx esbuild.config.ts --service=cad-svc",
+    "build:af2": "pnpm run build:af2-di && pnpm run build:af2-func",
+    "build:af2-di": "tsx esbuild.config.ts --service=proximity-alerts-af2-di",
+    "build:af2-func": "tsx esbuild.config.ts --service=proximity-alerts-af2-func",
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
   },
   "keywords": [],

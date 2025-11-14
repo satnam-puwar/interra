@@ -1,0 +1,41 @@
+{
+  "name": "@intterra/proximity-alerts",
+  "version": "1.0.1",
+  "description": "Proximity alerts service for location-based notifications",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest --config vitest.config.ts --run",
+    "test:watch": "vitest --config vitest.config.ts --watch",
+    "test:coverage": "COVERAGE_SKIP_ADAPTERS=1 vitest --config vitest.config.ts --coverage --run",
+    "test:coverage:full": "COVERAGE_SKIP_ADAPTERS=0 vitest --config vitest.config.ts --coverage --run"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@azure/functions": "^4.8.0",
+    "@azure/service-bus": "^7.9.5",
+    "@fastify/cors": "^11.1.0",
+    "@fastify/swagger": "^9.5.1",
+    "@fastify/swagger-ui": "^5.2.3",
+    "@fastify/type-provider-typebox": "^5.2.0",
+    "@intterra/authz": "workspace:*",
+    "@intterra/errors": "workspace:*",
+    "@intterra/http": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@sinclair/typebox": "^0.34.40",
+    "dotenv": "^17.2.1",
+    "fastify": "^5.5.0",
+    "kysely": "^0.28.5",
+    "pg": "^8.16.3",
+    "pino": "^9.5.0",
+    "redis": "^4.7.1",
+    "uuid": "^11.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/pg": "^8.15.5",
+    "@vitest/coverage-v8": "^3.2.4",
+    "vitest": "^3.2.4"
+  }
+}

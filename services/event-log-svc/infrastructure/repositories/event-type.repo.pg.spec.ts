@@ -1,3 +1,4 @@
+import { EventType } from '@domain/entities/event-type.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
@@ -5,8 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { EventLogDatabase } from '../database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgEventTypeRepository } from './event-type.repo.pg';
-import { EventType } from '@domain/entities/event-type.entity';
-import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 
 describe('PgEventTypeRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -19,12 +19,6 @@ describe('PgEventTypeRepository', () => {
   const testTenantId = new UUID();
   const otherTenantId = new UUID();
   const otherUserId = new UUID();
-
-  const testPrincipal: Principal = {
-    authenticated: true,
-    userId: testUserId,
-    tenantId: testTenantId,
-  };
 
   beforeAll(async () => {
     try {
@@ -76,7 +70,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const result = await repository.save(eventType, testPrincipal);
+      const result = await repository.save(eventType);
 
       expect(result.id).toBeDefined();
       expect(result.attributes.tenantId.attributes.value).toBe(testTenantId.attributes.value);
@@ -115,7 +109,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const result = await repository.save(eventType, testPrincipal);
+      const result = await repository.save(eventType);
 
       expect(result.attributes.jsonSchema).toEqual(jsonSchema);
       expect(result.attributes.schemaVersion).toBe('2.0');
@@ -140,7 +134,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, testPrincipal);
+      const created = await repository.save(eventType);
 
       // Find the event type
       const found = await repository.findById(created.id, testTenantId);
@@ -157,12 +151,6 @@ describe('PgEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation', async () => {
-      const otherPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId,
-        tenantId: otherTenantId,
-      };
-
       const eventType = EventType.create(
         {
           tenantId: otherTenantId,
@@ -179,7 +167,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, otherPrincipal);
+      const created = await repository.save(eventType);
 
       // Try to find with different tenant - should return null
       const result = await repository.findById(created.id, testTenantId);
@@ -203,7 +191,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, testPrincipal);
+      const created = await repository.save(eventType);
 
       // Manually mark as deleted
       await db
@@ -270,7 +258,7 @@ describe('PgEventTypeRepository', () => {
       ];
 
       for (const eventType of eventTypes) {
-        await repository.save(eventType, testPrincipal);
+        await repository.save(eventType);
       }
     });
 
@@ -309,7 +297,7 @@ describe('PgEventTypeRepository', () => {
       const allEventTypes = await repository.findMany({ tenantId: testTenantId, limit: 10 }, testTenantId);
       const [eventToDeactivate] = allEventTypes.data;
       eventToDeactivate.deactivate(testUserId);
-      await repository.save(eventToDeactivate, testPrincipal);
+      await repository.save(eventToDeactivate);
 
       const criteria = {
         tenantId: testTenantId,
@@ -355,7 +343,7 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, testPrincipal);
+      const created = await repository.save(eventType);
 
       // Update the event type using domain methods
       created.updateDescription('Updated description', testUserId);
@@ -368,7 +356,7 @@ describe('PgEventTypeRepository', () => {
         testUserId,
       );
 
-      const updated = await repository.save(created, testPrincipal);
+      const updated = await repository.save(created);
 
       expect(updated.attributes.description).toBe('Updated description');
       expect(updated.attributes.schemaVersion).toBe('2.0');
@@ -382,12 +370,6 @@ describe('PgEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for updates', async () => {
-      const otherPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId,
-        tenantId: otherTenantId,
-      };
-
       const eventType = EventType.create(
         {
           tenantId: otherTenantId,
@@ -404,14 +386,14 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, otherPrincipal);
+      const created = await repository.save(eventType);
 
       // Try to update with different tenant - manually change tenant which breaks isolation
-      (created as any).attributes.tenantId = testTenantId;
+      created.attributes.tenantId = testTenantId;
       created.updateDescription('Hacked!', testUserId);
 
       // Should throw error due to tenant mismatch
-      await expect(repository.save(created, testPrincipal)).rejects.toThrow();
+      await expect(repository.save(created)).rejects.toThrow(BadValueError);
     });
   });
 
@@ -433,13 +415,12 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, testPrincipal);
+      const created = await repository.save(eventType);
       expect(created.attributes.isActive).toBe(true);
 
       // Deactivate the event type using domain method
       created.deactivate(testUserId);
-      await repository.save(created, testPrincipal);
-
+      await repository.save(created);
       // Verify it's deactivated
       const found = await repository.findById(created.id, testTenantId);
       expect(found!.attributes.isActive).toBe(false);
@@ -447,12 +428,6 @@ describe('PgEventTypeRepository', () => {
     });
 
     it('should enforce tenant isolation for deactivation', async () => {
-      const otherPrincipal: Principal = {
-        authenticated: true,
-        userId: otherUserId,
-        tenantId: otherTenantId,
-      };
-
       const eventType = EventType.create(
         {
           tenantId: otherTenantId,
@@ -469,14 +444,14 @@ describe('PgEventTypeRepository', () => {
         },
       );
 
-      const created = await repository.save(eventType, otherPrincipal);
+      const created = await repository.save(eventType);
 
       // Try to deactivate with different tenant
-      (created as any).attributes.tenantId = testTenantId;
+      created.attributes.tenantId = testTenantId;
       created.deactivate(testUserId);
 
       // Should throw error due to tenant mismatch
-      await expect(repository.save(created, testPrincipal)).rejects.toThrow();
+      await expect(repository.save(created)).rejects.toThrow(BadValueError);
     });
   });
 });
