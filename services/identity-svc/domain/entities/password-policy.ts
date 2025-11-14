@@ -4,7 +4,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface PasswordAttributes {
   tenantId: string;
   minLength: number;
-  maxLength: number;
+  maxLength: number | null;
   requireUppercase: boolean;
   requireLowercase: boolean;
   requireNumber: boolean;
@@ -24,7 +24,7 @@ export interface PasswordAttributes {
  */
 export interface PasswordPolicyAttributesWithoutTenant {
   minLength: number;
-  maxLength: number;
+  maxLength: number | null;
   requireUppercase: boolean;
   requireLowercase: boolean;
   requireNumber: boolean;
