@@ -1,4 +1,5 @@
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 
@@ -8,13 +9,29 @@ export interface PasswordValidationResult {
 }
 
 export class PasswordValidationService {
-  constructor(private readonly passwordPolicyRepo: IPasswordRepository) {}
+  constructor(
+    private readonly passwordPolicyRepo: IPasswordRepository,
+    private readonly defaultPasswordPolicyRepo: IDefaultPasswordRepository,
+  ) {}
 
   async validatePassword(password: string, tenantId: UUID): Promise<PasswordValidationResult> {
-    const policy = await this.passwordPolicyRepo.getByTenantId(tenantId);
+    // Try to get tenant-specific policy, fall back to default if not provisioned yet
+    let policy = await this.passwordPolicyRepo.getByTenantId(tenantId);
 
     if (!policy) {
-      throw new BadValueError('Password policy not found for tenant');
+      // Fall back to default policy if tenant policy hasn't been materialized yet
+      const defaultPolicy = await this.defaultPasswordPolicyRepo.get();
+      // Convert DefaultPasswordPolicy to the same shape as PasswordPolicy for validation
+      policy = {
+        attributes: {
+          minLength: defaultPolicy.attributes.minLength,
+          maxLength: defaultPolicy.attributes.maxLength ?? null,
+          requireUppercase: defaultPolicy.attributes.requireUppercase,
+          requireLowercase: defaultPolicy.attributes.requireLowercase,
+          requireNumber: defaultPolicy.attributes.requireNumber,
+          requireSpecialChar: defaultPolicy.attributes.requireSpecialChar,
+        },
+      } as ReturnType<IPasswordRepository['getByTenantId']> extends Promise<infer T> ? NonNullable<T> : never;
     }
 
     const errors: string[] = [];

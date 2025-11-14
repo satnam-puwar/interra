@@ -14,7 +14,13 @@ import type {
 } from '@domain/interfaces';
 import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
-import { ConfigurationError, UnauthorizedError, BadValueError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
+import {
+  ConfigurationError,
+  UnauthorizedError,
+  BadValueError,
+  UnprocessableEntityError,
+  NotFoundError,
+} from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -446,7 +452,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
         enabled: boolean;
         count: number;
       };
-      validateOnLogin: boolean;
     };
     maximumPasswordAge: {
       enabled: boolean;
@@ -458,18 +463,33 @@ export class ExternalAuthRepository implements IOauth2Repository {
     };
     requireChangePasswordOnFirstLogin: boolean;
   } {
+    // Ensure maxLength is always greater than minLength as required by FusionAuth
+    const { maxLength: providedMaxLength, minLength } = policy;
+    let maxLength: number;
+
+    if (providedMaxLength != null && providedMaxLength > 0) {
+      // If maxLength is provided, validate it's greater than minLength
+      if (providedMaxLength <= minLength) {
+        throw new BadValueError('Password maximum length must be greater than minimum length');
+      }
+      maxLength = providedMaxLength;
+    } else {
+      // If maxLength is not provided, use a safe default that's greater than minLength
+      // Use 256 as a reasonable upper limit, but ensure it's > minLength
+      maxLength = Math.max(minLength + 1, 256);
+    }
+
     return {
       passwordValidationRules: {
-        minLength: policy.minLength,
-        maxLength: policy.maxLength ?? policy.minLength,
-        requireMixedCase: Boolean(policy.requireUppercase && policy.requireLowercase),
+        minLength,
+        maxLength,
+        requireMixedCase: Boolean(policy.requireUppercase || policy.requireLowercase),
         requireNonAlpha: Boolean(policy.requireSpecialChar),
         requireNumber: Boolean(policy.requireNumber),
         rememberPreviousPasswords: {
           enabled: Boolean(policy.enforceHistory),
           count: policy.historyCount ?? 0,
         },
-        validateOnLogin: false,
       },
       maximumPasswordAge: {
         enabled: Boolean(policy.enableMaxAge),
@@ -501,7 +521,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
               enabled: boolean;
               count: number;
             };
-            validateOnLogin: boolean;
+            validateOnLogin?: boolean;
           };
           maximumPasswordAge?: {
             enabled: boolean;
@@ -578,7 +598,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
               enabled: boolean;
               count: number;
             };
-            validateOnLogin: boolean;
+            validateOnLogin?: boolean;
           };
           maximumPasswordAge: {
             enabled: boolean;
@@ -639,10 +659,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
           throw new BadValueError(errorMessage);
         }
         if (response.status === 401 || response.status === 403) {
-          throw new UnauthorizedError('Unauthorized to update tenant password policy in FusionAuth');
+          throw new UnauthorizedError('Unauthorized to update tenant password policy');
         }
         if (response.status === 404) {
-          throw new NotFoundError(`Tenant with id ${tenantId.attributes.value} not found in FusionAuth`);
+          throw new NotFoundError('Tenant password policy not found');
         }
         if (response.status === 422) {
           throw new UnprocessableEntityError(errorMessage);
@@ -657,7 +677,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
         error instanceof ConfigurationError ||
         error instanceof BadValueError ||
         error instanceof UnauthorizedError ||
-        error instanceof UnprocessableEntityError
+        error instanceof UnprocessableEntityError ||
+        error instanceof NotFoundError
       ) {
         throw error;
       }
