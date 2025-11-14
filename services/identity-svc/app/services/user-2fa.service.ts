@@ -7,6 +7,7 @@ import type {
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
   Send2FaCodeResponse,
+  Activate2FaResponse,
 } from '@domain/interfaces/user-2fa-service';
 
 export class User2FaService implements IUser2FaService {
@@ -25,7 +26,7 @@ export class User2FaService implements IUser2FaService {
     return await this.user2FaRepo.send2FaCode(body);
   }
 
-  async activate2Fa(principal: Principal, body: UserActivate2FaRequest): Promise<object> {
+  async activate2Fa(principal: Principal, body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
     await this.authz.enforceOrThrow(principal, '2fa-activation:create', {
       kind: 'user-2fa',
       id: principal.userId.attributes.value,

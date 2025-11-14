@@ -177,7 +177,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .set({ twoFactorMethod: body.method })
         .where('authId', '=', userData.authId)
         .execute();
-      return response.json();
+      const result = (await response.json()) as Activate2FaResponse;
+      return result;
     } catch {
       if (fusionAuthActivated) {
         await this._client

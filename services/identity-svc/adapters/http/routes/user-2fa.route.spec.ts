@@ -76,7 +76,9 @@ describe('user2Fa routes', () => {
 
   describe('POST /user/send-code', () => {
     it('sends a 2FA activation code', async () => {
-      mockUser2FaService.send2FaCode.mockResolvedValue('ok');
+      mockUser2FaService.send2FaCode.mockResolvedValue({
+        message: '2FA code sent successfully. Please check your email.',
+      });
       const payload: User2FaRequest = {
         tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
@@ -98,7 +100,10 @@ describe('user2Fa routes', () => {
 
   describe('POST /user/activate', () => {
     it('activates 2FA for user', async () => {
-      mockUser2FaService.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
+      mockUser2FaService.activate2Fa.mockResolvedValue({
+        message: '2FA activated successfully',
+        twoFactorId: 'test-id',
+      });
       const payload: UserActivate2FaRequest = {
         tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
@@ -112,7 +117,10 @@ describe('user2Fa routes', () => {
         payload,
       });
       expect(res.statusCode).toBe(200);
-      expect(JSON.parse(res.body)).toEqual({ recoveryCodes: ['abc', 'def'] });
+      expect(JSON.parse(res.body)).toEqual({
+        message: '2FA activated successfully',
+        twoFactorId: 'test-id',
+      });
       expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
     });
   });

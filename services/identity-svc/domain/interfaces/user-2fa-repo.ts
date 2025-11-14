@@ -3,10 +3,11 @@ import type {
   User2FaRequest,
   UserDeactivate2FaRequest,
   Send2FaCodeResponse,
+  Activate2FaResponse,
 } from '@domain/interfaces/user-2fa-service';
 
 export interface IUser2FaRepository {
   send2FaCode(body: User2FaRequest): Promise<Send2FaCodeResponse>;
-  activate2Fa(body: UserActivate2FaRequest): Promise<object>;
+  activate2Fa(body: UserActivate2FaRequest): Promise<Activate2FaResponse>;
   deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string>;
 }
