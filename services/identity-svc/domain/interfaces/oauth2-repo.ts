@@ -1,6 +1,21 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { ForgetPasswordPayload } from './oauth2-service';
-import type { PasswordAttributes } from '@domain/entities/password-policy';
+
+export type ExternalTenantPasswordPolicy = {
+  minLength: number;
+  maxLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+  enforceHistory: boolean;
+  historyCount: number | null;
+  enableMaxAge: boolean;
+  maxAgeDays: number | null;
+  enableMinAge: boolean;
+  minAgeDays: number | null;
+  requireChangeOnFirstLogin: boolean;
+};
 
 export interface AuthUser {
   authId: string;
@@ -66,6 +81,59 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+export interface ExternalTenantCreatePayload {
+  tenant: {
+    name: string;
+    passwordValidationRules?: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin?: boolean;
+    };
+    maximumPasswordAge?: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge?: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin?: boolean;
+  };
+}
+
+export interface ExternalTenantUpdatePayload {
+  tenant: {
+    passwordValidationRules: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin?: boolean;
+    };
+    maximumPasswordAge: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin: boolean;
+  };
+}
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
   getLogoutUrl(): string;
@@ -78,11 +146,8 @@ export interface IOauth2Repository {
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
-  createExternalTenant(
-    tenantName: string,
-    policy?: Omit<PasswordAttributes, 'tenantId'>,
-  ): Promise<AuthTenantResponseData>;
-  updateExternalTenantPasswordPolicy(tenantId: UUID, policy: Omit<PasswordAttributes, 'tenantId'>): Promise<void>;
+  createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
+  updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: UUID): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;

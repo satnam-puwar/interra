@@ -11,8 +11,10 @@ import type {
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
   ChangePasswordPayload,
+  ExternalTenantCreatePayload,
+  ExternalTenantUpdatePayload,
+  ExternalTenantPasswordPolicy,
 } from '@domain/interfaces';
-import type { PasswordAttributes } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
 import {
   ConfigurationError,
@@ -441,7 +443,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  private mapPasswordPolicyToFusionAuth(policy: Omit<PasswordAttributes, 'tenantId'>): {
+  private mapPasswordPolicyToFusionAuth(policy: ExternalTenantPasswordPolicy): {
     passwordValidationRules: {
       minLength: number;
       maxLength: number;
@@ -505,37 +507,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async createExternalTenant(
     tenantName: string,
-    policy?: Omit<PasswordAttributes, 'tenantId'>,
+    policy?: ExternalTenantPasswordPolicy,
   ): Promise<AuthTenantResponseData> {
     try {
-      interface FusionAuthTenantBody {
-        tenant: {
-          name: string;
-          passwordValidationRules?: {
-            minLength: number;
-            maxLength: number;
-            requireMixedCase: boolean;
-            requireNonAlpha: boolean;
-            requireNumber: boolean;
-            rememberPreviousPasswords: {
-              enabled: boolean;
-              count: number;
-            };
-            validateOnLogin?: boolean;
-          };
-          maximumPasswordAge?: {
-            enabled: boolean;
-            days: number;
-          };
-          minimumPasswordAge?: {
-            enabled: boolean;
-            seconds: number;
-          };
-          requireChangePasswordOnFirstLogin?: boolean;
-        };
-      }
-
-      const tenantData: FusionAuthTenantBody = {
+      const tenantData: ExternalTenantCreatePayload = {
         tenant: {
           name: tenantName,
         },
@@ -575,10 +550,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async updateExternalTenantPasswordPolicy(
-    tenantId: UUID,
-    policy: Omit<PasswordAttributes, 'tenantId'>,
-  ): Promise<void> {
+  async updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void> {
     if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
       throw new ConfigurationError('FusionAuth super key is not configured or is invalid');
     }
@@ -586,33 +558,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     try {
       const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
 
-      interface FusionAuthTenantUpdateBody {
-        tenant: {
-          passwordValidationRules: {
-            minLength: number;
-            maxLength: number;
-            requireMixedCase: boolean;
-            requireNonAlpha: boolean;
-            requireNumber: boolean;
-            rememberPreviousPasswords: {
-              enabled: boolean;
-              count: number;
-            };
-            validateOnLogin?: boolean;
-          };
-          maximumPasswordAge: {
-            enabled: boolean;
-            days: number;
-          };
-          minimumPasswordAge: {
-            enabled: boolean;
-            seconds: number;
-          };
-          requireChangePasswordOnFirstLogin: boolean;
-        };
-      }
-
-      const updateBody: FusionAuthTenantUpdateBody = {
+      const updateBody: ExternalTenantUpdatePayload = {
         tenant: {
           passwordValidationRules: mappedPolicy.passwordValidationRules,
           maximumPasswordAge: mappedPolicy.maximumPasswordAge,
