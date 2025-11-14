@@ -57,7 +57,7 @@ const serviceConfig = {
   'proximity-alerts-af1-func': {
     entryPoint: 'services/proximity-alerts/adapters/azure-functions/af1-incident-processor/index.ts',
     outfile: 'dist/proximity-alerts-af1-func.cjs',
-    tsconfig: 'services/proximity-alerts/tsconfig.json',
+    tsconfig: 'services/proximity-alerts/adapters/azure-functions/af1-incident-processor/tsconfig.json',
   },
   'cad-svc': {
     entryPoint: 'services/cad-svc/main.ts',
