@@ -64,9 +64,7 @@ describe('AzureServiceBusIncidentPublisher', () => {
     it('retries on transient errors and succeeds', async () => {
       const p = new AzureServiceBusIncidentPublisher(validConn, queue);
 
-      mockSendMessages
-        .mockRejectedValueOnce(new Error('transient'))
-        .mockResolvedValueOnce(undefined);
+      mockSendMessages.mockRejectedValueOnce(new Error('transient')).mockResolvedValueOnce(undefined);
 
       await p.publish(sampleEvent);
       expect(mockSendMessages).toHaveBeenCalledTimes(2);
@@ -78,8 +76,8 @@ describe('AzureServiceBusIncidentPublisher', () => {
 
       await expect(p.publish(sampleEvent)).rejects.toThrow('Failed to publish public incident to Service Bus');
 
-    // attempted 4 times (initial + 3 retries) because publisher retryDelays length is 3
-    expect(mockSendMessages).toHaveBeenCalledTimes(4);
+      // attempted 4 times (initial + 3 retries) because publisher retryDelays length is 3
+      expect(mockSendMessages).toHaveBeenCalledTimes(4);
     }, 10000);
   });
 

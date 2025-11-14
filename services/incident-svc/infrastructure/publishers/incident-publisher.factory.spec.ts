@@ -31,7 +31,7 @@ describe('createIncidentPublisher', () => {
   it('returns null when publishing disabled via ENABLE_INCIDENT_PUBLISHING=false', async () => {
     vi.stubEnv('ENABLE_INCIDENT_PUBLISHING', 'false');
     // import after stubbing env to ensure factory reads current env
-  const { createIncidentPublisher } = await import('./incident-publisher.factory');
+    const { createIncidentPublisher } = await import('./incident-publisher.factory');
     const res = await createIncidentPublisher();
     expect(res).toBeNull();
   });
@@ -40,8 +40,8 @@ describe('createIncidentPublisher', () => {
     // ensure no SB_CONN is set
     vi.unstubAllEnvs();
     vi.stubEnv('ENABLE_INCIDENT_PUBLISHING', 'true');
-  const { createIncidentPublisher } = await import('./incident-publisher.factory');
-  await expect(createIncidentPublisher()).rejects.toBeInstanceOf(ConfigurationError);
+    const { createIncidentPublisher } = await import('./incident-publisher.factory');
+    await expect(createIncidentPublisher()).rejects.toBeInstanceOf(ConfigurationError);
   });
 
   it('creates publisher and returns instance when connection check succeeds', async () => {
@@ -50,12 +50,12 @@ describe('createIncidentPublisher', () => {
     // createMessageBatch resolves and returns an object with tryAddMessage
     mockCreateMessageBatch.mockResolvedValue({ tryAddMessage: vi.fn().mockReturnValue(true) });
 
-  const { createIncidentPublisher } = await import('./incident-publisher.factory');
-  const pub = await createIncidentPublisher();
-  expect(pub).toBeDefined();
-  // get the mocked constructor from the mocked module
-  const mocked = (await import('./azure-servicebus-incident-publisher')).AzureServiceBusIncidentPublisher as any;
-  expect(mocked).toHaveBeenCalled();
+    const { createIncidentPublisher } = await import('./incident-publisher.factory');
+    const pub = await createIncidentPublisher();
+    expect(pub).toBeDefined();
+    // get the mocked constructor from the mocked module
+    const mocked = (await import('./azure-servicebus-incident-publisher')).AzureServiceBusIncidentPublisher as any;
+    expect(mocked).toHaveBeenCalled();
   });
 
   it('retries connection check and throws when failing non-retryable or exhausted', async () => {
@@ -66,9 +66,9 @@ describe('createIncidentPublisher', () => {
     err.retryable = false; // non-retryable
     mockCreateMessageBatch.mockRejectedValue(err);
 
-  const { createIncidentPublisher } = await import('./incident-publisher.factory');
-  await expect(createIncidentPublisher()).rejects.toThrow();
-  // close should have been attempted on publisher cleanup
-  expect(mockClose).toHaveBeenCalled();
+    const { createIncidentPublisher } = await import('./incident-publisher.factory');
+    await expect(createIncidentPublisher()).rejects.toThrow();
+    // close should have been attempted on publisher cleanup
+    expect(mockClose).toHaveBeenCalled();
   });
 });

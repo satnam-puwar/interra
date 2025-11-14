@@ -88,6 +88,7 @@ export async function createIncidentPublisher(): Promise<IIncidentPublisher | nu
       await publisher.close();
     } catch (closeError) {
       // Ignore close errors during cleanup
+      console.warn('Failed to close publisher after initialization error:', closeError);
     }
     // Rethrow the original initialization error
     throw error;
