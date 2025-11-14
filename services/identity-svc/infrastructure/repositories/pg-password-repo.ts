@@ -1,6 +1,7 @@
 import { PasswordPolicy, type PasswordAttributes } from '@domain/entities/password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
+import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
@@ -45,6 +46,17 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
+    // Check if a policy with this ID exists and validate tenantId match
+    const existingPolicy = await this._client
+      .selectFrom('identity.password_policies')
+      .select(['id', 'tenantId'])
+      .where('id', '=', id.attributes.value)
+      .executeTakeFirst();
+
+    if (existingPolicy && existingPolicy.tenantId !== passwordPolicy.tenantId) {
+      throw new BadValueError('Tenant ID and Policy ID do not match.');
+    }
+
     // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
     const upserted = await this._client
       .insertInto('identity.password_policies')
@@ -71,7 +83,6 @@ export class PgPasswordRepo implements IPasswordRepository {
       })
       .onConflict(oc =>
         oc.columns(['id']).doUpdateSet({
-          tenantId: passwordPolicy.tenantId,
           minLength: passwordPolicy.minLength,
           maxLength: passwordPolicy.maxLength,
           requireUppercase: passwordPolicy.requireUppercase,
