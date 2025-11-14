@@ -71,7 +71,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     });
 
     if (!response.ok) {
-      throw new Error('Failed to send 2FA code');
+      const statusText = response.statusText || `${response.status}`;
+      throw new Error(`Failed to send 2FA code: ${response.status} ${statusText}`);
     }
     return {
       message: '2FA code sent successfully. Please check your email.',
@@ -179,7 +180,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .execute();
       const result = (await response.json()) as Activate2FaResponse;
       return result;
-    } catch {
+    } catch (error) {
       if (fusionAuthActivated) {
         await this._client
           .updateTable('identity.users')
@@ -187,6 +188,10 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .set({ twoFactorMethod: 'email' })
           .where('authId', '=', userData.authId)
           .execute();
+      }
+      // Re-throw the original error if it's already a known error type
+      if (error instanceof BadValueError || error instanceof NotFoundError) {
+        throw error;
       }
       throw new Error('Failed to activate 2FA');
     }
@@ -229,7 +234,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       });
 
       if (!userDataExternal.ok) {
-        throw new NotFoundError('User not found in authentication provider');
+        throw new NotFoundError('User not found in FusionAuth');
       }
 
       const user = await userDataExternal.json();
@@ -244,7 +249,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       )?.id;
 
       if (methodId === undefined || methodId === null) {
-        throw new BadValueError('Requested 2FA method is not enabled for this user');
+        throw new BadValueError(`Requested 2FA method "${body.method}" is not enabled for this user`);
       }
 
       const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
@@ -273,7 +278,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .execute();
 
       return '2Fa deactivated successfully';
-    } catch {
+    } catch (error) {
       if (fusionAuthDeactivated) {
         await this._client
           .updateTable('identity.users')
@@ -281,6 +286,10 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .set({ twoFactorMethod: body.method })
           .where('authId', '=', userData.authId)
           .execute();
+      }
+      // Re-throw the original error if it's already a known error type
+      if (error instanceof BadValueError || error instanceof NotFoundError) {
+        throw error;
       }
       throw new Error('Failed to deactivate 2FA');
     }
