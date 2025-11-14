@@ -8,6 +8,15 @@ export interface PasswordValidationResult {
   errors: string[];
 }
 
+interface ValidationPolicy {
+  minLength: number;
+  maxLength: number | null;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+}
+
 export class PasswordValidationService {
   constructor(
     private readonly passwordPolicyRepo: IPasswordRepository,
@@ -16,45 +25,52 @@ export class PasswordValidationService {
 
   async validatePassword(password: string, tenantId: UUID): Promise<PasswordValidationResult> {
     // Try to get tenant-specific policy, fall back to default if not provisioned yet
-    let policy = await this.passwordPolicyRepo.getByTenantId(tenantId);
+    const tenantPolicy = await this.passwordPolicyRepo.getByTenantId(tenantId);
 
-    if (!policy) {
+    let policy: ValidationPolicy;
+    if (tenantPolicy) {
+      policy = {
+        minLength: tenantPolicy.attributes.minLength,
+        maxLength: tenantPolicy.attributes.maxLength,
+        requireUppercase: tenantPolicy.attributes.requireUppercase,
+        requireLowercase: tenantPolicy.attributes.requireLowercase,
+        requireNumber: tenantPolicy.attributes.requireNumber,
+        requireSpecialChar: tenantPolicy.attributes.requireSpecialChar,
+      };
+    } else {
       // Fall back to default policy if tenant policy hasn't been materialized yet
       const defaultPolicy = await this.defaultPasswordPolicyRepo.get();
-      // Convert DefaultPasswordPolicy to the same shape as PasswordPolicy for validation
       policy = {
-        attributes: {
-          minLength: defaultPolicy.attributes.minLength,
-          maxLength: defaultPolicy.attributes.maxLength ?? null,
-          requireUppercase: defaultPolicy.attributes.requireUppercase,
-          requireLowercase: defaultPolicy.attributes.requireLowercase,
-          requireNumber: defaultPolicy.attributes.requireNumber,
-          requireSpecialChar: defaultPolicy.attributes.requireSpecialChar,
-        },
-      } as ReturnType<IPasswordRepository['getByTenantId']> extends Promise<infer T> ? NonNullable<T> : never;
+        minLength: defaultPolicy.attributes.minLength,
+        maxLength: defaultPolicy.attributes.maxLength ?? null,
+        requireUppercase: defaultPolicy.attributes.requireUppercase,
+        requireLowercase: defaultPolicy.attributes.requireLowercase,
+        requireNumber: defaultPolicy.attributes.requireNumber,
+        requireSpecialChar: defaultPolicy.attributes.requireSpecialChar,
+      };
     }
 
     const errors: string[] = [];
 
     // Check length
-    if (password.length < policy.attributes.minLength) {
-      errors.push(`Password must be at least ${policy.attributes.minLength} characters long`);
+    if (password.length < policy.minLength) {
+      errors.push(`Password must be at least ${policy.minLength} characters long`);
     }
-    if (policy.attributes.maxLength && password.length > policy.attributes.maxLength) {
-      errors.push(`Password must be at most ${policy.attributes.maxLength} characters long`);
+    if (policy.maxLength !== null && policy.maxLength > 0 && password.length > policy.maxLength) {
+      errors.push(`Password must be at most ${policy.maxLength} characters long`);
     }
 
     // Check character requirements
-    if (policy.attributes.requireUppercase && !/[A-Z]/.test(password)) {
+    if (policy.requireUppercase && !/[A-Z]/.test(password)) {
       errors.push('Password must contain at least one uppercase letter');
     }
-    if (policy.attributes.requireLowercase && !/[a-z]/.test(password)) {
+    if (policy.requireLowercase && !/[a-z]/.test(password)) {
       errors.push('Password must contain at least one lowercase letter');
     }
-    if (policy.attributes.requireNumber && !/[0-9]/.test(password)) {
+    if (policy.requireNumber && !/[0-9]/.test(password)) {
       errors.push('Password must contain at least one number');
     }
-    if (policy.attributes.requireSpecialChar && !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    if (policy.requireSpecialChar && !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
       errors.push('Password must contain at least one special character');
     }
 
