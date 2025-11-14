@@ -1,6 +1,6 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { ForgetPasswordPayload } from './oauth2-service';
-import type { FusionAuthPasswordPolicy } from '@infrastructure/oauth2/oauth2-repo';
+import type { PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
 
 export interface AuthUser {
   authId: string;
@@ -66,6 +66,37 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
+/**
+ * External auth tenant request body structure for creating a new tenant with password policies.
+ * This interface defines the shape of the payload sent to the external auth provider's tenant creation API.
+ */
+export interface ExternalAuthTenantBody {
+  tenant: {
+    name: string;
+    passwordValidationRules?: {
+      minLength: number;
+      maxLength: number | null;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin: boolean;
+    };
+    maximumPasswordAge?: {
+      enabled: boolean;
+      days: number | null;
+    };
+    minimumPasswordAge?: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin?: boolean;
+  };
+}
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
   getLogoutUrl(): string;
@@ -78,7 +109,7 @@ export interface IOauth2Repository {
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
-  createExternalTenant(tenantName: string, policy?: FusionAuthPasswordPolicy): Promise<AuthTenantResponseData>;
+  createExternalTenant(tenantName: string, passwordPolicy?: PasswordPolicyAttributesWithoutTenant): Promise<AuthTenantResponseData>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: UUID): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;

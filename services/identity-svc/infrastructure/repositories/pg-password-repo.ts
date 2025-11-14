@@ -1,7 +1,6 @@
 import { PasswordPolicy, type PasswordAttributes } from '@domain/entities/password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
-import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
@@ -46,50 +45,32 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
-    // First, check if a policy with this ID exists
-    const existingPolicy = await this._client
-      .selectFrom('identity.password_policies')
-      .select('id')
-      .where('id', '=', id.attributes.value)
-      .executeTakeFirst();
-
-    if (existingPolicy) {
-      // Policy exists - perform UPDATE
-      const updatedPolicy = await this._client
-        .updateTable('identity.password_policies')
-        .set({
-          minLength: passwordPolicy.minLength,
-          maxLength: passwordPolicy.maxLength,
-          requireUppercase: passwordPolicy.requireUppercase,
-          requireLowercase: passwordPolicy.requireLowercase,
-          requireNumber: passwordPolicy.requireNumber,
-          requireSpecialChar: passwordPolicy.requireSpecialChar,
-          enforceHistory: passwordPolicy.enforceHistory,
-          historyCount: passwordPolicy.historyCount,
-          enableMaxAge: passwordPolicy.enableMaxAge,
-          maxAgeDays: passwordPolicy.maxAgeDays,
-          enableMinAge: passwordPolicy.enableMinAge,
-          minAgeDays: passwordPolicy.minAgeDays,
-          requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
-          updatedBy: userId.attributes.value,
-          updatedAt: sql`NOW()`,
-        })
-        .where('id', '=', id.attributes.value)
-        .where('tenantId', '=', passwordPolicy.tenantId)
-        .returningAll()
-        .executeTakeFirst();
-
-      // If no rows were updated, it means tenant/ID don't match
-      if (!updatedPolicy) {
-        throw new BadValueError(`Tenant ID and Policy ID do not match.`);
-      }
-      return PgPasswordRepo.reconstructPasswordPolicy(updatedPolicy);
-    } else {
-      // Policy doesn't exist - perform INSERT
-      const insertedPolicy = await this._client
-        .insertInto('identity.password_policies')
-        .values({
-          id: id.attributes.value,
+    // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
+    const upserted = await this._client
+      .insertInto('identity.password_policies')
+      .values({
+        id: id.attributes.value,
+        tenantId: passwordPolicy.tenantId,
+        minLength: passwordPolicy.minLength,
+        maxLength: passwordPolicy.maxLength,
+        requireUppercase: passwordPolicy.requireUppercase,
+        requireLowercase: passwordPolicy.requireLowercase,
+        requireNumber: passwordPolicy.requireNumber,
+        requireSpecialChar: passwordPolicy.requireSpecialChar,
+        enforceHistory: passwordPolicy.enforceHistory,
+        historyCount: passwordPolicy.historyCount,
+        enableMaxAge: passwordPolicy.enableMaxAge,
+        maxAgeDays: passwordPolicy.maxAgeDays,
+        enableMinAge: passwordPolicy.enableMinAge,
+        minAgeDays: passwordPolicy.minAgeDays,
+        requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
+        createdBy: userId.attributes.value,
+        updatedBy: userId.attributes.value,
+        createdAt: sql`NOW()`,
+        updatedAt: sql`NOW()`,
+      })
+      .onConflict(oc =>
+        oc.columns(['id']).doUpdateSet({
           tenantId: passwordPolicy.tenantId,
           minLength: passwordPolicy.minLength,
           maxLength: passwordPolicy.maxLength,
@@ -104,16 +85,15 @@ export class PgPasswordRepo implements IPasswordRepository {
           enableMinAge: passwordPolicy.enableMinAge,
           minAgeDays: passwordPolicy.minAgeDays,
           requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
-          createdBy: userId.attributes.value,
+          // preserve original createdBy, only update updatedBy/updatedAt on conflict
           updatedBy: userId.attributes.value,
-          createdAt: sql`NOW()`,
           updatedAt: sql`NOW()`,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
+        }),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-      return PgPasswordRepo.reconstructPasswordPolicy(insertedPolicy);
-    }
+    return PgPasswordRepo.reconstructPasswordPolicy(upserted);
   }
 
   async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {

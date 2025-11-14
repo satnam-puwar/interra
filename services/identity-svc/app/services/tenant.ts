@@ -18,7 +18,7 @@ import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
-import type { PasswordAttributes } from '@domain/entities/password-policy';
+import type { PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
 import {
   BadValueError,
   ConfigurationError,
@@ -110,8 +110,7 @@ export class TenantService implements ITenantService {
       // Fetch global/default password policy so we can create the external tenant with the same policy
       const globalDefault = await this.defaultPasswordRepository.get();
 
-      const fusionPolicy: Omit<PasswordAttributes, 'tenantId'> = {
-        // tenantId is not required for FusionAuth payload; we'll persist a per-tenant DB record later
+      const passwordPolicy: PasswordPolicyAttributesWithoutTenant = {
         minLength: globalDefault.attributes.minLength,
         maxLength: globalDefault.attributes.maxLength,
         requireUppercase: globalDefault.attributes.requireUppercase,
@@ -128,7 +127,7 @@ export class TenantService implements ITenantService {
       };
 
       // Create the tenant in the external auth system (include password policy in the create request)
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name, fusionPolicy);
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name, passwordPolicy);
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer

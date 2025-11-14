@@ -11,61 +11,12 @@ import type {
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
   ChangePasswordPayload,
+  ExternalAuthTenantBody,
 } from '@domain/interfaces';
+import type { PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
 import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
-
-/**
- * Password policy attributes for FusionAuth tenant creation.
- * This is a complete type definition without using Omit utility type.
- */
-export type FusionAuthPasswordPolicy = {
-  minLength: number;
-  maxLength: number | null;
-  requireUppercase: boolean;
-  requireLowercase: boolean;
-  requireNumber: boolean;
-  requireSpecialChar: boolean;
-  enforceHistory: boolean;
-  historyCount: number | null;
-  enableMaxAge: boolean;
-  maxAgeDays: number | null;
-  enableMinAge: boolean;
-  minAgeDays: number | null;
-  requireChangeOnFirstLogin: boolean;
-};
-
-/**
- * FusionAuth tenant request body structure for creating a new tenant with password policies.
- * This interface defines the shape of the payload sent to FusionAuth's tenant creation API.
- */
-interface FusionAuthTenantBody {
-  tenant: {
-    name: string;
-    passwordValidationRules?: {
-      minLength: number;
-      maxLength: number | null;
-      requireMixedCase: boolean;
-      requireNonAlpha: boolean;
-      requireNumber: boolean;
-      rememberPreviousPasswords: {
-        enabled: boolean;
-        count: number;
-      };
-      validateOnLogin: boolean;
-    };
-    maximumPasswordAge?: {
-      enabled: boolean;
-      days: number | null;
-    };
-    minimumPasswordAge?: {
-      enabled: boolean;
-      seconds: number;
-    };
-    requireChangePasswordOnFirstLogin?: boolean;
-  };
-}
 
 export class ExternalAuthRepository implements IOauth2Repository {
   private readonly config: ExternalauthConfig;
@@ -515,8 +466,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(tenantName: string, policy?: FusionAuthPasswordPolicy): Promise<AuthTenantResponseData> {
+  async createExternalTenant(tenantName: string, passwordPolicy?: PasswordPolicyAttributesWithoutTenant): Promise<AuthTenantResponseData> {
     try {
+      const policy = passwordPolicy;
+
       // Validate password policy compatibility with FusionAuth
       if (policy && policy.requireUppercase !== policy.requireLowercase) {
         throw new ConfigurationError(
@@ -547,7 +500,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         throw new ConfigurationError('minAgeDays must be a positive number when enableMinAge is true.');
       }
 
-      const tenantBody: FusionAuthTenantBody = {
+      const tenantBody: ExternalAuthTenantBody = {
         tenant: {
           name: tenantName,
           ...(policy && {
