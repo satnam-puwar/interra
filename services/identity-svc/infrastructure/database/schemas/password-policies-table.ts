@@ -3,7 +3,7 @@ import type { EntityTable } from './base-entity-table';
 export interface PasswordPoliciesTable extends EntityTable {
   tenantId: string;
   minLength: number;
-  maxLength: number;
+  maxLength: number | null;
   requireUppercase: boolean;
   requireLowercase: boolean;
   requireNumber: boolean;

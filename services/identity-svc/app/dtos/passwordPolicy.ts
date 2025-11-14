@@ -8,7 +8,7 @@ export interface PasswordPolicyDTO {
   updatedBy: string;
   attributes: {
     minLength: number;
-    maxLength: number;
+    maxLength: number | null;
     requireUppercase: boolean;
     requireLowercase: boolean;
     requireNumber: boolean;
