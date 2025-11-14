@@ -466,7 +466,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createExternalTenant(tenantName: string, passwordPolicy?: PasswordPolicyAttributesWithoutTenant): Promise<AuthTenantResponseData> {
+  async createExternalTenant(
+    tenantName: string,
+    passwordPolicy?: PasswordPolicyAttributesWithoutTenant,
+  ): Promise<AuthTenantResponseData> {
     try {
       const policy = passwordPolicy;
 
