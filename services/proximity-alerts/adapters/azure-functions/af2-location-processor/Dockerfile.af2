@@ -1,0 +1,55 @@
+FROM mcr.microsoft.com/azure-functions/node:4-node20 AS base
+
+# Enable pnpm via corepack
+RUN corepack enable && corepack prepare pnpm@10.11.0 --activate
+
+WORKDIR /workspace
+
+# Copy workspace manifests first for efficient install
+COPY pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY package.json ./
+
+# Copy package.jsons that influence dependency graph to leverage pnpm fetch
+COPY services/proximity-alerts/adapters/azure-functions/af2-location-processor/package.json services/proximity-alerts/adapters/azure-functions/af2-location-processor/
+
+# Pre-fetch deps to warm pnpm store (include dev for build tooling like tsx)
+RUN pnpm fetch
+
+# Copy the entire workspace (source code)
+COPY . .
+
+# Install and build using workspace scripts (ensure dev deps like tsx are installed)
+ENV NODE_ENV=development
+RUN pnpm install --frozen-lockfile \
+ && pnpm -w -r build \
+ && pnpm run build:af2
+
+# Copy built artifacts from root dist to function's dist path expected by runtime
+RUN mkdir -p /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist \
+ && if [ -f /workspace/dist/proximity-alerts-af2-di.cjs ]; then \
+      cp /workspace/dist/proximity-alerts-af2-di.cjs /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/di.js; \
+    else \
+      echo "warning: /workspace/dist/proximity-alerts-af2-di.cjs not found"; \
+    fi \
+ && if [ -f /workspace/dist/proximity-alerts-af2-func.cjs ]; then \
+      cp /workspace/dist/proximity-alerts-af2-func.cjs /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist/index.js; \
+    else \
+      echo "warning: /workspace/dist/proximity-alerts-af2-func.cjs not found"; \
+    fi \
+ && ls -la /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor/dist
+
+# Azure Functions host configuration
+ENV AzureWebJobsScriptRoot=/workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor \
+    FUNCTIONS_WORKER_RUNTIME=node \
+    WEBSITE_NODE_DEFAULT_VERSION=20 \
+    NODE_ENV=production
+
+WORKDIR /workspace/services/proximity-alerts/adapters/azure-functions/af2-location-processor
+
+EXPOSE 80
+
+# NOTE: Do NOT override the base image entrypoint with 'func start'.
+# The 'func' CLI is a local development tool and is not present in the
+# azure-functions runtime image. The base image already provides the
+# correct entrypoint to launch the Functions host. Removing the custom
+# CMD avoids the runtime error: exec: "func": executable file not found.
