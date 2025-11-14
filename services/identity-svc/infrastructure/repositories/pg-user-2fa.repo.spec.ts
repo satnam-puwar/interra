@@ -379,35 +379,22 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('rolls back twoFactorEnabled and twoFactorMethod on activate2Fa error', async () => {
-    // Test rollback: FusionAuth succeeds but then DB update fails
-    // First, activate 2FA successfully to set it to true
-    const jsonMock1 = vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' });
-    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock1 });
-    await repo.activate2Fa({
-      tenantId: tenantId,
-      userId: userId,
-      method: 'email',
-      email: 'testuser@example.com',
-      code: '123456',
-    });
-    // Verify it's activated
+    // Test rollback: FusionAuth succeeds but then response.json() fails
+    // This simulates a scenario where FusionAuth activation succeeds but parsing the response fails
+    // Set initial state: twoFactorEnabled is false
     let dbUser = await db
       .selectFrom('identity.users')
       .selectAll()
       .where('id', '=', userId.attributes.value)
       .executeTakeFirst();
-    expect(dbUser?.twoFactorEnabled).toBe(true);
+    expect(dbUser?.twoFactorEnabled).toBe(false);
 
-    // Now simulate a scenario where FusionAuth succeeds but then DB update fails
-    // Mock FusionAuth to succeed (this sets fusionAuthActivated = true)
-    const jsonMock2 = vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' });
-    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock2 });
-    // The DB update will succeed normally, but we can test rollback by manually
-    // setting twoFactorEnabled to false before the call, then verifying it stays false
-    // after the error. Actually, a better approach: test that if we call with a user
-    // that has a different authId, the update might fail. But that's complex.
-    // For now, let's test the simpler case: if FusionAuth fails, no rollback happens
-    fetchMock.mockResolvedValueOnce({ status: 500, ok: false });
+    // Mock FusionAuth to succeed (status 200), but make json() throw an error
+    // This will set fusionAuthActivated = true, then fail on response.json()
+    // triggering the rollback mechanism
+    const jsonMock = vi.fn().mockRejectedValue(new Error('Failed to parse response'));
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
+
     const body: UserActivate2FaRequest = {
       tenantId: tenantId,
       userId: userId,
@@ -415,14 +402,16 @@ describe('PgUser2FaRepo', () => {
       email: 'testuser@example.com',
       code: '123456',
     };
+
     await expect(repo.activate2Fa(body)).rejects.toThrow('Failed to activate 2FA');
-    // Assert DB twoFactorEnabled remains true (no rollback since FusionAuth didn't succeed)
+
+    // Assert DB twoFactorEnabled is rolled back to false (rollback happened)
     dbUser = await db
       .selectFrom('identity.users')
       .selectAll()
       .where('id', '=', userId.attributes.value)
       .executeTakeFirst();
-    expect(dbUser?.twoFactorEnabled).toBe(true);
+    expect(dbUser?.twoFactorEnabled).toBe(false);
     expect(dbUser?.twoFactorMethod).toBe('email');
   });
 
