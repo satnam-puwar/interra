@@ -203,7 +203,10 @@ export class TenantService implements ITenantService {
         if (password.length < tenantPasswordPolicy.attributes.minLength) {
           errors.push(`Password must be at least ${tenantPasswordPolicy.attributes.minLength} characters long`);
         }
-        if (tenantPasswordPolicy.attributes.maxLength !== null && password.length > tenantPasswordPolicy.attributes.maxLength) {
+        if (
+          tenantPasswordPolicy.attributes.maxLength !== null &&
+          password.length > tenantPasswordPolicy.attributes.maxLength
+        ) {
           errors.push(`Password must be at most ${tenantPasswordPolicy.attributes.maxLength} characters long`);
         }
 
