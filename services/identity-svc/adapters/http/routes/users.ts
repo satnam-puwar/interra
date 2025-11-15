@@ -457,9 +457,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
   // Admin initiates password reset on behalf of a user
   fastify.post<{
-    Body: { userId: string };
+    Params: { id: string };
   }>(
-    '/reset-password',
+    '/:id/reset-password',
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
@@ -467,8 +467,8 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Admin initiates password reset for a user',
         description:
           "Allows User Managers/Administrators to trigger password reset on behalf of users. Sends password reset instructions to the user's email.",
-        body: Type.Object({
-          userId: Type.String({ format: 'uuid' }),
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
         }),
         response: {
           200: Type.Object({
@@ -494,14 +494,13 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (req, reply) => {
-      const { userId } = req.body;
+      const { id } = req.params;
       const { principal } = req;
 
-      const result = await userService.adminInitiatePasswordReset(new UUID(userId), principal);
+      await userService.adminInitiatePasswordReset(new UUID(id), principal);
 
       return reply.status(200).send({
         message: 'Password reset instructions have been sent to the user.',
-        email: result.email,
       });
     },
   );

@@ -363,16 +363,16 @@ export class UserService implements IUserService {
 
   /**
    * Admin initiates password reset on behalf of a user
-   * Requires reset-password:read permission (User Admin or User Manager roles)
+   * Requires user:reset-password permission (User Admin or User Manager roles)
    * Validates user is active, then sends password reset email via external auth
    * Logs the attempt for audit purposes
    */
-  async adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<{ email: string }> {
-    await this.authz.enforceOrThrow(principal, 'reset-password:read', {
-      kind: 'reset-password',
+  async adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:reset-password', {
+      kind: 'user',
       tenant: principal.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${principal.tenantId.attributes.value}/users/reset-password`,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/${targetUserId.attributes.value}`,
     });
     // Fetch target user
     const targetUser = await this.userRepo.getById(targetUserId);
@@ -385,11 +385,6 @@ export class UserService implements IUserService {
       throw new BadValueError('Cannot process password reset for inactive accounts');
     }
 
-    // Validate email exists
-    if (!targetUser.attributes.email || targetUser.attributes.email.trim() === '') {
-      throw new BadValueError('Invalid email or username');
-    }
-
     // Send forgot password link via OAuth2 repo FIRST
     try {
       await this.externalAuthRepository.sendForgotPasswordUrl({
@@ -398,8 +393,6 @@ export class UserService implements IUserService {
 
       // Log successful attempt AFTER API call succeeds
       await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'success');
-
-      return { email: targetUser.attributes.email };
     } catch (error) {
       // Log failed attempt AFTER API call fails
       await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'failed');

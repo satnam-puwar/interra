@@ -103,5 +103,5 @@ export interface IUserService {
   getUsers(query: UserListQuery): Promise<UserListResponse>;
   deleteUser(id: UUID, actorId: UUID): Promise<User>;
   extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void>;
-  adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<{ email: string }>;
+  adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<void>;
 }
