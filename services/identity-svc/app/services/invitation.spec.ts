@@ -1207,8 +1207,8 @@ describe('InvitationService', () => {
     });
   });
 
-  describe('exportInvitationsToExcel / exportGuestInvitationsToExcel', () => {
-    it('exports user invitations to excel and returns buffer', async () => {
+  describe('exportInvitations / exportGuestInvitations', () => {
+    it('exports user invitations and returns decorated array', async () => {
       const inviteDate = new Date();
       const roleId = new UUID();
       const groupId = new UUID();
@@ -1234,17 +1234,25 @@ describe('InvitationService', () => {
         { id: { attributes: { value: groupId.attributes.value } }, attributes: { name: 'G' } },
       ]);
 
-      const buf = await service.exportInvitationsToExcel(tenantId, principal);
-      expect(Buffer.isBuffer(buf)).toBe(true);
+      const res = await service.exportInvitations(tenantId, principal);
+      expect(Array.isArray(res)).toBe(true);
+      expect(res[0]).toEqual(
+        expect.objectContaining({
+          purpose: 'P',
+          targetAudience: 'ANY_AUTHENTICATED_USER',
+          roles: expect.any(String),
+          groups: expect.any(String),
+        }),
+      );
       expect(invitationRepo.getAllInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
     it('throws BadValueError when no user invitations found', async () => {
       (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(service.exportInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.exportInvitations(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
     });
 
-    it('exports guest invitations to excel and returns buffer', async () => {
+    it('exports guest invitations and returns decorated array', async () => {
       const inviteDate = new Date();
       const roleId = new UUID();
       const groupId = new UUID();
@@ -1272,14 +1280,21 @@ describe('InvitationService', () => {
         { id: { attributes: { value: groupId.attributes.value } }, attributes: { name: 'G' } },
       ]);
 
-      const buf = await service.exportGuestInvitationsToExcel(tenantId, principal);
-      expect(Buffer.isBuffer(buf)).toBe(true);
+      const res = await service.exportGuestInvitations(tenantId, principal);
+      expect(Array.isArray(res)).toBe(true);
+      expect(res[0]).toEqual(
+        expect.objectContaining({
+          email: 'g@e.com',
+          roles: expect.any(String),
+          groups: expect.any(String),
+        }),
+      );
       expect(invitationRepo.getAllGuestInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
     it('throws BadValueError when no guest invitations found', async () => {
       (invitationRepo.getAllGuestInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(service.exportGuestInvitationsToExcel(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.exportGuestInvitations(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
     });
   });
 });

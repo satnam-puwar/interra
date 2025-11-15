@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { createMockAuthorizationService, createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import guestInvitationRoutes from './guest-invitations.route';
 
@@ -546,10 +546,27 @@ describe('guest invitations routes', () => {
   });
 
   describe('GET /invitations/guests/export', () => {
-    it('exports guest invitations to excel and returns buffer with headers', async (context: GuestInvitationsTestContext) => {
+    it('exports guest invitations and returns transformed json array', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
-      const buf = Buffer.from('fake-excel-content');
-      (invitationService.exportGuestInvitationsToExcel as any).mockResolvedValueOnce(buf);
+
+      const items = [
+        {
+          email: 'a@example.com',
+          linkExpiresAt: new Date('2025-02-01T00:00:00.000Z'),
+          accountExpiresAt: new Date('2025-12-31T00:00:00.000Z'),
+          purpose: 'Vendors',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+          isDeleted: false,
+          roles: 'role1,role2',
+          groups: 'group1,group2',
+        },
+      ];
+
+      (invitationService as any).exportGuestInvitations = vi.fn().mockResolvedValueOnce(items as any);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -561,20 +578,15 @@ describe('guest invitations routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      // content-disposition should include filename
-      expect(res.headers['content-disposition']).toContain('guest_user_invitations_');
-      expect(res.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-      // body should equal buffer
-      expect(Buffer.from(res.body as any)).toEqual(buf);
-      expect(invitationService.exportGuestInvitationsToExcel).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-      );
+      const bodyJson = JSON.parse(res.body);
+      expect(Array.isArray(bodyJson)).toBe(true);
+      expect(bodyJson[0]).toHaveProperty('email', 'a@example.com');
+      expect(invitationService.exportGuestInvitations).toHaveBeenCalledWith(expect.anything(), expect.anything());
     });
 
     it('returns 500 when export service errors', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
-      (invitationService.exportGuestInvitationsToExcel as any).mockRejectedValueOnce(new Error('export-fail'));
+      (invitationService as any).exportGuestInvitations = vi.fn().mockRejectedValueOnce(new Error('export-fail'));
 
       const res = await fastify.inject({
         method: 'GET',

@@ -15,6 +15,8 @@ import type {
   UserInvitationRepoQuery,
   InvitationData,
   GuestInvitationData,
+  ExportGuestInvitationResponse,
+  ExportInvitationResponse,
 } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
@@ -36,7 +38,6 @@ import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@dom
 import type { CreateGuestUserDTO } from '@app/dtos';
 import type { Group, Role } from '@domain/entities';
 import { User } from '@domain/entities';
-import excelJs from 'exceljs';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -635,7 +636,7 @@ export class InvitationService implements IInvitationService {
     }
   }
 
-  async exportInvitationsToExcel(tenantId: UUID, principal: Principal): Promise<Buffer> {
+  async exportInvitations(tenantId: UUID, principal: Principal): Promise<ExportInvitationResponse[]> {
     await this.authz.enforceOrThrow(principal, 'invitation:read', {
       kind: 'invitation',
       tenant: tenantId,
@@ -657,80 +658,25 @@ export class InvitationService implements IInvitationService {
     const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
     const groupMap = new Map(groups.map(group => [group.id.attributes.value, group.attributes.name]));
 
-    // Using exceljs to create an Excel file
-    const workbook = new excelJs.Workbook();
-    const worksheet = workbook.addWorksheet('Invitations');
-
-    // Define columns
-    worksheet.columns = [
-      { header: 'ID', key: 'id', width: 36 },
-      { header: 'Purpose', key: 'purpose', width: 20 },
-      { header: 'Token', key: 'token', width: 64 },
-      { header: 'Target Audience', key: 'targetAudience', width: 20 },
-      { header: 'Expires At', key: 'expiresAt', width: 20 },
-      { header: 'Revoked At', key: 'revokedAt', width: 20 },
-      { header: 'Last Used At', key: 'lastUsedAt', width: 20 },
-      { header: 'Created At', key: 'createdAt', width: 20 },
-      { header: 'Updated At', key: 'updatedAt', width: 20 },
-      { header: 'Roles', key: 'roles', width: 50 },
-      { header: 'Groups', key: 'groups', width: 50 },
-    ];
-
-    // Add rows
-    invitationData.forEach(invitation => {
-      worksheet.addRow({
-        id: invitation.id,
+    const decoratedInvitationData = invitationData.map(invitation => {
+      return {
         purpose: invitation.purpose,
-        token: invitation.token,
         targetAudience: invitation.targetAudience,
-        expiresAt:
-          invitation.expiresAt.getMonth() +
-          1 +
-          '/' +
-          invitation.expiresAt.getDate() +
-          '/' +
-          invitation.expiresAt.getFullYear(),
-        revokedAt: invitation.revokedAt
-          ? invitation.revokedAt.getMonth() +
-            1 +
-            '/' +
-            invitation.revokedAt.getDate() +
-            '/' +
-            invitation.revokedAt.getFullYear()
-          : '',
-        lastUsedAt: invitation.lastUsedAt
-          ? invitation.lastUsedAt.getMonth() +
-            1 +
-            '/' +
-            invitation.lastUsedAt.getDate() +
-            '/' +
-            invitation.lastUsedAt.getFullYear()
-          : '',
-        createdAt:
-          invitation.createdAt.getMonth() +
-          1 +
-          '/' +
-          invitation.createdAt.getDate() +
-          '/' +
-          invitation.createdAt.getFullYear(),
-        updatedAt:
-          invitation.updatedAt.getMonth() +
-          1 +
-          '/' +
-          invitation.updatedAt.getDate() +
-          '/' +
-          invitation.updatedAt.getFullYear(),
+        expiresAt: invitation.expiresAt,
+        revokedAt: invitation.revokedAt,
+        lastUsedAt: invitation.lastUsedAt,
+        createdAt: invitation.createdAt,
+        updatedAt: invitation.updatedAt,
+        isDeleted: invitation.isDeleted,
         roles: invitation.roleIds.map(roleId => roleMap.get(roleId.attributes.value)).join(', '),
         groups: invitation.groupIds.map(groupId => groupMap.get(groupId.attributes.value)).join(', '),
-      });
+      };
     });
 
-    // Generate buffer
-    const result = await workbook.xlsx.writeBuffer();
-    return Buffer.isBuffer(result) ? result : Buffer.from(result as ArrayBuffer);
+    return decoratedInvitationData;
   }
 
-  async exportGuestInvitationsToExcel(resolvedTenantId: UUID, principal: Principal): Promise<Buffer> {
+  async exportGuestInvitations(resolvedTenantId: UUID, principal: Principal): Promise<ExportGuestInvitationResponse[]> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
       kind: 'guest-invitation',
       tenant: resolvedTenantId,
@@ -754,86 +700,23 @@ export class InvitationService implements IInvitationService {
     const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
     const groupMap = new Map(groups.map(group => [group.id.attributes.value, group.attributes.name]));
 
-    // Using exceljs to create an Excel file
-    const workbook = new excelJs.Workbook();
-    const worksheet = workbook.addWorksheet('Guest Invitations');
-
-    // Define columns
-    worksheet.columns = [
-      { header: 'ID', key: 'id', width: 36 },
-      { header: 'Email', key: 'email', width: 30 },
-      { header: 'Purpose', key: 'purpose', width: 20 },
-      { header: 'Token', key: 'token', width: 64 },
-      { header: 'Link Expires At', key: 'linkExpiresAt', width: 20 },
-      { header: 'Account Expires At', key: 'accountExpiresAt', width: 20 },
-      { header: 'Accepted At', key: 'acceptedAt', width: 20 },
-      { header: 'Accepted User ID', key: 'acceptedUserId', width: 36 },
-      { header: 'Revoked At', key: 'revokedAt', width: 20 },
-      { header: 'Created At', key: 'createdAt', width: 20 },
-      { header: 'Updated At', key: 'updatedAt', width: 20 },
-      { header: 'Roles', key: 'roles', width: 50 },
-      { header: 'Groups', key: 'groups', width: 50 },
-    ];
-
-    // Add rows
-    invitationData.forEach(invitation => {
-      worksheet.addRow({
-        id: invitation.id.attributes.value,
+    const decoratedGuestInvitationData = invitationData.map(invitation => {
+      return {
         email: invitation.email,
+        linkExpiresAt: invitation.linkExpiresAt,
+        accountExpiresAt: invitation.accountExpiresAt,
         purpose: invitation.purpose,
-        token: invitation.token,
-        linkExpiresAt:
-          invitation.linkExpiresAt.getMonth() +
-          1 +
-          '/' +
-          invitation.linkExpiresAt.getDate() +
-          '/' +
-          invitation.linkExpiresAt.getFullYear(),
-        accountExpiresAt:
-          invitation.accountExpiresAt.getMonth() +
-          1 +
-          '/' +
-          invitation.accountExpiresAt.getDate() +
-          '/' +
-          invitation.accountExpiresAt.getFullYear(),
-        acceptedAt: invitation.acceptedAt
-          ? invitation.acceptedAt.getMonth() +
-            1 +
-            '/' +
-            invitation.acceptedAt.getDate() +
-            '/' +
-            invitation.acceptedAt.getFullYear()
-          : '',
-        acceptedUserId: invitation.acceptedUserId ? invitation.acceptedUserId.attributes.value : '',
-        revokedAt: invitation.revokedAt
-          ? invitation.revokedAt.getMonth() +
-            1 +
-            '/' +
-            invitation.revokedAt.getDate() +
-            '/' +
-            invitation.revokedAt.getFullYear()
-          : '',
-        createdAt:
-          invitation.createdAt.getMonth() +
-          1 +
-          '/' +
-          invitation.createdAt.getDate() +
-          '/' +
-          invitation.createdAt.getFullYear(),
-        updatedAt:
-          invitation.updatedAt.getMonth() +
-          1 +
-          '/' +
-          invitation.updatedAt.getDate() +
-          '/' +
-          invitation.updatedAt.getFullYear(),
+        revokedAt: invitation.revokedAt,
+        acceptedAt: invitation.acceptedAt,
+        acceptedUserId: invitation.acceptedUserId,
+        createdAt: invitation.createdAt,
+        updatedAt: invitation.updatedAt,
+        isDeleted: invitation.isDeleted,
         roles: invitation.roles.map(role => roleMap.get(role.id.attributes.value)).join(', '),
         groups: invitation.groups.map(group => groupMap.get(group.id.attributes.value)).join(', '),
-      });
+      };
     });
 
-    // Generate buffer
-    const result = await workbook.xlsx.writeBuffer();
-    return Buffer.isBuffer(result) ? result : Buffer.from(result as ArrayBuffer);
+    return decoratedGuestInvitationData;
   }
 }

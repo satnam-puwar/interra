@@ -457,10 +457,25 @@ describe('invitations routes', () => {
   });
 
   describe('GET /invitations/export', () => {
-    it('returns an excel buffer with correct headers on success', async (context: InvitationsTestContext) => {
+    it('returns transformed json array on success', async (context: InvitationsTestContext) => {
       const { userPayload, token } = context;
-      const fakeBuffer = Buffer.from('fake-xlsx-content');
-      invitationService.exportInvitationsToExcel.mockResolvedValueOnce(fakeBuffer as any);
+
+      const items = [
+        {
+          purpose: 'Recruitment',
+          targetAudience: 'ANY_AUTHENTICATED_USER',
+          expiresAt: new Date('2025-01-10T00:00:00.000Z'),
+          revokedAt: null,
+          lastUsedAt: null,
+          createdAt: new Date('2024-01-01T00:00:00.000Z'),
+          updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+          isDeleted: false,
+          roles: 'role1,role2',
+          groups: 'group1,group2',
+        },
+      ];
+
+      (invitationService as any).exportInvitations = vi.fn().mockResolvedValueOnce(items as any);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -472,24 +487,18 @@ describe('invitations routes', () => {
       });
 
       expect(res.statusCode).toBe(200);
-      // service should be called with resolvedTenantId (UUID object) and principal
-      expect(invitationService.exportInvitationsToExcel).toHaveBeenCalledWith(
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body[0]).toHaveProperty('purpose', 'Recruitment');
+      expect((invitationService as any).exportInvitations).toHaveBeenCalledWith(
         userPayload.tenantId,
         expect.objectContaining({ tenantId: userPayload.tenantId }),
       );
-
-      // content-disposition should include attachment and filename
-      const cd = res.headers['content-disposition'] as string | undefined;
-      expect(cd).toBeDefined();
-      expect(cd).toContain('attachment; filename="user_invitations_');
-
-      // content-type should be the expected excel mime type
-      expect(res.headers['content-type']).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     });
 
     it('returns 500 when export fails', async (context: InvitationsTestContext) => {
       const { token, userPayload } = context;
-      invitationService.exportInvitationsToExcel.mockRejectedValueOnce(new Error('export failure'));
+      (invitationService as any).exportInvitations = vi.fn().mockRejectedValueOnce(new Error('export failure'));
 
       const res = await fastify.inject({
         method: 'GET',

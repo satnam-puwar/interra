@@ -35,6 +35,19 @@ export interface InvitationData {
   groupIds: UUID[];
 }
 
+export interface ExportInvitationResponse {
+  purpose: string | null;
+  targetAudience: InvitationTargetAudience;
+  expiresAt: Date;
+  revokedAt: Date | null;
+  lastUsedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  isDeleted: boolean;
+  roles: string;
+  groups: string;
+}
+
 export interface CreateGuestInvitationData {
   tenantId: UUID;
   email: string;
@@ -75,6 +88,21 @@ export interface GuestInvitationData {
     name: string;
     description: string | null;
   }[];
+}
+
+export interface ExportGuestInvitationResponse {
+  email: string;
+  linkExpiresAt: Date;
+  accountExpiresAt: Date;
+  purpose: string | null;
+  acceptedAt: Date | null;
+  acceptedUserId: UUID | null;
+  revokedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  isDeleted: boolean;
+  roles: string;
+  groups: string;
 }
 
 export interface GuestInvitationRepoQuery {

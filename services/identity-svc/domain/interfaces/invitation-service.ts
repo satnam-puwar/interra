@@ -1,5 +1,10 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { UserInvitationRepoQuery, UserInvitationData } from './invitation-repo';
+import type {
+  UserInvitationRepoQuery,
+  UserInvitationData,
+  ExportGuestInvitationResponse,
+  ExportInvitationResponse,
+} from './invitation-repo';
 import type { Principal } from '@intterra/authz';
 // Domain-level payload (decoupled from application layer DTO)
 export interface CreateGuestUserPayload {
@@ -188,8 +193,8 @@ export interface IInvitationService {
   deleteInvitations(invitationIds: UUID[], tenantId: UUID, principal: Principal): Promise<void>;
   extendInvitationExpiration(newExpiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
   acceptInvitation(token: string, principal: Principal, resolvedTenantId: UUID): Promise<void>;
-  exportInvitationsToExcel(tenantId: UUID, principal: Principal): Promise<Buffer>;
-  exportGuestInvitationsToExcel(resolvedTenantId: UUID, principal: Principal): Promise<Buffer>;
+  exportInvitations(tenantId: UUID, principal: Principal): Promise<ExportInvitationResponse[]>;
+  exportGuestInvitations(resolvedTenantId: UUID, principal: Principal): Promise<ExportGuestInvitationResponse[]>;
   getInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<UserInvitationDetails | null>;
   getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitation | null>;
   revokeGuestInvitation(invitationIds: UUID[], principal: Principal, tenantId: UUID): Promise<GuestInvitation[]>;

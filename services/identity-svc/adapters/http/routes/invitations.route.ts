@@ -167,6 +167,25 @@ export const createInvitationSchema = Type.Object({
   groupIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
 });
 
+const exportInvitationResponseSchema = Type.Array(
+  Type.Object({
+    purpose: Type.Union([Type.String(), Type.Null()]),
+    targetAudience: Type.Union([
+      Type.Literal('MY_AGENCY_USERS'),
+      Type.Literal('EXTERNAL_INTERRA_USERS'),
+      Type.Literal('ANY_AUTHENTICATED_USER'),
+    ]),
+    expiresAt: Type.String({ format: 'date-time' }),
+    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+    isDeleted: Type.Boolean(),
+    roles: Type.String(),
+    groups: Type.String(),
+  }),
+);
+
 //*****************************Routes start from here************ */
 const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { invitationService } = fastify.diContainer;
@@ -558,23 +577,21 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
   );
 
-  // An API to export the invitation data into excel format. From payload it will be nothing but in response the excel file should be downloaded
   fastify.get<{
     Querystring: {};
-    Reply: Buffer;
+    Reply: Static<typeof exportInvitationResponseSchema>;
   }>(
     '/export',
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Invitations'],
-        summary: 'Export user invitations to an Excel file',
-        description:
-          "Export all user invitations associated with the authenticated user's tenant into an Excel file. The exported file contains detailed information about each invitation.",
+        summary: 'Export user invitations',
+        description: 'Export all user invitations along with their necessary details.',
         headers: tenantHeaderSchema,
         querystring: Type.Object({}),
         response: {
-          // 200: Type.FILE,
+          200: exportInvitationResponseSchema,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -596,14 +613,22 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (req, reply) => {
       const { principal, resolvedTenantId } = req;
 
-      const buffer = await invitationService.exportInvitationsToExcel(resolvedTenantId, principal);
+      const response = await invitationService.exportInvitations(resolvedTenantId, principal);
 
-      const fileName = `user_invitations_${new Date().toISOString()}.xlsx`;
+      const transformed = response.map(item => ({
+        purpose: item.purpose ?? null,
+        targetAudience: item.targetAudience,
+        expiresAt: item.expiresAt !== null ? item.expiresAt.toISOString() : '',
+        revokedAt: item.revokedAt !== null ? item.revokedAt.toISOString() : null,
+        lastUsedAt: item.lastUsedAt !== null ? item.lastUsedAt.toISOString() : null,
+        createdAt: item.createdAt.toISOString(),
+        updatedAt: item.updatedAt.toISOString(),
+        isDeleted: Boolean(item.isDeleted),
+        roles: item.roles,
+        groups: item.groups,
+      }));
 
-      reply
-        .header('Content-Disposition', `attachment; filename="${fileName}"`)
-        .header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        .send(buffer);
+      reply.status(200).send(transformed);
     },
   );
 };
