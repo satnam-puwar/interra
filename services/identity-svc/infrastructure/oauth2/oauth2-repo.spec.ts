@@ -710,41 +710,6 @@ describe('ExternalAuthRepository', () => {
     });
   });
 
-  describe('verifyUserPassword', () => {
-    it('returns true when login succeeds', async () => {
-      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/login',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            Authorization: 'test-api-key',
-          }),
-          body: expect.stringContaining('user@example.com'),
-        }),
-      );
-    });
-
-    it('returns false when login fails', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 401 } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Bad')).resolves.toBe(false);
-    });
-
-    it('returns false when network throws', async () => {
-      mockFetch.mockRejectedValue(new Error('network'));
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-
-    it('returns false when request times out (AbortError)', async () => {
-      const abortErr = new Error('aborted');
-      (abortErr as any).name = 'AbortError';
-      mockFetch.mockRejectedValue(abortErr);
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-  });
-
   describe('changeUserPassword', () => {
     it('succeeds when API responds ok', async () => {
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);

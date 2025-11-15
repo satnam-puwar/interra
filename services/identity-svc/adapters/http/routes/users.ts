@@ -8,7 +8,7 @@ import {
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
@@ -439,13 +439,9 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new BadValueError('validation_error: user_not_found');
       }
 
-      // Validate new password against tenant's password policy
+      // // Validate new password against tenant's password policy
       await passwordValidationService.validatePasswordOrThrow(newPassword, internalUser.attributes.tenantId);
 
-      const currentValid = await externalAuthRepo.verifyUserPassword(internalUser.attributes.email, currentPassword);
-      if (!Boolean(currentValid)) {
-        throw new IncorrectCurrentPasswordError('incorrect_current_password');
-      }
       await externalAuthRepo.changeUserPassword({
         authId: internalUser.attributes.authId,
         loginId: internalUser.attributes.email,

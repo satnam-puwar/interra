@@ -20,6 +20,7 @@ export type * from './staff-service';
 export type * from './staff-tenant-repo';
 export type * from './password-repo';
 export type * from './password-service';
+export type * from './password-validation-service';
 export type * from './default-password-repo';
 export type * from './default-password-service';
 export type * from './terms-and-conditions-service';

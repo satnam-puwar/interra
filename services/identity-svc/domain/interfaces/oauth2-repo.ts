@@ -17,6 +17,33 @@ export type ExternalTenantPasswordPolicy = {
   requireChangeOnFirstLogin: boolean;
 };
 
+/**
+ * External auth password policy format used in API requests.
+ * This represents the password policy structure expected by the external auth provider's API.
+ */
+export type ExternalAuthPasswordPolicy = {
+  passwordValidationRules: {
+    minLength: number;
+    maxLength: number;
+    requireMixedCase: boolean;
+    requireNonAlpha: boolean;
+    requireNumber: boolean;
+    rememberPreviousPasswords: {
+      enabled: boolean;
+      count: number;
+    };
+  };
+  maximumPasswordAge: {
+    enabled: boolean;
+    days: number;
+  };
+  minimumPasswordAge: {
+    enabled: boolean;
+    seconds: number;
+  };
+  requireChangePasswordOnFirstLogin: boolean;
+};
+
 export interface AuthUser {
   authId: string;
   email: string;
@@ -144,7 +171,6 @@ export interface IOauth2Repository {
   deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
-  verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
   createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
   updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void>;

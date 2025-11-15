@@ -1,21 +1,8 @@
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
+import type { PasswordValidationResult, ValidationPolicy } from '@domain/interfaces/password-validation-service';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
-
-export interface PasswordValidationResult {
-  isValid: boolean;
-  errors: string[];
-}
-
-interface ValidationPolicy {
-  minLength: number;
-  maxLength: number | null;
-  requireUppercase: boolean;
-  requireLowercase: boolean;
-  requireNumber: boolean;
-  requireSpecialChar: boolean;
-}
 
 export class PasswordValidationService {
   constructor(
@@ -70,7 +57,7 @@ export class PasswordValidationService {
     if (policy.requireNumber && !/[0-9]/.test(password)) {
       errors.push('Password must contain at least one number');
     }
-    if (policy.requireSpecialChar && !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
+    if (policy.requireSpecialChar && !/[^\p{L}\p{N}]/u.test(password)) {
       errors.push('Password must contain at least one special character');
     }
 

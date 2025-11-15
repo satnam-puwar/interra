@@ -14,6 +14,7 @@ import type {
   ExternalTenantCreatePayload,
   ExternalTenantUpdatePayload,
   ExternalTenantPasswordPolicy,
+  ExternalAuthPasswordPolicy,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import {
@@ -337,38 +338,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  // Method to verify user password
-  async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      const body = {
-        loginId,
-        password,
-        applicationId: this.config.clientId,
-      };
-      const res = await fetch(`${this.config.baseUrl}/api/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: this.config.apiKey!,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      return Promise.resolve(res.ok);
-    } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') {
-        console.error('verifyUserPassword timeout');
-      } else {
-        console.error(e);
-      }
-      return Promise.resolve(false);
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
   // method to change user password
   async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
     const { authId, loginId, currentPassword, newPassword } = payload;
@@ -399,14 +368,104 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Password change failed (${response.status}): ${errorText}`);
+        let errorMessage = `Password change failed (${response.status})`;
+
+        // Parse error response to extract error messages from FusionAuth
+        try {
+          const errorData = JSON.parse(errorText) as {
+            fieldErrors?: Record<string, unknown>;
+            generalErrors?: string[];
+            message?: string;
+          };
+
+          // Helper function to extract string messages from nested error structures
+          const extractErrorMessages = (error: unknown): string[] => {
+            if (typeof error === 'string') {
+              return [error];
+            }
+            if (Array.isArray(error)) {
+              return error.flatMap(extractErrorMessages);
+            }
+            if (error != null && typeof error === 'object') {
+              const errorObj = error as Record<string, unknown>;
+              // Try common error message fields
+              if (typeof errorObj.message === 'string') {
+                return [errorObj.message];
+              }
+              if (typeof errorObj.error === 'string') {
+                return [errorObj.error];
+              }
+              if (typeof errorObj.code === 'string') {
+                return [errorObj.code];
+              }
+              // If it's an object with nested structure, recursively extract
+              return Object.values(errorObj).flatMap(extractErrorMessages);
+            }
+            return [];
+          };
+
+          if (errorData.fieldErrors != null && Object.keys(errorData.fieldErrors).length > 0) {
+            const fieldErrorMessages = Object.entries(errorData.fieldErrors)
+              .map(([field, errors]) => {
+                const messages = extractErrorMessages(errors);
+                return messages.length > 0 ? `${field}: ${messages.join(', ')}` : `${field}: validation error`;
+              })
+              .filter(msg => msg.length > 0)
+              .join('; ');
+            errorMessage = fieldErrorMessages ? `${fieldErrorMessages}` : 'Invalid password';
+          } else if (errorData.generalErrors != null && errorData.generalErrors.length > 0) {
+            errorMessage = errorData.generalErrors.join(', ');
+          } else if (errorData.message != null && errorData.message.trim() !== '') {
+            errorMessage = errorData.message;
+          } else if (errorText) {
+            errorMessage = errorText;
+          }
+        } catch {
+          // If parsing fails, use the raw error text if available
+          if (errorText) {
+            errorMessage = errorText;
+          }
+        }
+
+        // Use appropriate error types based on HTTP status, but pass through the original error message
+        if (response.status === 401 || response.status === 403) {
+          throw new UnauthorizedError(errorMessage);
+        }
+        if (response.status === 400) {
+          throw new BadValueError(errorMessage);
+        }
+        if (response.status === 404) {
+          throw new NotFoundError(errorMessage);
+        }
+        if (response.status === 422) {
+          throw new UnprocessableEntityError(errorMessage);
+        }
+
+        // For other errors, use UnprocessableEntityError
+        throw new UnprocessableEntityError(errorMessage);
       }
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') {
-        throw new Error('Password change failed: timeout');
+      // Re-throw specific errors as-is
+      if (
+        e instanceof ConfigurationError ||
+        e instanceof BadValueError ||
+        e instanceof UnauthorizedError ||
+        e instanceof UnprocessableEntityError ||
+        e instanceof NotFoundError
+      ) {
+        throw e;
       }
+
+      // Handle timeout errors
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new UnprocessableEntityError('Password change failed: request timeout');
+      }
+
+      // For unexpected errors, wrap appropriately
       console.error('Password change request failed:', e);
-      throw new Error(e instanceof Error ? e.message : 'Password change failed');
+      throw new UnprocessableEntityError(
+        e instanceof Error ? e.message : 'Password change failed due to an unexpected error',
+      );
     } finally {
       clearTimeout(timeout);
     }
@@ -443,28 +502,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
   }
 
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  private mapPasswordPolicyToFusionAuth(policy: ExternalTenantPasswordPolicy): {
-    passwordValidationRules: {
-      minLength: number;
-      maxLength: number;
-      requireMixedCase: boolean;
-      requireNonAlpha: boolean;
-      requireNumber: boolean;
-      rememberPreviousPasswords: {
-        enabled: boolean;
-        count: number;
-      };
-    };
-    maximumPasswordAge: {
-      enabled: boolean;
-      days: number;
-    };
-    minimumPasswordAge: {
-      enabled: boolean;
-      seconds: number;
-    };
-    requireChangePasswordOnFirstLogin: boolean;
-  } {
+  private mapPasswordPolicyToFusionAuth(policy: ExternalTenantPasswordPolicy): ExternalAuthPasswordPolicy {
     // Ensure maxLength is always greater than minLength as required by FusionAuth
     const { maxLength: providedMaxLength, minLength } = policy;
     let maxLength: number;
