@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
-import { UnauthorizedError } from '@intterra/errors';
+import { UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -753,7 +753,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(400\)/);
+      ).rejects.toThrow(BadValueError);
     });
 
     it('throws when API returns error without body', async () => {
@@ -785,7 +785,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(409\)/);
+      ).rejects.toThrow(UnprocessableEntityError);
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrow('Incorrect current password');
     });
 
     it('throws error on 401', async () => {
@@ -875,7 +883,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrow('Password change failed: timeout');
+      ).rejects.toThrow('Password change failed: request timeout');
     });
 
     it('sends password change email when template configured', async () => {
