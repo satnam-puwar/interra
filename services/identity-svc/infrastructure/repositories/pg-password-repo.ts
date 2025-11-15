@@ -120,4 +120,8 @@ export class PgPasswordRepo implements IPasswordRepository {
     }
     return PgPasswordRepo.reconstructPasswordPolicy(policy);
   }
+
+  async delete(id: UUID): Promise<void> {
+    await this._client.deleteFrom('identity.password_policies').where('id', '=', id.attributes.value).execute();
+  }
 }
