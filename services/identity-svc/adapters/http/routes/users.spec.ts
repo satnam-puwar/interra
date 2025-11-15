@@ -1713,24 +1713,19 @@ describe('user routes', () => {
     });
   });
 
-  describe('POST /reset-password', () => {
+  describe('POST /:id/reset-password', () => {
     it('should successfully initiate password reset', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       const targetUserId = new UUID();
 
-      userService.adminInitiatePasswordReset.mockResolvedValue({
-        email: 'target@example.com',
-      });
+      userService.adminInitiatePasswordReset.mockResolvedValue(undefined);
 
       const token = generateAuthToken(userPayload.userId);
       const res = await fastify.inject({
         method: 'POST',
-        url: '/reset-password',
-        payload: {
-          userId: targetUserId.attributes.value,
-        },
+        url: `/${targetUserId.attributes.value}/reset-password`,
         headers: { authorization: `Bearer ${token}` },
       });
 
@@ -1738,7 +1733,6 @@ describe('user routes', () => {
       const body = JSON.parse(res.body);
       expect(body).toEqual({
         message: 'Password reset instructions have been sent to the user.',
-        email: 'target@example.com',
       });
       expect(userService.adminInitiatePasswordReset).toHaveBeenCalledWith(
         expect.any(UUID),
@@ -1761,10 +1755,7 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const res = await fastify.inject({
         method: 'POST',
-        url: '/reset-password',
-        payload: {
-          userId: targetUserId.attributes.value,
-        },
+        url: `/${targetUserId.attributes.value}/reset-password`,
         headers: { authorization: `Bearer ${token}` },
       });
 
@@ -1784,10 +1775,7 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const res = await fastify.inject({
         method: 'POST',
-        url: '/reset-password',
-        payload: {
-          userId: targetUserId.attributes.value,
-        },
+        url: `/${targetUserId.attributes.value}/reset-password`,
         headers: { authorization: `Bearer ${token}` },
       });
 
@@ -1801,17 +1789,14 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const res = await fastify.inject({
         method: 'POST',
-        url: '/reset-password',
-        payload: {
-          userId: 'invalid-uuid',
-        },
+        url: '/invalid-uuid/reset-password',
         headers: { authorization: `Bearer ${token}` },
       });
 
       expect(res.statusCode).toBe(400);
     });
 
-    it('should require userId in payload', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('should require userId in path', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
@@ -1819,11 +1804,10 @@ describe('user routes', () => {
       const res = await fastify.inject({
         method: 'POST',
         url: '/reset-password',
-        payload: {},
         headers: { authorization: `Bearer ${token}` },
       });
 
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(404);
     });
 
     it('should handle external auth service errors', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
@@ -1837,10 +1821,7 @@ describe('user routes', () => {
       const token = generateAuthToken(userPayload.userId);
       const res = await fastify.inject({
         method: 'POST',
-        url: '/reset-password',
-        payload: {
-          userId: targetUserId.attributes.value,
-        },
+        url: `/${targetUserId.attributes.value}/reset-password`,
         headers: { authorization: `Bearer ${token}` },
       });
 

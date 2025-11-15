@@ -473,7 +473,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         response: {
           200: Type.Object({
             message: Type.String(),
-            email: Type.String({ format: 'email' }),
           }),
           400: errorResponseSchemas[400],
           403: errorResponseSchemas[403],

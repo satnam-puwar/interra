@@ -1016,9 +1016,7 @@ describe('UserService', () => {
       externalAuthRepo.sendForgotPasswordUrl.mockResolvedValue(undefined);
       userRepo.savePasswordResetRequest.mockResolvedValue(undefined);
 
-      const result = await service.adminInitiatePasswordReset(userId, principal);
-
-      expect(result.email).toBe('user@example.com');
+      await service.adminInitiatePasswordReset(userId, principal);
     });
 
     it('should call external auth with correct parameters', async () => {
