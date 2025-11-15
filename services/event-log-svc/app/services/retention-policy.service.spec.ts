@@ -86,7 +86,6 @@ describe('RetentionPolicyService', () => {
             tenantId: tenant1Id,
           }),
         }),
-        mockPrincipal,
       );
     });
 
@@ -233,7 +232,6 @@ describe('RetentionPolicyService', () => {
             retentionPeriodDays: 180,
           }),
         }),
-        mockPrincipal,
       );
     });
   });
@@ -285,7 +283,6 @@ describe('RetentionPolicyService', () => {
             isDefault: true,
           }),
         }),
-        mockPrincipal,
       );
     });
   });
@@ -337,7 +334,6 @@ describe('RetentionPolicyService', () => {
             isActive: false,
           }),
         }),
-        mockPrincipal,
       );
     });
   });

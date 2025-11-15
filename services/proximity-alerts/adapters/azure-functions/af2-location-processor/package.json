@@ -1,0 +1,20 @@
+{
+  "name": "@intterra/proximity-alerts-af2-location-processor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Azure Function (AF2) for proximity alerts location processing",
+  "main": "dist/index.js",
+  "license": "ISC",
+  "scripts": {
+    "start": "func start --language javascript --javascript",
+    "build": "pnpm -w run build:af2-func",
+    "test": "vitest run --dir .",
+    "docker:build": "docker build --platform linux/amd64 -f Dockerfile.af2 -t horizon/proximity-af2:dev ../../../../",
+    "docker:run": "docker compose --profile proximity-alerts up proximity-alerts-af2"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.0.0",
+    "@azure/service-bus": "^7.9.5",
+    "pino": "^9.5.0"
+  }
+}

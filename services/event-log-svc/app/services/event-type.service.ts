@@ -47,7 +47,7 @@ export class EventTypeService implements IEventTypeService {
     );
 
     // Save to database
-    return await this.eventTypeRepository.save(entity, principal);
+    return await this.eventTypeRepository.save(entity);
   }
 
   async getEventTypes(
@@ -98,7 +98,7 @@ export class EventTypeService implements IEventTypeService {
     }
 
     // Save to database
-    return await this.eventTypeRepository.save(entity, principal);
+    return await this.eventTypeRepository.save(entity);
   }
 
   async deactivateEventType(id: UUID, principal: Principal, tenantId?: UUID): Promise<void> {
@@ -116,6 +116,6 @@ export class EventTypeService implements IEventTypeService {
     entity.deactivate(principal.userId);
 
     // Save to database
-    await this.eventTypeRepository.save(entity, principal);
+    await this.eventTypeRepository.save(entity);
   }
 }

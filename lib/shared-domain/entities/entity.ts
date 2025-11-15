@@ -21,8 +21,8 @@ export abstract class Entity<TAttributes = {}> {
   constructor(attributes: TAttributes, metadata: EntityMetadata) {
     this.id = metadata.id ?? new UUID();
     this.createdAt = metadata.createdAt ?? new Date();
-    this.updatedAt = metadata.updatedAt ?? new Date();
     this.createdBy = metadata.createdBy;
+    this.updatedAt = metadata.updatedAt ?? new Date();
     this.updatedBy = metadata.updatedBy;
     this.isDeleted = metadata.isDeleted ?? false;
     this.attributes = attributes;

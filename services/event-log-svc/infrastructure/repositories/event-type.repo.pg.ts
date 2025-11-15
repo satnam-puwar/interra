@@ -1,7 +1,7 @@
 import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities/event-type.entity';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
-import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
@@ -26,22 +26,19 @@ type EventTypeRow = {
 export class PgEventTypeRepository implements IEventTypeRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async save(entity: EventType, principal: Principal): Promise<EventType> {
-    const now = new Date();
-
-    // Update entity metadata
-    entity.updatedBy = principal.userId;
-    entity.updatedAt = now;
-
+  async save(entity: EventType): Promise<EventType> {
     // Check if entity exists in database
     const existing = await this.db
       .selectFrom('event_log.event_types')
-      .select('id')
+      .select(['id', 'tenantId'])
       .where('id', '=', entity.id.attributes.value)
-      .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
       .executeTakeFirst();
 
     if (existing) {
+      if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
+        throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
+      }
+
       // Update existing entity
       const result = await this.db
         .updateTable('event_log.event_types')

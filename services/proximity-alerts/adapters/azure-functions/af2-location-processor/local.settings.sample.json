@@ -1,0 +1,29 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+
+    "PG_CONNECTION_STRING": "postgresql://local-admin:local-dev@localhost:5433/proximity",
+    "PG_MAX_CONNECTIONS": 20,
+    "PG_IDLE_TIMEOUT_MS": 30000,
+    "PG_CONNECTION_TIMEOUT_MS": 10000,
+
+    "REDIS_URL": "redis://localhost:6379",
+    "REDIS_RECONNECT_MULTIPLIER": 50,
+    "REDIS_RECONNECT_MAX_DELAY_MS": 500,
+
+    "SB_CONN": "Endpoint=sb://localhost/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=local",
+    "SB_NOTIFICATIONS_QUEUE": "notification",
+    "SB_LOCATIONS_QUEUE": "location-processor",
+    "CATCHUP_MIN_DISTANCE_METERS": 200,
+    "CATCHUP_MIN_INTERVAL_MS": 300000,
+    "USER_LOCATIONS_GEOHASH_PRECISION": 5,
+    "ENABLE_LOI_EVENTS_IN_LOCATION_STREAM": true,
+
+    "PERIMETER_REMINDER_INTERVAL_MS": "1800000",
+    "NOTIFICATION_JOB_SHARDS": 1,
+    "AzureWebJobs.locationProcessor.Disabled": "true",
+    "PROXIMITY_KM": 2
+  }
+}
