@@ -19,6 +19,7 @@ import {
   UnprocessableEntityError,
 } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from 'service-name';
 import {
   createMockAuthorizationService,
   createMockGroupRepository,
@@ -944,7 +945,12 @@ describe('UserService', () => {
         email: targetUser.attributes.email,
       });
       expect(userRepo.savePasswordResetRequest).toHaveBeenCalledWith(userId, principal.userId, 'success');
-      expect(authzMock.enforceOrThrow).toHaveBeenCalledWith(principal, 'reset-password:read', expect.any(Object));
+      expect(authzMock.enforceOrThrow).toHaveBeenCalledWith(principal, 'user:reset-password', {
+        kind: 'user',
+        tenant: principal.tenantId,
+        service: SERVICE_NAME,
+        uri: `tenant/${principal.tenantId.attributes.value}/users/${userId.attributes.value}`,
+      });
     });
 
     it('should throw NotFoundError when user does not exist', async () => {
@@ -1055,6 +1061,51 @@ describe('UserService', () => {
 
       await expect(service.adminInitiatePasswordReset(userId, principal)).rejects.toThrow();
 
+      expect(userRepo.savePasswordResetRequest).toHaveBeenCalledWith(userId, principal.userId, 'failed');
+    });
+
+    it('should propagate audit logging error when external auth succeeds but savePasswordResetRequest fails', async () => {
+      const targetUser = createMockUser({
+        email: 'target@example.com',
+        isActive: true,
+      });
+      const userId = new UUID();
+      const principal = createMockPrincipal();
+      const auditError = new Error('Database connection failed');
+
+      userRepo.getById.mockResolvedValue(targetUser);
+      externalAuthRepo.sendForgotPasswordUrl.mockResolvedValue(undefined);
+      userRepo.savePasswordResetRequest.mockRejectedValue(auditError);
+
+      await expect(service.adminInitiatePasswordReset(userId, principal)).rejects.toThrow('Database connection failed');
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.sendForgotPasswordUrl).toHaveBeenCalledWith({
+        email: targetUser.attributes.email,
+      });
+      expect(userRepo.savePasswordResetRequest).toHaveBeenCalledWith(userId, principal.userId, 'success');
+    });
+
+    it('should propagate audit logging error when both external auth and savePasswordResetRequest fail', async () => {
+      const targetUser = createMockUser({
+        email: 'target@example.com',
+        isActive: true,
+      });
+      const userId = new UUID();
+      const principal = createMockPrincipal();
+      const externalAuthError = new Error('External auth service unavailable');
+      const auditError = new Error('Database connection failed');
+
+      userRepo.getById.mockResolvedValue(targetUser);
+      externalAuthRepo.sendForgotPasswordUrl.mockRejectedValue(externalAuthError);
+      userRepo.savePasswordResetRequest.mockRejectedValue(auditError);
+
+      await expect(service.adminInitiatePasswordReset(userId, principal)).rejects.toThrow('Database connection failed');
+
+      expect(userRepo.getById).toHaveBeenCalledWith(userId);
+      expect(externalAuthRepo.sendForgotPasswordUrl).toHaveBeenCalledWith({
+        email: targetUser.attributes.email,
+      });
       expect(userRepo.savePasswordResetRequest).toHaveBeenCalledWith(userId, principal.userId, 'failed');
     });
   });
