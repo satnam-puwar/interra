@@ -485,7 +485,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       passwordValidationRules: {
         minLength,
         maxLength,
-        requireMixedCase: Boolean(policy.requireUppercase || policy.requireLowercase),
+        requireMixedCase: Boolean(policy.requireUppercase === true || policy.requireLowercase === true),
         requireNonAlpha: Boolean(policy.requireSpecialChar),
         requireNumber: Boolean(policy.requireNumber),
         rememberPreviousPasswords: {
@@ -516,7 +516,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         },
       };
 
-      if (policy) {
+      if (policy !== undefined) {
         const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
         tenantData.tenant.passwordValidationRules = mappedPolicy.passwordValidationRules;
         tenantData.tenant.maximumPasswordAge = mappedPolicy.maximumPasswordAge;
