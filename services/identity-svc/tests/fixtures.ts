@@ -237,6 +237,7 @@ export function createMockPasswordPolicyRepository(): MockedObject<IPasswordRepo
   return {
     save: vi.fn(),
     getByTenantId: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
