@@ -1,4 +1,5 @@
 import type { IPermissionService } from '@app/services/permission';
+import type { PasswordValidationService } from '@app/services/password-validation.service';
 import type {
   IDefaultPasswordPolicyService,
   IEntraRepository,
@@ -156,10 +157,10 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     deleteAuthExternalUser: vi.fn(),
     createAuthExternalStaff: vi.fn(),
     sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
     changeUserPassword: vi.fn(),
     sendAccountStatusEmail: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
+    updateExternalTenantPasswordPolicy: vi.fn(),
   };
 }
 
@@ -406,6 +407,13 @@ export function createMockDefaultPasswordPolicyService(): MockedObject<IDefaultP
   };
 }
 
+export function createMockPasswordValidationService(): MockedObject<PasswordValidationService> {
+  return {
+    validatePassword: vi.fn(),
+    validatePasswordOrThrow: vi.fn(),
+  } as unknown as MockedObject<PasswordValidationService>;
+}
+
 export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
   return {
     externalUserService: createMockOauth2Service(),
@@ -429,6 +437,7 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     staffTenantRepo: createMockStaffTenantRepository(),
     eventLogPublisher: createMockEventLogPublisher(),
     defaultPasswordPolicy: createMockDefaultPasswordPolicyService(),
+    passwordValidationService: createMockPasswordValidationService(),
     ...overrides,
   };
 }
