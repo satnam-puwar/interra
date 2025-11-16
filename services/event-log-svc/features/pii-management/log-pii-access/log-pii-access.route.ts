@@ -4,7 +4,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@src/adapters/http/schemas/header.schema';
+import { tenantHeaderSchema } from '@intterra/http';
 
 const logPIIAccessSchema = Type.Object({
   eventLogId: Type.String({ format: 'uuid' }),

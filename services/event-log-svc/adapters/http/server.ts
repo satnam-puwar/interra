@@ -7,10 +7,10 @@ import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import type { EventLogServiceDIContainer, EventLogServiceMediator } from '../../bootstrap';
-import { buildEventTypeRoutes } from '../../features/event-types/routes';
-import { buildEventsRoutes } from '../../features/events/routes';
-import { buildRetentionPoliciesRoutes } from '../../features/retention-policies/routes';
-import { buildHealthRoutes } from '../../features/health/routes';
+import { buildEventTypeRoutes } from '@features/event-types/routes';
+import { buildEventRoutes } from '@features/events/routes';
+import { buildRetentionPolicyRoutes } from '@features/retention-policies/routes';
+import { buildHealthRoutes } from '@features/health/routes';
 import { buildPIIManagementRoutes } from '../../features/pii-management/routes';
 
 // Function to build and configure the Fastify server
@@ -109,8 +109,8 @@ export async function buildServer({
   // Register new feature-based routes with mediator pattern
   await fastify.register(buildHealthRoutes, { mediator, prefix: '/health' });
   await fastify.register(buildEventTypeRoutes, { mediator, prefix: '/event-types' });
-  await fastify.register(buildEventsRoutes, { mediator, prefix: '/events' });
-  await fastify.register(buildRetentionPoliciesRoutes, { mediator, prefix: '/retention-policies' });
+  await fastify.register(buildEventRoutes, { mediator, prefix: '/events' });
+  await fastify.register(buildRetentionPolicyRoutes, { mediator, prefix: '/retention-policies' });
   await fastify.register(buildPIIManagementRoutes, { mediator, prefix: '/pii' });
 
   // Ensure the server is fully ready before returning

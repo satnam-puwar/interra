@@ -1,11 +1,16 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@src/adapters/http/schemas/header.schema';
+import { tenantHeaderSchema } from '@intterra/http';
 
 const aggregationQuerySchema = Type.Object({
   aggregationType: Type.Union([

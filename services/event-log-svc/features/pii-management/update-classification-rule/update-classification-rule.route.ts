@@ -5,7 +5,7 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@src/adapters/http/schemas/header.schema';
+import { tenantHeaderSchema } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 const updateClassificationRuleSchema = Type.Object({

@@ -6,10 +6,15 @@
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
-      "@domain/*": ["./domain/*"],
+      "@adapters/*": ["./adapters/*"],
       "@app/*": ["./app/*"],
+      "@config/*": ["./config/*"],
+      "@domain/*": ["./domain/*"],
+      "@features/*": ["./features/*"],
       "@infrastructure/*": ["./infrastructure/*"],
-      "@adapters/*": ["./adapters/*"]
+      "@services/*": ["./services/*"],
+      "@src/*": ["./*"],
+      "@tests/*": ["./tests/*"]
     }
   },
   "include": [

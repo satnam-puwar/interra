@@ -55,7 +55,7 @@ export class UpdateRetentionPolicy implements KeyedUseCase<Ctx, typeof key, Requ
     }
 
     // Extract updates (excluding id)
-    const { id, ...updates } = request;
+    const { ...updates } = request;
 
     // Apply updates using domain method
     policy.updatePolicy(updates, principal.userId);
