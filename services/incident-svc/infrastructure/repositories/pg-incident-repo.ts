@@ -1,4 +1,4 @@
-import { type Kysely, sql } from 'kysely';
+import { type Kysely, type RawBuilder, sql } from 'kysely';
 import type { IIncidentRepository, IncidentListRepoQuery, IncidentListRepoResponse } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
@@ -13,9 +13,11 @@ export class PgIncidentRepo implements IIncidentRepository {
   }
 
   async save(incident: Incident): Promise<Incident> {
+    // Use upsert (INSERT ... ON CONFLICT) for a single operation
     const savedIncident = await this._client
       .insertInto('core.incidents')
       .values({
+        id: incident.id.attributes.value,
         tenantId: incident.attributes.tenantId.attributes.value,
         name: incident.attributes.name,
         description: incident.attributes.description,
@@ -34,11 +36,87 @@ export class PgIncidentRepo implements IIncidentRepository {
         isPublic: incident.attributes.isPublic,
         hasAttachments: incident.attributes.hasAttachments,
         parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
-        hyperlinks: incident.attributes.hyperlinks,
+        hyperlinks: incident.attributes.hyperlinks
+          ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+          : null,
         createdBy: incident.createdBy.attributes.value,
-        updatedBy: incident.createdBy.attributes.value,
+        updatedBy: incident.updatedBy.attributes.value,
       })
-      .returningAll()
+      .onConflict(oc => {
+        // Build update object dynamically - only include defined fields
+        const updates: {
+          updatedBy: string;
+          updatedAt: Date;
+          [key: string]: string | Date | Point | string[] | boolean | RawBuilder<unknown> | null | undefined;
+        } = {
+          updatedBy: incident.updatedBy.attributes.value,
+          updatedAt: incident.updatedAt,
+        };
+
+        // Only add fields that are defined (skip undefined to preserve existing values)
+        if (incident.attributes.name !== undefined) updates.name = incident.attributes.name;
+        if (incident.attributes.description !== undefined) updates.description = incident.attributes.description;
+        if (incident.attributes.incidentTypeId !== undefined)
+          updates.incidentTypeId = incident.attributes.incidentTypeId.attributes.value;
+        if (incident.attributes.incidentSubTypeId !== undefined)
+          updates.incidentSubTypeId = incident.attributes.incidentSubTypeId?.attributes.value;
+        if (incident.attributes.incidentStatus !== undefined)
+          updates.incidentStatus = incident.attributes.incidentStatus.attributes.value;
+        if (incident.attributes.state !== undefined) updates.state = incident.attributes.state;
+        if (incident.attributes.counties !== undefined) updates.counties = incident.attributes.counties;
+        if (incident.attributes.startedAt !== undefined) updates.startedAt = incident.attributes.startedAt;
+        if (incident.attributes.endedAt !== undefined) updates.endedAt = incident.attributes.endedAt;
+        if (incident.attributes.workspaceId !== undefined)
+          updates.workspaceId = incident.attributes.workspaceId?.attributes.value;
+        if (incident.attributes.incidentCommandTeam !== undefined)
+          updates.incidentCommandTeam = incident.attributes.incidentCommandTeam?.attributes.value;
+        if (incident.attributes.adminUnits !== undefined) updates.adminUnits = incident.attributes.adminUnits;
+        if (incident.attributes.locationDescription !== undefined)
+          updates.locationDescription = incident.attributes.locationDescription;
+        if (incident.attributes.geom !== undefined) updates.geom = incident.attributes.geom;
+        if (incident.attributes.isPublic !== undefined) updates.isPublic = incident.attributes.isPublic;
+        if (incident.attributes.hasAttachments !== undefined)
+          updates.hasAttachments = incident.attributes.hasAttachments;
+        if (incident.attributes.parentIncidentId !== undefined)
+          updates.parentIncidentId = incident.attributes.parentIncidentId?.attributes.value;
+        if (incident.attributes.hyperlinks !== undefined) {
+          updates.hyperlinks =
+            incident.attributes.hyperlinks.length > 0
+              ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+              : null;
+        }
+
+        return oc
+          .column('id')
+          .doUpdateSet(updates)
+          .where('core.incidents.tenantId', '=', incident.attributes.tenantId.attributes.value);
+      })
+      .returning([
+        'id',
+        'tenantId',
+        'name',
+        'description',
+        'incidentTypeId',
+        'incidentSubTypeId',
+        'incidentStatus',
+        'state',
+        'counties',
+        'startedAt',
+        'endedAt',
+        'workspaceId',
+        'incidentCommandTeam',
+        'adminUnits',
+        'locationDescription',
+        'isPublic',
+        'hasAttachments',
+        'parentIncidentId',
+        'hyperlinks',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Point | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
+      ])
       .executeTakeFirstOrThrow();
 
     // Build incident attributes with required fields first
@@ -295,6 +373,60 @@ export class PgIncidentRepo implements IIncidentRepository {
         limit: pagination.limit,
       },
     };
+  }
+
+  async replaceIncidentCounties(incidentId: UUID, countyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      // Remove existing counties
+      await trx
+        .deleteFrom('core.incident_counties')
+        .where('incidentId', '=', incidentId.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
+
+      // Add new counties
+      if (countyIds.length > 0) {
+        await trx
+          .insertInto('core.incident_counties')
+          .values(
+            countyIds.map(countyId => ({
+              tenantId: tenantId.attributes.value,
+              incidentId: incidentId.attributes.value,
+              countyId: countyId.attributes.value,
+              createdBy: userId.attributes.value,
+              updatedBy: userId.attributes.value,
+            })),
+          )
+          .execute();
+      }
+    });
+  }
+
+  async replaceIncidentAgencies(incidentId: UUID, agencyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      // Remove existing agencies
+      await trx
+        .deleteFrom('core.incident_agencies')
+        .where('incidentId', '=', incidentId.attributes.value)
+        .where('tenantId', '=', tenantId.attributes.value)
+        .execute();
+
+      // Add new agencies
+      if (agencyIds.length > 0) {
+        await trx
+          .insertInto('core.incident_agencies')
+          .values(
+            agencyIds.map(agencyId => ({
+              tenantId: tenantId.attributes.value,
+              incidentId: incidentId.attributes.value,
+              agencyId: agencyId.attributes.value,
+              createdBy: userId.attributes.value,
+              updatedBy: userId.attributes.value,
+            })),
+          )
+          .execute();
+      }
+    });
   }
 
   private static mapSortField(field: string): string {

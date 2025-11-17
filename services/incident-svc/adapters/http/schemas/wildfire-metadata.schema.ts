@@ -8,6 +8,7 @@ export const wildfireMetadataAttributes = Type.Object({
   fuelType: Type.Optional(Type.String()),
   containmentPercentage: Type.Number(),
   expectedFullContainmentDate: Type.Optional(Type.String({ format: 'date-time' })),
+  controlDate: Type.Optional(Type.String({ format: 'date-time' })),
 });
 
 // TODO: this probably shouldn't be an entity

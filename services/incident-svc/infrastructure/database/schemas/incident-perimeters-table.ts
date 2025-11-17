@@ -9,4 +9,6 @@ export interface IncidentPerimetersTable extends EntityTable {
   affectedArea: number | null;
   affectedAreaUnitOfMeasure: string | null;
   geom: Polygon | null;
+  name: string | null;
+  description: string | null;
 }
