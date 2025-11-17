@@ -20,11 +20,6 @@ const activationCodeRequestSchema = Type.Union([
   Type.Object({
     tenantId: Type.String({ format: 'uuid' }),
     userId: Type.String({ format: 'uuid' }),
-    method: Type.Literal('sms'),
-  }),
-  Type.Object({
-    tenantId: Type.String({ format: 'uuid' }),
-    userId: Type.String({ format: 'uuid' }),
     method: Type.Literal('authenticator'),
   }),
 ]);
@@ -40,12 +35,6 @@ const activate2faRequestSchema = Type.Union([
   Type.Object({
     tenantId: Type.String({ format: 'uuid' }),
     userId: Type.String({ format: 'uuid' }),
-    method: Type.Literal('sms'),
-    code: Type.String(),
-  }),
-  Type.Object({
-    tenantId: Type.String({ format: 'uuid' }),
-    userId: Type.String({ format: 'uuid' }),
     method: Type.Literal('authenticator'),
     code: Type.String(),
     secret: Type.String(),
@@ -55,7 +44,7 @@ const activate2faRequestSchema = Type.Union([
 const deactivate2faRequestSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
+  method: Type.Union([Type.Literal('email'), Type.Literal('authenticator')]),
   code: Type.String(),
 });
 
@@ -111,17 +100,11 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
               method: 'email',
               email: request.body.email,
             }
-          : request.body.method === 'sms'
-            ? {
-                tenantId: new UUID(request.body.tenantId),
-                userId: new UUID(request.body.userId),
-                method: 'sms',
-              }
-            : {
-                tenantId: new UUID(request.body.tenantId),
-                userId: new UUID(request.body.userId),
-                method: 'authenticator',
-              };
+          : {
+              tenantId: new UUID(request.body.tenantId),
+              userId: new UUID(request.body.userId),
+              method: 'authenticator',
+            };
       const result = await user2FaService.send2FaCode(principal, body);
       // Ensure we return the full result including secret fields
       return reply.code(200).send(result);
@@ -173,20 +156,13 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
               email: request.body.email,
               code: request.body.code,
             }
-          : request.body.method === 'sms'
-            ? {
-                tenantId: new UUID(request.body.tenantId),
-                userId: new UUID(request.body.userId),
-                method: 'sms',
-                code: request.body.code,
-              }
-            : {
-                tenantId: new UUID(request.body.tenantId),
-                userId: new UUID(request.body.userId),
-                method: 'authenticator',
-                code: request.body.code,
-                secret: request.body.secret,
-              };
+          : {
+              tenantId: new UUID(request.body.tenantId),
+              userId: new UUID(request.body.userId),
+              method: 'authenticator',
+              code: request.body.code,
+              secret: request.body.secret,
+            };
       const result = await user2FaService.activate2Fa(principal, body);
       return reply.code(200).send(result);
     },

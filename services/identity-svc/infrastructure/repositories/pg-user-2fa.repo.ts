@@ -24,12 +24,12 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   /**
    * Sends a 2FA verification code to the user or generates TOTP secret for authenticator
    *
-   * For email/SMS methods: Sends a verification code to the user's contact method
+   * For email method: Sends a verification code to the user's email
    * For authenticator method: Generates and returns a TOTP secret for QR code generation
    *
    * @param body - Request containing tenant ID, user ID, method, and optional email
    * @returns Response with success message and optional TOTP secret for authenticator method
-   * @throws {BadValueError} When user ID is missing
+   * @throws {BadValueError} When user ID is missing or email validation fails
    * @throws {NotFoundError} When user is not found in the database
    */
   async send2FaCode(body: User2FaRequest): Promise<Send2FaCodeResponse> {
@@ -45,9 +45,17 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       return response;
     }
 
+    // Email method validations
     if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
     }
+
+    if (body.method === 'email') {
+      if (!body.email || body.email.trim() === '') {
+        throw new BadValueError('Email is required for email method');
+      }
+    }
+
     const userData = await this._client
       .selectFrom('identity.users')
       .select(['authId'])
@@ -66,7 +74,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       body: JSON.stringify({
         userId: userData.authId,
         method: body.method,
-        ...(body.method === 'email' && 'email' in body && { email: body.email }),
+        email: body.email,
       }),
     });
 
@@ -118,7 +126,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * Activates 2FA for a user with the provided method
    *
    * Validates the verification code and enables 2FA in both FusionAuth and local database.
-   * For email/SMS methods, requires email parameter.
+   * For email method, requires email parameter.
    * For authenticator method, requires secret from send2FaCode.
    *
    * @param body - Request containing tenant ID, user ID, method, code, and method-specific fields
@@ -128,20 +136,26 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @throws {Error} When FusionAuth API call fails or database update fails
    */
   async activate2Fa(body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
-    // Validate required fields based on method
-    if (body.method === 'email' && (body.email?.trim() ?? '') === '') {
-      throw new BadValueError('Email is required for email method');
+    // Validate user ID
+    if (body.userId === null || body.userId === undefined) {
+      throw new BadValueError('User ID is required');
     }
 
-    if (body.method === 'authenticator' && (body.secret?.trim() ?? '') === '') {
-      throw new BadValueError('Secret is required for authenticator method. Call send-code first to get the secret.');
+    // Validate required fields based on method
+    if (body.method === 'email') {
+      if (!body.email || body.email.trim() === '') {
+        throw new BadValueError('Email is required for email method');
+      }
+    }
+
+    if (body.method === 'authenticator') {
+      if (!body.secret || body.secret.trim() === '') {
+        throw new BadValueError('Secret is required for authenticator method. Call send-code first to get the secret.');
+      }
     }
 
     let fusionAuthActivated = false;
 
-    if (body.userId === null || body.userId === undefined) {
-      throw new BadValueError('User ID is required');
-    }
     const userData = await this._client
       .selectFrom('identity.users')
       .select(['authId'])
@@ -154,14 +168,8 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       const payload: User2FaPayload = {
         method: body.method,
         code: body.code,
-        ...(body.method === 'email' &&
-          body.email !== undefined &&
-          body.email !== null &&
-          body.email.trim().length > 0 && { email: body.email }),
-        ...(body.method === 'authenticator' &&
-          body.secret !== undefined &&
-          body.secret !== null &&
-          body.secret.trim().length > 0 && { secret: body.secret }),
+        ...(body.method === 'email' && { email: body.email }),
+        ...(body.method === 'authenticator' && { secret: body.secret }),
       };
 
       const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {

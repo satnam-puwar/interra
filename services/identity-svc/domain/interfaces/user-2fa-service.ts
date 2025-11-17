@@ -11,11 +11,6 @@ export type User2FaRequest =
   | {
       tenantId: UUID;
       userId: UUID;
-      method: 'sms';
-    }
-  | {
-      tenantId: UUID;
-      userId: UUID;
       method: 'authenticator';
     };
 export interface UserActivate2FaRequest {
@@ -23,19 +18,19 @@ export interface UserActivate2FaRequest {
   userId: UUID;
   code: string;
   email?: string; // Optional for authenticator method
-  method: 'email' | 'sms' | 'authenticator';
+  method: 'email' | 'authenticator';
   secret?: string;
 }
 
 export interface UserDeactivate2FaRequest {
   tenantId: UUID;
   userId: UUID;
-  method: 'email' | 'sms' | 'authenticator';
+  method: 'email' | 'authenticator';
   code: string;
 }
 
 export type User2FaPayload = {
-  method: 'email' | 'sms' | 'authenticator';
+  method: 'email' | 'authenticator';
   email?: string; // Required for email method, not needed for authenticator
   code: string;
   secret?: string; // Required for authenticator method
