@@ -1028,7 +1028,7 @@ describe('Incident Routes', () => {
       expect(mockIncidentService.publishIncident).toHaveBeenCalledTimes(1);
     });
 
-    it('should return 400 when trying to publish a private incident', async () => {
+    it('should return 500 when trying to publish a private incident', async () => {
       vi.mocked(mockIncidentService.publishIncident).mockRejectedValue(
         new Error('Only public incidents can be published'),
       );

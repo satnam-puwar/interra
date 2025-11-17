@@ -40,6 +40,7 @@ describe('createIncidentPublisher', () => {
     // ensure no SB_CONN is set
     vi.unstubAllEnvs();
     vi.stubEnv('ENABLE_INCIDENT_PUBLISHING', 'true');
+    vi.stubEnv('SB_CONN', '');
     const { createIncidentPublisher } = await import('./incident-publisher.factory');
     await expect(createIncidentPublisher()).rejects.toBeInstanceOf(ConfigurationError);
   });
