@@ -1,4 +1,4 @@
-import { type Kysely, sql } from 'kysely';
+import { type Kysely, type RawBuilder, sql } from 'kysely';
 import type { IIncidentRepository, IncidentListRepoQuery, IncidentListRepoResponse } from '@domain/interfaces';
 import { Incident, type IncidentAttributes } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
@@ -44,8 +44,11 @@ export class PgIncidentRepo implements IIncidentRepository {
       })
       .onConflict(oc => {
         // Build update object dynamically - only include defined fields
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const updates: Record<string, any> = {
+        const updates: {
+          updatedBy: string;
+          updatedAt: Date;
+          [key: string]: string | Date | Point | string[] | boolean | RawBuilder<unknown> | null | undefined;
+        } = {
           updatedBy: incident.updatedBy.attributes.value,
           updatedAt: incident.updatedAt,
         };
