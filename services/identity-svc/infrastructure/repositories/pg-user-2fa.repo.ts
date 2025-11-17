@@ -51,7 +51,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     }
 
     if (body.method === 'email') {
-      if (!body.email || body.email.trim() === '') {
+      if (body.email === undefined || body.email === null || body.email.trim() === '') {
         throw new BadValueError('Email is required for email method');
       }
     }
@@ -143,13 +143,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     // Validate required fields based on method
     if (body.method === 'email') {
-      if (!body.email || body.email.trim() === '') {
+      if (body.email === undefined || body.email === null || body.email.trim() === '') {
         throw new BadValueError('Email is required for email method');
       }
     }
 
     if (body.method === 'authenticator') {
-      if (!body.secret || body.secret.trim() === '') {
+      if (body.secret === undefined || body.secret === null || body.secret.trim() === '') {
         throw new BadValueError('Secret is required for authenticator method. Call send-code first to get the secret.');
       }
     }
