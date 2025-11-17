@@ -2,6 +2,7 @@ import {
   transformInvitationToDTO,
   transformUserInvitationListToDTO,
   transformIntoInvitationDetailsDTO,
+  transformInvitationExportToDTO,
 } from '@app/dtos/invitation';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
@@ -615,18 +616,7 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const response = await invitationService.exportInvitations(resolvedTenantId, principal);
 
-      const transformed = response.map(item => ({
-        purpose: item.purpose ?? null,
-        targetAudience: item.targetAudience,
-        expiresAt: item.expiresAt !== null ? item.expiresAt.toISOString() : '',
-        revokedAt: item.revokedAt !== null ? item.revokedAt.toISOString() : null,
-        lastUsedAt: item.lastUsedAt !== null ? item.lastUsedAt.toISOString() : null,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
-        isDeleted: Boolean(item.isDeleted),
-        roles: item.roles,
-        groups: item.groups,
-      }));
+      const transformed = response.map(item => transformInvitationExportToDTO(item));
 
       reply.status(200).send(transformed);
     },

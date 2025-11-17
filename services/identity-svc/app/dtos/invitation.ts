@@ -1,4 +1,9 @@
-import type { InvitationData, GuestInvitationData } from '@domain/interfaces/invitation-repo';
+import type {
+  InvitationData,
+  GuestInvitationData,
+  ExportInvitationResponse,
+  ExportGuestInvitationResponse,
+} from '@domain/interfaces/invitation-repo';
 import type {
   InvitationTargetAudience,
   GuestInvitationResponse,
@@ -423,5 +428,65 @@ export function transformGuestInvitationToDetailsDTO(guestInvitation: GuestInvit
         description: group.description,
       })),
     },
+  };
+}
+
+interface ExportInvitationDTO {
+  purpose: string | null;
+  targetAudience: InvitationTargetAudience;
+  expiresAt: string;
+  revokedAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isDeleted: boolean;
+  roles: string;
+  groups: string;
+}
+
+export function transformInvitationExportToDTO(item: ExportInvitationResponse): ExportInvitationDTO {
+  return {
+    purpose: item.purpose ?? null,
+    targetAudience: item.targetAudience,
+    expiresAt: item.expiresAt !== null ? item.expiresAt.toISOString() : '',
+    revokedAt: item.revokedAt !== null ? item.revokedAt.toISOString() : null,
+    lastUsedAt: item.lastUsedAt !== null ? item.lastUsedAt.toISOString() : null,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    isDeleted: Boolean(item.isDeleted),
+    roles: item.roles,
+    groups: item.groups,
+  };
+}
+
+interface ExportGuestInvitationDTO {
+  email: string;
+  linkExpiresAt: string;
+  accountExpiresAt: string;
+  purpose: string | null;
+  acceptedAt: string | null;
+  acceptedUserId: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  isDeleted: boolean;
+  roles: string;
+  groups: string;
+}
+
+export function transformGuestInvitationExportToDTO(item: ExportGuestInvitationResponse): ExportGuestInvitationDTO {
+  return {
+    email: item.email,
+    linkExpiresAt: item.linkExpiresAt !== null ? item.linkExpiresAt.toISOString() : '',
+    accountExpiresAt: item.accountExpiresAt !== null ? item.accountExpiresAt.toISOString() : '',
+    purpose: item.purpose ?? null,
+    acceptedAt: item.acceptedAt ? item.acceptedAt.toISOString() : null,
+    acceptedUserId: item.acceptedUserId ? item.acceptedUserId.attributes.value : null,
+    revokedAt: item.revokedAt ? item.revokedAt.toISOString() : null,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    isDeleted: Boolean(item.isDeleted),
+    roles: item.roles,
+    groups: item.groups,
   };
 }

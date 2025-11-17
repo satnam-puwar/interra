@@ -225,6 +225,7 @@ export interface IInvitationRepository {
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
+  deleteGuestInvitations(ids: UUID[], deletedBy: UUID, tenantId: UUID): Promise<void>;
   extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
   getUserInvitationByToken(token: string): Promise<InvitationData | null>;
   createInvitationUsageRecord(invitationId: UUID, userId: UUID): Promise<void>;
@@ -232,7 +233,6 @@ export interface IInvitationRepository {
   assignGroupsToUser(userId: UUID, groupIds: UUID[]): Promise<void>;
   getAllInvitationsForTenant(tenantId: UUID): Promise<InvitationData[]>;
   getAllGuestInvitationsForTenant(tenantId: UUID): Promise<GuestInvitationData[]>;
-  deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
   markGuestInvitationAsAccepted(
     id: UUID,
     userId: UUID,

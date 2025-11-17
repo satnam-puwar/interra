@@ -3,6 +3,7 @@ import {
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
+  transformGuestInvitationExportToDTO,
 } from '@app/dtos/invitation';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
@@ -604,22 +605,26 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     },
   );
 
-  // Route to delete a guest invitation by ID
+  // Route to delete guest invitations
   fastify.delete<{
-    Params: { id: string };
+    Body: { invitationIds: string[] };
     Reply: { message: string };
   }>(
-    '/:id',
+    '/',
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Guest Invitations'],
-        summary: 'Delete a guest user invitation',
+        summary: 'Delete guest user invitations',
         description:
-          'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+          'Delete specific guest user invitations by their IDs. This action deletes the invitations and prevents the associated emails from being used to register as guest users.',
         headers: tenantHeaderSchema,
-        params: Type.Object({
-          id: Type.String({ format: 'uuid' }),
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
         }),
         response: {
           200: Type.Object({
@@ -645,12 +650,16 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       },
     },
     async (req, reply) => {
-      const { id } = req.params;
+      const { invitationIds } = req.body;
       const { principal, resolvedTenantId } = req;
 
-      await invitationService.deleteGuestInvitation(new UUID(id), principal, resolvedTenantId);
+      await invitationService.deleteGuestInvitations(
+        invitationIds.map(id => new UUID(id)),
+        principal,
+        resolvedTenantId,
+      );
 
-      return reply.status(200).send({ message: `Guest invitation deleted successfully` });
+      return reply.status(200).send({ message: `Guest invitation(s) deleted successfully` });
     },
   );
 
@@ -693,20 +702,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
 
       const response = await invitationService.exportGuestInvitations(resolvedTenantId, principal);
 
-      const transformed = response.map(item => ({
-        email: item.email,
-        linkExpiresAt: item.linkExpiresAt !== null ? item.linkExpiresAt.toISOString() : '',
-        accountExpiresAt: item.accountExpiresAt !== null ? item.accountExpiresAt.toISOString() : '',
-        purpose: item.purpose ?? null,
-        acceptedAt: item.acceptedAt ? item.acceptedAt.toISOString() : null,
-        acceptedUserId: item.acceptedUserId ? item.acceptedUserId.attributes.value : null,
-        revokedAt: item.revokedAt ? item.revokedAt.toISOString() : null,
-        createdAt: item.createdAt.toISOString(),
-        updatedAt: item.updatedAt.toISOString(),
-        isDeleted: Boolean(item.isDeleted),
-        roles: item.roles,
-        groups: item.groups,
-      }));
+      const transformed = response.map(item => transformGuestInvitationExportToDTO(item));
 
       return reply.status(200).send(transformed);
     },

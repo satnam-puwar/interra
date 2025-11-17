@@ -27,6 +27,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { PasswordValidationService } from './password-validation.service';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -55,6 +56,7 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
+  private readonly passwordValidationService: PasswordValidationService;
 
   constructor(
     private readonly authz: IAuthorizationService,
@@ -63,11 +65,13 @@ export class TenantService implements ITenantService {
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
     roleRepo: IRoleRepository,
+    passwordValidationService: PasswordValidationService,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
+    this.passwordValidationService = passwordValidationService;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
@@ -127,6 +131,12 @@ export class TenantService implements ITenantService {
           ),
         );
       }
+
+      // Validate password against the tenant's password policy before creating external auth user
+      await this.passwordValidationService.validatePasswordOrThrow(
+        payload.initialAdmin.temporaryPassword,
+        savedTenant.id,
+      );
 
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({

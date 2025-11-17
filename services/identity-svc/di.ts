@@ -40,6 +40,7 @@ import { PermissionService } from '@app/services/permission';
 import { StaffService } from '@app/services/staff';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 import { User2FaService } from '@app/services/user-2fa.service';
+import { PasswordValidationService } from '@app/services/password-validation.service';
 import type { IEntraRepository, IEntraService } from '@domain/interfaces';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
@@ -93,6 +94,7 @@ export interface IdentityServiceDIContainer {
   staffTenantRepo: IStaffTenantRepository;
   user2FaService: IUser2FaService;
   eventLogPublisher: IEventLogPublisher;
+  passwordValidationService: PasswordValidationService;
 }
 
 // Create and configure the DI container
@@ -192,11 +194,19 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     tenantRepo,
   );
   const groupService = new GroupService(authorizationService, groupRepo, userRepo, eventLogPublisher);
-  const tenantService = new TenantService(authorizationService, tenantRepo, userRepo, externalAuthRepository, roleRepo);
   const permissionRepo = new PermissionRepository(db);
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
+  const passwordValidationService = new PasswordValidationService(passwordPolicyRepo, defaultPasswordPolicyRepo);
+  const tenantService = new TenantService(
+    authorizationService,
+    tenantRepo,
+    userRepo,
+    externalAuthRepository,
+    roleRepo,
+    passwordValidationService,
+  );
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
     authorizationService,
@@ -208,7 +218,12 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepository,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
-  const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
+  const passwordPolicyService = new PasswordPolicyService(
+    passwordPolicyRepo,
+    tenantRepo,
+    externalAuthRepository,
+    authorizationService,
+  );
   const defaultPasswordPolicyService = new DefaultPasswordPolicyService(
     defaultPasswordPolicyRepo,
     authorizationService,
@@ -272,5 +287,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     staffTenantRepo,
     user2FaService,
     eventLogPublisher: eventLogPublisher,
+    passwordValidationService,
   };
 }
