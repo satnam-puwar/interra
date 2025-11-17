@@ -233,7 +233,7 @@ describe('PgUser2FaRepo', () => {
     await expect(repo.deactivate2Fa(body)).rejects.toThrow('Failed to deactivate 2FA');
   });
 
-  it('send2FaCode returns Success on 200 response', async () => {
+  it('sendEmailCode returns Success on 200 response', async () => {
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
     const body: User2FaRequest = {
       tenantId: tenantId,
@@ -241,13 +241,13 @@ describe('PgUser2FaRepo', () => {
       method: 'email',
       email: 'testuser@example.com',
     };
-    const result = await repo.send2FaCode(body);
+    const result = await repo.sendEmailCode(body);
     expect(result).toEqual({
       message: '2FA code sent successfully. Please check your email.',
     });
   });
 
-  it('send2FaCode throws on non-200 response', async () => {
+  it('sendEmailCode throws on non-200 response', async () => {
     const textMock = vi.fn().mockResolvedValue('Bad Request');
     fetchMock.mockResolvedValueOnce({ status: 400, ok: false, statusText: 'Bad Request', text: textMock });
     const body: User2FaRequest = {
@@ -256,7 +256,7 @@ describe('PgUser2FaRepo', () => {
       method: 'email',
       email: 'testuser@example.com',
     };
-    await expect(repo.send2FaCode(body)).rejects.toThrow('Failed to send 2FA code: 400 Bad Request');
+    await expect(repo.sendEmailCode(body)).rejects.toThrow('Failed to send 2FA code: 400 Bad Request');
   });
 
   it('does not activate 2FA if FusionAuth returns error', async () => {
