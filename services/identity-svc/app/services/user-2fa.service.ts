@@ -9,6 +9,7 @@ import type {
   Send2FaCodeResponse,
   Activate2FaResponse,
 } from '@domain/interfaces/user-2fa-service';
+import { BadValueError } from '@intterra/errors';
 
 export class User2FaService implements IUser2FaService {
   constructor(
@@ -23,7 +24,32 @@ export class User2FaService implements IUser2FaService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
-    return await this.user2FaRepo.send2FaCode(body);
+
+    // Handle method-specific logic in service layer
+    if (body.method === 'authenticator') {
+      // For authenticator method, generate TOTP secret directly
+      const secret = await this.user2FaRepo.generateTotpSecret(body.tenantId.attributes.value);
+      const response: Send2FaCodeResponse = {
+        message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
+        secret: secret.secret,
+        secretBase32Encoded: secret.secretBase32Encoded,
+      };
+      return response;
+    }
+
+    // Email method validations
+    if (body.method === 'email') {
+      if (body.userId === null || body.userId === undefined) {
+        throw new BadValueError('User ID is required');
+      }
+      if (body.email === undefined || body.email === null || body.email.trim() === '') {
+        throw new BadValueError('Email is required for email method');
+      }
+      // Send email code through repository
+      return await this.user2FaRepo.sendEmailCode(body);
+    }
+
+    throw new BadValueError('Invalid 2FA method');
   }
 
   async activate2Fa(principal: Principal, body: UserActivate2FaRequest): Promise<Activate2FaResponse> {

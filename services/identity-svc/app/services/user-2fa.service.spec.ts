@@ -7,6 +7,7 @@ import type {
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
+import { BadValueError } from '@intterra/errors';
 
 function createMockPrincipal(): Principal {
   return {
@@ -20,7 +21,8 @@ describe('User2FaService', () => {
   let service: User2FaService;
   let mockAuthz: { enforceOrThrow: ReturnType<typeof vi.fn> };
   let mockRepo: {
-    send2FaCode: ReturnType<typeof vi.fn>;
+    sendEmailCode: ReturnType<typeof vi.fn>;
+    generateTotpSecret: ReturnType<typeof vi.fn>;
     activate2Fa: ReturnType<typeof vi.fn>;
     deactivate2Fa: ReturnType<typeof vi.fn>;
   };
@@ -31,7 +33,8 @@ describe('User2FaService', () => {
       enforceOrThrow: vi.fn().mockResolvedValue(undefined),
     };
     mockRepo = {
-      send2FaCode: vi.fn(),
+      sendEmailCode: vi.fn(),
+      generateTotpSecret: vi.fn(),
       activate2Fa: vi.fn(),
       deactivate2Fa: vi.fn(),
     };
@@ -39,22 +42,70 @@ describe('User2FaService', () => {
     principal = createMockPrincipal();
   });
 
-  it('calls enforceOrThrow and send2FaCode for send2FaCode', async () => {
-    const body: User2FaRequest = {
-      tenantId: principal.tenantId,
-      userId: principal.userId,
-      method: 'email',
-      email: 'user@example.com',
-    };
-    mockRepo.send2FaCode.mockResolvedValue('ok');
-    const result = await service.send2FaCode(principal, body);
-    expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
-      principal,
-      '2fa-activation-code:create',
-      expect.objectContaining({ id: principal.userId.attributes.value }),
-    );
-    expect(mockRepo.send2FaCode).toHaveBeenCalledWith(body);
-    expect(result).toBe('ok');
+  describe('send2FaCode', () => {
+    it('calls enforceOrThrow and sendEmailCode for email method', async () => {
+      const body: User2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+      };
+      mockRepo.sendEmailCode.mockResolvedValue({ message: '2FA code sent successfully. Please check your email.' });
+      const result = await service.send2FaCode(principal, body);
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        '2fa-activation-code:create',
+        expect.objectContaining({ id: principal.userId.attributes.value }),
+      );
+      expect(mockRepo.sendEmailCode).toHaveBeenCalledWith(body);
+      expect(result).toEqual({ message: '2FA code sent successfully. Please check your email.' });
+    });
+
+    it('calls enforceOrThrow and generateTotpSecret for authenticator method', async () => {
+      const body: User2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'authenticator',
+      };
+      mockRepo.generateTotpSecret.mockResolvedValue({
+        secret: 'test-secret',
+        secretBase32Encoded: 'test-secret-base32',
+      });
+      const result = await service.send2FaCode(principal, body);
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        '2fa-activation-code:create',
+        expect.objectContaining({ id: principal.userId.attributes.value }),
+      );
+      expect(mockRepo.generateTotpSecret).toHaveBeenCalledWith(principal.tenantId.attributes.value);
+      expect(result).toEqual({
+        message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
+        secret: 'test-secret',
+        secretBase32Encoded: 'test-secret-base32',
+      });
+    });
+
+    it('throws BadValueError when email is missing for email method', async () => {
+      const body = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email' as const,
+        email: '',
+      };
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow(BadValueError);
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow('Email is required for email method');
+    });
+
+    it('throws BadValueError when userId is null for email method', async () => {
+      const body = {
+        tenantId: principal.tenantId,
+        userId: null as any,
+        method: 'email' as const,
+        email: 'user@example.com',
+      };
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow(BadValueError);
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow('User ID is required');
+    });
   });
 
   it('calls enforceOrThrow and activate2Fa for activate2Fa', async () => {

@@ -22,38 +22,21 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   }
 
   /**
-   * Sends a 2FA verification code to the user or generates TOTP secret for authenticator
+   * Sends a 2FA verification code to the user's email
    *
-   * For email method: Sends a verification code to the user's email
-   * For authenticator method: Generates and returns a TOTP secret for QR code generation
-   *
-   * @param body - Request containing tenant ID, user ID, method, and optional email
-   * @returns Response with success message and optional TOTP secret for authenticator method
+   * @param body - Request containing tenant ID, user ID, and email
+   * @returns Response with success message
    * @throws {BadValueError} When user ID is missing or email validation fails
    * @throws {NotFoundError} When user is not found in the database
    */
-  async send2FaCode(body: User2FaRequest): Promise<Send2FaCodeResponse> {
-    // For authenticator method, generate and return secret (no code sent)
-    if (body.method === 'authenticator') {
-      const secret = await this.generateTotpSecret(body.tenantId.attributes.value);
-
-      const response: Send2FaCodeResponse = {
-        message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
-        secret: secret.secret,
-        secretBase32Encoded: secret.secretBase32Encoded,
-      };
-      return response;
-    }
-
+  async sendEmailCode(body: Extract<User2FaRequest, { method: 'email' }>): Promise<Send2FaCodeResponse> {
     // Email method validations
     if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
     }
 
-    if (body.method === 'email') {
-      if (body.email === undefined || body.email === null || body.email.trim() === '') {
-        throw new BadValueError('Email is required for email method');
-      }
+    if (body.email === undefined || body.email === null || body.email.trim() === '') {
+      throw new BadValueError('Email is required for email method');
     }
 
     const userData = await this._client
@@ -90,12 +73,11 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   /**
    * Generates a TOTP secret from FusionAuth for authenticator setup
    *
-   * @private
    * @param tenantId - The tenant ID for the request
    * @returns Object containing the secret and its base32 encoded version
    * @throws {Error} When FusionAuth API call fails or returns invalid data
    */
-  private async generateTotpSecret(tenantId: string): Promise<{ secret: string; secretBase32Encoded: string }> {
+  async generateTotpSecret(tenantId: string): Promise<{ secret: string; secretBase32Encoded: string }> {
     const response = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
       method: 'GET',
       headers: {
