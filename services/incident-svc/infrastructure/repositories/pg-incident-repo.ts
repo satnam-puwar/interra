@@ -44,6 +44,7 @@ export class PgIncidentRepo implements IIncidentRepository {
       })
       .onConflict(oc => {
         // Build update object dynamically - only include defined fields
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const updates: Record<string, any> = {
           updatedBy: incident.updatedBy.attributes.value,
           updatedAt: incident.updatedAt,
@@ -71,13 +72,16 @@ export class PgIncidentRepo implements IIncidentRepository {
           updates.locationDescription = incident.attributes.locationDescription;
         if (incident.attributes.geom !== undefined) updates.geom = incident.attributes.geom;
         if (incident.attributes.isPublic !== undefined) updates.isPublic = incident.attributes.isPublic;
-        if (incident.attributes.hasAttachments !== undefined) updates.hasAttachments = incident.attributes.hasAttachments;
+        if (incident.attributes.hasAttachments !== undefined)
+          updates.hasAttachments = incident.attributes.hasAttachments;
         if (incident.attributes.parentIncidentId !== undefined)
           updates.parentIncidentId = incident.attributes.parentIncidentId?.attributes.value;
-        if (incident.attributes.hyperlinks !== undefined)
-          updates.hyperlinks = incident.attributes.hyperlinks
-            ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
-            : null;
+        if (incident.attributes.hyperlinks !== undefined) {
+          updates.hyperlinks =
+            incident.attributes.hyperlinks.length > 0
+              ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+              : null;
+        }
 
         return oc
           .column('id')
