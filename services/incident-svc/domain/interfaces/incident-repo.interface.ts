@@ -68,4 +68,6 @@ export interface IIncidentRepository {
   save(incident: Incident): Promise<Incident>;
   getById(incidentId: UUID, tenantId: UUID): Promise<Incident | null>;
   getIncidentList(query: IncidentListRepoQuery): Promise<IncidentListRepoResponse>;
+  replaceIncidentCounties(incidentId: UUID, countyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void>;
+  replaceIncidentAgencies(incidentId: UUID, agencyIds: UUID[], tenantId: UUID, userId: UUID): Promise<void>;
 }

@@ -9,3 +9,4 @@ export * from './incident-type.dto';
 export * from './incident.dto';
 export type * from './perimeter.dto';
 export type * from './wildfire-metadata.dto';
+export * from './resource-url.dto';

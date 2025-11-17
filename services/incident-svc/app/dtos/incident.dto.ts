@@ -9,6 +9,7 @@ import type { Point } from 'geojson';
 import { transformCountyToDTO, type CountyDTO } from './county.dto';
 import { transformAgencyToDTO, type AgencyDTO } from './agency.dto';
 import { transformCommandTeamToDTO, type CommandTeamDTO } from './command-team.dto';
+import { transformResourceUrlToDTO, type ResourceUrlDTO } from './resource-url.dto';
 import { transformIncidentStatusToDTO, type IncidentStatusDTO } from './incident-status.dto';
 import { transformIncidentTypeToDTO, type IncidentTypeDTO } from './incident-type.dto';
 
@@ -102,6 +103,7 @@ export interface IncidentDetailsDTO {
     commandTeamDetails?: CommandTeamDTO | undefined;
     wildfireMetadata?: WildfireMetadataDTO | undefined;
     perimeters: PerimeterDTO[];
+    resourceUrls: ResourceUrlDTO[];
   };
 }
 
@@ -206,6 +208,7 @@ export function transformIncidentDetailsToDTO(data: IncidentDetailsServiceData):
               fuelType: data.wildfireMetadata.fuelType,
               containmentPercentage: data.wildfireMetadata.containmentPercentage,
               expectedFullContainmentDate: data.wildfireMetadata.expectedFullContainmentDate?.toISOString(),
+              controlDate: data.wildfireMetadata.controlDate?.toISOString(),
             },
           }
         : undefined,
@@ -221,8 +224,11 @@ export function transformIncidentDetailsToDTO(data: IncidentDetailsServiceData):
           affectedArea: perimeter.affectedArea,
           affectedAreaUnitOfMeasure: perimeter.affectedAreaUnitOfMeasure,
           geom: perimeter.geom,
+          name: perimeter.name,
+          description: perimeter.description,
         },
       })),
+      resourceUrls: data.resourceUrls.map(transformResourceUrlToDTO),
     },
   };
 }
