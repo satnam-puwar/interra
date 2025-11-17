@@ -249,7 +249,7 @@ describe('TenantService', () => {
         'New Tenant',
         expect.objectContaining({
           minLength: 8,
-          maxLength: null,
+          maxLength: 256,
           requireUppercase: false,
           requireLowercase: false,
           requireNumber: false,

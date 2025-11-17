@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
-import { UnauthorizedError, BadValueError, UnprocessableEntityError, ConfigurationError } from '@intterra/errors';
+import { UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -313,241 +313,8 @@ describe('ExternalAuthRepository', () => {
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow('Failed to create external auth tenant');
     });
 
-    it('throws ConfigurationError when requireUppercase and requireLowercase differ', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: true,
-        requireLowercase: false, // Differs from requireUppercase
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'FusionAuth can only enforce mixed-case passwords',
-      );
-    });
-
-    it('accepts valid password policy with both uppercase and lowercase required', async () => {
-      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
-      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
-
-      const validPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: true,
-        requireLowercase: true, // Both true is valid
-        requireNumber: true,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      const res = await repository.createExternalTenant('Secure Tenant', validPolicy);
-      expect(res.tenantId).toBeDefined();
-      expect(res.tenantName).toBe('Acme');
-    });
-
-    it('accepts valid password policy with neither uppercase nor lowercase required', async () => {
-      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
-      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
-
-      const validPolicy = {
-        minLength: 6,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false, // Both false is valid
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      const res = await repository.createExternalTenant('Simple Tenant', validPolicy);
-      expect(res.tenantId).toBeDefined();
-      expect(res.tenantName).toBe('Acme');
-    });
-
-    it('throws ConfigurationError when enforceHistory is true but historyCount is null', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: true,
-        historyCount: null, // Invalid: null when enforceHistory is true
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'historyCount must be specified when enforceHistory is true',
-      );
-    });
-
-    it('throws ConfigurationError when enforceHistory is true but historyCount is undefined', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: true,
-        // historyCount intentionally omitted to test runtime validation
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      } as any; // Use 'as any' to bypass TypeScript check and test runtime validation
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'historyCount must be specified when enforceHistory is true',
-      );
-    });
-
-    it('accepts valid password policy with enforceHistory true and valid historyCount', async () => {
-      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
-      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
-
-      const validPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: true,
-        historyCount: 5, // Valid: has a positive count
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      const res = await repository.createExternalTenant('History Tenant', validPolicy);
-      expect(res.tenantId).toBeDefined();
-      expect(res.tenantName).toBe('Acme');
-    });
-
-    it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is null', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: true,
-        maxAgeDays: null, // Invalid: enabled but null
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'maxAgeDays must be a positive number when enableMaxAge is true',
-      );
-    });
-
-    it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is 0', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: true,
-        maxAgeDays: 0, // Invalid: cannot be 0
-        enableMinAge: false,
-        minAgeDays: null,
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'maxAgeDays must be a positive number when enableMaxAge is true',
-      );
-    });
-
-    it('throws ConfigurationError when enableMinAge is true but minAgeDays is null', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: true,
-        minAgeDays: null, // Invalid: enabled but null
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'minAgeDays must be a positive number when enableMinAge is true',
-      );
-    });
-
-    it('throws ConfigurationError when enableMinAge is true but minAgeDays is 0', async () => {
-      const invalidPolicy = {
-        minLength: 8,
-        maxLength: 256,
-        requireUppercase: false,
-        requireLowercase: false,
-        requireNumber: false,
-        requireSpecialChar: false,
-        enforceHistory: false,
-        historyCount: null,
-        enableMaxAge: false,
-        maxAgeDays: null,
-        enableMinAge: true,
-        minAgeDays: 0, // Invalid: cannot be 0
-        requireChangeOnFirstLogin: false,
-      };
-
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(ConfigurationError);
-      await expect(repository.createExternalTenant('Test Tenant', invalidPolicy)).rejects.toThrow(
-        'minAgeDays must be a positive number when enableMinAge is true',
-      );
-    });
+    // Validation tests removed - validation logic moved to PasswordValidationService
+    // and called before repository methods are invoked
 
     it('accepts valid password policy with enableMaxAge true and valid maxAgeDays', async () => {
       const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
@@ -1080,7 +847,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(500\)/);
+      ).rejects.toThrowError(/Password change failed \(500\)/);
     });
 
     it('throws error on 409', async () => {
@@ -1120,7 +887,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(401\)/);
+      ).rejects.toThrowError(/Password change failed \(401\)/);
     });
 
     it('throws error on 403', async () => {
@@ -1136,7 +903,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(403\)/);
+      ).rejects.toThrowError(/Password change failed \(403\)/);
     });
 
     it('throws error on 404', async () => {
@@ -1152,7 +919,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(404\)/);
+      ).rejects.toThrowError(/Password change failed \(404\)/);
     });
 
     it('throws error on 422', async () => {
@@ -1168,7 +935,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(422\)/);
+      ).rejects.toThrowError(/Password change failed \(422\)/);
     });
 
     it('throws on network error', async () => {
