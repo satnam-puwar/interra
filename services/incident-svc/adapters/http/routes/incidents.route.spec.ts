@@ -58,6 +58,7 @@ describe('Incident Routes', () => {
     mockIncidentService = {
       createIncident: vi.fn(),
       getIncidentDetails: vi.fn(),
+      updateIncident: vi.fn(),
       getIncidentList: vi.fn(),
     } as unknown as IIncidentService;
 
@@ -552,6 +553,7 @@ describe('Incident Routes', () => {
 
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [mockPerimeter],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -602,6 +604,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -689,6 +692,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -746,6 +750,7 @@ describe('Incident Routes', () => {
         agencyDetails: [],
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -822,6 +827,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [mockPerimeter1, mockPerimeter2],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
