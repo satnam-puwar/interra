@@ -11,7 +11,7 @@ import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { Kysely } from 'kysely';
-import { BadValueError, NotFoundError } from '@intterra/errors';
+import { BadValueError, NotFoundError, ConfigurationError, ForbiddenError } from '@intterra/errors';
 
 export class PgUser2FaRepo implements IUser2FaRepository {
   private readonly config: ExternalauthConfig;
@@ -63,7 +63,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     if (!response.ok) {
       const statusText = response.statusText || `${response.status}`;
-      throw new Error(`Failed to send 2FA code: ${response.status} ${statusText}`);
+      throw new ForbiddenError(`Failed to send 2FA code: ${response.status} ${statusText}`);
     }
     return {
       message: '2FA code sent successfully. Please check your email.',
@@ -77,7 +77,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @returns Object containing the secret and its base32 encoded version
    * @throws {Error} When FusionAuth API call fails or returns invalid data
    */
-  async generateTotpSecret(tenantId: string): Promise<{ secret: string; secretBase32Encoded: string }> {
+  async generateTotpSecret(tenantId: string): Promise<Send2FaCodeResponse> {
     const response = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
       method: 'GET',
       headers: {
@@ -88,17 +88,18 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     });
 
     if (!response.ok) {
-      throw new Error('Failed to generate TOTP secret');
+      throw new ForbiddenError('Failed to generate TOTP secret');
     }
 
     const data = await response.json();
 
     // Validate that FusionAuth returned the expected fields
     if (typeof data.secret !== 'string' || typeof data.secretBase32Encoded !== 'string') {
-      throw new Error('Authentication provider did not return expected secret fields');
+      throw new BadValueError('Authentication provider did not return expected secret fields');
     }
 
     return {
+      message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
       secret: data.secret,
       secretBase32Encoded: data.secretBase32Encoded,
     };

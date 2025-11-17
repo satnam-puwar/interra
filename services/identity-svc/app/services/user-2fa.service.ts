@@ -28,13 +28,7 @@ export class User2FaService implements IUser2FaService {
     // Handle method-specific logic in service layer
     if (body.method === 'authenticator') {
       // For authenticator method, generate TOTP secret directly
-      const secret = await this.user2FaRepo.generateTotpSecret(body.tenantId.attributes.value);
-      const response: Send2FaCodeResponse = {
-        message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
-        secret: secret.secret,
-        secretBase32Encoded: secret.secretBase32Encoded,
-      };
-      return response;
+      return await this.user2FaRepo.generateTotpSecret(body.tenantId.attributes.value);
     }
 
     // Email method validations
