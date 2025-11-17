@@ -28,6 +28,7 @@ import type { CountiesTable } from './schemas/counties-table';
 import type { PublicIncidentsTable } from './schemas/public-incidents-table';
 import type { IncidentPostTypesTable } from './schemas/incident-post-types-table';
 import type { IncidentPostsTable } from './schemas/incident-posts-table';
+import type { ResourceUrlTable } from './schemas/resource-url-table';
 
 export interface IncidentDatabase {
   // Core schema tables
@@ -51,6 +52,7 @@ export interface IncidentDatabase {
   'core.incident_community_impact': IncidentCommunityImpactTable;
   'core.incident_assigned_resources': IncidentAssignedResourcesTable;
   'core.incident_evacuation_orders_details': IncidentEvacuationOrdersDetailsTable;
+  'core.resource_url': ResourceUrlTable;
 
   // Lookup schema tables
   'lookup.states': StatesTable;

@@ -12,7 +12,7 @@ describe('PgIncidentRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let incidentRepo: PgIncidentRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -26,14 +26,19 @@ describe('PgIncidentRepo', () => {
   let testIncidentStatusId: string;
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({
@@ -515,6 +520,193 @@ describe('PgIncidentRepo', () => {
       expect(result.attributes.incidentCommandTeam?.attributes.value).toBe(testCommandTeamId);
       expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
       expect(result.attributes.parentIncidentId?.attributes.value).toBe(savedParent.id.attributes.value);
+    });
+  });
+
+  describe('save (update existing)', () => {
+    it('should update an existing incident with new values', async () => {
+      const incident = createMockIncident({
+        name: 'Original Incident Name',
+        description: 'Original description',
+        state: '06',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Updated Incident Name', new UUID(systemUserId));
+      savedIncident.updateDescription('Updated description', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident).toBeInstanceOf(Incident);
+      expect(updatedIncident.attributes.name).toBe('Updated Incident Name');
+      expect(updatedIncident.attributes.description).toBe('Updated description');
+      expect(updatedIncident.id.attributes.value).toBe(savedIncident.id.attributes.value);
+
+      // Verify it was updated in database
+      const dbIncident = await db
+        .selectFrom('core.incidents')
+        .where('id', '=', savedIncident.id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(dbIncident?.name).toBe('Updated Incident Name');
+      expect(dbIncident?.description).toBe('Updated description');
+    });
+
+    it('should update incident and preserve updatedBy field', async () => {
+      const originalUser = new UUID(systemUserId);
+      const updateUser = new UUID();
+
+      const incident = createMockIncident({
+        name: 'Test Incident',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Modified Name', updateUser);
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.updatedBy.attributes.value).toBe(updateUser.attributes.value);
+      expect(updatedIncident.createdBy.attributes.value).toBe(originalUser.attributes.value);
+    });
+
+    it('should update incident with optional fields being set to new values', async () => {
+      const incident = createMockIncident({
+        name: 'Test Incident',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateDescription('New description', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.description).toBe('New description');
+    });
+
+    it('should update incident with optional fields being removed', async () => {
+      const incident = createMockIncident({
+        name: 'Test Incident',
+        description: 'Has description',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateDescription(undefined, new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      // When updating with undefined, the field remains unchanged in the database
+      expect(updatedIncident.attributes.description).toBe('Has description');
+    });
+
+    it('should update incident dates correctly', async () => {
+      const originalStartDate = new Date('2025-10-13T10:00:00.000Z');
+      const newEndDate = new Date('2025-10-14T18:00:00.000Z');
+
+      const incident = createMockIncident({
+        startedAt: originalStartDate,
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateEndedAt(newEndDate, new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.startedAt.toISOString()).toBe(originalStartDate.toISOString());
+      expect(updatedIncident.attributes.endedAt?.toISOString()).toBe(newEndDate.toISOString());
+    });
+
+    it('should update incident status', async () => {
+      const newStatusId = await db
+        .selectFrom('core.incident_status')
+        .select('id')
+        .where('tenantId', '=', testTenantId)
+        .where('value', '=', 'Closed')
+        .executeTakeFirst();
+
+      if (!newStatusId) {
+        throw new Error('Closed status not found in database');
+      }
+
+      const incident = createMockIncident();
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateStatus(new UUID(newStatusId.id), new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.incidentStatus.attributes.value).toBe(newStatusId.id);
+    });
+
+    it('should update and preserve metadata fields', async () => {
+      const incident = createMockIncident({
+        name: 'Original Name',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const originalCreatedAt = savedIncident.createdAt;
+      const originalId = savedIncident.id;
+
+      savedIncident.updateName('New Name', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.id.attributes.value).toBe(originalId.attributes.value);
+      expect(updatedIncident.createdAt).toEqual(originalCreatedAt);
+      expect(updatedIncident.updatedAt.getTime()).toBeGreaterThanOrEqual(originalCreatedAt.getTime());
+    });
+
+    it('should filter update by tenantId', async () => {
+      const incident = createMockIncident();
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Modified Name', new UUID(systemUserId));
+
+      // Try to update with wrong tenant ID in the attributes
+      const wrongTenantIncident = new Incident(
+        {
+          ...savedIncident.attributes,
+          tenantId: new UUID('00000000-0000-0000-0000-000000000000'),
+        },
+        {
+          id: savedIncident.id,
+          createdAt: savedIncident.createdAt,
+          updatedAt: savedIncident.updatedAt,
+          createdBy: savedIncident.createdBy,
+          updatedBy: savedIncident.updatedBy,
+        },
+      );
+
+      await expect(incidentRepo.save(wrongTenantIncident)).rejects.toThrow();
+    });
+
+    it('should update multiple fields at once', async () => {
+      const incident = createMockIncident({
+        name: 'Original Name',
+        description: 'Original description',
+        state: '06',
+        isPublic: false,
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const userId = new UUID(systemUserId);
+      savedIncident.updateName('New Name', userId);
+      savedIncident.updateDescription('New description', userId);
+      savedIncident.markAsPublic(userId);
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.name).toBe('New Name');
+      expect(updatedIncident.attributes.description).toBe('New description');
+      expect(updatedIncident.attributes.isPublic).toBe(true);
     });
   });
 

@@ -33,6 +33,7 @@ export class PgCountyRepo implements ICountyRepository {
       .selectAll('c')
       .where('ic.incidentId', '=', incidentId.attributes.value)
       .where('ic.tenantId', '=', tenantId.attributes.value)
+      .where('ic.deletedAt', 'is', null)
       .execute();
 
     return countyDetails.map(reconstructCounty);
