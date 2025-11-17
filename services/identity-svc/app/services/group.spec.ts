@@ -1348,23 +1348,24 @@ describe('GroupService', () => {
       groupRepo.save.mockResolvedValue(updatedGroup);
 
       // Mock role repository to return role information
-      roleRepo.getRoleById.mockImplementation(async (tenantId, id) =>
-        Promise.resolve({
-          role: {
-            id,
-            attributes: {
-              name: 'Test Role',
-              description: 'Test role description',
-              tenantId,
-              isActive: true,
-            },
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: validUserId,
-            updatedBy: validUserId,
-            isDeleted: false,
-          } as any,
-        }),
+      roleRepo.getRolesByIds.mockResolvedValue(
+        roleIds.map(
+          id =>
+            ({
+              id: new UUID(id),
+              attributes: {
+                name: 'Test Role',
+                description: 'Test role description',
+                moduleId: new UUID('550e8400-e29b-41d4-a716-446655440099'),
+                isActive: true,
+              },
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              createdBy: validUserId,
+              updatedBy: validUserId,
+              isDeleted: false,
+            }) as any,
+        ),
       );
 
       const result = await service.updateGroup(
@@ -1378,7 +1379,11 @@ describe('GroupService', () => {
 
       expect(result).toBe(updatedGroup);
       expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
-      expect(roleRepo.getRoleById).toHaveBeenCalledTimes(roleIds.length);
+      expect(roleRepo.getRolesByIds).toHaveBeenCalledTimes(1);
+      expect(roleRepo.getRolesByIds).toHaveBeenCalledWith(
+        existingGroup.attributes.tenantId,
+        roleIds.map(id => new UUID(id)),
+      );
     });
   });
 
