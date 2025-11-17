@@ -1227,31 +1227,46 @@ export class PgInvitationRepo implements IInvitationRepository {
     return formattedInvitations;
   }
 
-  async deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void> {
+  async deleteGuestInvitations(ids: UUID[], deletedBy: UUID, tenantId: UUID): Promise<void> {
+    if (ids.length === 0) return;
+
     await this._client.transaction().execute(async trx => {
-      // Use RETURNING to ensure we can detect when no row was updated and throw
-      await trx
+      // Convert to primitive id strings
+      const stringIds = ids.map(id => id.attributes.value);
+
+      // Update invitations and return all affected ids so we can detect missing ones
+      const updatedRows = await trx
         .updateTable('identity.guest_invitations')
         .set({
           isDeleted: true,
           updatedBy: deletedBy.attributes.value,
+          updatedAt: new Date(),
         })
-        .where('id', '=', id.attributes.value)
+        .where('id', 'in', stringIds)
         .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
         .returning('id')
-        .executeTakeFirstOrThrow()
-        .catch((error: unknown) => {
-          if (error instanceof Error && error.message.includes('no result')) {
-            throw new NotFoundError(`Guest invitation with ID ${id.attributes.value} not found`);
-          }
-          throw new Error('Failed to delete guest invite', { cause: error });
-        });
+        .execute();
 
+      const updatedIds = updatedRows.map(r => r.id as string);
+
+      // If nothing was updated, treat as not found
+      if (updatedIds.length === 0) {
+        throw new NotFoundError(`One or more guest invitations not found`);
+      }
+
+      // If some requested ids were not updated, surface which ones are missing
+      const updatedSet = new Set(updatedIds);
+      const missing = stringIds.filter(sid => !updatedSet.has(sid));
+      if (missing.length > 0) {
+        throw new NotFoundError(`Guest invitations not found: ${missing.join(', ')}`);
+      }
+
+      // Only mark events for invitations that were actually updated
       await trx
         .updateTable('identity.guest_invitation_events')
-        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value })
-        .where('guestInvitationId', '=', id.attributes.value)
+        .set({ isDeleted: true, updatedBy: deletedBy.attributes.value, updatedAt: new Date() })
+        .where('guestInvitationId', 'in', updatedIds)
         .execute();
     });
   }

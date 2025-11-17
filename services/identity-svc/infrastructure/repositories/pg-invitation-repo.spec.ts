@@ -273,7 +273,7 @@ describe('PgInvitationRepo', async () => {
     expect(events.some(e => e.eventType === 'REVOKED')).toBe(true);
   });
 
-  it('deleteGuestInvitation: marks invitation and events as deleted or throws when not found', async () => {
+  it('deleteGuestInvitations: marks invitation and events as deleted or throws when not found', async () => {
     const created = await invitationRepo.saveMany([
       {
         type: 'create' as const,
@@ -290,8 +290,12 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    // Delete it
-    await invitationRepo.deleteGuestInvitation(created[0].id as UUID, new UUID(systemUserId), new UUID(systemUserId));
+    // Delete it (bulk API expects an array of IDs)
+    await invitationRepo.deleteGuestInvitations(
+      [created[0].id as UUID],
+      new UUID(systemUserId),
+      new UUID(systemUserId),
+    );
 
     const inv = await db
       .selectFrom('identity.guest_invitations')
@@ -310,7 +314,7 @@ describe('PgInvitationRepo', async () => {
 
     // Deleting a non-existent or already deleted invitation should throw NotFoundError
     await expect(
-      invitationRepo.deleteGuestInvitation(new UUID(), new UUID(systemUserId), new UUID(systemUserId)),
+      invitationRepo.deleteGuestInvitations([new UUID()], new UUID(systemUserId), new UUID(systemUserId)),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
