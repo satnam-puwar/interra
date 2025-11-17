@@ -1,6 +1,11 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
@@ -86,7 +91,7 @@ export const createEventTypeRoute: FastifyPluginCallback<CreateEventTypeRouteOpt
         eventType: body.eventType,
         description: body.description,
         schemaVersion: body.schemaVersion ?? '1.0',
-        jsonSchema: body.jsonSchema,
+        jsonSchema: body.jsonSchema ?? null,
       });
 
       return reply.code(201).send({

@@ -1,5 +1,5 @@
 import type { EventLog } from '@domain/entities/event-log.entity';
-import type { IPiiHandler } from '@domain/interfaces/pii-handler.interface';
+import type { IPIIHandler } from '@domain/interfaces/pii-handler.interface';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
@@ -11,7 +11,7 @@ import { SERVICE_NAME } from '@src/service-name';
 export const key = 'event.get' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
   piiLevel?: 'masked' | 'partial' | 'decrypted';
 };
 
@@ -22,7 +22,7 @@ export type Response = {
 export type Deps = {
   eventLogRepository: IEventLogRepository;
   authorizationService: IAuthorizationService;
-  piiHandler: IPiiHandler;
+  piiHandler: IPIIHandler;
 };
 
 export class GetEvent implements KeyedUseCase<Ctx, typeof key, Request, Response> {
@@ -41,7 +41,7 @@ export class GetEvent implements KeyedUseCase<Ctx, typeof key, Request, Response
     const event = await eventLogRepository.findById(request.id, resolvedTenantId);
 
     if (!event) {
-      throw new NotFoundError(`Event with ID ${request.id} not found`);
+      throw new NotFoundError(`Event with ID ${request.id.attributes.value} not found`);
     }
 
     // Apply PII handling
@@ -56,14 +56,14 @@ export class GetEvent implements KeyedUseCase<Ctx, typeof key, Request, Response
    */
   private static async enforceEventRead(
     principal: Principal,
-    eventId: string,
+    eventId: UUID,
     tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'event-log',
-      id: eventId,
-      uri: `tenant/${tenantId.attributes.value}/event/${eventId}`,
+      id: eventId.attributes.value,
+      uri: `tenant/${tenantId.attributes.value}/event/${eventId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };

@@ -1,15 +1,16 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface PIIAccessLog {
-  id: string;
-  eventLogId: string;
-  principalId: string;
-  tenantId: string;
+  id: UUID;
+  eventLogId: UUID;
+  principalId: UUID;
+  tenantId: UUID;
   accessType: PIIAccessType;
   piiFields: string[]; // Array of PII field paths that were accessed
   accessReason?: string;
-  ipAddress?: string;
-  userAgent?: string;
-  sessionId?: string;
-  correlationId?: string;
+  ipAddress?: string | undefined;
+  userAgent?: string | undefined;
+  sessionId?: string | undefined;
+  correlationId?: string | undefined;
   accessedAt: Date;
   riskScore?: number; // 0-100 risk assessment
   complianceFlags?: Record<string, unknown>;
@@ -17,23 +18,21 @@ export interface PIIAccessLog {
 }
 
 export interface CreatePIIAccessLogRequest {
-  eventLogId: string;
-  principalId: string;
-  tenantId: string;
+  eventLogId: UUID;
+  principalId: UUID;
+  tenantId: UUID;
   accessType: PIIAccessType;
   piiFields: string[];
-  accessReason?: string | undefined;
+  accessReason: string;
   ipAddress?: string | undefined;
   userAgent?: string | undefined;
   sessionId?: string | undefined;
   correlationId?: string | undefined;
-  riskScore?: number | undefined;
-  complianceFlags?: Record<string, unknown> | undefined;
 }
 
 export interface PIIAccessLogSearchCriteria {
-  eventLogId?: string;
-  principalId?: string;
+  eventLogId?: UUID;
+  principalId?: UUID;
   accessType?: PIIAccessType;
   piiField?: string;
   dateFrom?: Date;
@@ -64,16 +63,6 @@ export const PII_ACCESS_TYPES: PIIAccessType[] = [
   'classify',
   'anonymize',
 ];
-
-export interface PIIAccessContext {
-  principalId: string;
-  tenantId: string;
-  sessionId?: string;
-  ipAddress?: string;
-  userAgent?: string;
-  accessReason?: string;
-  correlationId?: string;
-}
 
 // Risk scoring helpers
 export interface PIIRiskFactors {

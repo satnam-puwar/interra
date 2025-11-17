@@ -1,6 +1,11 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
@@ -114,7 +119,7 @@ export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificatio
 
       return reply.send({
         success: true,
-        data: rules.map((rule) => ({
+        data: rules.map(rule => ({
           id: rule.id.attributes.value,
           tenantId: rule.attributes.tenantId.attributes.value,
           ruleName: rule.attributes.ruleName,

@@ -27,7 +27,7 @@ async function startServer(): Promise<void> {
 
     // Create DI container with logger
     container = await createEventLogServiceContainer({ logger, config });
-    
+
     // Build mediator from container
     const mediator = buildMediator(container);
 
@@ -64,8 +64,8 @@ async function startServer(): Promise<void> {
         fastify.log.info('Server closed');
 
         // Close database connection
-        if (container?.databaseService != null) {
-          await container.databaseService.close();
+        if (container?.dbService != null) {
+          await container.dbService.close();
           fastify.log.info('Database connection closed');
         }
 

@@ -11,11 +11,11 @@ export interface HealthRoutesOptions {
 
 export const buildHealthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
-  
+
   // Register individual routes
   fastify.register(checkHealthRoute, { mediator });
   fastify.register(checkLivenessRoute, { mediator });
   fastify.register(checkReadinessRoute, { mediator });
-  
+
   done();
 };

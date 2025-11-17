@@ -1,11 +1,17 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const eventSearchQuerySchema = Type.Object({
   userId: Type.Optional(Type.String({ format: 'uuid' })),
@@ -101,10 +107,10 @@ export const searchEventsRoute: FastifyPluginCallback<SearchEventsRouteOptions> 
       const { query } = request;
 
       const criteria = {
-        tenantId: ctx.resolvedTenantId.attributes.value,
+        tenantId: ctx.resolvedTenantId,
         limit: query.limit ?? 100,
         sortOrder: (query.sort === 'createdAt:asc' ? 'asc' : 'desc') as 'asc' | 'desc',
-        ...(query.userId != null && { userId: query.userId }),
+        ...(query.userId != null && { userId: new UUID(query.userId) }),
         ...(query.service != null && { service: query.service }),
         ...(query.eventType != null && { eventType: query.eventType }),
         ...(query.fromDate != null && { fromDate: new Date(query.fromDate) }),
@@ -116,7 +122,7 @@ export const searchEventsRoute: FastifyPluginCallback<SearchEventsRouteOptions> 
       // Execute use case through mediator
       const { result } = await mediator.execute('event.search', ctx, {
         criteria,
-        piiLevel: query.piiLevel,
+        piiLevel: query.piiLevel ?? 'masked',
       });
 
       return reply.send({

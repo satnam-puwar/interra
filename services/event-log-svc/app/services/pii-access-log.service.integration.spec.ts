@@ -1,3 +1,4 @@
+// TODO - replace these with use-case tests once the service is deprecated
 import type { CreatePIIAccessLogRequest, PIIAccessContext, PIIAccessLog } from '@domain/entities/pii-access-log.entity';
 import type { IEventLogAuthorizationClient } from '@domain/interfaces';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';

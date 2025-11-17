@@ -1,13 +1,12 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   PIIAccessLog,
-  CreatePIIAccessLogRequest,
   PIIAccessLogSearchCriteria,
   PaginatedPIIAccessLogResult,
 } from '../entities/pii-access-log.entity';
 
 export interface IPIIAccessLogRepository {
-  create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog>;
+  create(request: PIIAccessLog): Promise<PIIAccessLog>;
   findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null>;
   findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult>;
   findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]>;

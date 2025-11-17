@@ -1,8 +1,5 @@
 import type { Ctx as CommonContext } from '@intterra/event-log';
-import {
-  makeLogPIIAccess,
-  type Deps as LogPIIAccessDeps,
-} from './log-pii-access/log-pii-access.use-case';
+import { makeLogPIIAccess, type Deps as LogPIIAccessDeps } from './log-pii-access/log-pii-access.use-case';
 import {
   makeGetPIIAccessLog,
   type Deps as GetPIIAccessLogDeps,

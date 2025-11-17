@@ -1,4 +1,7 @@
-import type { PIIClassificationRule, UpdatePIIClassificationRuleRequest } from '@domain/entities/pii-classification.entity';
+import type {
+  PIIClassificationRule,
+  UpdatePIIClassificationRuleRequest,
+} from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';
@@ -33,14 +36,20 @@ export class UpdateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
     const { piiClassificationRuleRepository, authorizationService } = this.deps;
 
     // Enforce authorization
-    await UpdateClassificationRule.enforcePIIClassificationWrite(principal, 'update', request.id, resolvedTenantId, authorizationService);
+    await UpdateClassificationRule.enforcePIIClassificationWrite(
+      principal,
+      'update',
+      request.id,
+      resolvedTenantId,
+      authorizationService,
+    );
 
     // Get existing rule
     const ruleId = new UUID(request.id);
     const rule = await piiClassificationRuleRepository.findById(ruleId, resolvedTenantId);
 
     if (!rule) {
-      throw new NotFoundError('PIIClassificationRule', request.id);
+      throw new NotFoundError(`Unable to locate PIIClassificationRule with id ${request.id}`);
     }
 
     // Update rule using domain method
@@ -67,13 +76,15 @@ export class UpdateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
       id: id ?? '*',
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: id
-        ? `tenant/${tenantId.attributes.value}/pii-classification/${id}`
-        : `tenant/${tenantId.attributes.value}/pii-classification`,
+      uri:
+        id != null
+          ? `tenant/${tenantId.attributes.value}/pii-classification/${id}`
+          : `tenant/${tenantId.attributes.value}/pii-classification`,
     };
 
-    await authorizationService.enforceOrThrow(principal, action, resource, id ? 'fine' : 'coarse');
+    await authorizationService.enforceOrThrow(principal, action, resource, 'fine');
   }
 }
 
-export const makeUpdateClassificationRule = (deps: Deps): UpdateClassificationRule => new UpdateClassificationRule(deps);
+export const makeUpdateClassificationRule = (deps: Deps): UpdateClassificationRule =>
+  new UpdateClassificationRule(deps);

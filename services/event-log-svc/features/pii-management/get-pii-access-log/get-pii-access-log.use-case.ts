@@ -10,7 +10,7 @@ import { SERVICE_NAME } from '@src/service-name';
 export const key = 'pii-access.get' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
 };
 
 export type Response = {
@@ -35,10 +35,10 @@ export class GetPIIAccessLog implements KeyedUseCase<Ctx, typeof key, Request, R
     await GetPIIAccessLog.enforcePIIAuditRead(principal, request.id, resolvedTenantId, authorizationService);
 
     // Get access log
-    const accessLog = await piiAccessLogRepository.findById(request.id, resolvedTenantId);
+    const accessLog = await piiAccessLogRepository.findById(request.id.attributes.value, resolvedTenantId);
 
     if (!accessLog) {
-      throw new NotFoundError('PIIAccessLog', request.id);
+      throw new NotFoundError(`Unable to locate PIIAccessLog with id ${request.id.attributes.value}`);
     }
 
     return { accessLog };
@@ -49,18 +49,16 @@ export class GetPIIAccessLog implements KeyedUseCase<Ctx, typeof key, Request, R
    */
   private static async enforcePIIAuditRead(
     principal: Principal,
-    id: string | undefined,
+    id: UUID,
     tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'pii-audit',
-      id: id ?? '*',
+      id: id.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: id
-        ? `tenant/${tenantId.attributes.value}/pii-audit/${id}`
-        : `tenant/${tenantId.attributes.value}/pii-audit`,
+      uri: `tenant/${tenantId.attributes.value}/pii-audit/${id.attributes.value}`,
     };
 
     await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');

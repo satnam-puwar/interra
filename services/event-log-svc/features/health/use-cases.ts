@@ -1,35 +1,16 @@
 // Feature-level use case aggregator for health
 import type { Ctx as CommonContext } from '@intterra/event-log';
-import {
-  makeCheckHealth,
-  type Deps as CheckHealthDeps,
-} from './check-health/check-health.use-case';
-import {
-  makeCheckLiveness,
-  type Deps as CheckLivenessDeps,
-} from './check-liveness/check-liveness.use-case';
-import {
-  makeCheckReadiness,
-  type Deps as CheckReadinessDeps,
-} from './check-readiness/check-readiness.use-case';
+import { makeGetReadyUseCase, type Deps as GetReadyDeps } from './get-ready/get-ready.use-case';
 
 // Context and Dependencies
 export type Ctx = CommonContext;
-export type Deps = CheckHealthDeps & CheckLivenessDeps & CheckReadinessDeps;
+export type Deps = GetReadyDeps;
 
 // Tuple builder to preserve literal key types
-export type BuiltUseCases = readonly [
-  ReturnType<typeof makeCheckHealth>,
-  ReturnType<typeof makeCheckLiveness>,
-  ReturnType<typeof makeCheckReadiness>,
-];
+export type BuiltUseCases = readonly [ReturnType<typeof makeGetReadyUseCase>];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
-  return [
-    makeCheckHealth(deps),
-    makeCheckLiveness(deps),
-    makeCheckReadiness(deps),
-  ] as const;
+  return [makeGetReadyUseCase(deps)] as const;
 }
 
 // Types for mediator generics

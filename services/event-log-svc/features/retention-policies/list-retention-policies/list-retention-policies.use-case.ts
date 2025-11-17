@@ -1,6 +1,5 @@
 import {
   type PaginatedRetentionPolicyResult,
-  RetentionPolicy,
   type RetentionPolicySearchCriteria,
 } from '@domain/entities/retention-policy.entity';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';

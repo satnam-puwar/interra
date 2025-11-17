@@ -1,11 +1,16 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
-import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const eventTypeIdParamsSchema = Type.Object({
   id: Type.String({
@@ -69,13 +74,13 @@ export const deactivateEventTypeRoute: FastifyPluginCallback<DeactivateEventType
       const { id } = request.params;
 
       // Execute use case through mediator
-      await mediator.execute('event-type.deactivate', ctx, { id });
+      await mediator.execute('event-type.deactivate', ctx, { id: new UUID(id) });
 
       return reply.send({
         success: true,
         meta: {
           timestamp: new Date().toISOString(),
-          correlationId: uuidv4(),
+          correlationId: new UUID().attributes.value,
         },
       });
     },

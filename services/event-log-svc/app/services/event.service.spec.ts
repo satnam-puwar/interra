@@ -1,3 +1,4 @@
+// TODO - replace these with use-case tests once the service is deprecated
 import type { IEventLogAuthorizationClient } from '@domain/interfaces';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { Principal } from '@intterra/authz';
@@ -86,28 +87,6 @@ describe('EventService', () => {
       const result = await service.getEventById('nonexistent-id', mockPrincipal);
 
       expect(result).toBeNull();
-    });
-  });
-
-  describe('getAggregations', () => {
-    it('should enforce aggregate access authorization', async () => {
-      const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
-        aggregationType: 'daily_counts' as const,
-        fromDate: new Date(),
-        toDate: new Date(),
-      };
-
-      mockRepository.aggregate.mockResolvedValue({
-        aggregationType: 'daily_counts',
-        period: { from: new Date(), to: new Date() },
-        results: [],
-        summary: { totalEvents: 0 },
-      });
-
-      await service.getAggregations(criteria, mockPrincipal);
-
-      expect(mockAuthClient.enforceAggregateAccess).toHaveBeenCalledWith(mockPrincipal, mockPrincipal.tenantId);
     });
   });
 

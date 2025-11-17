@@ -12,12 +12,12 @@ export interface EventTypeRoutesOptions {
 
 export const buildEventTypeRoutes: FastifyPluginCallback<EventTypeRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
-  
+
   // Register individual routes
   fastify.register(createEventTypeRoute, { mediator });
   fastify.register(deactivateEventTypeRoute, { mediator });
   fastify.register(getEventTypesRoute, { mediator });
   fastify.register(updateEventTypeRoute, { mediator });
-  
+
   done();
 };

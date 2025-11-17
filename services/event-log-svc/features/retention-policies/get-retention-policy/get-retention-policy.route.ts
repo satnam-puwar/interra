@@ -1,6 +1,11 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
@@ -40,11 +45,7 @@ export interface GetRetentionPolicyRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getRetentionPolicyRoute: FastifyPluginCallback<GetRetentionPolicyRouteOptions> = (
-  fastify,
-  opts,
-  done,
-) => {
+export const getRetentionPolicyRoute: FastifyPluginCallback<GetRetentionPolicyRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{

@@ -1,9 +1,10 @@
+// TODO - move these tests to the events/create-event/create-event.usecase.spec.ts file once the handler is deprecated
 import type { EventLog } from '@domain/entities/event-log.entity';
 import type { IEventService, IPIIAccessLogService, IPIIClassificationService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CreateLogMessage } from '../schemas/create-log-message.schema';
+import type { CreateLogMessage } from '../../../features/events/create-event/create-log-message.schema';
 import { CreateLogMessageHandler } from './create-log.handler';
 
 describe('CreateLogMessageHandler', () => {

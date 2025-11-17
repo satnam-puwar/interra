@@ -3,13 +3,13 @@ import type { IAuthorizationService, Principal, Resource } from '@intterra/authz
 import { NotFoundError } from '@intterra/errors';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
 export const key = 'event-type.deactivate' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
 };
 
 export type Response = {
@@ -30,7 +30,7 @@ export class DeactivateEventType implements KeyedUseCase<Ctx, typeof key, Reques
     const { principal, resolvedTenantId } = ctx;
     const { eventTypeRepository, authorizationService } = this.deps;
 
-    const eventTypeId = new UUID(request.id);
+    const eventTypeId = request.id;
 
     // Enforce authorization
     await DeactivateEventType.enforceEventTypeDelete(principal, request.id, resolvedTenantId, authorizationService);
@@ -38,7 +38,7 @@ export class DeactivateEventType implements KeyedUseCase<Ctx, typeof key, Reques
     // Fetch existing entity
     const entity = await eventTypeRepository.findById(eventTypeId, resolvedTenantId);
     if (!entity) {
-      throw new NotFoundError(`Event type with id ${request.id} not found`);
+      throw new NotFoundError(`Event type with id ${request.id.attributes.value} not found`);
     }
 
     // Deactivate using domain method
@@ -55,14 +55,14 @@ export class DeactivateEventType implements KeyedUseCase<Ctx, typeof key, Reques
    */
   private static async enforceEventTypeDelete(
     principal: Principal,
-    eventTypeId: string,
+    eventTypeId: UUID,
     tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'event-type',
-      id: eventTypeId,
-      uri: `tenant/${tenantId.attributes.value}/event-type/${eventTypeId}`,
+      id: eventTypeId.attributes.value,
+      uri: `tenant/${tenantId.attributes.value}/event-type/${eventTypeId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };

@@ -3,13 +3,13 @@ import type { IAuthorizationService, Principal, Resource } from '@intterra/authz
 import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID, type UUID as UUIDType } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
 export const key = 'pii-classification.delete-rule' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
 };
 
 export type Response = {
@@ -31,14 +31,20 @@ export class DeleteClassificationRule implements KeyedUseCase<Ctx, typeof key, R
     const { piiClassificationRuleRepository, authorizationService } = this.deps;
 
     // Enforce authorization
-    await DeleteClassificationRule.enforcePIIClassificationWrite(principal, 'delete', request.id, resolvedTenantId, authorizationService);
+    await DeleteClassificationRule.enforcePIIClassificationWrite(
+      principal,
+      'delete',
+      request.id,
+      resolvedTenantId,
+      authorizationService,
+    );
 
     // Get existing rule
-    const ruleId = new UUID(request.id);
+    const ruleId = request.id;
     const rule = await piiClassificationRuleRepository.findById(ruleId, resolvedTenantId);
 
     if (!rule) {
-      throw new NotFoundError('PIIClassificationRule', request.id);
+      throw new NotFoundError(`Unable to locate PIIClassificationRule with id ${request.id.attributes.value}`);
     }
 
     // Deactivate rule using domain method
@@ -56,20 +62,21 @@ export class DeleteClassificationRule implements KeyedUseCase<Ctx, typeof key, R
   private static async enforcePIIClassificationWrite(
     principal: Principal,
     action: string,
-    id: string,
-    tenantId: UUIDType,
+    id: UUID,
+    tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'pii-classification',
-      id,
+      id: id.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/pii-classification/${id}`,
+      uri: `tenant/${tenantId.attributes.value}/pii-classification/${id.attributes.value}`,
     };
 
     await authorizationService.enforceOrThrow(principal, action, resource, 'fine');
   }
 }
 
-export const makeDeleteClassificationRule = (deps: Deps): DeleteClassificationRule => new DeleteClassificationRule(deps);
+export const makeDeleteClassificationRule = (deps: Deps): DeleteClassificationRule =>
+  new DeleteClassificationRule(deps);

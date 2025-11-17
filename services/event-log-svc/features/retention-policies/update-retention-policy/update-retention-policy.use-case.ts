@@ -4,13 +4,13 @@ import type { IAuthorizationService, Principal, Resource } from '@intterra/authz
 import { NotFoundError } from '@intterra/errors';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
 export const key = 'retention-policy.update' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
   policyName?: string;
   description?: string;
   retentionPeriodDays?: number;
@@ -49,9 +49,9 @@ export class UpdateRetentionPolicy implements KeyedUseCase<Ctx, typeof key, Requ
     );
 
     // Fetch existing policy
-    const policy = await retentionPolicyRepository.findById(new UUID(request.id), resolvedTenantId);
+    const policy = await retentionPolicyRepository.findById(request.id, resolvedTenantId);
     if (!policy) {
-      throw new NotFoundError(`Retention policy with id ${request.id} not found`);
+      throw new NotFoundError(`Retention policy with id ${request.id.attributes.value} not found`);
     }
 
     // Extract updates (excluding id)
@@ -71,13 +71,13 @@ export class UpdateRetentionPolicy implements KeyedUseCase<Ctx, typeof key, Requ
    */
   private static async enforceRetentionPolicyUpdate(
     principal: Principal,
-    policyId: string,
+    policyId: UUID,
     tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'retention-policy',
-      uri: `tenant/${tenantId.attributes.value}/retention-policy/${policyId}`,
+      uri: `tenant/${tenantId.attributes.value}/retention-policy/${policyId.attributes.value}`,
       tenant: tenantId,
       service: SERVICE_NAME,
     };

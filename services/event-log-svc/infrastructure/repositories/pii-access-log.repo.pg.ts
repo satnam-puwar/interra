@@ -1,14 +1,12 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Kysely } from 'kysely';
-import { v4 as uuidv4 } from 'uuid';
 import type {
-  PIIAccessLog,
-  CreatePIIAccessLogRequest,
-  PIIAccessLogSearchCriteria,
   PaginatedPIIAccessLogResult,
+  PIIAccessLog,
+  PIIAccessLogSearchCriteria,
   PIIAccessType,
 } from '@domain/entities/pii-access-log.entity';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Kysely } from 'kysely';
 import type { EventLogDatabase } from '../database/database';
 
 type PIIAccessLogRow = {
@@ -32,39 +30,24 @@ type PIIAccessLogRow = {
 export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog> {
-    const id = uuidv4();
+  async create(request: PIIAccessLog): Promise<PIIAccessLog> {
     const now = new Date();
 
     const result = await this.db
       .insertInto('event_log.pii_access_log')
       .values({
-        id,
-        eventLogId: request.eventLogId,
-        principalId: request.principalId,
-        tenantId: request.tenantId,
+        id: request.id.attributes.value,
+        eventLogId: request.eventLogId.attributes.value,
+        principalId: request.principalId.attributes.value,
+        tenantId: request.tenantId.attributes.value,
         accessType: request.accessType,
         piiFields: JSON.stringify(request.piiFields),
-        accessReason:
-          request.accessReason !== null && request.accessReason !== undefined && request.accessReason.trim() !== ''
-            ? request.accessReason
-            : null,
-        ipAddress:
-          request.ipAddress !== null && request.ipAddress !== undefined && request.ipAddress.trim() !== ''
-            ? request.ipAddress
-            : null,
-        userAgent:
-          request.userAgent !== null && request.userAgent !== undefined && request.userAgent.trim() !== ''
-            ? request.userAgent
-            : null,
-        sessionId:
-          request.sessionId !== null && request.sessionId !== undefined && request.sessionId.trim() !== ''
-            ? request.sessionId
-            : null,
+        accessReason: request.accessReason != null && request.accessReason.trim() !== '' ? request.accessReason : null,
+        ipAddress: request.ipAddress != null && request.ipAddress.trim() !== '' ? request.ipAddress : null,
+        userAgent: request.userAgent != null && request.userAgent.trim() !== '' ? request.userAgent : null,
+        sessionId: request.sessionId != null && request.sessionId.trim() !== '' ? request.sessionId : null,
         correlationId:
-          request.correlationId !== null && request.correlationId !== undefined && request.correlationId.trim() !== ''
-            ? request.correlationId
-            : null,
+          request.correlationId != null && request.correlationId.trim() !== '' ? request.correlationId : null,
         accessedAt: now,
         riskScore: request.riskScore ?? null,
         complianceFlags: request.complianceFlags ?? null,
@@ -112,11 +95,11 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
 
     // Apply filters
     if (criteria.eventLogId !== undefined && criteria.eventLogId !== null) {
-      query = query.where('eventLogId', '=', criteria.eventLogId);
+      query = query.where('eventLogId', '=', criteria.eventLogId.attributes.value);
     }
 
     if (criteria.principalId !== undefined && criteria.principalId !== null) {
-      query = query.where('principalId', '=', criteria.principalId);
+      query = query.where('principalId', '=', criteria.principalId.attributes.value);
     }
 
     if (criteria.accessType !== undefined && criteria.accessType !== null) {
@@ -264,10 +247,10 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
 
   private static mapRowToEntity(row: PIIAccessLogRow): PIIAccessLog {
     const entity: PIIAccessLog = {
-      id: row.id,
-      eventLogId: row.eventLogId,
-      principalId: row.principalId,
-      tenantId: row.tenantId,
+      id: new UUID(row.id),
+      eventLogId: new UUID(row.eventLogId),
+      principalId: new UUID(row.principalId),
+      tenantId: new UUID(row.tenantId),
       accessType: row.accessType as PIIAccessType,
       piiFields: typeof row.piiFields === 'string' ? JSON.parse(row.piiFields) : row.piiFields,
       accessedAt: row.accessedAt,

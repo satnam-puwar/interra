@@ -1,5 +1,5 @@
 import type { EventLog, EventSearchCriteria, PaginatedResult } from '@domain/entities/event-log.entity';
-import type { IPiiHandler } from '@domain/interfaces/pii-handler.interface';
+import type { IPIIHandler } from '@domain/interfaces/pii-handler.interface';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';
@@ -11,7 +11,7 @@ export const key = 'event.search' as const;
 
 export type Request = {
   criteria: EventSearchCriteria;
-  piiLevel?: 'masked' | 'partial' | 'decrypted';
+  piiLevel: 'masked' | 'partial' | 'decrypted';
 };
 
 export type Response = {
@@ -21,7 +21,7 @@ export type Response = {
 export type Deps = {
   eventLogRepository: IEventLogRepository;
   authorizationService: IAuthorizationService;
-  piiHandler: IPiiHandler;
+  piiHandler: IPIIHandler;
 };
 
 export class SearchEvents implements KeyedUseCase<Ctx, typeof key, Request, Response> {
@@ -39,14 +39,14 @@ export class SearchEvents implements KeyedUseCase<Ctx, typeof key, Request, Resp
     // Ensure tenant isolation
     const tenantScopedCriteria = {
       ...request.criteria,
-      tenantId: resolvedTenantId.attributes.value,
+      tenantId: resolvedTenantId,
     };
 
     // Fetch from repository
     const events = await eventLogRepository.findMany(tenantScopedCriteria, resolvedTenantId);
 
     // Apply PII handling to each event
-    const piiLevel = request.piiLevel ?? 'masked';
+    const { piiLevel } = request;
     const processedEvents = events.data.map(event => piiHandler.applyPIIHandling(event, piiLevel));
 
     return {

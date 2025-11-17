@@ -1,11 +1,18 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { tenantHeaderSchema } from '@intterra/http';
+import type { PIIAccessType } from '@domain/entities/pii-access-log.entity';
 
 const piiAccessLogSchema = Type.Object({
   id: Type.String(),
@@ -95,19 +102,19 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
       const { query } = request;
 
       const { accessLogs, total, page, pageSize } = await mediator.execute('pii-access.list', ctx, {
-        eventLogId: query.eventLogId,
-        principalId: query.principalId,
-        accessType: query.accessType,
+        eventLogId: new UUID(query.eventLogId),
+        principalId: new UUID(query.principalId),
+        accessType: query.accessType as PIIAccessType,
         minRiskScore: query.minRiskScore,
-        startDate: query.startDate ? new Date(query.startDate) : undefined,
-        endDate: query.endDate ? new Date(query.endDate) : undefined,
+        dateFrom: query.startDate != null ? new Date(query.startDate) : undefined,
+        dateTo: query.endDate != null ? new Date(query.endDate) : undefined,
         page: query.page ?? 1,
         pageSize: query.pageSize ?? 20,
       });
 
       return reply.send({
         success: true,
-        data: accessLogs.map((accessLog) => ({
+        data: accessLogs.map(accessLog => ({
           id: accessLog.id,
           eventLogId: accessLog.eventLogId,
           accessType: accessLog.accessType,

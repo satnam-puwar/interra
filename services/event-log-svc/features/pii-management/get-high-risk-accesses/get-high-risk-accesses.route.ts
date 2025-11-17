@@ -1,6 +1,11 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
@@ -29,7 +34,7 @@ const highRiskAccessesResponseSchema = Type.Object({
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
-    threshold: Type.Number(),
+    minRiskScore: Type.Number(),
     count: Type.Number(),
   }),
 });
@@ -47,9 +52,8 @@ export const getHighRiskAccessesRoute: FastifyPluginCallback<GetHighRiskAccesses
 
   fastify.route<{
     Querystring: {
-      threshold?: number;
-      startDate?: string;
-      endDate?: string;
+      minRiskScore?: number;
+      limit?: number;
     };
   }>({
     url: '/high-risk',
@@ -62,7 +66,7 @@ export const getHighRiskAccessesRoute: FastifyPluginCallback<GetHighRiskAccesses
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
       querystring: Type.Object({
-        threshold: Type.Optional(Type.Number({ minimum: 0, maximum: 100, default: 75 })),
+        minRiskScore: Type.Optional(Type.Number({ minimum: 0, maximum: 100, default: 75 })),
         startDate: Type.Optional(Type.String({ format: 'date-time' })),
         endDate: Type.Optional(Type.String({ format: 'date-time' })),
       }),
@@ -87,21 +91,22 @@ export const getHighRiskAccessesRoute: FastifyPluginCallback<GetHighRiskAccesses
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { query } = request;
 
+      const minRiskScore = query.minRiskScore ?? 75;
+
       const { accessLogs } = await mediator.execute('pii-access.high-risk', ctx, {
-        threshold: query.threshold ?? 75,
-        startDate: query.startDate ? new Date(query.startDate) : undefined,
-        endDate: query.endDate ? new Date(query.endDate) : undefined,
+        minRiskScore,
+        limit: query.limit ?? 20,
       });
 
       return reply.send({
         success: true,
-        data: accessLogs.map((accessLog) => ({
-          id: accessLog.id,
-          eventLogId: accessLog.eventLogId,
+        data: accessLogs.map(accessLog => ({
+          id: accessLog.id.attributes.value,
+          eventLogId: accessLog.eventLogId.attributes.value,
           accessType: accessLog.accessType,
           piiFields: accessLog.piiFields,
-          principalId: accessLog.principalId,
-          tenantId: accessLog.tenantId,
+          principalId: accessLog.principalId.attributes.value,
+          tenantId: accessLog.tenantId.attributes.value,
           sessionId: accessLog.sessionId,
           ipAddress: accessLog.ipAddress,
           userAgent: accessLog.userAgent,
@@ -113,7 +118,7 @@ export const getHighRiskAccessesRoute: FastifyPluginCallback<GetHighRiskAccesses
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
-          threshold: query.threshold ?? 75,
+          minRiskScore,
           count: accessLogs.length,
         },
       });

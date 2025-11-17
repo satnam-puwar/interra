@@ -36,7 +36,7 @@ export class GetAggregate implements KeyedUseCase<Ctx, typeof key, Request, Resp
     // Ensure tenant isolation
     const tenantScopedCriteria = {
       ...request.criteria,
-      tenantId: resolvedTenantId.attributes.value,
+      tenantId: resolvedTenantId,
     };
 
     // Fetch aggregated data from repository

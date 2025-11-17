@@ -1,3 +1,4 @@
+import type { PIIDetectionMethod, PIIMaskingStrategy, PIIType } from '@domain/entities/pii-classification.entity';
 import { PIIClassificationRule } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
@@ -13,10 +14,10 @@ export type Request = {
   description?: string;
   fieldPattern: string;
   valuePattern?: string;
-  piiType: string;
+  piiType: PIIType;
   sensitivityLevel: number;
-  detectionMethod?: string;
-  maskingStrategy?: string;
+  detectionMethod?: PIIDetectionMethod;
+  maskingStrategy?: PIIMaskingStrategy;
   appliesToServices?: string[];
   appliesToEventTypes?: string[];
   confidenceThreshold?: number;
@@ -42,7 +43,12 @@ export class CreateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
     const { piiClassificationRuleRepository, authorizationService } = this.deps;
 
     // Enforce authorization
-    await CreateClassificationRule.enforcePIIClassificationWrite(principal, 'create', resolvedTenantId, authorizationService);
+    await CreateClassificationRule.enforcePIIClassificationWrite(
+      principal,
+      'create',
+      resolvedTenantId,
+      authorizationService,
+    );
 
     // Create rule entity
     const attributes = {
@@ -96,4 +102,5 @@ export class CreateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
   }
 }
 
-export const makeCreateClassificationRule = (deps: Deps): CreateClassificationRule => new CreateClassificationRule(deps);
+export const makeCreateClassificationRule = (deps: Deps): CreateClassificationRule =>
+  new CreateClassificationRule(deps);

@@ -1,11 +1,16 @@
-import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@intterra/http';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 
 const eventTypeQuerySchema = Type.Object({
   service: Type.Optional(Type.String()),
@@ -112,14 +117,14 @@ export const getEventTypesRoute: FastifyPluginCallback<GetEventTypesRouteOptions
           updatedBy: eventType.updatedBy.attributes.value,
         })),
         pagination: {
-          limit: result.pagination.limit,
-          hasMore: result.pagination.hasMore,
-          nextCursor: result.pagination.nextCursor,
+          limit: result.pageSize,
+          hasMore: result.hasMore,
+          nextCursor: result.nextCursor,
           totalCount: result.pagination.totalCount,
         },
         meta: {
           timestamp: new Date().toISOString(),
-          correlationId: uuidv4(),
+          correlationId: new UUID().attributes.value,
         },
       });
     },

@@ -1,21 +1,12 @@
 // Feature-level use case aggregator for event-types
 import type { Ctx as CommonContext } from '@intterra/event-log';
-import {
-  makeCreateEventType,
-  type Deps as CreateEventTypeDeps,
-} from './create-event-type/create-event-type.use-case';
+import { makeCreateEventType, type Deps as CreateEventTypeDeps } from './create-event-type/create-event-type.use-case';
 import {
   makeDeactivateEventType,
   type Deps as DeactivateEventTypeDeps,
 } from './deactivate-event-type/deactivate-event-type.use-case';
-import {
-  makeGetEventTypes,
-  type Deps as GetEventTypesDeps,
-} from './get-event-types/get-event-types.use-case';
-import {
-  makeUpdateEventType,
-  type Deps as UpdateEventTypeDeps,
-} from './update-event-type/update-event-type.use-case';
+import { makeGetEventTypes, type Deps as GetEventTypesDeps } from './get-event-types/get-event-types.use-case';
+import { makeUpdateEventType, type Deps as UpdateEventTypeDeps } from './update-event-type/update-event-type.use-case';
 
 // Context and Dependencies
 export type Ctx = CommonContext;

@@ -1,6 +1,11 @@
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
-import { describeResource, errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import {
+  describeResource,
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
@@ -114,7 +119,7 @@ export const listRetentionPoliciesRoute: FastifyPluginCallback<ListRetentionPoli
 
       return reply.send({
         success: true,
-        data: policies.map((policy) => ({
+        data: policies.map(policy => ({
           id: policy.id.attributes.value,
           tenantId: policy.attributes.tenantId.attributes.value,
           policyName: policy.attributes.policyName,

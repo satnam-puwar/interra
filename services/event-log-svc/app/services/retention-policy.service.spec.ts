@@ -1,3 +1,4 @@
+// TODO - replace these with use-case tests once the service is deprecated
 import { RetentionPolicyService } from '@app/services/retention-policy.service';
 import type {
   CreateRetentionPolicyRequest,

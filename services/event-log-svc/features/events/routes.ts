@@ -11,11 +11,11 @@ export interface EventRoutesOptions {
 
 export const buildEventRoutes: FastifyPluginCallback<EventRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
-  
+
   // Register individual routes
   fastify.register(getAggregateRoute, { mediator });
   fastify.register(getEventRoute, { mediator });
   fastify.register(searchEventsRoute, { mediator });
-  
+
   done();
 };

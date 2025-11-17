@@ -1,4 +1,7 @@
-import type { PIIClassificationRuleSearchCriteria, PaginatedPIIClassificationRuleResult } from '@domain/entities/pii-classification.entity';
+import type {
+  PIIClassificationRuleSearchCriteria,
+  PaginatedPIIClassificationRuleResult,
+} from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';

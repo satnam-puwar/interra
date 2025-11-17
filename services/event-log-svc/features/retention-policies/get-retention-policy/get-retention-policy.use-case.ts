@@ -4,13 +4,13 @@ import type { IAuthorizationService, Principal, Resource } from '@intterra/authz
 import { NotFoundError } from '@intterra/errors';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
 export const key = 'retention-policy.get' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
 };
 
 export type Response = {
@@ -35,10 +35,10 @@ export class GetRetentionPolicy implements KeyedUseCase<Ctx, typeof key, Request
     await GetRetentionPolicy.enforceRetentionPolicyRead(principal, resolvedTenantId, authorizationService);
 
     // Fetch from repository
-    const policy = await retentionPolicyRepository.findById(new UUID(request.id), resolvedTenantId);
+    const policy = await retentionPolicyRepository.findById(request.id, resolvedTenantId);
 
     if (!policy) {
-      throw new NotFoundError(`Retention policy with id ${request.id} not found`);
+      throw new NotFoundError(`Retention policy with id ${request.id.attributes.value} not found`);
     }
 
     return { policy };

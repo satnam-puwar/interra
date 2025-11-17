@@ -99,7 +99,7 @@ export const getAggregateRoute: FastifyPluginCallback<GetAggregateRouteOptions> 
       const { query } = request;
 
       const criteria = {
-        tenantId: ctx.resolvedTenantId.attributes.value,
+        tenantId: ctx.resolvedTenantId,
         aggregationType: query.aggregationType,
         fromDate: new Date(query.fromDate),
         toDate: new Date(query.toDate),

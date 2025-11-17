@@ -1,30 +1,40 @@
-import type { EventLogServiceMediator } from '@src/bootstrap';
-import { errorResponseSchemas, extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import type { PIIAccessLog } from '@domain/entities/pii-access-log.entity';
+import {
+  errorResponseSchemas,
+  extractCtxFromRequest,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback } from 'fastify';
+import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyPluginCallback } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@intterra/http';
 
 const logPIIAccessSchema = Type.Object({
   eventLogId: Type.String({ format: 'uuid' }),
   accessType: Type.String({ maxLength: 100 }),
   piiFields: Type.Array(Type.String()),
-  context: Type.Object({
-    principalId: Type.String(),
-    tenantId: Type.String(),
-    sessionId: Type.Optional(Type.String()),
-    ipAddress: Type.Optional(Type.String()),
-    userAgent: Type.Optional(Type.String()),
-    accessReason: Type.Optional(Type.String()),
-    correlationId: Type.Optional(Type.String()),
-  }),
+  accessReason: Type.String({ maxLength: 500 }),
+  sessionId: Type.Optional(Type.String()),
+  ipAddress: Type.Optional(Type.String()),
+  userAgent: Type.Optional(Type.String()),
+  correlationId: Type.Optional(Type.String()),
 });
 
 const piiAccessLogSchema = Type.Object({
   id: Type.String(),
   eventLogId: Type.String(),
-  accessType: Type.String(),
+  accessType: Type.Union([
+    Type.Literal('view'),
+    Type.Literal('decrypt'),
+    Type.Literal('export'),
+    Type.Literal('modify'),
+    Type.Literal('delete'),
+    Type.Literal('classify'),
+    Type.Literal('anonymize'),
+  ]),
   piiFields: Type.Array(Type.String()),
   principalId: Type.String(),
   tenantId: Type.String(),
@@ -81,17 +91,26 @@ export const logPIIAccessRoute: FastifyPluginCallback<LogPIIAccessRouteOptions> 
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { body } = request;
 
-      const { accessLog } = await mediator.execute('pii-access.log', ctx, body);
+      const { accessLog } = await mediator.execute('pii-access.log', ctx, {
+        eventLogId: new UUID(body.eventLogId),
+        accessType: body.accessType as PIIAccessLog['accessType'],
+        piiFields: body.piiFields,
+        accessReason: body.accessReason,
+        ipAddress: body.ipAddress,
+        userAgent: body.userAgent,
+        sessionId: body.sessionId,
+        correlationId: body.correlationId,
+      });
 
       return reply.code(201).send({
         success: true,
         data: {
-          id: accessLog.id,
-          eventLogId: accessLog.eventLogId,
+          id: accessLog.id.attributes.value,
+          eventLogId: accessLog.eventLogId.attributes.value,
           accessType: accessLog.accessType,
           piiFields: accessLog.piiFields,
-          principalId: accessLog.principalId,
-          tenantId: accessLog.tenantId,
+          principalId: accessLog.principalId.attributes.value,
+          tenantId: accessLog.tenantId.attributes.value,
           sessionId: accessLog.sessionId,
           ipAddress: accessLog.ipAddress,
           userAgent: accessLog.userAgent,
