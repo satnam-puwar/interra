@@ -8,7 +8,7 @@ import {
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
@@ -152,7 +152,7 @@ const userListResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, externalAuthRepo } = fastify.diContainer;
+  const { userService, externalAuthRepo, passwordValidationService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -438,10 +438,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (internalUser == null) {
         throw new BadValueError('validation_error: user_not_found');
       }
-      const currentValid = await externalAuthRepo.verifyUserPassword(internalUser.attributes.email, currentPassword);
-      if (!Boolean(currentValid)) {
-        throw new IncorrectCurrentPasswordError('incorrect_current_password');
-      }
+
+      // // Validate new password against tenant's password policy
+      await passwordValidationService.validatePasswordOrThrow(newPassword, internalUser.attributes.tenantId);
+
       await externalAuthRepo.changeUserPassword({
         authId: internalUser.attributes.authId,
         loginId: internalUser.attributes.email,

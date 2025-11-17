@@ -1,6 +1,48 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { ForgetPasswordPayload } from './oauth2-service';
-import type { PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
+
+export type ExternalTenantPasswordPolicy = {
+  minLength: number;
+  maxLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+  enforceHistory: boolean;
+  historyCount: number | null;
+  enableMaxAge: boolean;
+  maxAgeDays: number | null;
+  enableMinAge: boolean;
+  minAgeDays: number | null;
+  requireChangeOnFirstLogin: boolean;
+};
+
+/**
+ * External auth password policy format used in API requests.
+ * This represents the password policy structure expected by the external auth provider's API.
+ */
+export type ExternalAuthPasswordPolicy = {
+  passwordValidationRules: {
+    minLength: number;
+    maxLength: number;
+    requireMixedCase: boolean;
+    requireNonAlpha: boolean;
+    requireNumber: boolean;
+    rememberPreviousPasswords: {
+      enabled: boolean;
+      count: number;
+    };
+  };
+  maximumPasswordAge: {
+    enabled: boolean;
+    days: number;
+  };
+  minimumPasswordAge: {
+    enabled: boolean;
+    seconds: number;
+  };
+  requireChangePasswordOnFirstLogin: boolean;
+};
 
 export interface AuthUser {
   authId: string;
@@ -66,16 +108,12 @@ export interface ChangePasswordPayload {
   newPassword: string;
 }
 
-/**
- * External auth tenant request body structure for creating a new tenant with password policies.
- * This interface defines the shape of the payload sent to the external auth provider's tenant creation API.
- */
-export interface ExternalAuthTenantBody {
+export interface ExternalTenantCreatePayload {
   tenant: {
     name: string;
     passwordValidationRules?: {
       minLength: number;
-      maxLength: number | null;
+      maxLength: number;
       requireMixedCase: boolean;
       requireNonAlpha: boolean;
       requireNumber: boolean;
@@ -83,17 +121,43 @@ export interface ExternalAuthTenantBody {
         enabled: boolean;
         count: number;
       };
-      validateOnLogin: boolean;
+      validateOnLogin?: boolean;
     };
     maximumPasswordAge?: {
       enabled: boolean;
-      days: number | null;
+      days: number;
     };
     minimumPasswordAge?: {
       enabled: boolean;
       seconds: number;
     };
     requireChangePasswordOnFirstLogin?: boolean;
+  };
+}
+
+export interface ExternalTenantUpdatePayload {
+  tenant: {
+    passwordValidationRules: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin?: boolean;
+    };
+    maximumPasswordAge: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin: boolean;
   };
 }
 
@@ -107,12 +171,9 @@ export interface IOauth2Repository {
   deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
-  verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
-  createExternalTenant(
-    tenantName: string,
-    passwordPolicy?: PasswordPolicyAttributesWithoutTenant,
-  ): Promise<AuthTenantResponseData>;
+  createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
+  updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: UUID): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;

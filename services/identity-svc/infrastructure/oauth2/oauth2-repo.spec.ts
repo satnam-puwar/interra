@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
-import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
+import { UnauthorizedError, BadValueError, UnprocessableEntityError, ConfigurationError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -316,7 +316,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when requireUppercase and requireLowercase differ', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: true,
         requireLowercase: false, // Differs from requireUppercase
         requireNumber: false,
@@ -342,7 +342,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: true,
         requireLowercase: true, // Both true is valid
         requireNumber: true,
@@ -367,7 +367,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 6,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false, // Both false is valid
         requireNumber: false,
@@ -389,7 +389,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enforceHistory is true but historyCount is null', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -412,7 +412,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enforceHistory is true but historyCount is undefined', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -438,7 +438,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -460,7 +460,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is null', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -483,7 +483,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enableMaxAge is true but maxAgeDays is 0', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -506,7 +506,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enableMinAge is true but minAgeDays is null', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -529,7 +529,7 @@ describe('ExternalAuthRepository', () => {
     it('throws ConfigurationError when enableMinAge is true but minAgeDays is 0', async () => {
       const invalidPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -555,7 +555,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -580,7 +580,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -605,7 +605,7 @@ describe('ExternalAuthRepository', () => {
 
       const validPolicy = {
         minLength: 8,
-        maxLength: null,
+        maxLength: 256,
         requireUppercase: false,
         requireLowercase: false,
         requireNumber: false,
@@ -1021,41 +1021,6 @@ describe('ExternalAuthRepository', () => {
     });
   });
 
-  describe('verifyUserPassword', () => {
-    it('returns true when login succeeds', async () => {
-      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/login',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            Authorization: 'test-api-key',
-          }),
-          body: expect.stringContaining('user@example.com'),
-        }),
-      );
-    });
-
-    it('returns false when login fails', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 401 } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Bad')).resolves.toBe(false);
-    });
-
-    it('returns false when network throws', async () => {
-      mockFetch.mockRejectedValue(new Error('network'));
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-
-    it('returns false when request times out (AbortError)', async () => {
-      const abortErr = new Error('aborted');
-      (abortErr as any).name = 'AbortError';
-      mockFetch.mockRejectedValue(abortErr);
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-  });
-
   describe('changeUserPassword', () => {
     it('succeeds when API responds ok', async () => {
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
@@ -1099,7 +1064,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(400\)/);
+      ).rejects.toThrow(BadValueError);
     });
 
     it('throws when API returns error without body', async () => {
@@ -1131,7 +1096,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Failed to change password in FusionAuth \(409\)/);
+      ).rejects.toThrow(UnprocessableEntityError);
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrow('Incorrect current password');
     });
 
     it('throws error on 401', async () => {
@@ -1221,7 +1194,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrow('Password change request timed out');
+      ).rejects.toThrow('Password change failed: request timeout');
     });
 
     it('sends password change email when template configured', async () => {
@@ -1615,6 +1588,198 @@ describe('ExternalAuthRepository', () => {
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
       expect(body.userIds).toEqual([testAuthId]);
+    });
+  });
+
+  describe('updateExternalTenantPasswordPolicy', () => {
+    const tenantId = new UUID();
+
+    it('should successfully update tenant password policy with valid maxLength', async () => {
+      const policy = {
+        minLength: 8,
+        maxLength: 128,
+        requireUppercase: true,
+        requireLowercase: true,
+        requireNumber: true,
+        requireSpecialChar: false,
+        enforceHistory: true,
+        historyCount: 5,
+        enableMaxAge: true,
+        maxAgeDays: 90,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: true,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
+        expect.objectContaining({
+          method: 'PATCH',
+          headers: {
+            Authorization: 'test-super-key',
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(8);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(128);
+    });
+
+    it('should use safe default for maxLength when not provided', async () => {
+      const policy = {
+        minLength: 12,
+        maxLength: 0, // falsy value
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(minLength + 1, 256) = 256
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(256);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(
+        body.tenant.passwordValidationRules.minLength,
+      );
+    });
+
+    it('should throw BadValueError when maxLength equals minLength', async () => {
+      const policy = {
+        minLength: 10,
+        maxLength: 10, // equal to minLength
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+        expect.objectContaining({
+          name: 'BadValueError',
+          message: 'Password maximum length must be greater than minimum length',
+        }),
+      );
+
+      // Should not call FusionAuth API
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadValueError when maxLength is less than minLength', async () => {
+      const policy = {
+        minLength: 15,
+        maxLength: 10, // less than minLength
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+        expect.objectContaining({
+          name: 'BadValueError',
+          message: 'Password maximum length must be greater than minimum length',
+        }),
+      );
+
+      // Should not call FusionAuth API
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should handle large minLength with appropriate maxLength default', async () => {
+      const policy = {
+        minLength: 250,
+        maxLength: 0, // falsy, should default
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(250 + 1, 256) = 256 (since 256 > 251)
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(256);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(250);
+    });
+
+    it('should handle very large minLength (> 256) with maxLength = minLength + 1', async () => {
+      const policy = {
+        minLength: 300,
+        maxLength: 0, // falsy, should default
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: null,
+        enableMaxAge: false,
+        maxAgeDays: null,
+        enableMinAge: false,
+        minAgeDays: null,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(300 + 1, 256) = 301
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(301);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(300);
     });
   });
 });

@@ -18,10 +18,12 @@ import {
   createMockRoleRepository,
   createMockTenantRepository,
   createMockUserRepository,
+  createMockPasswordValidationService,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantService, transformToDTO } from './tenant';
+import type { PasswordValidationService } from './password-validation.service';
 
 function createMockTenant(overrides: Partial<TenantAttributes> = {}): Tenant {
   const attributes: TenantAttributes = {
@@ -53,6 +55,7 @@ describe('TenantService', () => {
   let passwordRepo: MockedObject<IPasswordRepository>;
   let defaultPasswordRepo: MockedObject<IDefaultPasswordRepository>;
   let moduleService: MockedObject<IModuleService>;
+  let passwordValidationService: MockedObject<PasswordValidationService>;
   let service: TenantService;
 
   beforeEach(() => {
@@ -61,6 +64,7 @@ describe('TenantService', () => {
     userRepo = createMockUserRepository();
     roleRepo = createMockRoleRepository();
     externalAuthRepo = createMockOauth2Repository();
+
     // Provide simple mocks for the additional dependencies required by the current
     // TenantService constructor (password repos and module service). Tests only
     // require a few methods to be present; we default to sensible no-op mocks
@@ -83,13 +87,14 @@ describe('TenantService', () => {
           requireChangeOnFirstLogin: false,
         },
       }),
+      delete: vi.fn().mockResolvedValue(undefined),
     } as any;
 
     defaultPasswordRepo = {
       get: vi.fn().mockResolvedValue({
         attributes: {
           minLength: 8,
-          maxLength: null,
+          maxLength: 256,
           requireUppercase: false,
           requireLowercase: false,
           requireNumber: false,
@@ -106,15 +111,18 @@ describe('TenantService', () => {
       getModuleById: vi.fn().mockResolvedValue({ id: new UUID(), name: 'Module', description: null, isActive: true }),
     } as any;
 
+    passwordValidationService = createMockPasswordValidationService();
+
     service = new TenantService(
       authz,
       tenantRepo,
       userRepo,
       externalAuthRepo,
       roleRepo,
+      passwordValidationService,
+      moduleService,
       passwordRepo,
       defaultPasswordRepo,
-      moduleService,
     );
   });
 

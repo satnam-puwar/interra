@@ -7,3 +7,4 @@ export * from './pg-incident-type-repo';
 export * from './pg-incident-repo';
 export * from './pg-perimeter-repo';
 export * from './pg-wildfire-metadata-repo';
+export * from './pg-resource-url-repo';

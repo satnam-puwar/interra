@@ -11,11 +11,19 @@ import type {
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
   ChangePasswordPayload,
-  ExternalAuthTenantBody,
+  ExternalTenantCreatePayload,
+  ExternalTenantUpdatePayload,
+  ExternalTenantPasswordPolicy,
+  ExternalAuthPasswordPolicy,
 } from '@domain/interfaces';
-import type { PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
 import jwt from 'jsonwebtoken';
-import { ConfigurationError, UnauthorizedError } from '@intterra/errors';
+import {
+  ConfigurationError,
+  UnauthorizedError,
+  BadValueError,
+  UnprocessableEntityError,
+  NotFoundError,
+} from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class ExternalAuthRepository implements IOauth2Repository {
@@ -358,38 +366,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  // Method to verify user password
-  async verifyUserPassword(loginId: string, password: string): Promise<boolean> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    try {
-      const body = {
-        loginId,
-        password,
-        applicationId: this.config.clientId,
-      };
-      const res = await fetch(`${this.config.baseUrl}/api/login`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: this.config.apiKey!,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      return Promise.resolve(res.ok);
-    } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') {
-        console.error('verifyUserPassword timeout');
-      } else {
-        console.error(e);
-      }
-      return Promise.resolve(false);
-    } finally {
-      clearTimeout(timeout);
-    }
-  }
-
   // method to change user password
   async changeUserPassword(payload: ChangePasswordPayload): Promise<void> {
     const { authId, loginId, currentPassword, newPassword } = payload;
@@ -420,17 +396,104 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new UnauthorizedError(`Failed to change password in FusionAuth (${response.status}): ${errorText}`);
+        let errorMessage = `Password change failed (${response.status})`;
+
+        // Parse error response to extract error messages from FusionAuth
+        try {
+          const errorData = JSON.parse(errorText) as {
+            fieldErrors?: Record<string, unknown>;
+            generalErrors?: string[];
+            message?: string;
+          };
+
+          // Helper function to extract string messages from nested error structures
+          const extractErrorMessages = (error: unknown): string[] => {
+            if (typeof error === 'string') {
+              return [error];
+            }
+            if (Array.isArray(error)) {
+              return error.flatMap(extractErrorMessages);
+            }
+            if (error != null && typeof error === 'object') {
+              const errorObj = error as Record<string, unknown>;
+              // Try common error message fields
+              if (typeof errorObj.message === 'string') {
+                return [errorObj.message];
+              }
+              if (typeof errorObj.error === 'string') {
+                return [errorObj.error];
+              }
+              if (typeof errorObj.code === 'string') {
+                return [errorObj.code];
+              }
+              // If it's an object with nested structure, recursively extract
+              return Object.values(errorObj).flatMap(extractErrorMessages);
+            }
+            return [];
+          };
+
+          if (errorData.fieldErrors != null && Object.keys(errorData.fieldErrors).length > 0) {
+            const fieldErrorMessages = Object.entries(errorData.fieldErrors)
+              .map(([field, errors]) => {
+                const messages = extractErrorMessages(errors);
+                return messages.length > 0 ? `${field}: ${messages.join(', ')}` : `${field}: validation error`;
+              })
+              .filter(msg => msg.length > 0)
+              .join('; ');
+            errorMessage = fieldErrorMessages ? `${fieldErrorMessages}` : 'Invalid password';
+          } else if (errorData.generalErrors != null && errorData.generalErrors.length > 0) {
+            errorMessage = errorData.generalErrors.join(', ');
+          } else if (errorData.message != null && errorData.message.trim() !== '') {
+            errorMessage = errorData.message;
+          } else if (errorText) {
+            errorMessage = errorText;
+          }
+        } catch {
+          // If parsing fails, use the raw error text if available
+          if (errorText) {
+            errorMessage = errorText;
+          }
+        }
+
+        // Use appropriate error types based on HTTP status, but pass through the original error message
+        if (response.status === 401 || response.status === 403) {
+          throw new UnauthorizedError(errorMessage);
+        }
+        if (response.status === 400) {
+          throw new BadValueError(errorMessage);
+        }
+        if (response.status === 404) {
+          throw new NotFoundError(errorMessage);
+        }
+        if (response.status === 422) {
+          throw new UnprocessableEntityError(errorMessage);
+        }
+
+        // For other errors, use UnprocessableEntityError
+        throw new UnprocessableEntityError(errorMessage);
       }
     } catch (e) {
-      if (e instanceof Error && e.name === 'AbortError') {
-        throw new UnauthorizedError('Password change request timed out');
-      }
-      if (e instanceof UnauthorizedError || e instanceof ConfigurationError) {
+      // Re-throw specific errors as-is
+      if (
+        e instanceof ConfigurationError ||
+        e instanceof BadValueError ||
+        e instanceof UnauthorizedError ||
+        e instanceof UnprocessableEntityError ||
+        e instanceof NotFoundError
+      ) {
         throw e;
       }
+
+      // Handle timeout errors
+      if (e instanceof Error && e.name === 'AbortError') {
+        throw new UnprocessableEntityError('Password change failed: request timeout');
+      }
+
+      // For unexpected errors, wrap appropriately
       console.error('Password change request failed:', e);
-      throw new UnauthorizedError(e instanceof Error ? e.message : 'Password change failed');
+      throw new UnprocessableEntityError(
+        e instanceof Error ? e.message : 'Password change failed due to an unexpected error',
+      );
     } finally {
       clearTimeout(timeout);
     }
@@ -466,71 +529,66 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
+  private mapPasswordPolicyToFusionAuth(policy: ExternalTenantPasswordPolicy): ExternalAuthPasswordPolicy {
+    // Ensure maxLength is always greater than minLength as required by FusionAuth
+    const { maxLength: providedMaxLength, minLength } = policy;
+    let maxLength: number;
+
+    if (providedMaxLength != null && providedMaxLength > 0) {
+      // If maxLength is provided, validate it's greater than minLength
+      if (providedMaxLength <= minLength) {
+        throw new BadValueError('Password maximum length must be greater than minimum length');
+      }
+      maxLength = providedMaxLength;
+    } else {
+      // If maxLength is not provided, use a safe default that's greater than minLength
+      // Use 256 as a reasonable upper limit, but ensure it's > minLength
+      maxLength = Math.max(minLength + 1, 256);
+    }
+
+    return {
+      passwordValidationRules: {
+        minLength,
+        maxLength,
+        requireMixedCase: Boolean(policy.requireUppercase === true || policy.requireLowercase === true),
+        requireNonAlpha: Boolean(policy.requireSpecialChar),
+        requireNumber: Boolean(policy.requireNumber),
+        rememberPreviousPasswords: {
+          enabled: Boolean(policy.enforceHistory),
+          count: policy.historyCount ?? 0,
+        },
+      },
+      maximumPasswordAge: {
+        enabled: Boolean(policy.enableMaxAge),
+        days: policy.maxAgeDays ?? 0,
+      },
+      minimumPasswordAge: {
+        enabled: Boolean(policy.enableMinAge),
+        seconds: policy.minAgeDays != null ? Math.floor(policy.minAgeDays * 24 * 60 * 60) : 0,
+      },
+      requireChangePasswordOnFirstLogin: Boolean(policy.requireChangeOnFirstLogin),
+    };
+  }
+
   async createExternalTenant(
     tenantName: string,
-    passwordPolicy?: PasswordPolicyAttributesWithoutTenant,
+    policy?: ExternalTenantPasswordPolicy,
   ): Promise<AuthTenantResponseData> {
     try {
-      const policy = passwordPolicy;
-
-      // Validate password policy compatibility with FusionAuth
-      if (policy && policy.requireUppercase !== policy.requireLowercase) {
-        throw new ConfigurationError(
-          'FusionAuth can only enforce mixed-case passwords; update the password policy to require both uppercase and lowercase or neither.',
-        );
-      }
-
-      // Validate password history configuration
-      if (policy && policy.enforceHistory && (policy.historyCount === null || policy.historyCount === undefined)) {
-        throw new ConfigurationError('historyCount must be specified when enforceHistory is true.');
-      }
-
-      // Validate maximum password age configuration
-      if (
-        policy &&
-        policy.enableMaxAge &&
-        (policy.maxAgeDays === null || policy.maxAgeDays === undefined || policy.maxAgeDays <= 0)
-      ) {
-        throw new ConfigurationError('maxAgeDays must be a positive number when enableMaxAge is true.');
-      }
-
-      // Validate minimum password age configuration
-      if (
-        policy &&
-        policy.enableMinAge &&
-        (policy.minAgeDays === null || policy.minAgeDays === undefined || policy.minAgeDays <= 0)
-      ) {
-        throw new ConfigurationError('minAgeDays must be a positive number when enableMinAge is true.');
-      }
-
-      const tenantBody: ExternalAuthTenantBody = {
+      const tenantData: ExternalTenantCreatePayload = {
         tenant: {
           name: tenantName,
-          ...(policy && {
-            passwordValidationRules: {
-              minLength: policy.minLength,
-              maxLength: policy.maxLength,
-              requireMixedCase: policy.requireUppercase && policy.requireLowercase,
-              requireNonAlpha: Boolean(policy.requireSpecialChar),
-              requireNumber: Boolean(policy.requireNumber),
-              rememberPreviousPasswords: {
-                enabled: Boolean(policy.enforceHistory),
-                count: policy.enforceHistory ? policy.historyCount! : 0,
-              },
-              validateOnLogin: false,
-            },
-            maximumPasswordAge: {
-              enabled: Boolean(policy.enableMaxAge),
-              days: policy.maxAgeDays!,
-            },
-            minimumPasswordAge: {
-              enabled: Boolean(policy.enableMinAge),
-              seconds: Math.floor(policy.minAgeDays! * 24 * 60 * 60),
-            },
-            requireChangePasswordOnFirstLogin: policy.requireChangeOnFirstLogin,
-          }),
         },
       };
+
+      if (policy !== undefined) {
+        const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
+        tenantData.tenant.passwordValidationRules = mappedPolicy.passwordValidationRules;
+        tenantData.tenant.maximumPasswordAge = mappedPolicy.maximumPasswordAge;
+        tenantData.tenant.minimumPasswordAge = mappedPolicy.minimumPasswordAge;
+        tenantData.tenant.requireChangePasswordOnFirstLogin = mappedPolicy.requireChangePasswordOnFirstLogin;
+      }
 
       const response = await fetch(`${this.config.baseUrl}/api/tenant`, {
         method: 'POST',
@@ -538,7 +596,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
           Authorization: this.config.superKey,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(tenantBody),
+        body: JSON.stringify(tenantData),
       });
 
       if (!response.ok) {
@@ -569,6 +627,57 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
       throw new UnauthorizedError(
         `Failed to create external auth tenant: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  async updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void> {
+    if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
+      throw new ConfigurationError('FusionAuth super key is not configured or is invalid');
+    }
+
+    try {
+      const mappedPolicy = this.mapPasswordPolicyToFusionAuth(policy);
+
+      const updateBody: ExternalTenantUpdatePayload = {
+        tenant: {
+          passwordValidationRules: mappedPolicy.passwordValidationRules,
+          maximumPasswordAge: mappedPolicy.maximumPasswordAge,
+          minimumPasswordAge: mappedPolicy.minimumPasswordAge,
+          requireChangePasswordOnFirstLogin: mappedPolicy.requireChangePasswordOnFirstLogin,
+        },
+      };
+
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+        method: 'PATCH',
+        headers: {
+          Authorization: this.config.superKey,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(updateBody),
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        let errorMessage = `Failed to update tenant password policy in FusionAuth. Status: ${response.status}`;
+        try {
+          const errorData = JSON.parse(errorText);
+          if (errorData.fieldErrors !== null && errorData.fieldErrors !== undefined) {
+            errorMessage += ` - Field errors: ${JSON.stringify(errorData.fieldErrors)}`;
+          } else if (errorData.generalErrors !== null && errorData.generalErrors !== undefined) {
+            errorMessage += ` - Errors: ${JSON.stringify(errorData.generalErrors)}`;
+          }
+        } catch {
+          errorMessage += ` - ${errorText}`;
+        }
+        throw new ConfigurationError(errorMessage);
+      }
+    } catch (error) {
+      if (error instanceof ConfigurationError || error instanceof BadValueError) {
+        throw error;
+      }
+      throw new ConfigurationError(
+        `Failed to update external auth tenant password policy: ${error instanceof Error ? error.message : 'Unknown error'}`,
       );
     }
   }

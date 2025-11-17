@@ -18,8 +18,9 @@ import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
-import type { PasswordAttributes, PasswordPolicyAttributesWithoutTenant } from '@domain/entities/password-policy';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
+import type { ExternalTenantPasswordPolicy } from '@domain/interfaces/oauth2-repo';
 import {
   BadValueError,
   ConfigurationError,
@@ -32,6 +33,50 @@ import type { IModuleService } from '@domain/interfaces/module-service';
 import { validatePagination } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { PasswordValidationService } from './password-validation.service';
+
+/**
+ * Maps a DefaultPasswordPolicy to ExternalTenantPasswordPolicy for use with external auth.
+ */
+function mapDefaultToExternalPasswordPolicy(globalDefault: DefaultPasswordPolicy): ExternalTenantPasswordPolicy {
+  return {
+    minLength: globalDefault.attributes.minLength,
+    maxLength: globalDefault.attributes.maxLength,
+    requireUppercase: globalDefault.attributes.requireUppercase,
+    requireLowercase: globalDefault.attributes.requireLowercase,
+    requireNumber: globalDefault.attributes.requireNumber,
+    requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+    enforceHistory: globalDefault.attributes.history.enabled,
+    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+    enableMaxAge: globalDefault.attributes.maxAge.enabled,
+    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+    enableMinAge: globalDefault.attributes.minAge.enabled,
+    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+    requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+  };
+}
+
+/**
+ * Maps a DefaultPasswordPolicy to PasswordAttributes for creating per-tenant password policies.
+ */
+function mapDefaultToPasswordAttributes(globalDefault: DefaultPasswordPolicy, tenantId: string): PasswordAttributes {
+  return {
+    tenantId,
+    minLength: globalDefault.attributes.minLength,
+    maxLength: globalDefault.attributes.maxLength,
+    requireUppercase: globalDefault.attributes.requireUppercase,
+    requireLowercase: globalDefault.attributes.requireLowercase,
+    requireNumber: globalDefault.attributes.requireNumber,
+    requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+    enforceHistory: globalDefault.attributes.history.enabled,
+    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+    enableMaxAge: globalDefault.attributes.maxAge.enabled,
+    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+    enableMinAge: globalDefault.attributes.minAge.enabled,
+    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+    requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+  };
+}
 
 export function transformToDTO(input: {
   id: UUID;
@@ -60,9 +105,10 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
+  private readonly passwordValidationService: PasswordValidationService;
+  private readonly moduleService: IModuleService;
   private readonly passwordRepository: IPasswordRepository;
   private readonly defaultPasswordRepository: IDefaultPasswordRepository;
-  private readonly moduleService: IModuleService;
 
   constructor(
     private readonly authz: IAuthorizationService,
@@ -71,104 +117,19 @@ export class TenantService implements ITenantService {
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
     roleRepo: IRoleRepository,
+    passwordValidationService: PasswordValidationService,
+    moduleService: IModuleService,
     passwordRepo: IPasswordRepository,
     defaultPasswordRepo: IDefaultPasswordRepository,
-    moduleService: IModuleService,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
+    this.passwordValidationService = passwordValidationService;
+    this.moduleService = moduleService;
     this.passwordRepository = passwordRepo;
     this.defaultPasswordRepository = defaultPasswordRepo;
-    this.moduleService = moduleService;
-  }
-
-  /**
-   * Maps a DefaultPasswordPolicy to PasswordPolicyAttributesWithoutTenant
-   * for use when creating external auth tenants.
-   */
-  private static mapDefaultToPasswordPolicyAttributes(
-    globalDefault: DefaultPasswordPolicy,
-  ): PasswordPolicyAttributesWithoutTenant {
-    return {
-      minLength: globalDefault.attributes.minLength,
-      maxLength: globalDefault.attributes.maxLength,
-      requireUppercase: globalDefault.attributes.requireUppercase,
-      requireLowercase: globalDefault.attributes.requireLowercase,
-      requireNumber: globalDefault.attributes.requireNumber,
-      requireSpecialChar: globalDefault.attributes.requireSpecialChar,
-      enforceHistory: globalDefault.attributes.history.enabled,
-      historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
-      enableMaxAge: globalDefault.attributes.maxAge.enabled,
-      maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
-      enableMinAge: globalDefault.attributes.minAge.enabled,
-      minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
-      requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
-    };
-  }
-
-  /**
-   * Maps a DefaultPasswordPolicy to PasswordAttributes with tenantId
-   * for use when creating per-tenant password policies.
-   */
-  private static mapDefaultToPasswordAttributes(
-    globalDefault: DefaultPasswordPolicy,
-    tenantId: string,
-  ): PasswordAttributes {
-    return {
-      tenantId,
-      minLength: globalDefault.attributes.minLength,
-      maxLength: globalDefault.attributes.maxLength,
-      requireUppercase: globalDefault.attributes.requireUppercase,
-      requireLowercase: globalDefault.attributes.requireLowercase,
-      requireNumber: globalDefault.attributes.requireNumber,
-      requireSpecialChar: globalDefault.attributes.requireSpecialChar,
-      enforceHistory: globalDefault.attributes.history.enabled,
-      historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
-      enableMaxAge: globalDefault.attributes.maxAge.enabled,
-      maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
-      enableMinAge: globalDefault.attributes.minAge.enabled,
-      minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
-      requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
-    };
-  }
-
-  /**
-   * Validates a password against a password policy.
-   * @throws {BadValueError} If password does not meet policy requirements
-   */
-  private static validatePasswordAgainstPolicy(
-    password: string,
-    policy: PasswordPolicyAttributesWithoutTenant | PasswordAttributes,
-  ): void {
-    const errors: string[] = [];
-
-    // Check length
-    if (password.length < policy.minLength) {
-      errors.push(`Password must be at least ${policy.minLength} characters long`);
-    }
-    if (policy.maxLength !== null && password.length > policy.maxLength) {
-      errors.push(`Password must be at most ${policy.maxLength} characters long`);
-    }
-
-    // Check character requirements
-    if (policy.requireUppercase && !/[A-Z]/.test(password)) {
-      errors.push('Password must contain at least one uppercase letter');
-    }
-    if (policy.requireLowercase && !/[a-z]/.test(password)) {
-      errors.push('Password must contain at least one lowercase letter');
-    }
-    if (policy.requireNumber && !/[0-9]/.test(password)) {
-      errors.push('Password must contain at least one number');
-    }
-    if (policy.requireSpecialChar && !/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(password)) {
-      errors.push('Password must contain at least one special character');
-    }
-
-    if (errors.length > 0) {
-      throw new BadValueError(`Password does not meet policy requirements: ${errors.join(', ')}`);
-    }
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
@@ -212,9 +173,8 @@ export class TenantService implements ITenantService {
       }
     }
 
-    // Validate password against policy BEFORE creating external tenant
-    const passwordPolicy = TenantService.mapDefaultToPasswordPolicyAttributes(globalDefault);
-    TenantService.validatePasswordAgainstPolicy(payload.initialAdmin.temporaryPassword, passwordPolicy);
+    // Map global default password policy to external tenant format
+    const passwordPolicy = mapDefaultToExternalPasswordPolicy(globalDefault);
 
     let externalTenantId: UUID | null = null;
     let internalTenantId: UUID | null = null;
@@ -245,10 +205,7 @@ export class TenantService implements ITenantService {
       // Ensure per-tenant password policy exists in our DB: fetch existing, otherwise create from global default
       const existingPolicy = await this.passwordRepository.getByTenantId(savedTenant.id);
       if (!existingPolicy) {
-        const passwordAttrs = TenantService.mapDefaultToPasswordAttributes(
-          globalDefault,
-          savedTenant.id.attributes.value,
-        );
+        const passwordAttrs = mapDefaultToPasswordAttributes(globalDefault, savedTenant.id.attributes.value);
 
         const newPolicyId = new UUID();
         passwordPolicyId = newPolicyId;
@@ -268,6 +225,12 @@ export class TenantService implements ITenantService {
           ),
         );
       }
+
+      // Validate password against the tenant's password policy before creating external auth user
+      await this.passwordValidationService.validatePasswordOrThrow(
+        payload.initialAdmin.temporaryPassword,
+        savedTenant.id,
+      );
 
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
