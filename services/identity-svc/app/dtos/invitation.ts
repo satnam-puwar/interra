@@ -431,7 +431,7 @@ export function transformGuestInvitationToDetailsDTO(guestInvitation: GuestInvit
   };
 }
 
-interface ExportInvitationDTO {
+export interface ExportInvitationDTO {
   purpose: string | null;
   targetAudience: InvitationTargetAudience;
   expiresAt: string;
@@ -448,7 +448,7 @@ export function transformInvitationExportToDTO(item: ExportInvitationResponse): 
   return {
     purpose: item.purpose ?? null,
     targetAudience: item.targetAudience,
-    expiresAt: item.expiresAt !== null ? item.expiresAt.toISOString() : '',
+    expiresAt: item.expiresAt.toISOString(),
     revokedAt: item.revokedAt !== null ? item.revokedAt.toISOString() : null,
     lastUsedAt: item.lastUsedAt !== null ? item.lastUsedAt.toISOString() : null,
     createdAt: item.createdAt.toISOString(),
@@ -459,7 +459,7 @@ export function transformInvitationExportToDTO(item: ExportInvitationResponse): 
   };
 }
 
-interface ExportGuestInvitationDTO {
+export interface ExportGuestInvitationDTO {
   email: string;
   linkExpiresAt: string;
   accountExpiresAt: string;
@@ -477,8 +477,8 @@ interface ExportGuestInvitationDTO {
 export function transformGuestInvitationExportToDTO(item: ExportGuestInvitationResponse): ExportGuestInvitationDTO {
   return {
     email: item.email,
-    linkExpiresAt: item.linkExpiresAt !== null ? item.linkExpiresAt.toISOString() : '',
-    accountExpiresAt: item.accountExpiresAt !== null ? item.accountExpiresAt.toISOString() : '',
+    linkExpiresAt: item.linkExpiresAt.toISOString(),
+    accountExpiresAt: item.accountExpiresAt.toISOString(),
     purpose: item.purpose ?? null,
     acceptedAt: item.acceptedAt ? item.acceptedAt.toISOString() : null,
     acceptedUserId: item.acceptedUserId ? item.acceptedUserId.attributes.value : null,
