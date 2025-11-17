@@ -121,7 +121,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
         userId: data.userId,
         tokenType: data.token_type,
       };
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        throw error;
+      }
       throw new UnauthorizedError('Failed to exchange code for tokens');
     }
   }
@@ -221,7 +224,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return Promise.resolve();
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        throw error;
+      }
       throw new UnauthorizedError('Failed to update external auth user email');
     }
   }
@@ -242,7 +248,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return Promise.resolve();
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        throw error;
+      }
       throw new UnauthorizedError('Failed to delete external auth user');
     }
   }
@@ -622,7 +631,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         tenantName: data.tenant.name,
       };
     } catch (error) {
-      if (error instanceof ConfigurationError) {
+      if (error instanceof ConfigurationError || error instanceof BadValueError) {
         throw error;
       }
       throw new UnauthorizedError(
@@ -730,7 +739,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       return Promise.resolve();
-    } catch {
+    } catch (error) {
+      if (error instanceof UnauthorizedError) {
+        throw error;
+      }
       throw new UnauthorizedError('Failed to delete external auth tenant');
     }
   }
@@ -759,7 +771,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       if (!response.ok) {
         const errorText = await response.text().catch(() => 'Unable to read response');
-        console.error(`Magic login email send failed for authId ${authId}: HTTP ${response.status} - ${errorText}`);
+        console.error(`Magic login email send failed for authId ${authId}: HTTP ${response.status}`);
         throw new ConfigurationError(
           `Failed to send magic login email from FusionAuth: ${response.status} - ${errorText}`,
         );
