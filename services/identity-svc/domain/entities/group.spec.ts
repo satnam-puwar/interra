@@ -22,7 +22,7 @@ describe('Group Entity', () => {
     expect(g.attributes.description).toBe('Ops group');
     expect(g.attributes.tenantId).toEqual(tenantId);
     expect(g.attributes.isActive).toBe(true);
-    expect(g.attributes.roleIds).toEqual([]);
+    expect(g.attributes.roles).toEqual([]);
 
     // metadata
     expect(g.createdBy.attributes.value).toBe(creator.attributes.value);
@@ -82,20 +82,20 @@ describe('Group Entity', () => {
     expect(g.attributes.description).toBeNull();
   });
 
-  it('assignRoles updates roleIds and getRoleIds returns values', () => {
+  it('assignRoles updates roles and getRoles returns values', () => {
     const tenantId = new UUID();
     const actor = new UUID();
     const g = Group.create({ name: 'Dev', tenantId }, creator, creator);
-    const role1 = new UUID();
-    const role2 = new UUID();
+    const role1 = { id: new UUID(), name: 'Admin', description: 'Admin role' };
+    const role2 = { id: new UUID(), name: 'User', description: 'User role' };
     g.assignRoles([role1, role2], actor);
-    expect(g.attributes.roleIds).toEqual([role1, role2]);
-    expect(g.getRoleIds()).toEqual([role1, role2]);
+    expect(g.attributes.roles).toEqual([role1, role2]);
+    expect(g.getRoles()).toEqual([role1, role2]);
   });
 
-  it('getRoleIds returns empty array when none assigned', () => {
+  it('getRoles returns empty array when none assigned', () => {
     const tenantId = new UUID();
     const g = Group.create({ name: 'Empty', tenantId }, creator, creator);
-    expect(g.getRoleIds()).toEqual([]);
+    expect(g.getRoles()).toEqual([]);
   });
 });

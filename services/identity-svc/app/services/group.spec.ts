@@ -2,6 +2,7 @@ import type { GroupAttributes } from '@domain/entities/group';
 import { Group } from '@domain/entities/group';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { GroupPayload, IGroupService } from '@domain/interfaces/group-service';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError, UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
@@ -11,6 +12,7 @@ import {
   createMockAuthorizationService,
   createMockEventLogPublisher,
   createMockGroupRepository,
+  createMockRoleRepository,
   createMockUserRepository,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
@@ -36,7 +38,7 @@ function createMockGroup(
     description: 'Test Description',
     tenantId,
     isActive: true,
-    roleIds: [],
+    roles: [],
     ...attributeOverrides,
   };
 
@@ -53,6 +55,7 @@ describe('GroupService', () => {
   let groupRepo: MockedObject<IGroupRepository>;
   let authService: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
+  let roleRepo: MockedObject<IRoleRepository>;
   let eventLogPublisher: MockedObject<IEventLogPublisher>;
   let service: IGroupService;
 
@@ -69,8 +72,9 @@ describe('GroupService', () => {
     authService = createMockAuthorizationService();
     groupRepo = createMockGroupRepository();
     userRepo = createMockUserRepository();
+    roleRepo = createMockRoleRepository();
     eventLogPublisher = createMockEventLogPublisher();
-    service = new GroupService(authService, groupRepo, userRepo, eventLogPublisher);
+    service = new GroupService(authService, groupRepo, userRepo, roleRepo, eventLogPublisher);
   });
 
   describe('createGroup', () => {
@@ -1326,18 +1330,42 @@ describe('GroupService', () => {
       const existingGroup = createMockGroup({
         id: groupId,
         name: 'Original Group',
-        roleIds: [],
+        roles: [],
       });
 
       const roleIds = ['550e8400-e29b-41d4-a716-446655440005', '550e8400-e29b-41d4-a716-446655440006'];
       const updatedGroup = createMockGroup({
         id: groupId,
         name: 'Updated Group',
-        roleIds: roleIds.map(id => new UUID(id)),
+        roles: roleIds.map(id => ({
+          id: new UUID(id),
+          name: 'Test Role',
+          description: 'Test role description',
+        })),
       });
 
       groupRepo.getById.mockResolvedValue(existingGroup);
       groupRepo.save.mockResolvedValue(updatedGroup);
+
+      // Mock role repository to return role information
+      roleRepo.getRoleById.mockImplementation(async (tenantId, id) =>
+        Promise.resolve({
+          role: {
+            id,
+            attributes: {
+              name: 'Test Role',
+              description: 'Test role description',
+              tenantId,
+              isActive: true,
+            },
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: validUserId,
+            updatedBy: validUserId,
+            isDeleted: false,
+          } as any,
+        }),
+      );
 
       const result = await service.updateGroup(
         groupId,
@@ -1350,6 +1378,7 @@ describe('GroupService', () => {
 
       expect(result).toBe(updatedGroup);
       expect(groupRepo.save).toHaveBeenCalledWith(existingGroup);
+      expect(roleRepo.getRoleById).toHaveBeenCalledTimes(roleIds.length);
     });
   });
 
@@ -1370,6 +1399,7 @@ describe('GroupService', () => {
     beforeEach(() => {
       groupRepo = createMockGroupRepository();
       userRepo = createMockUserRepository();
+      roleRepo = createMockRoleRepository();
 
       authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
       principal = {
@@ -1379,7 +1409,7 @@ describe('GroupService', () => {
       groupId = validGroupId;
       userId = validUserId;
       tenantId = validTenantId;
-      service = new GroupService(authz, groupRepo, userRepo, eventLogPublisher);
+      service = new GroupService(authz, groupRepo, userRepo, roleRepo, eventLogPublisher);
     });
 
     it('getGroupMembers returns members', async () => {

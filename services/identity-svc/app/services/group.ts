@@ -1,4 +1,5 @@
 import { Group } from '@domain/entities';
+import type { Role } from '@domain/entities/role';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { GroupPayload, GroupUpdatePayload, IGroupService } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -8,6 +9,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type { IUserRepository } from '@domain/interfaces';
 import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 
 type GroupCreatedEvent = {
   groupId: string;
@@ -24,6 +26,7 @@ export class GroupService implements IGroupService {
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
     private readonly userRepo: IUserRepository,
+    private readonly roleRepo: IRoleRepository,
     private readonly eventLogPublisher: IEventLogPublisher,
   ) {}
 
@@ -163,11 +166,26 @@ export class GroupService implements IGroupService {
       group.updateDescription(payload.description, userId);
     }
 
-    if (payload.roleIds !== undefined) {
-      group.assignRoles(
-        payload.roleIds.map(id => new UUID(id)),
-        principal.userId,
+    if (payload.roleIds !== undefined && payload.roleIds.length > 0) {
+      // Fetch role information for the provided role IDs
+      const rolePromises = payload.roleIds.map(async roleId =>
+        this.roleRepo.getRoleById(group.attributes.tenantId, new UUID(roleId)),
       );
+      const roleResults = await Promise.all(rolePromises);
+
+      // Filter out null results and extract role info
+      const roles = roleResults
+        .filter((result): result is { role: Role } => result !== null)
+        .map(result => ({
+          id: result.role.id,
+          name: result.role.attributes.name,
+          description: result.role.attributes.description,
+        }));
+
+      group.assignRoles(roles, principal.userId);
+    } else if (payload.roleIds !== undefined && payload.roleIds.length === 0) {
+      // Clear all roles if empty array is provided
+      group.assignRoles([], principal.userId);
     }
 
     return await this.groupRepo.save(group);

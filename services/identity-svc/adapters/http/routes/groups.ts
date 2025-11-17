@@ -7,15 +7,24 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 
+const roleSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+});
+
 const groupAttributes = Type.Object({
   name: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
   tenantId: Type.String({ format: 'uuid' }),
   isActive: Type.Optional(Type.Boolean()),
-  roleIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
-const groupSchema = createEntitySchema(groupAttributes);
+const baseGroupSchema = createEntitySchema(groupAttributes);
+const groupSchema = Type.Object({
+  ...baseGroupSchema.properties,
+  roles: Type.Array(roleSchema),
+});
 
 const createGroupSchema = Type.Object({
   name: Type.String(),
