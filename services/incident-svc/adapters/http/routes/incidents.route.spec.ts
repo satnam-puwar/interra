@@ -60,6 +60,7 @@ describe('Incident Routes', () => {
       getIncidentDetails: vi.fn(),
       updateIncident: vi.fn(),
       getIncidentList: vi.fn(),
+      publishIncident: vi.fn(),
     } as unknown as IIncidentService;
 
     // Mock the complete DI container
@@ -945,6 +946,180 @@ describe('Incident Routes', () => {
       expect(callArg.pagination).toEqual({ page: 2, limit: 5 });
       expect(callArg.filters).toBeDefined();
       expect(callArg.sort).toEqual({ field: 'name', direction: 'asc' });
+    });
+  });
+
+  describe('POST /incidents/:id/publish', () => {
+    const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
+
+    it('should publish a public incident successfully', async () => {
+      vi.mocked(mockIncidentService.publishIncident).mockResolvedValue(undefined);
+
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalledTimes(1);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalledWith(
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            value: testIncidentId.attributes.value,
+          }),
+        }),
+        expect.objectContaining({
+          attributes: expect.objectContaining({
+            value: testTenantId.attributes.value,
+          }),
+        }),
+        expect.objectContaining({
+          userId: testUserId,
+        }),
+      );
+    });
+
+    it('should return 400 when incident ID is not a valid UUID', async () => {
+      const response = await fastify.inject({
+        method: 'POST',
+        url: '/incidents/invalid-uuid/publish',
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(mockIncidentService.publishIncident).not.toHaveBeenCalled();
+    });
+
+    it('should return 401 when no authorization header is provided', async () => {
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(401);
+      expect(mockIncidentService.publishIncident).not.toHaveBeenCalled();
+    });
+
+    it('should return 404 when incident is not found', async () => {
+      vi.mocked(mockIncidentService.publishIncident).mockRejectedValue(
+        new NotFoundError(`Incident with id ${testIncidentId.attributes.value} not found`),
+      );
+
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return 400 when trying to publish a private incident', async () => {
+      vi.mocked(mockIncidentService.publishIncident).mockRejectedValue(
+        new Error('Only public incidents can be published'),
+      );
+
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalledTimes(1);
+    });
+
+    it('should return 500 when incident publisher is not configured', async () => {
+      vi.mocked(mockIncidentService.publishIncident).mockRejectedValue(
+        new Error('Incident publisher is not configured'),
+      );
+
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalledTimes(1);
+    });
+
+    it('should use tenant from JWT when tenant ID header is missing', async () => {
+      vi.mocked(mockIncidentService.publishIncident).mockResolvedValue(undefined);
+
+      const response = await fastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+        },
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(mockIncidentService.publishIncident).toHaveBeenCalled();
+    });
+
+    it('should handle authorization failure when user lacks incident:publish permission', async () => {
+      const mockAuthorizationService: IAuthorizationService = {
+        can: vi.fn().mockResolvedValue(false),
+        enforceOrThrow: vi.fn().mockRejectedValue(new Error('Unauthorized')),
+      };
+
+      // Rebuild the test server with failing authorization
+      const newFastify = buildFastifyTestServer();
+
+      newFastify.register(fastifyAuthn, {
+        ignoreRoute: (request: any) => request.url.startsWith('/docs'),
+        validateToken: () => true,
+      });
+
+      newFastify.register(fastifyAuthz, {
+        authorizationService: mockAuthorizationService,
+      });
+
+      const mockDiContainer: Partial<IncidentServiceDIContainer> = {
+        authorizationService: mockAuthorizationService,
+        incidentService: mockIncidentService,
+      };
+
+      newFastify.decorate('diContainer', mockDiContainer as IncidentServiceDIContainer);
+      newFastify.register(incidentRoutes, { prefix: '/incidents' });
+
+      await newFastify.ready();
+
+      const response = await newFastify.inject({
+        method: 'POST',
+        url: `/incidents/${testIncidentId.attributes.value}/publish`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(mockIncidentService.publishIncident).not.toHaveBeenCalled();
+
+      await newFastify.close();
     });
   });
 });

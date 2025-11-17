@@ -18,14 +18,7 @@ import type {
   PublicIncidentEvent,
 } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import {
-  Incident,
-  Perimeter,
-  WildfireMetadata,
-  type Agency,
-  type CommandTeam,
-  type County,
-} from '@domain/entities';
+import { Incident, Perimeter, WildfireMetadata, type Agency, type CommandTeam, type County } from '@domain/entities';
 import { SERVICE_NAME } from 'service-name';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';

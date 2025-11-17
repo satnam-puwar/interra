@@ -13,6 +13,7 @@ import type {
   IResourceUrlRepository,
   IIncidentStatusRepository,
   IIncidentTypeRepository,
+  IIncidentPublisher,
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -130,6 +131,13 @@ function mockAuthzService(): MockedObject<IAuthorizationService> {
   };
 }
 
+function mockIncidentPublisher(): MockedObject<IIncidentPublisher> {
+  return {
+    publish: vi.fn(),
+    close: vi.fn(),
+  };
+}
+
 describe('IncidentService', () => {
   let incidentRepo: MockedObject<IIncidentRepository>;
   let countyRepo: MockedObject<ICountyRepository>;
@@ -141,6 +149,7 @@ describe('IncidentService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
   let incidentTypeRepo: MockedObject<IIncidentTypeRepository>;
   let authzService: MockedObject<IAuthorizationService>;
+  let incidentPublisher: MockedObject<IIncidentPublisher>;
   let service: IncidentService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -165,6 +174,7 @@ describe('IncidentService', () => {
     resourceUrlRepo = mockResourceUrlRepo();
     incidentStatusRepo = mockIncidentStatusRepo();
     incidentTypeRepo = mockIncidentTypeRepo();
+    incidentPublisher = mockIncidentPublisher();
     service = new IncidentService(
       authzService,
       incidentRepo,
@@ -176,6 +186,7 @@ describe('IncidentService', () => {
       perimeterRepo,
       wildfireMetadataRepo,
       resourceUrlRepo,
+      incidentPublisher,
     );
   });
 
@@ -1862,6 +1873,355 @@ describe('IncidentService', () => {
 
       await expect(service.getIncidentList({ tenantId: validTenantId } as any, principal as any)).rejects.toThrow(
         NotFoundError,
+      );
+    });
+  });
+
+  describe('publishIncident', () => {
+    const testIncidentId = new UUID('797b7316-6265-41f6-903b-ad7678abe358');
+
+    it('should publish a public incident successfully', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Wildfire Incident',
+        isPublic: true,
+      });
+
+      const mockCounties = [
+        {
+          id: new UUID(),
+          attributes: {
+            name: 'Los Angeles',
+            stateId: new UUID(),
+            fipsCode: '06037',
+            fipsCounty: '037',
+          },
+        } as County,
+      ];
+
+      const mockAgencies = [
+        new Agency(
+          {
+            name: 'Cal Fire',
+            tenantId: validTenantId,
+          },
+          { id: new UUID(), createdBy: validUserId, updatedBy: validUserId },
+        ),
+      ];
+
+      const mockPerimeters = [
+        new Perimeter(
+          {
+            tenantId: validTenantId,
+            incidentId: testIncidentId,
+            active: true,
+            affectedArea: 100,
+            affectedAreaUnitOfMeasure: 'acres',
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: validUserId,
+            updatedBy: validUserId,
+          },
+        ),
+      ];
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue(mockCounties);
+      agencyRepo.getByIncidentId.mockResolvedValue(mockAgencies);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue(mockPerimeters);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'incident:publish',
+        expect.objectContaining({
+          kind: 'incident',
+          id: testIncidentId.attributes.value,
+          tenant: validTenantId,
+        }),
+      );
+      expect(incidentRepo.getById).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(incidentPublisher.publish).toHaveBeenCalledTimes(1);
+      expect(incidentPublisher.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          incident: mockIncident,
+          counties: mockCounties,
+          agencies: mockAgencies,
+          perimeters: mockPerimeters,
+          eventType: 'CREATED',
+          publishedAt: expect.any(Number),
+        }),
+      );
+    });
+
+    it('should publish incident with all related data including wildfire metadata and command team', async () => {
+      const commandTeamId = new UUID();
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Complex Wildfire',
+        isPublic: true,
+        incidentCommandTeam: commandTeamId,
+      });
+
+      const mockCommandTeam = new CommandTeam(
+        {
+          name: 'Alpha Team',
+          description: 'Primary response team',
+          tenantId: validTenantId,
+        },
+        { id: commandTeamId, createdBy: validUserId, updatedBy: validUserId },
+      );
+
+      const mockWildfireMetadata = new WildfireMetadata(
+        {
+          tenantId: validTenantId,
+          incidentId: testIncidentId,
+          cause: new UUID(),
+          acresBurned: 500.5,
+          fuelType: 'Timber',
+          containmentPercentage: 75,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: validUserId,
+          updatedBy: validUserId,
+        },
+      );
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(mockCommandTeam);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(mockWildfireMetadata);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+
+      expect(incidentPublisher.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          incident: mockIncident,
+          commandTeam: mockCommandTeam,
+          wildfireMetadata: mockWildfireMetadata,
+        }),
+      );
+    });
+
+    it('should throw error when incident publisher is not configured', async () => {
+      // Create a new service without publisher
+      const serviceWithoutPublisher = new IncidentService(
+        authzService,
+        incidentRepo,
+        incidentStatusRepo,
+        incidentTypeRepo,
+        countyRepo,
+        agencyRepo,
+        commandTeamRepo,
+        perimeterRepo,
+        wildfireMetadataRepo,
+        resourceUrlRepo,
+        null, // No publisher
+      );
+
+      await expect(serviceWithoutPublisher.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Incident publisher is not configured',
+      );
+
+      expect(authzService.enforceOrThrow).toHaveBeenCalled();
+    });
+
+    it('should throw NotFoundError when incident does not exist', async () => {
+      incidentRepo.getById.mockResolvedValue(null);
+
+      await expect(service.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow(NotFoundError);
+      await expect(service.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        `Incident with id ${testIncidentId.attributes.value} not found`,
+      );
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('should throw error when trying to publish a private incident', async () => {
+      const mockPrivateIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Private Incident',
+        isPublic: false, // Not public
+      });
+
+      incidentRepo.getById.mockResolvedValue(mockPrivateIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+
+      await expect(service.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Only public incidents can be published',
+      );
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('should enforce authorization before publishing', async () => {
+      authzService.enforceOrThrow.mockRejectedValue(new Error('Unauthorized'));
+
+      await expect(service.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow('Unauthorized');
+      expect(authzService.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        'incident:publish',
+        expect.objectContaining({
+          kind: 'incident',
+          id: testIncidentId.attributes.value,
+          tenant: validTenantId,
+        }),
+      );
+      expect(incidentRepo.getById).not.toHaveBeenCalled();
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('should handle publisher failure gracefully', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        name: 'Test Incident',
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockRejectedValue(new Error('Failed to publish to Service Bus'));
+
+      await expect(service.publishIncident(testIncidentId, validTenantId, principal)).rejects.toThrow(
+        'Failed to publish to Service Bus',
+      );
+      expect(incidentPublisher.publish).toHaveBeenCalled();
+    });
+
+    it('should fetch all related entities in parallel', async () => {
+      const commandTeamId = new UUID();
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+        incidentCommandTeam: commandTeamId,
+      });
+
+      const mockCommandTeam = new CommandTeam(
+        {
+          name: 'Test Team',
+          tenantId: validTenantId,
+        },
+        { id: commandTeamId, createdBy: validUserId, updatedBy: validUserId },
+      );
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(mockCommandTeam);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+
+      // Verify all repos were called
+      expect(countyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(agencyRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(commandTeamRepo.getById).toHaveBeenCalledWith(commandTeamId, validTenantId);
+      expect(wildfireMetadataRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+      expect(perimeterRepo.getByIncidentId).toHaveBeenCalledWith(testIncidentId, validTenantId);
+    });
+
+    it('should not include command team when incident does not have one', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+
+      expect(commandTeamRepo.getById).not.toHaveBeenCalled();
+      expect(incidentPublisher.publish).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          commandTeam: expect.anything(),
+        }),
+      );
+    });
+
+    it('should include publishedAt timestamp in the event', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      const beforePublish = Date.now();
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+      const afterPublish = Date.now();
+
+      expect(incidentPublisher.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publishedAt: expect.any(Number),
+        }),
+      );
+
+      const [[publishedEvent]] = incidentPublisher.publish.mock.calls;
+      expect(publishedEvent.publishedAt).toBeGreaterThanOrEqual(beforePublish);
+      expect(publishedEvent.publishedAt).toBeLessThanOrEqual(afterPublish);
+    });
+
+    it('should set eventType to CREATED', async () => {
+      const mockIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(mockIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue(undefined);
+
+      await service.publishIncident(testIncidentId, validTenantId, principal);
+
+      expect(incidentPublisher.publish).toHaveBeenCalledWith(
+        expect.objectContaining({
+          eventType: 'CREATED',
+        }),
       );
     });
   });
