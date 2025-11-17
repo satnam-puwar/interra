@@ -124,6 +124,7 @@ export function createMockRoleRepository(): MockedObject<IRoleRepository> {
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByIds: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
   };

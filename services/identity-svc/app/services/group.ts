@@ -1,5 +1,4 @@
 import { Group } from '@domain/entities';
-import type { Role } from '@domain/entities/role';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
 import type { GroupPayload, GroupUpdatePayload, IGroupService } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -167,22 +166,18 @@ export class GroupService implements IGroupService {
     }
 
     if (payload.roleIds !== undefined && payload.roleIds.length > 0) {
-      // Fetch role information for the provided role IDs
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getRoleById(group.attributes.tenantId, new UUID(roleId)),
-      );
-      const roleResults = await Promise.all(rolePromises);
+      // Fetch all roles in a single query to avoid N+1 problem
+      const roleUUIDs = payload.roleIds.map(roleId => new UUID(roleId));
+      const roles = await this.roleRepo.getRolesByIds(group.attributes.tenantId, roleUUIDs);
 
-      // Filter out null results and extract role info
-      const roles = roleResults
-        .filter((result): result is { role: Role } => result !== null)
-        .map(result => ({
-          id: result.role.id,
-          name: result.role.attributes.name,
-          description: result.role.attributes.description,
-        }));
+      // Map to the format expected by assignRoles
+      const roleInfos = roles.map(role => ({
+        id: role.id,
+        name: role.attributes.name,
+        description: role.attributes.description,
+      }));
 
-      group.assignRoles(roles, principal.userId);
+      group.assignRoles(roleInfos, principal.userId);
     } else if (payload.roleIds !== undefined && payload.roleIds.length === 0) {
       // Clear all roles if empty array is provided
       group.assignRoles([], principal.userId);
