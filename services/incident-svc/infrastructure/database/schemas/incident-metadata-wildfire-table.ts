@@ -9,4 +9,5 @@ export interface IncidentMetadataWildfireTable extends EntityTable {
   fuelType: string | null;
   containmentPercentage: Generated<number>;
   expectedFullContainmentDate: Date | null;
+  controlDate: Date | null;
 }

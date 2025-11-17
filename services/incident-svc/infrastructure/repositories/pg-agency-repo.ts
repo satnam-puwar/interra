@@ -47,6 +47,7 @@ export class PgAgencyRepo implements IAgencyRepository {
       .selectAll('a')
       .where('ia.incidentId', '=', incidentId.attributes.value)
       .where('ia.tenantId', '=', tenantId.attributes.value)
+      .where('ia.deletedAt', 'is', null)
       .execute();
 
     return agencyDetails.map(reconstructAgency);

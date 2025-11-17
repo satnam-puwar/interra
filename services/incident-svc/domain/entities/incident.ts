@@ -114,4 +114,85 @@ export class Incident extends Entity<IncidentAttributes> {
     this.attributes.isPublic = false;
     this.touch(actorId);
   }
+
+  updateIncidentType(incidentTypeId: UUID, actorId: UUID): void {
+    this.attributes.incidentTypeId = incidentTypeId;
+    this.touch(actorId);
+  }
+
+  updateIncidentSubType(incidentSubTypeId: UUID | undefined, actorId: UUID): void {
+    if (incidentSubTypeId !== undefined) {
+      this.attributes.incidentSubTypeId = incidentSubTypeId;
+    } else {
+      delete this.attributes.incidentSubTypeId;
+    }
+    this.touch(actorId);
+  }
+
+  updateState(state: string, actorId: UUID): void {
+    if (state.trim().length === 0) {
+      throw new BadValueError('State cannot be empty');
+    }
+    this.attributes.state = state.trim();
+    this.touch(actorId);
+  }
+
+  updateWorkspace(workspaceId: UUID | undefined, actorId: UUID): void {
+    if (workspaceId !== undefined) {
+      this.attributes.workspaceId = workspaceId;
+    } else {
+      delete this.attributes.workspaceId;
+    }
+    this.touch(actorId);
+  }
+
+  updateIncidentCommandTeam(commandTeamId: UUID | undefined, actorId: UUID): void {
+    if (commandTeamId !== undefined) {
+      this.attributes.incidentCommandTeam = commandTeamId;
+    } else {
+      delete this.attributes.incidentCommandTeam;
+    }
+    this.touch(actorId);
+  }
+
+  updateLocationDescription(locationDescription: string | undefined, actorId: UUID): void {
+    if (locationDescription !== undefined) {
+      this.attributes.locationDescription = locationDescription;
+    } else {
+      delete this.attributes.locationDescription;
+    }
+    this.touch(actorId);
+  }
+
+  updateGeometry(geom: Point | undefined, actorId: UUID): void {
+    if (geom !== undefined) {
+      this.attributes.geom = geom;
+    } else {
+      delete this.attributes.geom;
+    }
+    this.touch(actorId);
+  }
+
+  updateHasAttachments(hasAttachments: boolean, actorId: UUID): void {
+    this.attributes.hasAttachments = hasAttachments;
+    this.touch(actorId);
+  }
+
+  updateParentIncident(parentIncidentId: UUID | undefined, actorId: UUID): void {
+    if (parentIncidentId !== undefined) {
+      this.attributes.parentIncidentId = parentIncidentId;
+    } else {
+      delete this.attributes.parentIncidentId;
+    }
+    this.touch(actorId);
+  }
+
+  updateHyperlinks(hyperlinks: unknown[] | undefined, actorId: UUID): void {
+    if (hyperlinks !== undefined) {
+      this.attributes.hyperlinks = hyperlinks;
+    } else {
+      delete this.attributes.hyperlinks;
+    }
+    this.touch(actorId);
+  }
 }
