@@ -11,7 +11,7 @@ export interface UpdateGroupRequestDTO {
   roleIds?: string[];
 }
 
-export interface RoleDTO {
+export interface GroupRoleDTO {
   id: string;
   name: string;
   description: string | null;
@@ -29,7 +29,7 @@ export interface GroupDTO {
     tenantId: string;
     isActive: boolean;
   };
-  roles: RoleDTO[];
+  roles: GroupRoleDTO[];
 }
 export interface GroupMemberDto {
   id: string;

@@ -104,12 +104,23 @@ export class PgGroupRepo implements IGroupRepository {
           .execute();
       }
 
-      // Get the saved group with role information
-      const savedRoles = await this.getRolesByGroupId(group.id.attributes.value);
+      // Get the saved group with role information from within the transaction
+      const savedRoles = await tx
+        .selectFrom('identity.group_roles')
+        .innerJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
+        .where('identity.group_roles.groupId', '=', group.id.attributes.value)
+        .select(['identity.roles.id as id', 'identity.roles.name as name', 'identity.roles.description as description'])
+        .execute();
+
+      const rolesInfo: RoleInfo[] = savedRoles.map(role => ({
+        id: new UUID(role.id),
+        name: role.name,
+        description: role.description,
+      }));
 
       return reconstructGroup({
         ...savedGroup,
-        roles: savedRoles,
+        roles: rolesInfo,
       });
     });
   }
@@ -157,8 +168,8 @@ export class PgGroupRepo implements IGroupRepository {
       // use LEFT JOIN so groups without any roles are still returned
       .leftJoin('identity.group_roles', 'identity.groups.id', 'identity.group_roles.groupId')
       .leftJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isActive', '=', true)
+      .where('identity.groups.tenantId', '=', tenantId.attributes.value)
+      .where('identity.groups.isActive', '=', true)
       .selectAll('identity.groups')
       .select(
         sql<
