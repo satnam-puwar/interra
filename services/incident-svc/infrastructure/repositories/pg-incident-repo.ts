@@ -13,131 +13,89 @@ export class PgIncidentRepo implements IIncidentRepository {
   }
 
   async save(incident: Incident): Promise<Incident> {
-    // Check if incident exists
-    const existingIncident = await this._client
-      .selectFrom('core.incidents')
-      .where('id', '=', incident.id.attributes.value)
-      .where('tenantId', '=', incident.attributes.tenantId.attributes.value)
-      .selectAll()
-      .executeTakeFirst();
-
-    let savedIncident;
-
-    if (existingIncident) {
-      // UPDATE existing incident
-      savedIncident = await this._client
-        .updateTable('core.incidents')
-        .set({
-          name: incident.attributes.name,
-          description: incident.attributes.description,
-          incidentTypeId: incident.attributes.incidentTypeId.attributes.value,
-          incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value,
-          incidentStatus: incident.attributes.incidentStatus.attributes.value,
-          state: incident.attributes.state,
-          counties: incident.attributes.counties,
-          startedAt: incident.attributes.startedAt,
-          endedAt: incident.attributes.endedAt,
-          workspaceId: incident.attributes.workspaceId?.attributes.value,
-          incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value,
-          adminUnits: incident.attributes.adminUnits,
-          locationDescription: incident.attributes.locationDescription,
-          geom: incident.attributes.geom,
-          isPublic: incident.attributes.isPublic,
-          hasAttachments: incident.attributes.hasAttachments,
-          parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
-          hyperlinks: incident.attributes.hyperlinks
-            ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
-            : null,
-          updatedBy: incident.updatedBy.attributes.value,
-          updatedAt: incident.updatedAt,
-        })
-        .where('id', '=', incident.id.attributes.value)
-        .where('tenantId', '=', incident.attributes.tenantId.attributes.value)
-        .returning([
-          'id',
-          'tenantId',
-          'name',
-          'description',
-          'incidentTypeId',
-          'incidentSubTypeId',
-          'incidentStatus',
-          'state',
-          'counties',
-          'startedAt',
-          'endedAt',
-          'workspaceId',
-          'incidentCommandTeam',
-          'adminUnits',
-          'locationDescription',
-          'isPublic',
-          'hasAttachments',
-          'parentIncidentId',
-          'hyperlinks',
-          'createdAt',
-          'updatedAt',
-          'createdBy',
-          'updatedBy',
-          sql<Point | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
-        ])
-        .executeTakeFirstOrThrow();
-    } else {
-      // INSERT new incident
-      savedIncident = await this._client
-        .insertInto('core.incidents')
-        .values({
-          id: incident.id.attributes.value,
-          tenantId: incident.attributes.tenantId.attributes.value,
-          name: incident.attributes.name,
-          description: incident.attributes.description,
-          incidentTypeId: incident.attributes.incidentTypeId.attributes.value,
-          incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value,
-          incidentStatus: incident.attributes.incidentStatus.attributes.value,
-          state: incident.attributes.state,
-          counties: incident.attributes.counties,
-          startedAt: incident.attributes.startedAt,
-          endedAt: incident.attributes.endedAt,
-          workspaceId: incident.attributes.workspaceId?.attributes.value,
-          incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value,
-          adminUnits: incident.attributes.adminUnits,
-          locationDescription: incident.attributes.locationDescription,
-          geom: incident.attributes.geom,
-          isPublic: incident.attributes.isPublic,
-          hasAttachments: incident.attributes.hasAttachments,
-          parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
-          hyperlinks: incident.attributes.hyperlinks
-            ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
-            : null,
-          createdBy: incident.createdBy.attributes.value,
-          updatedBy: incident.updatedBy.attributes.value,
-        })
-        .returning([
-          'id',
-          'tenantId',
-          'name',
-          'description',
-          'incidentTypeId',
-          'incidentSubTypeId',
-          'incidentStatus',
-          'state',
-          'counties',
-          'startedAt',
-          'endedAt',
-          'workspaceId',
-          'incidentCommandTeam',
-          'adminUnits',
-          'locationDescription',
-          'isPublic',
-          'hasAttachments',
-          'parentIncidentId',
-          'hyperlinks',
-          'createdAt',
-          'updatedAt',
-          'createdBy',
-          'updatedBy',
-          sql<Point | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
-        ])
-        .executeTakeFirstOrThrow();
-    }
+    // Use upsert (INSERT ... ON CONFLICT) for a single operation
+    const savedIncident = await this._client
+      .insertInto('core.incidents')
+      .values({
+        id: incident.id.attributes.value,
+        tenantId: incident.attributes.tenantId.attributes.value,
+        name: incident.attributes.name,
+        description: incident.attributes.description,
+        incidentTypeId: incident.attributes.incidentTypeId.attributes.value,
+        incidentSubTypeId: incident.attributes.incidentSubTypeId?.attributes.value,
+        incidentStatus: incident.attributes.incidentStatus.attributes.value,
+        state: incident.attributes.state,
+        counties: incident.attributes.counties,
+        startedAt: incident.attributes.startedAt,
+        endedAt: incident.attributes.endedAt,
+        workspaceId: incident.attributes.workspaceId?.attributes.value,
+        incidentCommandTeam: incident.attributes.incidentCommandTeam?.attributes.value,
+        adminUnits: incident.attributes.adminUnits,
+        locationDescription: incident.attributes.locationDescription,
+        geom: incident.attributes.geom,
+        isPublic: incident.attributes.isPublic,
+        hasAttachments: incident.attributes.hasAttachments,
+        parentIncidentId: incident.attributes.parentIncidentId?.attributes.value,
+        hyperlinks: incident.attributes.hyperlinks
+          ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+          : null,
+        createdBy: incident.createdBy.attributes.value,
+        updatedBy: incident.updatedBy.attributes.value,
+      })
+      .onConflict(oc =>
+        oc
+          .column('id')
+          .doUpdateSet(eb => ({
+            name: eb.ref('excluded.name'),
+            description: eb.ref('excluded.description'),
+            incidentTypeId: eb.ref('excluded.incidentTypeId'),
+            incidentSubTypeId: eb.ref('excluded.incidentSubTypeId'),
+            incidentStatus: eb.ref('excluded.incidentStatus'),
+            state: eb.ref('excluded.state'),
+            counties: eb.ref('excluded.counties'),
+            startedAt: eb.ref('excluded.startedAt'),
+            endedAt: eb.ref('excluded.endedAt'),
+            workspaceId: eb.ref('excluded.workspaceId'),
+            incidentCommandTeam: eb.ref('excluded.incidentCommandTeam'),
+            adminUnits: eb.ref('excluded.adminUnits'),
+            locationDescription: eb.ref('excluded.locationDescription'),
+            geom: eb.ref('excluded.geom'),
+            isPublic: eb.ref('excluded.isPublic'),
+            hasAttachments: eb.ref('excluded.hasAttachments'),
+            parentIncidentId: eb.ref('excluded.parentIncidentId'),
+            hyperlinks: eb.ref('excluded.hyperlinks'),
+            updatedBy: eb.ref('excluded.updatedBy'),
+            updatedAt: eb.ref('excluded.updatedAt'),
+          }))
+          .where('core.incidents.tenantId', '=', incident.attributes.tenantId.attributes.value),
+      )
+      .returning([
+        'id',
+        'tenantId',
+        'name',
+        'description',
+        'incidentTypeId',
+        'incidentSubTypeId',
+        'incidentStatus',
+        'state',
+        'counties',
+        'startedAt',
+        'endedAt',
+        'workspaceId',
+        'incidentCommandTeam',
+        'adminUnits',
+        'locationDescription',
+        'isPublic',
+        'hasAttachments',
+        'parentIncidentId',
+        'hyperlinks',
+        'createdAt',
+        'updatedAt',
+        'createdBy',
+        'updatedBy',
+        sql<Point | null>`ST_AsGeoJSON(geom::geometry)::json`.as('geom'),
+      ])
+      .executeTakeFirstOrThrow();
 
     // Build incident attributes with required fields first
     const attributes: IncidentAttributes = {
