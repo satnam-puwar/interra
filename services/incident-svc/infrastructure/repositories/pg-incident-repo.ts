@@ -42,33 +42,48 @@ export class PgIncidentRepo implements IIncidentRepository {
         createdBy: incident.createdBy.attributes.value,
         updatedBy: incident.updatedBy.attributes.value,
       })
-      .onConflict(oc =>
-        oc
+      .onConflict(oc => {
+        // Build update object dynamically - only include defined fields
+        const updates: Record<string, any> = {
+          updatedBy: incident.updatedBy.attributes.value,
+          updatedAt: incident.updatedAt,
+        };
+
+        // Only add fields that are defined (skip undefined to preserve existing values)
+        if (incident.attributes.name !== undefined) updates.name = incident.attributes.name;
+        if (incident.attributes.description !== undefined) updates.description = incident.attributes.description;
+        if (incident.attributes.incidentTypeId !== undefined)
+          updates.incidentTypeId = incident.attributes.incidentTypeId.attributes.value;
+        if (incident.attributes.incidentSubTypeId !== undefined)
+          updates.incidentSubTypeId = incident.attributes.incidentSubTypeId?.attributes.value;
+        if (incident.attributes.incidentStatus !== undefined)
+          updates.incidentStatus = incident.attributes.incidentStatus.attributes.value;
+        if (incident.attributes.state !== undefined) updates.state = incident.attributes.state;
+        if (incident.attributes.counties !== undefined) updates.counties = incident.attributes.counties;
+        if (incident.attributes.startedAt !== undefined) updates.startedAt = incident.attributes.startedAt;
+        if (incident.attributes.endedAt !== undefined) updates.endedAt = incident.attributes.endedAt;
+        if (incident.attributes.workspaceId !== undefined)
+          updates.workspaceId = incident.attributes.workspaceId?.attributes.value;
+        if (incident.attributes.incidentCommandTeam !== undefined)
+          updates.incidentCommandTeam = incident.attributes.incidentCommandTeam?.attributes.value;
+        if (incident.attributes.adminUnits !== undefined) updates.adminUnits = incident.attributes.adminUnits;
+        if (incident.attributes.locationDescription !== undefined)
+          updates.locationDescription = incident.attributes.locationDescription;
+        if (incident.attributes.geom !== undefined) updates.geom = incident.attributes.geom;
+        if (incident.attributes.isPublic !== undefined) updates.isPublic = incident.attributes.isPublic;
+        if (incident.attributes.hasAttachments !== undefined) updates.hasAttachments = incident.attributes.hasAttachments;
+        if (incident.attributes.parentIncidentId !== undefined)
+          updates.parentIncidentId = incident.attributes.parentIncidentId?.attributes.value;
+        if (incident.attributes.hyperlinks !== undefined)
+          updates.hyperlinks = incident.attributes.hyperlinks
+            ? sql`ARRAY[${sql.join(incident.attributes.hyperlinks.map(link => sql`${JSON.stringify(link)}::jsonb`))}]`
+            : null;
+
+        return oc
           .column('id')
-          .doUpdateSet(eb => ({
-            name: eb.ref('excluded.name'),
-            description: eb.ref('excluded.description'),
-            incidentTypeId: eb.ref('excluded.incidentTypeId'),
-            incidentSubTypeId: eb.ref('excluded.incidentSubTypeId'),
-            incidentStatus: eb.ref('excluded.incidentStatus'),
-            state: eb.ref('excluded.state'),
-            counties: eb.ref('excluded.counties'),
-            startedAt: eb.ref('excluded.startedAt'),
-            endedAt: eb.ref('excluded.endedAt'),
-            workspaceId: eb.ref('excluded.workspaceId'),
-            incidentCommandTeam: eb.ref('excluded.incidentCommandTeam'),
-            adminUnits: eb.ref('excluded.adminUnits'),
-            locationDescription: eb.ref('excluded.locationDescription'),
-            geom: eb.ref('excluded.geom'),
-            isPublic: eb.ref('excluded.isPublic'),
-            hasAttachments: eb.ref('excluded.hasAttachments'),
-            parentIncidentId: eb.ref('excluded.parentIncidentId'),
-            hyperlinks: eb.ref('excluded.hyperlinks'),
-            updatedBy: eb.ref('excluded.updatedBy'),
-            updatedAt: eb.ref('excluded.updatedAt'),
-          }))
-          .where('core.incidents.tenantId', '=', incident.attributes.tenantId.attributes.value),
-      )
+          .doUpdateSet(updates)
+          .where('core.incidents.tenantId', '=', incident.attributes.tenantId.attributes.value);
+      })
       .returning([
         'id',
         'tenantId',
