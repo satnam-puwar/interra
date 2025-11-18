@@ -128,6 +128,9 @@ export class IncidentService implements IIncidentService {
       throw new NotFoundError(`Incident with id ${incidentId.attributes.value} not found`);
     }
 
+    // Store previous isPublic value for auto-publish check
+    const wasPublic = incident.attributes.isPublic;
+
     // Update incident fields using entity methods
     if (payload.name !== undefined) {
       incident.updateName(payload.name, userId);
@@ -303,6 +306,24 @@ export class IncidentService implements IIncidentService {
     // Wait for all updates to complete
     await Promise.all(updatePromises);
 
+    // Auto-publish to Service Bus when incident becomes public
+    if (!wasPublic && updatedIncident.attributes.isPublic && this.incidentPublisher) {
+      const details = await this.getIncidentDetailsForPublishing(incidentId, tenantId);
+
+      const event: PublicIncidentEvent = {
+        incident: details.incident,
+        counties: details.counties,
+        agencies: details.agencies,
+        ...(details.commandTeam && { commandTeam: details.commandTeam }),
+        ...(details.wildfireMetadata && { wildfireMetadata: details.wildfireMetadata }),
+        perimeters: details.perimeters,
+        eventType: 'CREATED',
+        publishedAt: Date.now(),
+      };
+
+      await this.incidentPublisher.publish(event);
+    }
+
     return updatedIncident;
   }
 
@@ -447,48 +468,5 @@ export class IncidentService implements IIncidentService {
       ...(wildfireMetadata && { wildfireMetadata }),
       perimeters,
     };
-  }
-
-  /**
-   * Publish a public incident to Service Bus Queue
-   * Validates that incident is public before publishing
-   */
-  async publishIncident(incidentId: UUID, tenantId: UUID, principal: Principal): Promise<void> {
-    // Check authorization
-    await this.authz.enforceOrThrow(principal, 'incident:publish', {
-      kind: 'incident',
-      id: incidentId.attributes.value,
-      tenant: tenantId,
-      service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/incident/${incidentId.attributes.value}`,
-    });
-
-    // Skip if publisher is not configured
-    if (!this.incidentPublisher) {
-      throw new Error('Incident publisher is not configured');
-    }
-
-    // Fetch incident details
-    const details = await this.getIncidentDetailsForPublishing(incidentId, tenantId);
-
-    // Verify incident is public
-    if (!details.incident.attributes.isPublic) {
-      throw new Error('Only public incidents can be published');
-    }
-
-    // Create the event
-    const event: PublicIncidentEvent = {
-      incident: details.incident,
-      counties: details.counties,
-      agencies: details.agencies,
-      ...(details.commandTeam && { commandTeam: details.commandTeam }),
-      ...(details.wildfireMetadata && { wildfireMetadata: details.wildfireMetadata }),
-      perimeters: details.perimeters,
-      eventType: 'CREATED',
-      publishedAt: Date.now(),
-    };
-
-    // Publish to Service Bus
-    await this.incidentPublisher.publish(event);
   }
 }
