@@ -11,17 +11,17 @@ export const key = 'pii-classification.create-rule' as const;
 
 export type Request = {
   ruleName: string;
-  description?: string;
+  description?: string | undefined;
   fieldPattern: string;
-  valuePattern?: string;
+  valuePattern?: string | undefined;
   piiType: PIIType;
   sensitivityLevel: number;
-  detectionMethod?: PIIDetectionMethod;
-  maskingStrategy?: PIIMaskingStrategy;
-  appliesToServices?: string[];
-  appliesToEventTypes?: string[];
-  confidenceThreshold?: number;
-  priority?: number;
+  detectionMethod?: PIIDetectionMethod | undefined;
+  maskingStrategy?: PIIMaskingStrategy | undefined;
+  appliesToServices?: string[] | undefined;
+  appliesToEventTypes?: string[] | undefined;
+  confidenceThreshold?: number | undefined;
+  priority?: number | undefined;
 };
 
 export type Response = {

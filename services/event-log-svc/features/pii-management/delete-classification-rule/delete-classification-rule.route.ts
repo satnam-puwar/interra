@@ -76,7 +76,7 @@ export const deleteClassificationRuleRoute: FastifyPluginCallback<DeleteClassifi
       const { id } = request.params;
 
       await mediator.execute('pii-classification.delete-rule', ctx, {
-        ruleId: new UUID(id),
+        id: new UUID(id),
       });
 
       return reply.send({

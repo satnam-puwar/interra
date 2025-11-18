@@ -11,16 +11,43 @@ import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
+import type { PIIDetectionMethod, PIIMaskingStrategy, PIIType } from '@domain/entities/pii-classification.entity';
 
 const createClassificationRuleSchema = Type.Object({
   ruleName: Type.String({ maxLength: 200 }),
   description: Type.Optional(Type.String()),
   fieldPattern: Type.String(),
   valuePattern: Type.Optional(Type.String()),
-  piiType: Type.String({ maxLength: 100 }),
+  piiType: Type.Union([
+    Type.Literal('email'),
+    Type.Literal('phone'),
+    Type.Literal('ssn'),
+    Type.Literal('credit_card'),
+    Type.Literal('address'),
+    Type.Literal('name'),
+    Type.Literal('date_of_birth'),
+    Type.Literal('government_id'),
+    Type.Literal('financial_account'),
+    Type.Literal('health_record'),
+    Type.Literal('biometric'),
+    Type.Literal('ip_address'),
+    Type.Literal('device_id'),
+    Type.Literal('location'),
+    Type.Literal('other'),
+  ]),
   sensitivityLevel: Type.Number({ minimum: 1, maximum: 5 }),
-  detectionMethod: Type.Optional(Type.String()),
-  maskingStrategy: Type.Optional(Type.String()),
+  detectionMethod: Type.Optional(
+    Type.Union([Type.Literal('regex'), Type.Literal('ml_model'), Type.Literal('keyword'), Type.Literal('format')]),
+  ),
+  maskingStrategy: Type.Optional(
+    Type.Union([
+      Type.Literal('redact'),
+      Type.Literal('hash'),
+      Type.Literal('tokenize'),
+      Type.Literal('encrypt'),
+      Type.Literal('anonymize'),
+    ]),
+  ),
   appliesToServices: Type.Optional(Type.Array(Type.String())),
   appliesToEventTypes: Type.Optional(Type.Array(Type.String())),
   confidenceThreshold: Type.Optional(Type.Number({ minimum: 0, maximum: 1 })),
@@ -103,7 +130,20 @@ export const createClassificationRuleRoute: FastifyPluginCallback<CreateClassifi
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { body } = request;
 
-      const { rule } = await mediator.execute('pii-classification.create-rule', ctx, body);
+      const { rule } = await mediator.execute('pii-classification.create-rule', ctx, {
+        ruleName: body.ruleName,
+        description: body.description,
+        fieldPattern: body.fieldPattern,
+        valuePattern: body.valuePattern,
+        piiType: body.piiType as PIIType,
+        sensitivityLevel: body.sensitivityLevel,
+        detectionMethod: body.detectionMethod as PIIDetectionMethod,
+        maskingStrategy: body.maskingStrategy as PIIMaskingStrategy,
+        appliesToServices: body.appliesToServices,
+        appliesToEventTypes: body.appliesToEventTypes,
+        confidenceThreshold: body.confidenceThreshold,
+        priority: body.priority,
+      });
 
       return reply.code(201).send({
         success: true,

@@ -15,17 +15,23 @@ import {
   makeDeleteClassificationRule,
   type Deps as DeleteClassificationRuleDeps,
 } from './delete-classification-rule/delete-classification-rule.use-case';
+import {
+  makeGetClassificationRule,
+  type Deps as GetClassificationRuleDeps,
+} from './get-classification-rule/get-classification-rule.use-case';
 
 export type Ctx = CommonContext;
 
 export type Deps = CreateClassificationRuleDeps &
   GetClassificationRulesDeps &
+  GetClassificationRuleDeps &
   UpdateClassificationRuleDeps &
   DeleteClassificationRuleDeps;
 
 export type BuiltUseCases = readonly [
   ReturnType<typeof makeCreateClassificationRule>,
   ReturnType<typeof makeGetClassificationRules>,
+  ReturnType<typeof makeGetClassificationRule>,
   ReturnType<typeof makeUpdateClassificationRule>,
   ReturnType<typeof makeDeleteClassificationRule>,
 ];
@@ -34,6 +40,7 @@ function buildUseCases(deps: Deps): BuiltUseCases {
   return [
     makeCreateClassificationRule(deps),
     makeGetClassificationRules(deps),
+    makeGetClassificationRule(deps),
     makeUpdateClassificationRule(deps),
     makeDeleteClassificationRule(deps),
   ] as const;
