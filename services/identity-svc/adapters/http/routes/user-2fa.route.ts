@@ -90,22 +90,22 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-        if (!resolvedTenantId) {
+      if (!resolvedTenantId?.attributes.value) {
         throw new BadValueError('Tenant ID could not be resolved from the request');
       }
       const body: User2FaRequest =
         request.body.method === 'email'
           ? {
-            tenantId: resolvedTenantId,
-            userId: new UUID(request.body.userId),
-            method: 'email',
-            email: request.body.email,
-          }
+              tenantId: resolvedTenantId,
+              userId: new UUID(request.body.userId),
+              method: 'email',
+              email: request.body.email,
+            }
           : {
-            tenantId: resolvedTenantId,
-            userId: new UUID(request.body.userId),
-            method: 'authenticator',
-          };
+              tenantId: resolvedTenantId,
+              userId: new UUID(request.body.userId),
+              method: 'authenticator',
+            };
       const result = await user2FaService.send2FaCode(principal, body);
       // Ensure we return the full result including secret fields
       return reply.code(200).send(result);
@@ -150,25 +150,25 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      if (!resolvedTenantId) {
+      if (!resolvedTenantId?.attributes.value) {
         throw new BadValueError('Tenant ID could not be resolved from the request');
       }
       const body: UserActivate2FaRequest =
         request.body.method === 'email'
           ? {
-            tenantId: resolvedTenantId,
-            userId: new UUID(request.body.userId),
-            method: 'email',
-            email: request.body.email,
-            code: request.body.code,
-          }
+              tenantId: resolvedTenantId,
+              userId: new UUID(request.body.userId),
+              method: 'email',
+              email: request.body.email,
+              code: request.body.code,
+            }
           : {
-            tenantId: resolvedTenantId,
-            userId: new UUID(request.body.userId),
-            method: 'authenticator',
-            code: request.body.code,
-            secret: request.body.secret,
-          };
+              tenantId: resolvedTenantId,
+              userId: new UUID(request.body.userId),
+              method: 'authenticator',
+              code: request.body.code,
+              secret: request.body.secret,
+            };
       const result = await user2FaService.activate2Fa(principal, body);
       return reply.code(200).send(result);
     },
@@ -209,7 +209,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      if (!resolvedTenantId) {
+      if (!resolvedTenantId?.attributes.value) {
         throw new BadValueError('Tenant ID could not be resolved from the request');
       }
       const body: UserDeactivate2FaRequest = {
