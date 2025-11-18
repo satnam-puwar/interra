@@ -7,6 +7,13 @@ export type User2FaRequest = {
   method: 'email' | 'authenticator';
   email?: string | undefined;
 };
+
+export type UserCodeRequest = {
+  tenantId: UUID;
+  userId: UUID;
+  method: 'email';
+  email: string | undefined;
+};
 export interface UserActivate2FaRequest {
   tenantId: UUID;
   userId: UUID;
