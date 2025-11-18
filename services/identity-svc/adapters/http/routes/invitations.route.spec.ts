@@ -460,22 +460,25 @@ describe('invitations routes', () => {
     it('returns transformed json array on success', async (context: InvitationsTestContext) => {
       const { userPayload, token } = context;
 
-      const items = [
-        {
+      // Build a minimal domain-shaped Invitation entity matching transformInvitationExportToDTO
+      const invEntity = {
+        id: { attributes: { value: new UUID().attributes.value } },
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+        isDeleted: false,
+        attributes: {
           purpose: 'Recruitment',
           targetAudience: 'ANY_AUTHENTICATED_USER',
           expiresAt: new Date('2025-01-10T00:00:00.000Z'),
           revokedAt: null,
           lastUsedAt: null,
-          createdAt: new Date('2024-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2024-01-02T00:00:00.000Z'),
-          isDeleted: false,
-          roles: 'role1,role2',
-          groups: 'group1,group2',
+          // roleIds/groupIds are arrays of UUID-like objects with attributes.value
+          roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+          groupIds: [{ attributes: { value: new UUID().attributes.value } }],
         },
-      ];
+      };
 
-      (invitationService as any).exportInvitations = vi.fn().mockResolvedValueOnce(items as any);
+      (invitationService as any).exportInvitations = vi.fn().mockResolvedValueOnce([invEntity] as any);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -490,6 +493,9 @@ describe('invitations routes', () => {
       const body = JSON.parse(res.body);
       expect(Array.isArray(body)).toBe(true);
       expect(body[0]).toHaveProperty('purpose', 'Recruitment');
+      // roles/groups in exported DTO should be arrays of UUID strings
+      expect(Array.isArray(body[0].roles)).toBe(true);
+      expect(Array.isArray(body[0].groups)).toBe(true);
       expect((invitationService as any).exportInvitations).toHaveBeenCalledWith(
         userPayload.tenantId,
         expect.objectContaining({ tenantId: userPayload.tenantId }),

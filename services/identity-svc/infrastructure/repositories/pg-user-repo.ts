@@ -645,4 +645,54 @@ export class PgUserRepo implements IUserRepository {
       throw new Error('Failed to log password reset request');
     }
   }
+
+  async assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void> {
+    if (roleIds.length === 0) return;
+    // Insert roles into user_roles table
+    await this._client
+      .insertInto('identity.user_roles')
+      .values(
+        roleIds.map(roleId => ({
+          userId: userId.attributes.value,
+          roleId: roleId.attributes.value,
+          isActive: true,
+          createdBy: userId.attributes.value,
+          createdAt: new Date(),
+          updatedBy: userId.attributes.value,
+          updatedAt: new Date(),
+        })),
+      )
+      .onConflict(oc =>
+        oc.columns(['userId', 'roleId']).doUpdateSet({
+          isActive: true,
+          updatedAt: new Date(),
+        }),
+      )
+      .execute();
+  }
+
+  async assignGroupsToUser(userId: UUID, groupIds: UUID[]): Promise<void> {
+    if (groupIds.length === 0) return;
+    // Insert groups into users_groups table
+    await this._client
+      .insertInto('identity.users_groups')
+      .values(
+        groupIds.map(groupId => ({
+          userId: userId.attributes.value,
+          groupId: groupId.attributes.value,
+          isActive: true,
+          createdBy: userId.attributes.value,
+          createdAt: new Date(),
+          updatedBy: userId.attributes.value,
+          updatedAt: new Date(),
+        })),
+      )
+      .onConflict(oc =>
+        oc.columns(['userId', 'groupId']).doUpdateSet({
+          isActive: true,
+          updatedAt: new Date(),
+        }),
+      )
+      .execute();
+  }
 }

@@ -1,5 +1,5 @@
 import type { CreateGuestUserDTO } from '@app/dtos';
-import type { Group, Role } from '@domain/entities';
+import type { Group, GuestInvitation, Invitation, Role } from '@domain/entities';
 import { User } from '@domain/entities';
 import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
@@ -8,14 +8,11 @@ import type {
   GuestInvitationData,
   IInvitationRepository,
   UserInvitationRepoQuery,
-  ExportGuestInvitationResponse,
-  ExportInvitationResponse,
-  InvitationData,
 } from '@domain/interfaces/invitation-repo';
 import type {
   CreateGuestInvitationPayload,
   CreateInvitationLinkPayload,
-  GuestInvitation,
+  GuestInvitationDetails,
   GuestInvitationResponse,
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
@@ -30,6 +27,7 @@ import {
   BadValueError,
   ConfigurationError,
   ForbiddenError,
+  GoneError,
   NotFoundError,
   UniqueConstraintViolationError,
   UnprocessableEntityError,
@@ -143,7 +141,7 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('Account expiry date must be a valid future date');
     }
 
-    const guestInvitations: GuestInvitation[] = [];
+    const guestInvitations: GuestInvitationDetails[] = [];
     const invitationUrls: Array<{ email: string; url: string }> = [];
 
     // Prepare batch create items (generate tokens for each email)
@@ -172,8 +170,8 @@ export class InvitationService implements IInvitationService {
     // created contains the newly created guest invitations; prepare emails and the response
     const emailPromises: Array<Promise<unknown>> = [];
     for (const g of created) {
-      // map created items to the service-level GuestInvitation[] for the response
-      guestInvitations.push(g as unknown as GuestInvitation);
+      // map created items to the service-level GuestInvitationDetails[] for the response
+      guestInvitations.push(g as unknown as GuestInvitationDetails);
 
       if (g.token && g.email) {
         const url = `${this.baseUrl}/guest-invite/${g.token}`;
@@ -499,7 +497,7 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitation | null> {
+  async getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitationDetails | null> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -514,7 +512,11 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async revokeGuestInvitation(invitationIds: UUID[], principal: Principal, tenantId: UUID): Promise<GuestInvitation[]> {
+  async revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitationDetails[]> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:revoke', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -604,119 +606,61 @@ export class InvitationService implements IInvitationService {
   async acceptInvitation(token: string, principal: Principal, resolvedTenantId: UUID): Promise<void> {
     const invitation = await this.invitationRepo.getUserInvitationByToken(token);
     if (invitation === null) {
-      throw new BadValueError('The invitation token is invalid or has been corrupted.');
+      throw new NotFoundError('The invitation token is invalid or has been corrupted.');
     }
-    if (invitation.revokedAt !== null) {
-      throw new BadValueError('This invitation has been revoked.');
+    if (invitation.attributes.revokedAt !== null) {
+      throw new GoneError('This invitation has been revoked.');
     }
-    if (invitation.expiresAt.getTime() <= Date.now()) {
-      throw new BadValueError('This invitation has expired.');
+    if (invitation.attributes.expiresAt.getTime() <= Date.now()) {
+      throw new GoneError('This invitation has expired.');
     }
 
     if (
-      (invitation.targetAudience === 'MY_AGENCY_USERS' && invitation.tenantId !== resolvedTenantId.attributes.value) ||
-      (invitation.targetAudience === 'EXTERNAL_INTERRA_USERS' &&
-        invitation.tenantId === resolvedTenantId.attributes.value)
+      (invitation.attributes.targetAudience === 'MY_AGENCY_USERS' &&
+        invitation.attributes.tenantId.attributes.value !== resolvedTenantId.attributes.value) ||
+      (invitation.attributes.targetAudience === 'EXTERNAL_INTERRA_USERS' &&
+        invitation.attributes.tenantId.attributes.value === resolvedTenantId.attributes.value)
     ) {
       throw new BadValueError('This invitation is not valid for your agency.');
     }
 
-    // Now we need to update the lastUsedAt column of invitation
-    await this.invitationRepo.updateLastUsed(new UUID(invitation.id));
-
-    // Now we need to create a record in invitation usage table
-    await this.invitationRepo.createInvitationUsageRecord(new UUID(invitation.id), principal.userId);
+    await this.invitationRepo.useInvitation(invitation.id, principal.userId);
 
     // Now we need to assign roles and groups to the user
-    if (invitation.roleIds !== null && invitation.roleIds.length > 0) {
-      await this.invitationRepo.assignRolesToUser(principal.userId, invitation.roleIds);
+    if (invitation.attributes.roleIds !== undefined && invitation.attributes.roleIds.length > 0) {
+      await this.userRepo.assignRolesToUser(principal.userId, invitation.attributes.roleIds);
     }
-    if (invitation.groupIds !== null && invitation.groupIds.length > 0) {
-      await this.invitationRepo.assignGroupsToUser(principal.userId, invitation.groupIds);
+    if (invitation.attributes.groupIds !== undefined && invitation.attributes.groupIds.length > 0) {
+      await this.userRepo.assignGroupsToUser(principal.userId, invitation.attributes.groupIds);
     }
   }
 
-  async exportInvitations(tenantId: UUID, principal: Principal): Promise<ExportInvitationResponse[]> {
+  async exportInvitations(tenantId: UUID, principal: Principal): Promise<Invitation[]> {
     await this.authz.enforceOrThrow(principal, 'invitation:read', {
       kind: 'invitation',
       tenant: tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId.attributes.value}/users/invitations`,
+      uri: `tenant/${tenantId.attributes.value}/invitations`,
     });
-    const invitationData = (await this.invitationRepo.getAllInvitationsForTenant(tenantId)) as InvitationData[];
+    const invitationData = await this.invitationRepo.getAllInvitationsForTenant(tenantId);
     if (invitationData.length === 0) {
-      throw new BadValueError('No invitations found for the specified tenant.');
+      return [];
     }
-
-    // Get all the roles and group for this tenant to decorate the export data. Also this will save us from making multiple calls to DB later.
-    const [roles, groups] = await Promise.all([
-      this.roleRepo.getRolesByTenant(tenantId),
-      this.groupRepo.getByTenantId(tenantId),
-    ]);
-
-    // Map role and group IDs to their names for easier lookup
-    const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
-    const groupMap = new Map(groups.map(group => [group.id.attributes.value, group.attributes.name]));
-
-    const decoratedInvitationData = invitationData.map(invitation => {
-      return {
-        purpose: invitation.purpose,
-        targetAudience: invitation.targetAudience,
-        expiresAt: invitation.expiresAt,
-        revokedAt: invitation.revokedAt,
-        lastUsedAt: invitation.lastUsedAt,
-        createdAt: invitation.createdAt,
-        updatedAt: invitation.updatedAt,
-        isDeleted: invitation.isDeleted,
-        roles: invitation.roleIds.map(roleId => roleMap.get(roleId.attributes.value)).join(', '),
-        groups: invitation.groupIds.map(groupId => groupMap.get(groupId.attributes.value)).join(', '),
-      };
-    });
-
-    return decoratedInvitationData;
+    return invitationData;
   }
 
-  async exportGuestInvitations(resolvedTenantId: UUID, principal: Principal): Promise<ExportGuestInvitationResponse[]> {
+  async exportGuestInvitations(resolvedTenantId: UUID, principal: Principal): Promise<GuestInvitation[]> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
       kind: 'guest-invitation',
       tenant: resolvedTenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${resolvedTenantId.attributes.value}/users/invitations`,
+      uri: `tenant/${resolvedTenantId.attributes.value}/invitations`,
     });
-    const invitationData = (await this.invitationRepo.getAllGuestInvitationsForTenant(
-      resolvedTenantId,
-    )) as GuestInvitationData[];
+    const invitationData = await this.invitationRepo.getAllGuestInvitationsForTenant(resolvedTenantId);
     if (invitationData.length === 0) {
-      throw new BadValueError('No guest invitations found for the specified tenant.');
+      return [];
     }
 
-    // Get all the roles and group for this tenant to decorate the export data. Also this will save us from making multiple calls to DB later.
-    const [roles, groups] = await Promise.all([
-      this.roleRepo.getRolesByTenant(resolvedTenantId),
-      this.groupRepo.getByTenantId(resolvedTenantId),
-    ]);
-
-    // Map role and group IDs to their names for easier lookup
-    const roleMap = new Map(roles.map(role => [role.id.attributes.value, role.attributes.name]));
-    const groupMap = new Map(groups.map(group => [group.id.attributes.value, group.attributes.name]));
-
-    const decoratedGuestInvitationData = invitationData.map(invitation => {
-      return {
-        email: invitation.email,
-        linkExpiresAt: invitation.linkExpiresAt,
-        accountExpiresAt: invitation.accountExpiresAt,
-        purpose: invitation.purpose,
-        revokedAt: invitation.revokedAt,
-        acceptedAt: invitation.acceptedAt,
-        acceptedUserId: invitation.acceptedUserId,
-        createdAt: invitation.createdAt,
-        updatedAt: invitation.updatedAt,
-        isDeleted: invitation.isDeleted,
-        roles: invitation.roles.map(role => roleMap.get(role.id.attributes.value)).join(', '),
-        groups: invitation.groups.map(group => groupMap.get(group.id.attributes.value)).join(', '),
-      };
-    });
-
-    return decoratedGuestInvitationData;
+    return invitationData;
   }
 }

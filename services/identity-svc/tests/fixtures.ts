@@ -101,6 +101,8 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     getUsers: vi.fn(),
     getUsersByIds: vi.fn(),
     savePasswordResetRequest: vi.fn(),
+    assignGroupsToUser: vi.fn(),
+    assignRolesToUser: vi.fn(),
   };
 }
 
@@ -127,7 +129,6 @@ export function createMockRoleRepository(): MockedObject<IRoleRepository> {
     getRoleById: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
-    getRolesByTenant: vi.fn(),
   };
 }
 
@@ -226,11 +227,9 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     deleteGuestInvitations: vi.fn(),
     getGuestInvitationsById: vi.fn(),
     getUserInvitationByToken: vi.fn(),
-    assignGroupsToUser: vi.fn(),
-    assignRolesToUser: vi.fn(),
     getAllInvitationsForTenant: vi.fn(),
-    createInvitationUsageRecord: vi.fn(),
     getAllGuestInvitationsForTenant: vi.fn(),
+    useInvitation: vi.fn(),
   };
 }
 

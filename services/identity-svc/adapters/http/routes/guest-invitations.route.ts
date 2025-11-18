@@ -214,18 +214,19 @@ export const guestInvitationDetailsResponseSchema = Type.Object({
 
 const exportGuestInvitationResponseSchema = Type.Array(
   Type.Object({
+    id: Type.String({ format: 'uuid' }),
     email: Type.String({ format: 'email' }),
     linkExpiresAt: Type.String({ format: 'date-time' }),
     accountExpiresAt: Type.String({ format: 'date-time' }),
-    purpose: Type.Union([Type.String(), Type.Null()]),
-    acceptedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    acceptedUserId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    purpose: Type.Optional(Type.String()),
+    acceptedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    acceptedUserId: Type.Optional(Type.String({ format: 'uuid' })),
+    revokedAt: Type.Optional(Type.String({ format: 'date-time' })),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
     isDeleted: Type.Boolean(),
-    roles: Type.String(),
-    groups: Type.String(),
+    roles: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    groups: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   }),
 );
 
@@ -676,7 +677,6 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         description:
           'Export necessary details of guest user invitations for the tenant associated with the authenticated user. The exported data includes email addresses, expiration dates, acceptance status, and associated roles and groups.',
         headers: tenantHeaderSchema,
-        querystring: Type.Object({}),
         response: {
           200: exportGuestInvitationResponseSchema,
           400: errorResponseSchemas[400],
@@ -702,9 +702,10 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
 
       const response = await invitationService.exportGuestInvitations(resolvedTenantId, principal);
 
-      const transformed = response.map(item => transformGuestInvitationExportToDTO(item));
+      // Convert domain export items to DTOs that match the schema
+      const formattedResponse = response.map(item => transformGuestInvitationExportToDTO(item));
 
-      return reply.status(200).send(transformed);
+      return reply.status(200).send(formattedResponse);
     },
   );
 };

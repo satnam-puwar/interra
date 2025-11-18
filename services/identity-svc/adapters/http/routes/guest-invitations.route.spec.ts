@@ -552,24 +552,30 @@ describe('guest invitations routes', () => {
     it('exports guest invitations and returns transformed json array', async (context: GuestInvitationsTestContext) => {
       const { token, userPayload } = context;
 
-      const items = [
-        {
+      // Build a minimal domain-shaped GuestInvitation entity that matches the
+      // expectations of transformGuestInvitationExportToDTO() used by the route.
+      const guestEntity = {
+        id: { attributes: { value: new UUID().attributes.value } },
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+        isDeleted: false,
+        attributes: {
+          tenantId: userPayload.tenantId,
           email: 'a@example.com',
+          token: 'tok-1',
           linkExpiresAt: new Date('2025-02-01T00:00:00.000Z'),
           accountExpiresAt: new Date('2025-12-31T00:00:00.000Z'),
           purpose: 'Vendors',
           acceptedAt: null,
           acceptedUserId: null,
           revokedAt: null,
-          createdAt: new Date('2024-01-01T00:00:00.000Z'),
-          updatedAt: new Date('2024-01-01T00:00:00.000Z'),
-          isDeleted: false,
-          roles: 'role1,role2',
-          groups: 'group1,group2',
+          // roleIds/groupIds expected to be arrays of UUID-like objects with attributes.value
+          roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+          groupIds: [{ attributes: { value: new UUID().attributes.value } }],
         },
-      ];
+      };
 
-      (invitationService as any).exportGuestInvitations = vi.fn().mockResolvedValueOnce(items as any);
+      (invitationService as any).exportGuestInvitations = vi.fn().mockResolvedValueOnce([guestEntity] as any);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -584,6 +590,9 @@ describe('guest invitations routes', () => {
       const bodyJson = JSON.parse(res.body);
       expect(Array.isArray(bodyJson)).toBe(true);
       expect(bodyJson[0]).toHaveProperty('email', 'a@example.com');
+      // roles/groups should be arrays of UUID strings in the exported DTO
+      expect(Array.isArray(bodyJson[0].roles)).toBe(true);
+      expect(Array.isArray(bodyJson[0].groups)).toBe(true);
       expect(invitationService.exportGuestInvitations).toHaveBeenCalledWith(expect.anything(), expect.anything());
     });
 

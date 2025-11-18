@@ -67,6 +67,9 @@ describe('InvitationService', () => {
     authz = createMockAuthorizationService();
     externalAuth = createMockOauth2Repository();
     userRepo = createMockUserRepository();
+    // Ensure userRepo provides assignment methods expected by InvitationService
+    (userRepo.assignRolesToUser as any) = vi.fn().mockResolvedValue(undefined);
+    (userRepo.assignGroupsToUser as any) = vi.fn().mockResolvedValue(undefined);
     tenantRepo = createMockTenantRepository();
     service = new InvitationService(
       invitationRepo as any,
@@ -1136,26 +1139,28 @@ describe('InvitationService', () => {
       // return a valid invitation from repo
       (invitationRepo.getUserInvitationByToken as any).mockResolvedValue({
         id: invitationId,
-        tenantId: tenantId.attributes.value,
-        revokedAt: null,
-        expiresAt: new Date(Date.now() + 10000),
-        targetAudience: 'ANY_AUTHENTICATED_USER',
-        roleIds: [new UUID()],
-        groupIds: [new UUID()],
+        attributes: {
+          tenantId,
+          revokedAt: null,
+          expiresAt: new Date(Date.now() + 10000),
+          targetAudience: 'ANY_AUTHENTICATED_USER',
+          roleIds: [new UUID()],
+          groupIds: [new UUID()],
+        },
       });
 
       await service.acceptInvitation(token, principal, tenantId);
 
       expect(invitationRepo.getUserInvitationByToken).toHaveBeenCalledWith(token);
-      expect(invitationRepo.updateLastUsed).toHaveBeenCalled();
-      expect(invitationRepo.createInvitationUsageRecord).toHaveBeenCalled();
-      expect(invitationRepo.assignRolesToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
-      expect(invitationRepo.assignGroupsToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
+      // service now calls useInvitation on the invitation repo
+      expect(invitationRepo.useInvitation).toHaveBeenCalledWith(expect.any(String), principal.userId);
+      // roles/groups are assigned via the user repository
+      expect(userRepo.assignRolesToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
+      expect(userRepo.assignGroupsToUser).toHaveBeenCalledWith(principal.userId, expect.any(Array));
     });
-
-    it('throws BadValueError when invitation is not found', async () => {
+    it('throws NotFoundError when invitation is not found', async () => {
       (invitationRepo.getUserInvitationByToken as any).mockResolvedValue(null);
-      await expect(service.acceptInvitation('bad-token', principal, tenantId)).rejects.toBeInstanceOf(BadValueError);
+      await expect(service.acceptInvitation('bad-token', principal, tenantId)).rejects.toBeInstanceOf(NotFoundError);
     });
   });
 
@@ -1179,7 +1184,7 @@ describe('InvitationService', () => {
           groupIds: [groupId],
         },
       ]);
-      (roleRepo.getRolesByTenant as any).mockResolvedValue([
+      (roleRepo.getRolesPaginated as any).mockResolvedValue([
         { id: { attributes: { value: roleId.attributes.value } }, attributes: { name: 'R' } },
       ]);
       (groupRepo.getByTenantId as any).mockResolvedValue([
@@ -1188,20 +1193,23 @@ describe('InvitationService', () => {
 
       const res = await service.exportInvitations(tenantId, principal);
       expect(Array.isArray(res)).toBe(true);
+      // service returns domain-shaped invitations; roles/groups should be arrays
       expect(res[0]).toEqual(
         expect.objectContaining({
           purpose: 'P',
           targetAudience: 'ANY_AUTHENTICATED_USER',
-          roles: expect.any(String),
-          groups: expect.any(String),
+          roleIds: expect.any(Array),
+          groupIds: expect.any(Array),
         }),
       );
       expect(invitationRepo.getAllInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
-    it('throws BadValueError when no user invitations found', async () => {
+    it('returns empty array when no user invitations found', async () => {
       (invitationRepo.getAllInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(service.exportInvitations(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
+      const res = await service.exportInvitations(tenantId, principal);
+      expect(Array.isArray(res)).toBe(true);
+      expect(res).toHaveLength(0);
     });
 
     it('exports guest invitations and returns decorated array', async () => {
@@ -1225,7 +1233,7 @@ describe('InvitationService', () => {
           groups: [{ id: { attributes: { value: groupId.attributes.value } }, attributes: { name: 'G' } }],
         },
       ]);
-      (roleRepo.getRolesByTenant as any).mockResolvedValue([
+      (roleRepo.getRolesPaginated as any).mockResolvedValue([
         { id: { attributes: { value: roleId.attributes.value } }, attributes: { name: 'R' } },
       ]);
       (groupRepo.getByTenantId as any).mockResolvedValue([
@@ -1234,19 +1242,22 @@ describe('InvitationService', () => {
 
       const res = await service.exportGuestInvitations(tenantId, principal);
       expect(Array.isArray(res)).toBe(true);
+      // guest invitations should include role/group id arrays on the domain object
       expect(res[0]).toEqual(
         expect.objectContaining({
           email: 'g@e.com',
-          roles: expect.any(String),
-          groups: expect.any(String),
+          roles: expect.any(Array),
+          groups: expect.any(Array),
         }),
       );
       expect(invitationRepo.getAllGuestInvitationsForTenant).toHaveBeenCalledWith(tenantId);
     });
 
-    it('throws BadValueError when no guest invitations found', async () => {
+    it('returns empty array when no guest invitations found', async () => {
       (invitationRepo.getAllGuestInvitationsForTenant as any).mockResolvedValueOnce([]);
-      await expect(service.exportGuestInvitations(tenantId, principal)).rejects.toBeInstanceOf(BadValueError);
+      const res = await service.exportGuestInvitations(tenantId, principal);
+      expect(Array.isArray(res)).toBe(true);
+      expect(res).toHaveLength(0);
     });
   });
 });

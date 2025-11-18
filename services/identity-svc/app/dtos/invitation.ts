@@ -1,9 +1,5 @@
-import type {
-  InvitationData,
-  GuestInvitationData,
-  ExportInvitationResponse,
-  ExportGuestInvitationResponse,
-} from '@domain/interfaces/invitation-repo';
+import type { GuestInvitation, Invitation } from '@domain/entities';
+import type { InvitationData, GuestInvitationData } from '@domain/interfaces/invitation-repo';
 import type {
   InvitationTargetAudience,
   GuestInvitationResponse,
@@ -432,61 +428,79 @@ export function transformGuestInvitationToDetailsDTO(guestInvitation: GuestInvit
 }
 
 export interface ExportInvitationDTO {
-  purpose: string | null;
+  id: string;
+  purpose?: string;
   targetAudience: InvitationTargetAudience;
   expiresAt: string;
-  revokedAt: string | null;
-  lastUsedAt: string | null;
+  revokedAt?: string;
+  lastUsedAt?: string;
   createdAt: string;
   updatedAt: string;
   isDeleted: boolean;
-  roles: string;
-  groups: string;
+  roles?: string[];
+  groups?: string[];
 }
 
-export function transformInvitationExportToDTO(item: ExportInvitationResponse): ExportInvitationDTO {
+export function transformInvitationExportToDTO(item: Invitation): ExportInvitationDTO {
   return {
-    purpose: item.purpose ?? null,
-    targetAudience: item.targetAudience,
-    expiresAt: item.expiresAt.toISOString(),
-    revokedAt: item.revokedAt !== null ? item.revokedAt.toISOString() : null,
-    lastUsedAt: item.lastUsedAt !== null ? item.lastUsedAt.toISOString() : null,
+    id: item.id.attributes.value,
+    ...(item.attributes.purpose != null ? { purpose: item.attributes.purpose } : {}),
+    targetAudience: item.attributes.targetAudience,
+    expiresAt: item.attributes.expiresAt.toISOString(),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
     isDeleted: Boolean(item.isDeleted),
-    roles: item.roles,
-    groups: item.groups,
+    ...(item.attributes.revokedAt != null ? { revokedAt: item.attributes.revokedAt.toISOString() } : {}),
+    ...(item.attributes.lastUsedAt != null ? { lastUsedAt: item.attributes.lastUsedAt.toISOString() } : {}),
+    ...(item.attributes.roleIds != null
+      ? { roles: item.attributes.roleIds.map(roleId => roleId.attributes.value) }
+      : {}),
+    ...(item.attributes.groupIds != null
+      ? { groups: item.attributes.groupIds.map(groupId => groupId.attributes.value) }
+      : {}),
   };
 }
 
 export interface ExportGuestInvitationDTO {
+  id: string;
   email: string;
   linkExpiresAt: string;
   accountExpiresAt: string;
-  purpose: string | null;
-  acceptedAt: string | null;
-  acceptedUserId: string | null;
-  revokedAt: string | null;
+  purpose?: string;
+  acceptedAt?: string;
+  acceptedUserId?: string;
+  revokedAt?: string;
   createdAt: string;
   updatedAt: string;
   isDeleted: boolean;
-  roles: string;
-  groups: string;
+  roles?: string[];
+  groups?: string[];
 }
 
-export function transformGuestInvitationExportToDTO(item: ExportGuestInvitationResponse): ExportGuestInvitationDTO {
-  return {
-    email: item.email,
-    linkExpiresAt: item.linkExpiresAt.toISOString(),
-    accountExpiresAt: item.accountExpiresAt.toISOString(),
-    purpose: item.purpose ?? null,
-    acceptedAt: item.acceptedAt ? item.acceptedAt.toISOString() : null,
-    acceptedUserId: item.acceptedUserId ? item.acceptedUserId.attributes.value : null,
-    revokedAt: item.revokedAt ? item.revokedAt.toISOString() : null,
+export function transformGuestInvitationExportToDTO(item: GuestInvitation): ExportGuestInvitationDTO {
+  const base = {
+    id: item.id.attributes.value,
+    email: item.attributes.email,
+    linkExpiresAt: item.attributes.linkExpiresAt.toISOString(),
+    accountExpiresAt: item.attributes.accountExpiresAt.toISOString(),
     createdAt: item.createdAt.toISOString(),
     updatedAt: item.updatedAt.toISOString(),
-    isDeleted: Boolean(item.isDeleted),
-    roles: item.roles,
-    groups: item.groups,
+    isDeleted: item.isDeleted,
+  };
+
+  return {
+    ...base,
+    ...(item.attributes.purpose != null ? { purpose: item.attributes.purpose } : {}),
+    ...(item.attributes.acceptedAt != null ? { acceptedAt: item.attributes.acceptedAt.toISOString() } : {}),
+    ...(item.attributes.acceptedUserId != null
+      ? { acceptedUserId: item.attributes.acceptedUserId.attributes.value }
+      : {}),
+    ...(item.attributes.revokedAt != null ? { revokedAt: item.attributes.revokedAt.toISOString() } : {}),
+    ...(item.attributes.roleIds != null
+      ? { roles: item.attributes.roleIds.map(roleId => roleId.attributes.value) }
+      : {}),
+    ...(item.attributes.groupIds != null
+      ? { groups: item.attributes.groupIds.map(groupId => groupId.attributes.value) }
+      : {}),
   };
 }

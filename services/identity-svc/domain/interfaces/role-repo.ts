@@ -18,7 +18,6 @@ export interface IRoleRepository {
   getById(id: UUID): Promise<Role | null>;
   getByName(name: string): Promise<Role | null>;
   getRolesByNames(names: string[], tenantId: UUID): Promise<Role[]>;
-  getRolesByTenant(tenantId: UUID): Promise<Role[]>;
   /**
    * Return the role by id only if it is accessible to the tenant:
    * - role belongs to a module enabled for the tenant, and

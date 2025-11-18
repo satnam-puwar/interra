@@ -170,20 +170,21 @@ export const createInvitationSchema = Type.Object({
 
 const exportInvitationResponseSchema = Type.Array(
   Type.Object({
-    purpose: Type.Union([Type.String(), Type.Null()]),
+    id: Type.String({ format: 'uuid' }),
+    purpose: Type.Optional(Type.String()),
     targetAudience: Type.Union([
       Type.Literal('MY_AGENCY_USERS'),
       Type.Literal('EXTERNAL_INTERRA_USERS'),
       Type.Literal('ANY_AUTHENTICATED_USER'),
     ]),
     expiresAt: Type.String({ format: 'date-time' }),
-    revokedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
-    lastUsedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
+    revokedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    lastUsedAt: Type.Optional(Type.String({ format: 'date-time' })),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
     isDeleted: Type.Boolean(),
-    roles: Type.String(),
-    groups: Type.String(),
+    roles: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    groups: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
   }),
 );
 
@@ -590,7 +591,6 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         summary: 'Export user invitations',
         description: 'Export all user invitations along with their necessary details.',
         headers: tenantHeaderSchema,
-        querystring: Type.Object({}),
         response: {
           200: exportInvitationResponseSchema,
           400: errorResponseSchemas[400],

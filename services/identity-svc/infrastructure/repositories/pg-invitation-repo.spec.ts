@@ -519,9 +519,28 @@ describe('PgInvitationRepo', async () => {
       })
       .execute();
 
-    // call assign methods
-    await invitationRepo.assignRolesToUser(userId, [new UUID(roleId.attributes.value)]);
-    await invitationRepo.assignGroupsToUser(userId, [new UUID(groupId.attributes.value)]);
+    // persist mappings (assignment methods moved to user repo); insert directly
+    await db
+      .insertInto('identity.user_roles')
+      .values({
+        userId: userId.attributes.value,
+        roleId: roleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    await db
+      .insertInto('identity.users_groups')
+      .values({
+        userId: userId.attributes.value,
+        groupId: groupId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
 
     // verify user_roles entry
     const ur = await db
@@ -577,7 +596,7 @@ describe('PgInvitationRepo', async () => {
       await poolForRaw.end();
     }
 
-    await invitationRepo.createInvitationUsageRecord(new UUID((uinv as any).id), userForUsage);
+    await invitationRepo.useInvitation(new UUID((uinv as any).id), userForUsage);
 
     const usages = await db
       .selectFrom('identity.invitation_usages')
@@ -589,12 +608,14 @@ describe('PgInvitationRepo', async () => {
     // getUserInvitationByToken
     const got = await invitationRepo.getUserInvitationByToken('u-token-use-2');
     expect(got).not.toBeNull();
-    expect((got as any).token).toBe('u-token-use-2');
+    // domain Invitation entity stores fields on .attributes
+    expect((got as any).attributes.token).toBe('u-token-use-2');
 
     // getAllInvitationsForTenant for user
     const allUsers = await invitationRepo.getAllInvitationsForTenant(new UUID(systemUserId));
     expect(Array.isArray(allUsers)).toBe(true);
-    expect(allUsers.some(a => (a as any).token === 'u-token-use-2')).toBe(true);
+    // Invitations are domain entities; token is on .attributes
+    expect(allUsers.some(a => (a as any).attributes?.token === 'u-token-use-2')).toBe(true);
 
     // create a guest invitation and verify getAllInvitationsForTenant('guest')
     await invitationRepo.saveMany([
@@ -615,7 +636,8 @@ describe('PgInvitationRepo', async () => {
 
     const allGuests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
     expect(Array.isArray(allGuests)).toBe(true);
-    expect(allGuests.some(g => (g as any).email === 'guest-all@example.com')).toBe(true);
+    // GuestInvitation is a domain entity; email is on .attributes
+    expect(allGuests.some(g => (g as any).attributes?.email === 'guest-all@example.com')).toBe(true);
   });
 
   it('getAllGuestInvitationsForTenant: returns enriched guest invitations for tenant', async () => {
@@ -638,12 +660,12 @@ describe('PgInvitationRepo', async () => {
 
     const guests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
     expect(Array.isArray(guests)).toBe(true);
-    expect(guests.some(g => g.email === 'guest-list@example.com')).toBe(true);
-    const found = guests.find(g => g.email === 'guest-list@example.com');
+    expect(guests.some(g => (g as any).attributes?.email === 'guest-list@example.com')).toBe(true);
+    const found = guests.find(g => (g as any).attributes?.email === 'guest-list@example.com');
     expect(found).toBeDefined();
     // enriched fields should be present
-    expect(found?.roles).toBeDefined();
-    expect(found?.groups).toBeDefined();
+    expect((found as any).attributes.roleIds).toBeDefined();
+    expect((found as any).attributes.groupIds).toBeDefined();
   });
 
   it('getUserInvitations / extendInvitationExpiration / revokeInvitations / deleteInvitations', async () => {
