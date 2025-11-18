@@ -18,13 +18,10 @@ const groupAttributes = Type.Object({
   description: Type.Union([Type.String(), Type.Null()]),
   tenantId: Type.String({ format: 'uuid' }),
   isActive: Type.Optional(Type.Boolean()),
-});
-
-const baseGroupSchema = createEntitySchema(groupAttributes);
-const groupSchema = Type.Object({
-  ...baseGroupSchema.properties,
   roles: Type.Array(roleSchema),
 });
+
+const groupSchema = createEntitySchema(groupAttributes);
 
 const createGroupSchema = Type.Object({
   name: Type.String(),

@@ -1,6 +1,12 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { RoleInfo } from '@domain/interfaces/group-repo';
+
+// Domain-level projection of role information for groups
+export interface RoleInfo {
+  id: UUID;
+  name: string;
+  description: string | null;
+}
 
 export interface GroupAttributes {
   name: string;

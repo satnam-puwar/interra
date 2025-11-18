@@ -1,6 +1,6 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
-import type { IGroupRepository, RoleInfo } from '@domain/interfaces/group-repo';
-import { Group } from '@domain/entities/group';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import { Group, type RoleInfo } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { GroupMemberRecord } from '@domain/interfaces/group-repo';
