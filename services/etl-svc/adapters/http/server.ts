@@ -3,7 +3,6 @@ import cors from '@fastify/cors';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { ServiceConfig } from '@src/config';
 import { healthRoutes } from '@features/health/routes';
-import { workflowRoutes } from '@features/workflows/routes';
 import { buildWarehouseRoutes } from '@features/warehouse/routes';
 import { integrationProfileRoutes } from '@features/integration-profiles/routes';
 import type { ETLServiceMediator } from '@src/bootstrap';
@@ -49,7 +48,6 @@ export async function buildServer(opts: {
 
   // Register routes
   await fastify.register(healthRoutes, { mediator, prefix: '/health' });
-  await fastify.register(workflowRoutes, { mediator, prefix: '/workflows' });
   await fastify.register(buildWarehouseRoutes, { mediator, prefix: '/warehouse' });
   await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 

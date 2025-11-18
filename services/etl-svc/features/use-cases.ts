@@ -5,11 +5,6 @@ import {
   type Deps as HealthDeps,
 } from './health/use-cases';
 import {
-  runtimeUseCases as workflowsRuntimeUseCases,
-  type BuiltUseCases as WorkflowsBuiltUseCases,
-  type Deps as WorkflowsDeps,
-} from './workflows/use-cases';
-import {
   runtimeUseCases as warehouseRuntimeUseCases,
   type BuiltUseCases as WarehouseBuiltUseCases,
   type Deps as WarehouseDeps,
@@ -21,11 +16,10 @@ import {
 } from './integration-profiles/use-cases';
 
 export type Ctx = CommonContext;
-export type Deps = HealthDeps & WorkflowsDeps & WarehouseDeps & IntegrationProfilesDeps;
+export type Deps = HealthDeps & WarehouseDeps & IntegrationProfilesDeps;
 
 export type AllUseCases =
   | HealthBuiltUseCases[number]
-  | WorkflowsBuiltUseCases[number]
   | WarehouseBuiltUseCases[number]
   | IntegrationProfilesBuiltUseCases[number];
 
@@ -38,7 +32,6 @@ export type UseCaseMap = {
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
   return [
     ...healthRuntimeUseCases(deps),
-    ...workflowsRuntimeUseCases(deps),
     ...warehouseRuntimeUseCases(deps),
     ...integrationProfilesRuntimeUseCases(deps),
   ];
