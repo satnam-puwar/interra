@@ -20,7 +20,7 @@ export class User2FaService implements IUser2FaService {
     private readonly authz: IAuthorizationService,
     private readonly user2FaRepo: IUser2FaRepository,
     private readonly userRepo: IUserRepository,
-  ) { }
+  ) {}
 
   async send2FaCode(principal: Principal, body: User2FaRequest): Promise<Send2FaCodeResponse> {
     await this.authz.enforceOrThrow(principal, '2fa-activation-code:create', {
