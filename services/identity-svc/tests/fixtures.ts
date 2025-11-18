@@ -100,6 +100,7 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     delete: vi.fn(),
     getUsers: vi.fn(),
     getUsersByIds: vi.fn(),
+    savePasswordResetRequest: vi.fn(),
   };
 }
 
@@ -270,6 +271,7 @@ export function createMockUserService(): MockedObject<IUserService> {
     getUserByEmail: vi.fn(),
     setUserStatus: vi.fn(),
     extendAccountExpiry: vi.fn(),
+    adminInitiatePasswordReset: vi.fn(),
   };
 }
 
