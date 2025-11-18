@@ -17,7 +17,10 @@ import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
 import notificationRoutes from './routes/notification-settings';
 import locationUpdateRoute from './routes/location-update.route';
+import appleAppSiteAssociationRoutes from './routes/apple-app-site-association';
+import androidAssetLinksRoutes from './routes/android-assetlinks';
 import { validateToken } from './validate-token';
+import { getAndroidAssetLinksConfig, getAppleAppSiteAssociationConfig } from 'config';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -113,7 +116,8 @@ export async function buildServer(): Promise<FastifyInstance> {
       return (
         request.url.startsWith('/docs') ||
         request.url.startsWith('/favicon.ico') ||
-        request.url.startsWith('/robots.txt')
+        request.url.startsWith('/robots.txt') ||
+        request.url.startsWith('/.well-known')
       );
     },
     validateToken: validateToken,
@@ -147,6 +151,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(locationRoutes, { prefix: '/user' });
   fastify.register(notificationRoutes, { prefix: '/user' });
   fastify.register(locationUpdateRoute, { prefix: '/user' });
+  fastify.register(appleAppSiteAssociationRoutes, { config: getAppleAppSiteAssociationConfig() });
+  fastify.register(androidAssetLinksRoutes, { config: getAndroidAssetLinksConfig() });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
