@@ -11,7 +11,7 @@ import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { Kysely } from 'kysely';
-import { BadValueError, NotFoundError, ConfigurationError, ForbiddenError } from '@intterra/errors';
+import { BadValueError, NotFoundError, ForbiddenError } from '@intterra/errors';
 
 export class PgUser2FaRepo implements IUser2FaRepository {
   private readonly config: ExternalauthConfig;
@@ -28,8 +28,9 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @returns Response with success message
    * @throws {BadValueError} When user ID is missing or email validation fails
    * @throws {NotFoundError} When user is not found in the database
+   * @throws {ForbiddenError} When FusionAuth API call fails
    */
-  async sendEmailCode(body: Extract<User2FaRequest, { method: 'email' }>): Promise<Send2FaCodeResponse> {
+  async sendEmailCode(body: User2FaRequest): Promise<Send2FaCodeResponse> {
     // Email method validations
     if (body.userId === null || body.userId === undefined) {
       throw new BadValueError('User ID is required');
@@ -47,7 +48,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
     if (userData === undefined) {
       throw new NotFoundError('User not found');
     }
-    const response = await fetch(`${this.config.baseUrl}/api/two-factor/send`, {
+    const fetchResponse = await fetch(`${this.config.baseUrl}/api/two-factor/send`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -61,13 +62,14 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       }),
     });
 
-    if (!response.ok) {
-      const statusText = response.statusText || `${response.status}`;
-      throw new ForbiddenError(`Failed to send 2FA code: ${response.status} ${statusText}`);
+    if (!fetchResponse.ok) {
+      const statusText = fetchResponse.statusText || `${fetchResponse.status}`;
+      throw new ForbiddenError(`Failed to send 2FA code: ${fetchResponse.status} ${statusText}`);
     }
-    return {
+    const response: Send2FaCodeResponse = {
       message: '2FA code sent successfully. Please check your email.',
     };
+    return response;
   }
 
   /**
@@ -75,10 +77,11 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    *
    * @param tenantId - The tenant ID for the request
    * @returns Object containing the secret and its base32 encoded version
-   * @throws {Error} When FusionAuth API call fails or returns invalid data
+   * @throws {ForbiddenError} When FusionAuth API call fails
+   * @throws {BadValueError} When returns invalid data
    */
   async generateTotpSecret(tenantId: string): Promise<Send2FaCodeResponse> {
-    const response = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
+    const fetchResponse = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
@@ -87,22 +90,23 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       },
     });
 
-    if (!response.ok) {
+    if (!fetchResponse.ok) {
       throw new ForbiddenError('Failed to generate TOTP secret');
     }
 
-    const data = await response.json();
+    const data = await fetchResponse.json();
 
     // Validate that FusionAuth returned the expected fields
     if (typeof data.secret !== 'string' || typeof data.secretBase32Encoded !== 'string') {
       throw new BadValueError('Authentication provider did not return expected secret fields');
     }
 
-    return {
+    const response: Send2FaCodeResponse = {
       message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
       secret: data.secret,
       secretBase32Encoded: data.secretBase32Encoded,
     };
+    return response;
   }
 
   /**
@@ -116,7 +120,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @returns Response confirming 2FA activation
    * @throws {BadValueError} When required fields are missing or invalid
    * @throws {NotFoundError} When user is not found
-   * @throws {Error} When FusionAuth API call fails or database update fails
+   * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
    */
   async activate2Fa(body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
     // Validate user ID
@@ -165,7 +169,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
-        throw new Error('Failed to activate 2FA');
+        throw new ForbiddenError('Failed to activate 2FA');
       }
       fusionAuthActivated = true;
       await this._client
@@ -181,7 +185,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         await this._client
           .updateTable('identity.users')
           .set({ twoFactorEnabled: false })
-          .set({ twoFactorMethod: 'email' })
+          .set({ twoFactorMethod: body.method })
           .where('authId', '=', userData.authId)
           .execute();
       }
@@ -189,7 +193,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (error instanceof BadValueError || error instanceof NotFoundError) {
         throw error;
       }
-      throw new Error('Failed to activate 2FA');
+      throw new ForbiddenError('Failed to activate 2FA');
     }
   }
 
@@ -204,7 +208,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @returns Success message confirming 2FA deactivation
    * @throws {BadValueError} When user ID is missing, 2FA is not enabled, or method is not enabled
    * @throws {NotFoundError} When user is not found
-   * @throws {Error} When FusionAuth API call fails or database update fails
+   * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
    */
   async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
     let fusionAuthDeactivated = false;
@@ -230,7 +234,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       });
 
       if (!userDataExternal.ok) {
-        throw new NotFoundError('User not found in FusionAuth');
+        throw new NotFoundError('User not found in external auth provider');
       }
 
       const user = await userDataExternal.json();
@@ -262,7 +266,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to deactivate 2FA');
+        throw new ForbiddenError('Failed to deactivate 2FA');
       }
       fusionAuthDeactivated = true;
 
@@ -287,7 +291,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (error instanceof BadValueError || error instanceof NotFoundError) {
         throw error;
       }
-      throw new Error('Failed to deactivate 2FA');
+      throw new ForbiddenError('Failed to deactivate 2FA');
     }
   }
 }

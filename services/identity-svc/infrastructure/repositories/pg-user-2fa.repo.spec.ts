@@ -7,9 +7,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { PgUser2FaRepo } from './pg-user-2fa.repo';
 import { CamelCasePlugin } from 'kysely';
 import type {
+  User2FaRequest,
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
-  User2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
 
 // Set required env vars for tests

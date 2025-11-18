@@ -1,18 +1,12 @@
 import type { Principal } from '@intterra/authz'; // Adjust import path as needed
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type User2FaRequest =
-  | {
-      tenantId: UUID;
-      userId: UUID;
-      method: 'email';
-      email: string;
-    }
-  | {
-      tenantId: UUID;
-      userId: UUID;
-      method: 'authenticator';
-    };
+export type User2FaRequest = {
+  tenantId: UUID;
+  userId: UUID;
+  method: 'email' | 'authenticator';
+  email?: string | undefined;
+};
 export interface UserActivate2FaRequest {
   tenantId: UUID;
   userId: UUID;
