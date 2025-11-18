@@ -230,7 +230,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
-  const user2FaService = new User2FaService(authorizationService, user2FaRepo);
+  const user2FaService = new User2FaService(authorizationService, user2FaRepo, userRepo);
 
   // Get nodemailer configuration from environment
   const nodemailerService = process.env.NODEMAILER_SERVICE;

@@ -1,10 +1,10 @@
 import type {
-  UserActivate2FaRequest,
-  User2FaRequest,
-  UserDeactivate2FaRequest,
+  User2FaActivateRequest,
+  User2FaDeactivateRequest,
   User2FaPayload,
   Send2FaCodeResponse,
   Activate2FaResponse,
+  UserCodeRequest,
 } from '@domain/interfaces/user-2fa-service';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
@@ -16,6 +16,7 @@ import { BadValueError, NotFoundError, ForbiddenError } from '@intterra/errors';
 export class PgUser2FaRepo implements IUser2FaRepository {
   private readonly config: ExternalauthConfig;
   private readonly _client: Kysely<IdentityDatabase>;
+
   constructor(client: Kysely<IdentityDatabase>) {
     this.config = getExternalauthConfig();
     this._client = client;
@@ -24,30 +25,17 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   /**
    * Sends a 2FA verification code to the user's email
    *
-   * @param body - Request containing tenant ID, user ID, and email
+   * @param body - Request containing tenant ID, authId, and email
    * @returns Response with success message
-   * @throws {BadValueError} When user ID is missing or email validation fails
-   * @throws {NotFoundError} When user is not found in the database
+   * @throws {BadValueError} When email validation fails
    * @throws {ForbiddenError} When FusionAuth API call fails
    */
-  async sendEmailCode(body: User2FaRequest): Promise<Send2FaCodeResponse> {
+  async sendEmailCode(body: UserCodeRequest): Promise<Send2FaCodeResponse> {
     // Email method validations
-    if (body.userId === null || body.userId === undefined) {
-      throw new BadValueError('User ID is required');
-    }
-
     if (body.email === undefined || body.email === null || body.email.trim() === '') {
       throw new BadValueError('Email is required for email method');
     }
 
-    const userData = await this._client
-      .selectFrom('identity.users')
-      .select(['authId'])
-      .where('id', '=', body.userId.attributes.value)
-      .executeTakeFirst();
-    if (userData === undefined) {
-      throw new NotFoundError('User not found');
-    }
     const fetchResponse = await fetch(`${this.config.baseUrl}/api/two-factor/send`, {
       method: 'POST',
       headers: {
@@ -56,7 +44,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         Authorization: this.config.apiKey ?? '',
       },
       body: JSON.stringify({
-        userId: userData.authId,
+        userId: body.authId.attributes.value,
         method: body.method,
         email: body.email,
       }),
@@ -116,18 +104,12 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * For email method, requires email parameter.
    * For authenticator method, requires secret from send2FaCode.
    *
-   * @param body - Request containing tenant ID, user ID, method, code, and method-specific fields
+   * @param body - Request containing tenant ID, authId, method, code, and method-specific fields
    * @returns Response confirming 2FA activation
    * @throws {BadValueError} When required fields are missing or invalid
-   * @throws {NotFoundError} When user is not found
    * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
    */
-  async activate2Fa(body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
-    // Validate user ID
-    if (body.userId === null || body.userId === undefined) {
-      throw new BadValueError('User ID is required');
-    }
-
+  async activate2Fa(body: User2FaActivateRequest): Promise<Activate2FaResponse> {
     // Validate required fields based on method
     if (body.method === 'email') {
       if (body.email === undefined || body.email === null || body.email.trim() === '') {
@@ -143,14 +125,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     let fusionAuthActivated = false;
 
-    const userData = await this._client
-      .selectFrom('identity.users')
-      .select(['authId'])
-      .where('id', '=', body.userId.attributes.value)
-      .executeTakeFirst();
-    if (userData === undefined) {
-      throw new NotFoundError('User not found');
-    }
     try {
       const payload: User2FaPayload = {
         method: body.method,
@@ -159,7 +133,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         ...(body.method === 'authenticator' && { secret: body.secret }),
       };
 
-      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.authId.attributes.value}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -176,7 +150,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .updateTable('identity.users')
         .set({ twoFactorEnabled: true })
         .set({ twoFactorMethod: body.method })
-        .where('authId', '=', userData.authId)
+        .where('authId', '=', body.authId.attributes.value)
         .execute();
       const result = (await response.json()) as Activate2FaResponse;
       return result;
@@ -186,7 +160,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .updateTable('identity.users')
           .set({ twoFactorEnabled: false })
           .set({ twoFactorMethod: body.method })
-          .where('authId', '=', userData.authId)
+          .where('authId', '=', body.authId.attributes.value)
           .execute();
       }
       // Re-throw the original error if it's already a known error type
@@ -204,27 +178,17 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * FusionAuth and local database. If deactivation succeeds in FusionAuth but fails
    * in the database, it attempts to rollback the database state.
    *
-   * @param body - Request containing tenant ID, user ID, method, and verification code
+   * @param body - Request containing tenant ID, authId, method, and verification code
    * @returns Success message confirming 2FA deactivation
-   * @throws {BadValueError} When user ID is missing, 2FA is not enabled, or method is not enabled
-   * @throws {NotFoundError} When user is not found
+   * @throws {BadValueError} When 2FA is not enabled, or method is not enabled
+   * @throws {NotFoundError} When user is not found in external auth provider
    * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
    */
-  async deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string> {
+  async deactivate2Fa(body: User2FaDeactivateRequest): Promise<string> {
     let fusionAuthDeactivated = false;
-    if (body.userId === null || body.userId === undefined) {
-      throw new BadValueError('User ID is required');
-    }
-    const userData = await this._client
-      .selectFrom('identity.users')
-      .select(['authId'])
-      .where('id', '=', body.userId.attributes.value)
-      .executeTakeFirst();
-    if (userData === undefined) {
-      throw new NotFoundError('User not found');
-    }
+
     try {
-      const userDataExternal = await fetch(`${this.config.baseUrl}/api/user/${userData.authId}`, {
+      const userDataExternal = await fetch(`${this.config.baseUrl}/api/user/${body.authId.attributes.value}`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -252,7 +216,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         throw new BadValueError(`Requested 2FA method "${body.method}" is not enabled for this user`);
       }
 
-      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${userData.authId}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/user/two-factor/${body.authId.attributes.value}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -274,7 +238,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .updateTable('identity.users')
         .set({ twoFactorEnabled: false })
         .set({ twoFactorMethod: body.method })
-        .where('authId', '=', userData.authId)
+        .where('authId', '=', body.authId.attributes.value)
         .execute();
 
       return '2Fa deactivated successfully';
@@ -284,7 +248,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
           .updateTable('identity.users')
           .set({ twoFactorEnabled: false })
           .set({ twoFactorMethod: body.method })
-          .where('authId', '=', userData.authId)
+          .where('authId', '=', body.authId.attributes.value)
           .execute();
       }
       // Re-throw the original error if it's already a known error type

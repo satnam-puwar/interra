@@ -10,7 +10,7 @@ export type User2FaRequest = {
 
 export type UserCodeRequest = {
   tenantId: UUID;
-  userId: UUID;
+  authId: UUID;
   method: 'email';
   email: string | undefined;
 };
@@ -23,9 +23,25 @@ export interface UserActivate2FaRequest {
   secret?: string;
 }
 
+export interface User2FaActivateRequest {
+  tenantId: UUID;
+  authId: UUID;
+  method: 'email' | 'authenticator';
+  code: string;
+  email?: string; // Optional for authenticator method
+  secret?: string;
+}
+
 export interface UserDeactivate2FaRequest {
   tenantId: UUID;
   userId: UUID;
+  method: 'email' | 'authenticator';
+  code: string;
+}
+
+export interface User2FaDeactivateRequest {
+  tenantId: UUID;
+  authId: UUID;
   method: 'email' | 'authenticator';
   code: string;
 }
