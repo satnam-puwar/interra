@@ -6,21 +6,21 @@ import { type AppTokenPayload, DEFAULT_UUID, errorHandlerPlugin } from '@intterr
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { getConfigFromEnvironment } from 'config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 import { createPublicUsersAPIContainer } from '../../di';
+import androidAssetLinksRoutes from './routes/android-assetlinks';
+import appleAppSiteAssociationRoutes from './routes/apple-app-site-association';
 import authRoutes from './routes/auth';
 import externalAuthRoutes from './routes/external-auth';
 import healthRoutes from './routes/health';
 import locationRoutes from './routes/location';
+import locationUpdateRoute from './routes/location-update.route';
+import notificationRoutes from './routes/notification-settings';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
-import notificationRoutes from './routes/notification-settings';
-import locationUpdateRoute from './routes/location-update.route';
-import appleAppSiteAssociationRoutes from './routes/apple-app-site-association';
-import androidAssetLinksRoutes from './routes/android-assetlinks';
 import { validateToken } from './validate-token';
-import { getAndroidAssetLinksConfig, getAppleAppSiteAssociationConfig } from 'config';
 
 // Function to build and configure the Fastify server
 export async function buildServer(): Promise<FastifyInstance> {
@@ -142,6 +142,8 @@ export async function buildServer(): Promise<FastifyInstance> {
     authorizationService: diContainer.authorizationService,
   });
 
+  const config = getConfigFromEnvironment();
+
   // Register authentication routes with the '/auth' prefix
   fastify.register(healthRoutes, { prefix: '/health' });
   fastify.register(authRoutes, { prefix: '/auth' });
@@ -151,8 +153,8 @@ export async function buildServer(): Promise<FastifyInstance> {
   fastify.register(locationRoutes, { prefix: '/user' });
   fastify.register(notificationRoutes, { prefix: '/user' });
   fastify.register(locationUpdateRoute, { prefix: '/user' });
-  fastify.register(appleAppSiteAssociationRoutes, { config: getAppleAppSiteAssociationConfig() });
-  fastify.register(androidAssetLinksRoutes, { config: getAndroidAssetLinksConfig() });
+  fastify.register(appleAppSiteAssociationRoutes, { config: config.appleAppSiteAssociation });
+  fastify.register(androidAssetLinksRoutes, { config: config.androidAssetLinks });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();
