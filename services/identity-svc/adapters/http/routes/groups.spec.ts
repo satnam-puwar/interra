@@ -61,8 +61,8 @@ describe('group routes', () => {
       description: 'A test group',
       tenantId: tenant1Id.attributes.value,
       isActive: true,
+      roles: [],
     },
-    roles: [],
   };
 
   beforeEach(async () => {
@@ -1202,8 +1202,8 @@ describe('group routes', () => {
       expect(res.statusCode).toBe(200);
 
       const body = JSON.parse(res.body);
-      expect(body.roles).toHaveLength(roleIds.length);
-      expect(body.roles[0].id).toBe(roleIds[0]);
+      expect(body.attributes.roles).toHaveLength(roleIds.length);
+      expect(body.attributes.roles[0].id).toBe(roleIds[0]);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(new UUID(groupId), { roleIds }, principal);
     });
@@ -1246,8 +1246,8 @@ describe('group routes', () => {
 
       const body = JSON.parse(res.body);
       expect(body.attributes.name).toBe('Updated Group with Roles');
-      expect(body.roles).toHaveLength(roleIds.length);
-      expect(body.roles[0].id).toBe(roleIds[0]);
+      expect(body.attributes.roles).toHaveLength(roleIds.length);
+      expect(body.attributes.roles[0].id).toBe(roleIds[0]);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
         new UUID(groupId),
