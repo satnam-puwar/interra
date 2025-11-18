@@ -68,6 +68,7 @@ describe('User2FaService', () => {
         method: 'authenticator',
       };
       mockRepo.generateTotpSecret.mockResolvedValue({
+        message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
         secret: 'test-secret',
         secretBase32Encoded: 'test-secret-base32',
       });
