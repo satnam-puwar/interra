@@ -35,7 +35,7 @@ export class GetPIIAccessLog implements KeyedUseCase<Ctx, typeof key, Request, R
     await GetPIIAccessLog.enforcePIIAuditRead(principal, request.id, resolvedTenantId, authorizationService);
 
     // Get access log
-    const accessLog = await piiAccessLogRepository.findById(request.id.attributes.value, resolvedTenantId);
+    const accessLog = await piiAccessLogRepository.findById(request.id, resolvedTenantId);
 
     if (!accessLog) {
       throw new NotFoundError(`Unable to locate PIIAccessLog with id ${request.id.attributes.value}`);
