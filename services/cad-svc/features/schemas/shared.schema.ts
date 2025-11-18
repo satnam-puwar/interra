@@ -62,7 +62,7 @@ export const stationResponseSchema = Type.Object({
 export type StationResponseDto = Static<typeof stationResponseSchema>;
 
 export function mapStationResponseToDTO(station: Station): StationResponseDto {
-  const attrs: Partial<StationResponseDto['attributes']> = {
+  const attrs: StationResponseDto['attributes'] = {
     name: station.attributes.title,
     agencyId: station.attributes.agencyId.attributes.value,
   };
@@ -100,6 +100,6 @@ export function mapStationResponseToDTO(station: Station): StationResponseDto {
     updatedAt: station.updatedAt.toISOString(),
     createdBy: station.createdBy.attributes.value,
     updatedBy: station.updatedBy.attributes.value,
-    attributes: attrs as StationResponseDto['attributes'],
+    attributes: attrs,
   };
 }

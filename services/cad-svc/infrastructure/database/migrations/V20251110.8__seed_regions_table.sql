@@ -5,7 +5,7 @@ region_type_ids AS (
     SELECT
         id,
         title
-    FROM cad_core.region_type
+    FROM cad_core.jurisdiction_type
     WHERE title IN ('JURISDICTION', 'DISTRICT', 'COUNCIL_DISTRICT', 'FIRST_DUE')
 ),
 -- Fetch the UUIDs of the Geometry Styles we inserted earlier
@@ -18,13 +18,13 @@ geometry_style_ids AS (
 )
 
 -- 2. Insert actual region data
-INSERT INTO "cad_core"."regions" (
+INSERT INTO "cad_core"."jurisdictions" (
     "tenant_id",
     "created_by",
     "updated_by",
     "version",
     "status", 
-    "region_type",
+    "jurisdiction_type",
     "value",
     "description",
     "geom",

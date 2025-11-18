@@ -1,9 +1,9 @@
 import type { EntityTable } from './entity-table';
 
-export interface RegionTypeTable extends EntityTable {
+export interface JurisdictionTypeTable extends EntityTable {
   tenantId: string;
   title: string;
   description: string;
   active: boolean;
-  regionTypeParent: string | null;
+  jurisdictionTypeParent: string | null;
 }

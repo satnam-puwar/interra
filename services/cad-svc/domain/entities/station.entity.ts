@@ -1,14 +1,15 @@
 import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export type StationStatus = 'Operational' | 'Under Construction' | 'Out of Service';
 export type StationAttributes = {
   tenantId: UUID;
   title: string;
-  description?: string | null;
-  identifier?: string | null;
+  description?: string;
+  identifier?: string;
   agencyId: UUID;
-  jurisdictionLevel1Id?: UUID | null;
+  jurisdictionLevel1Id?: UUID;
   jurisdictionLevel2Id?: UUID | null;
   jurisdictionLevel3Id?: UUID | null;
   jurisdictionLevel4Id?: UUID | null;
@@ -29,40 +30,9 @@ export type StationAttributes = {
 };
 
 export class Station extends Entity<StationAttributes> {
-  static create(
-    attrs: {
-      tenantId: UUID;
-      title: string;
-      description?: string | null;
-      identifier?: string | null;
-      agencyId: UUID;
-      jurisdictionLevel1Id?: UUID | null;
-      jurisdictionLevel2Id?: UUID | null;
-      jurisdictionLevel3Id?: UUID | null;
-      jurisdictionLevel4Id?: UUID | null;
-      address1?: string | null;
-      address2?: string | null;
-      city?: string | null;
-      state?: UUID | null;
-      postalCode?: string | null;
-      country?: UUID | null;
-      latitude?: number | null;
-      longitude?: number | null;
-      startDate?: Date | null;
-      endDate?: Date | null;
-      staffingLevel?: number | null;
-      version?: number;
-      active?: boolean;
-      status?: string;
-    },
-    metadata: EntityMetadata,
-  ): Station {
+  static create(attrs: StationAttributes, metadata: EntityMetadata): Station {
     if (!attrs.title || attrs.title.trim().length === 0) {
       throw new BadValueError('title is required');
-    }
-
-    if (!(attrs.agencyId instanceof UUID)) {
-      throw new BadValueError('agencyId is required');
     }
 
     // If latitude/longitude provided ensure both are numbers and in range

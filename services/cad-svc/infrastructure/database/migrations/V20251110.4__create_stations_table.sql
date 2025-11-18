@@ -1,5 +1,4 @@
 CREATE EXTENSION IF NOT EXISTS postgis;
-CREATE TYPE "cad_core".statusType AS ENUM ('Operational', 'Under Construction', 'Out of Service');
 
 CREATE TABLE IF NOT EXISTS "cad_core"."stations"(
   "id" UUID PRIMARY KEY NOT NULL DEFAULT gen_random_uuid(),
@@ -13,7 +12,7 @@ CREATE TABLE IF NOT EXISTS "cad_core"."stations"(
   "title" TEXT NOT NULL, 
   "description" TEXT,
   "identifier" TEXT,
-  "status" "cad_core".statusType,
+  "status" TEXT,
   "start_date" DATE,
   "end_date" DATE,
   "agency_id" UUID NOT NULL, 

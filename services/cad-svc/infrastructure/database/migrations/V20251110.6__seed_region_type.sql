@@ -7,7 +7,7 @@ WITH setup_variables AS (
 
 -- 1. Insert Level 1: JURISDICTION (Parent is NULL)
 L1 AS (
-    INSERT INTO cad_core.region_type (tenant_id, title, description, created_by, updated_by)
+    INSERT INTO cad_core.jurisdiction_type (tenant_id, title, description, created_by, updated_by)
     SELECT
         sv.TENANT_UUID,
         'JURISDICTION',
@@ -20,7 +20,7 @@ L1 AS (
 
 -- 2. Insert Level 2: DISTRICT (Parent is JURISDICTION)
 L2 AS (
-    INSERT INTO cad_core.region_type (tenant_id, title, description, region_type_parent, created_by, updated_by)
+    INSERT INTO cad_core.jurisdiction_type (tenant_id, title, description, jurisdiction_type_parent, created_by, updated_by)
     SELECT
         sv.TENANT_UUID,
         'DISTRICT',
@@ -34,7 +34,7 @@ L2 AS (
 
 -- 3. Insert Level 3: COUNCIL_DISTRICT (Parent is DISTRICT)
 L3 AS (
-    INSERT INTO cad_core.region_type (tenant_id, title, description, region_type_parent, created_by, updated_by)
+    INSERT INTO cad_core.jurisdiction_type (tenant_id, title, description, jurisdiction_type_parent, created_by, updated_by)
     SELECT
         sv.TENANT_UUID,
         'COUNCIL_DISTRICT',
@@ -47,7 +47,7 @@ L3 AS (
 )
 
 -- 4. Insert Level 4: FIRST_DUE (Parent is COUNCIL_DISTRICT)
-INSERT INTO cad_core.region_type (tenant_id, title, description, region_type_parent, created_by, updated_by)
+INSERT INTO cad_core.jurisdiction_type (tenant_id, title, description, jurisdiction_type_parent, created_by, updated_by)
 SELECT
     sv.TENANT_UUID,
     'FIRST_DUE',

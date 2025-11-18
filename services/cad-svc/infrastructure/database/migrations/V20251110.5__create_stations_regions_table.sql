@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS "cad_core"."stations_regions"(
+CREATE TABLE IF NOT EXISTS "cad_core"."stations_jurisdictions"(
   "id" UUID NOT NULL PRIMARY KEY DEFAULT gen_random_uuid(),
   "tenant_id" UUID NOT NULL,
   "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -8,17 +8,17 @@ CREATE TABLE IF NOT EXISTS "cad_core"."stations_regions"(
   "version" int NOT NULL,
   "active" boolean DEFAULT true,
   "station_id" UUID NOT NULL REFERENCES "cad_core"."stations"("id"),
-  "region_id" UUID NOT NULL REFERENCES "cad_core"."regions"("id"),
+  "jurisdiction_id" UUID NOT NULL REFERENCES "cad_core"."jurisdictions"("id"),
   "is_deleted" Boolean NOT NULL DEFAULT FALSE
 );
 
-CREATE INDEX IF NOT EXISTS idx_stations_regions_tenant_id ON "cad_core"."stations_regions" ("tenant_id");
-CREATE INDEX IF NOT EXISTS idx_stations_regions_station_id ON "cad_core"."stations_regions" ("station_id");
-CREATE INDEX IF NOT EXISTS idx_stations_regions_region_id ON "cad_core"."stations_regions" ("region_id");
--- Composite unique index to ensure a station cannot be linked to the same region more than once
-CREATE UNIQUE INDEX IF NOT EXISTS uq_stations_regions_station_region ON "cad_core"."stations_regions" ("station_id", "region_id") WHERE active = true AND is_deleted = false;
+CREATE INDEX IF NOT EXISTS idx_stations_jurisdictions_tenant_id ON "cad_core"."stations_jurisdictions" ("tenant_id");
+CREATE INDEX IF NOT EXISTS idx_stations_jurisdictions_station_id ON "cad_core"."stations_jurisdictions" ("station_id");
+CREATE INDEX IF NOT EXISTS idx_stations_jurisdictions_jurisdiction_id ON "cad_core"."stations_jurisdictions" ("jurisdiction_id");
+-- Composite unique index to ensure a station cannot be linked to the same jurisdiction more than once
+CREATE UNIQUE INDEX IF NOT EXISTS uq_stations_jurisdictions_station_jurisdiction ON "cad_core"."stations_jurisdictions" ("station_id", "jurisdiction_id") WHERE active = true AND is_deleted = false;
 
-CREATE OR REPLACE FUNCTION "cad_core".trigger_stations_regions_updated_at()
+CREATE OR REPLACE FUNCTION "cad_core".trigger_stations_jurisdictions_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at := now();
@@ -26,7 +26,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trg_stations_regions_updated_at
-BEFORE UPDATE ON "cad_core"."stations_regions"
+CREATE TRIGGER trg_stations_jurisdictions_updated_at
+BEFORE UPDATE ON "cad_core"."stations_jurisdictions"
 FOR EACH ROW
-EXECUTE FUNCTION "cad_core".trigger_stations_regions_updated_at();
+EXECUTE FUNCTION "cad_core".trigger_stations_jurisdictions_updated_at();

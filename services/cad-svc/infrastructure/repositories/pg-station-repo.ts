@@ -5,7 +5,6 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IStationRepository, StationStatus } from '@domain/repositories/station.repo.interface';
 import { Station } from '@domain/entities/station.entity';
 import type { StationTable } from '@infrastructure/database/schemas/station-table';
-import type { StationRegionMapTable } from '@infrastructure/database/schemas/station-region-map-table';
 
 export class PgStationRepository implements IStationRepository {
   constructor(private readonly db: Kysely<CadDatabase>) {}
@@ -22,7 +21,7 @@ export class PgStationRepository implements IStationRepository {
 
   async regionExists(regionId: UUID, tenantId: UUID): Promise<boolean> {
     const row = await this.db
-      .selectFrom('cad_core.regions')
+      .selectFrom('cad_core.jurisdictions')
       .select('id')
       .where('id', '=', regionId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
@@ -39,13 +38,12 @@ export class PgStationRepository implements IStationRepository {
     return row != null;
   }
 
-  async save(station: Station, tenantId: UUID, regionIdVOs?: Array<UUID | null>): Promise<Station> {
-    const tenantIdValue = tenantId.attributes.value;
+  async save(station: Station, regionIdVOs?: Array<UUID>): Promise<Station> {
+    const tenantIdValue = station.attributes.tenantId.attributes.value;
 
     // Normalize desired region ids to array of strings (no nulls)
-    const desiredRegionIds = (regionIdVOs ?? []).map(r => {
-      if (r instanceof UUID) return r.attributes.value;
-      return null;
+    const desiredRegionIds = regionIdVOs?.map(r => {
+      return r.attributes.value;
     });
 
     // Execute update/insert + mapping changes in a single transaction
@@ -83,49 +81,32 @@ export class PgStationRepository implements IStationRepository {
         updatedBy: station.updatedBy.attributes.value,
       } as const;
 
-      // First check if the record is present in the DB or not.
-      const existing = await trx
-        .selectFrom('cad_core.stations')
-        .select('id')
-        .where('id', '=', row.id)
-        .where('tenantId', '=', row.tenantId)
-        .executeTakeFirst();
-
-      let saved: Selectable<StationTable> | null = null;
-
-      if (existing == null) {
-        // insert
-        const inserted = await trx
-          .insertInto('cad_core.stations')
-          .values({
-            id: row.id,
-            tenantId: row.tenantId,
-            title: row.title,
-            description: row.description,
-            identifier: row.identifier,
-            version: row.version,
-            active: row.active,
-            status: row.status,
-            startDate: row.startDate,
-            endDate: row.endDate,
-            agencyId: row.agencyId,
-            address1: row.address1,
-            address2: row.address2,
-            city: row.city,
-            state: row.state,
-            postalCode: row.postalCode,
-            country: row.country,
-            geom: row.geom,
-            createdBy: row.createdBy,
-            updatedBy: row.updatedBy,
-          })
-          .returningAll()
-          .executeTakeFirstOrThrow();
-        saved = inserted;
-      } else {
-        const updated = await trx
-          .updateTable('cad_core.stations')
-          .set({
+      const upserted = await trx
+        .insertInto('cad_core.stations')
+        .values({
+          id: row.id,
+          tenantId: row.tenantId,
+          title: row.title,
+          description: row.description,
+          identifier: row.identifier,
+          version: row.version,
+          active: row.active,
+          status: row.status,
+          startDate: row.startDate,
+          endDate: row.endDate,
+          agencyId: row.agencyId,
+          address1: row.address1,
+          address2: row.address2,
+          city: row.city,
+          state: row.state,
+          postalCode: row.postalCode,
+          country: row.country,
+          geom: row.geom,
+          createdBy: row.createdBy,
+          updatedBy: row.updatedBy,
+        })
+        .onConflict(oc =>
+          oc.column('id').doUpdateSet({
             title: row.title,
             description: row.description,
             identifier: row.identifier,
@@ -144,29 +125,28 @@ export class PgStationRepository implements IStationRepository {
             geom: row.geom,
             updatedBy: row.updatedBy,
             updatedAt: sql`now()`,
-          })
-          .where('id', '=', id)
-          .where('tenantId', '=', tenantIdValue)
-          .returningAll()
-          .executeTakeFirst();
-        if (updated !== null && updated !== undefined) saved = updated;
-      }
+          }),
+        )
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      const saved: Selectable<StationTable> = upserted;
 
       // saved should always be set to either updated or inserted row
-      const stationId = (saved as Selectable<StationTable>).id;
+      const stationId = saved.id;
 
       // handle stations_regions mappings
       // fetch current active mappings for this station/tenant
       const existingMaps = await trx
-        .selectFrom('cad_core.stations_regions')
+        .selectFrom('cad_core.stations_jurisdictions')
         .selectAll()
         .where('stationId', '=', stationId)
         .where('tenantId', '=', tenantIdValue)
         .where('active', '=', true)
         .execute();
 
-      const existingRegionIds = (existingMaps as Selectable<StationRegionMapTable>[]).map(m => m.regionId);
-      const normalizedDesired = desiredRegionIds.filter((id): id is string => id != null);
+      const existingRegionIds = existingMaps.map(m => m.regionId);
+      const normalizedDesired = desiredRegionIds?.filter((id): id is string => id != null) ?? [];
 
       // if the desired set is different from existing set, replace mappings
       const haveSame =
@@ -177,7 +157,7 @@ export class PgStationRepository implements IStationRepository {
         if (existingRegionIds.length > 0) {
           // soft-deactivate existing mappings
           await trx
-            .updateTable('cad_core.stations_regions')
+            .updateTable('cad_core.stations_jurisdictions')
             .set({
               active: false,
               updatedBy: station.updatedBy.attributes.value,
@@ -194,7 +174,7 @@ export class PgStationRepository implements IStationRepository {
         if (normalizedDesired.length > 0) {
           for (const regionId of normalizedDesired) {
             await trx
-              .insertInto('cad_core.stations_regions')
+              .insertInto('cad_core.stations_jurisdictions')
               .values({
                 id: new UUID().attributes.value,
                 tenantId: tenantIdValue,
@@ -212,7 +192,7 @@ export class PgStationRepository implements IStationRepository {
 
       // after persisting mappings, fetch current active mapping ids in deterministic order
       const activeMaps = await trx
-        .selectFrom('cad_core.stations_regions')
+        .selectFrom('cad_core.stations_jurisdictions')
         .selectAll()
         .where('stationId', '=', stationId)
         .where('tenantId', '=', tenantIdValue)
@@ -220,7 +200,7 @@ export class PgStationRepository implements IStationRepository {
         .orderBy('createdAt', 'asc')
         .execute();
 
-      const regionIds = (activeMaps as Selectable<StationRegionMapTable>[]).map(m => m.regionId);
+      const regionIds = activeMaps.map(m => m.regionId);
 
       // also fetch geometry as numeric lon/lat (if any)
       const geomRow = await trx
@@ -233,16 +213,11 @@ export class PgStationRepository implements IStationRepository {
       const lon = geomRow?.lon ?? null;
       const lat = geomRow?.lat ?? null;
 
-      return { station: saved as Selectable<StationTable>, regionIds, lat, lon };
+      return { station: saved, regionIds, lat, lon };
     });
 
     // Map savedRow back to domain Station, include jurisdiction ids
-    const {
-      station: s,
-      regionIds = [],
-      lat = null,
-      lon = null,
-    } = savedRow as { station: Selectable<StationTable>; regionIds: string[]; lat: number | null; lon: number | null };
+    const { station: s, regionIds = [], lat = null, lon = null } = savedRow;
     const parseDateOnly = (d: string | Date): Date => {
       if (typeof d === 'string') {
         const [y, m, day] = d.split('-').map(Number);
@@ -278,7 +253,7 @@ export class PgStationRepository implements IStationRepository {
         staffingLevel: null,
         version: s.version,
         active: s.active,
-        status: s.status as unknown as StationStatus,
+        status: s.status as StationStatus,
         startDate: s.startDate != null ? parseDateOnly(s.startDate) : null,
         endDate: s.endDate != null ? parseDateOnly(s.endDate) : null,
       },
