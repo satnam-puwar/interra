@@ -28,6 +28,7 @@ describe('User2FaService', () => {
   };
   let mockUserRepo: {
     getUserAuthId: ReturnType<typeof vi.fn>;
+    getById: ReturnType<typeof vi.fn>;
   };
   let principal: Principal;
 
@@ -43,6 +44,11 @@ describe('User2FaService', () => {
     };
     mockUserRepo = {
       getUserAuthId: vi.fn().mockResolvedValue(new UUID()),
+      getById: vi.fn().mockResolvedValue({
+        attributes: {
+          authId: new UUID(),
+        },
+      }),
     };
     service = new User2FaService(mockAuthz as any, mockRepo as any, mockUserRepo as any);
     principal = createMockPrincipal();
@@ -51,7 +57,11 @@ describe('User2FaService', () => {
   describe('send2FaCode', () => {
     it('calls enforceOrThrow and sendEmailCode for email method', async () => {
       const authId = new UUID();
-      mockUserRepo.getUserAuthId.mockResolvedValue(authId);
+      mockUserRepo.getById.mockResolvedValue({
+        attributes: {
+          authId: authId,
+        },
+      });
       const body: User2FaRequest = {
         tenantId: principal.tenantId,
         userId: principal.userId,
@@ -65,7 +75,7 @@ describe('User2FaService', () => {
         '2fa-activation-code:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
-      expect(mockUserRepo.getUserAuthId).toHaveBeenCalledWith(body.userId);
+      expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
       expect(mockRepo.sendEmailCode).toHaveBeenCalledWith(
         expect.objectContaining({
           tenantId: body.tenantId,
@@ -127,7 +137,11 @@ describe('User2FaService', () => {
 
   it('calls enforceOrThrow and activate2Fa for activate2Fa', async () => {
     const authId = new UUID();
-    mockUserRepo.getUserAuthId.mockResolvedValue(authId);
+    mockUserRepo.getById.mockResolvedValue({
+      attributes: {
+        authId: authId,
+      },
+    });
     const body: UserActivate2FaRequest = {
       tenantId: principal.tenantId,
       userId: principal.userId,
@@ -142,7 +156,7 @@ describe('User2FaService', () => {
       '2fa-activation:create',
       expect.objectContaining({ id: principal.userId.attributes.value }),
     );
-    expect(mockUserRepo.getUserAuthId).toHaveBeenCalledWith(body.userId);
+    expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
     expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
       expect.objectContaining({
         ...body,
@@ -154,7 +168,11 @@ describe('User2FaService', () => {
 
   it('calls enforceOrThrow and deactivate2Fa for deactivate2Fa', async () => {
     const authId = new UUID();
-    mockUserRepo.getUserAuthId.mockResolvedValue(authId);
+    mockUserRepo.getById.mockResolvedValue({
+      attributes: {
+        authId: authId,
+      },
+    });
     const body: UserDeactivate2FaRequest = {
       tenantId: principal.tenantId,
       userId: principal.userId,
@@ -168,7 +186,7 @@ describe('User2FaService', () => {
       '2fa-deactivation:delete',
       expect.objectContaining({ id: principal.userId.attributes.value }),
     );
-    expect(mockUserRepo.getUserAuthId).toHaveBeenCalledWith(principal.userId);
+    expect(mockUserRepo.getById).toHaveBeenCalledWith(principal.userId);
     expect(mockRepo.deactivate2Fa).toHaveBeenCalledWith(
       expect.objectContaining({
         ...body,
