@@ -12,6 +12,7 @@ import { buildEventRoutes } from '@features/events/routes';
 import { buildRetentionPolicyRoutes } from '@features/retention-policies/routes';
 import { buildHealthRoutes } from '@features/health/routes';
 import { buildPIIManagementRoutes } from '../../features/pii-management/routes';
+import { buildPIIAccessRoutes } from '@features/pii-access/routes';
 
 // Function to build and configure the Fastify server
 export async function buildServer({
@@ -107,11 +108,12 @@ export async function buildServer({
   });
 
   // Register new feature-based routes with mediator pattern
-  await fastify.register(buildHealthRoutes, { mediator, prefix: '/health' });
-  await fastify.register(buildEventTypeRoutes, { mediator, prefix: '/event-types' });
-  await fastify.register(buildEventRoutes, { mediator, prefix: '/events' });
-  await fastify.register(buildRetentionPolicyRoutes, { mediator, prefix: '/retention-policies' });
-  await fastify.register(buildPIIManagementRoutes, { mediator, prefix: '/pii' });
+  await fastify.register(buildHealthRoutes, { mediator, prefix: '/api/v1/health' });
+  await fastify.register(buildEventTypeRoutes, { mediator, prefix: '/api/v1/event-types' });
+  await fastify.register(buildEventRoutes, { mediator, prefix: '/api/v1/events' });
+  await fastify.register(buildRetentionPolicyRoutes, { mediator, prefix: '/api/v1/retention-policies' });
+  await fastify.register(buildPIIManagementRoutes, { mediator, prefix: '/api/v1/pii' });
+  await fastify.register(buildPIIAccessRoutes, { mediator, prefix: '/api/v1/pii/access' });
 
   // Ensure the server is fully ready before returning
   await fastify.ready();

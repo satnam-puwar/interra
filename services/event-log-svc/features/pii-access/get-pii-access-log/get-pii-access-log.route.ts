@@ -10,9 +10,8 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { tenantHeaderSchema } from '@intterra/http';
-import type { PIIAccessType } from '@domain/entities/pii-access-log.entity';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const piiAccessLogSchema = Type.Object({
   id: Type.String(),
@@ -30,61 +29,45 @@ const piiAccessLogSchema = Type.Object({
   accessedAt: Type.String({ format: 'date-time' }),
 });
 
-const piiAccessLogListResponseSchema = Type.Object({
+const piiAccessLogResponseSchema = Type.Object({
   success: Type.Literal(true),
-  data: Type.Array(piiAccessLogSchema),
+  data: piiAccessLogSchema,
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
-    total: Type.Number(),
-    page: Type.Number(),
-    pageSize: Type.Number(),
   }),
 });
 
-export interface ListPIIAccessLogsRouteOptions {
+export interface GetPIIAccessLogRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRouteOptions> = (fastify, opts, done) => {
+export const getPIIAccessLogRoute: FastifyPluginCallback<GetPIIAccessLogRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{
-    Querystring: {
-      eventLogId?: string;
-      principalId?: string;
-      accessType?: string;
-      minRiskScore?: number;
-      startDate?: string;
-      endDate?: string;
-      page?: number;
-      pageSize?: number;
+    Params: {
+      id: string;
     };
   }>({
-    url: '/',
+    url: '/:id',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      summary: 'List PII access logs',
-      description: 'Lists PII access logs with optional filtering.',
-      tags: ['PII Management'],
+      summary: 'Get PII access log by ID',
+      description: 'Retrieves a single PII access log entry by its ID.',
+      tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
-      querystring: Type.Object({
-        eventLogId: Type.Optional(Type.String({ format: 'uuid' })),
-        principalId: Type.Optional(Type.String()),
-        accessType: Type.Optional(Type.String()),
-        minRiskScore: Type.Optional(Type.Number({ minimum: 0, maximum: 100 })),
-        startDate: Type.Optional(Type.String({ format: 'date-time' })),
-        endDate: Type.Optional(Type.String({ format: 'date-time' })),
-        page: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
-        pageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 20 })),
+      params: Type.Object({
+        id: Type.String({ format: 'uuid' }),
       }),
       response: {
-        200: piiAccessLogListResponseSchema,
+        200: piiAccessLogResponseSchema,
         400: errorResponseSchemas[400],
         401: errorResponseSchemas[401],
         403: errorResponseSchemas[403],
+        404: errorResponseSchemas[404],
       },
     },
     config: {
@@ -99,22 +82,15 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
     },
     handler: async (request, reply) => {
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
-      const { query } = request;
+      const { id } = request.params;
 
-      const { accessLogs, total, page, pageSize } = await mediator.execute('pii-access.list', ctx, {
-        eventLogId: new UUID(query.eventLogId),
-        principalId: new UUID(query.principalId),
-        accessType: query.accessType as PIIAccessType,
-        minRiskScore: query.minRiskScore,
-        dateFrom: query.startDate != null ? new Date(query.startDate) : undefined,
-        dateTo: query.endDate != null ? new Date(query.endDate) : undefined,
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
+      const { accessLog } = await mediator.execute('pii-access.get', ctx, {
+        id: new UUID(id),
       });
 
       return reply.send({
         success: true,
-        data: accessLogs.map(accessLog => ({
+        data: {
           id: accessLog.id,
           eventLogId: accessLog.eventLogId,
           accessType: accessLog.accessType,
@@ -128,13 +104,10 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
           riskScore: accessLog.riskScore,
           complianceFlags: accessLog.complianceFlags,
           accessedAt: accessLog.accessedAt.toISOString(),
-        })),
+        },
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
-          total,
-          page,
-          pageSize,
         },
       });
     },

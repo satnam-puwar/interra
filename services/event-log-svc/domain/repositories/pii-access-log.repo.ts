@@ -7,13 +7,13 @@ import type {
 
 export interface IPIIAccessLogRepository {
   create(request: PIIAccessLog): Promise<PIIAccessLog>;
-  findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null>;
+  findById(id: UUID, tenantId: UUID): Promise<PIIAccessLog | null>;
   findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult>;
-  findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
-  findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
+  findByEventLogId(eventLogId: UUID, tenantId: UUID): Promise<PIIAccessLog[]>;
+  findByPrincipalId(principalId: UUID, tenantId: UUID): Promise<PIIAccessLog[]>;
   findHighRiskAccesses(minRiskScore: number, tenantId: UUID, limit?: number): Promise<PIIAccessLog[]>;
   getAccessStats(
-    principalId: string,
+    principalId: UUID,
     tenantId: UUID,
     periodHours: number,
   ): Promise<{

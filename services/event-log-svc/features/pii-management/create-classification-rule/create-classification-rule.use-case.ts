@@ -98,7 +98,7 @@ export class CreateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
       uri: `tenant/${tenantId.attributes.value}/pii-classification`,
     };
 
-    await authorizationService.enforceOrThrow(principal, action, resource, 'coarse');
+    await authorizationService.enforceOrThrow(principal, action, resource, 'fine');
   }
 }
 

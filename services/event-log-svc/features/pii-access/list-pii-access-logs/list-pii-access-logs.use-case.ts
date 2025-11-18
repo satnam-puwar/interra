@@ -51,7 +51,7 @@ export class ListPIIAccessLogs implements KeyedUseCase<Ctx, typeof key, Request,
       uri: `tenant/${tenantId.attributes.value}/pii-audit`,
     };
 
-    await authorizationService.enforceOrThrow(principal, 'read', resource, 'coarse');
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
   }
 }
 

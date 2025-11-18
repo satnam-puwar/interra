@@ -75,11 +75,11 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return PgPIIAccessLogRepository.mapRowToEntity(result);
   }
 
-  async findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<PIIAccessLog | null> {
     const result = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
@@ -173,11 +173,11 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return result;
   }
 
-  async findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
+  async findByEventLogId(eventLogId: UUID, tenantId: UUID): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('eventLogId', '=', eventLogId)
+      .where('eventLogId', '=', eventLogId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('accessedAt', 'desc')
       .execute();
@@ -185,11 +185,11 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return results.map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
   }
 
-  async findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
+  async findByPrincipalId(principalId: UUID, tenantId: UUID): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('principalId', '=', principalId)
+      .where('principalId', '=', principalId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('accessedAt', 'desc')
       .limit(100) // Limit for performance
@@ -213,7 +213,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   }
 
   async getAccessStats(
-    principalId: string,
+    principalId: UUID,
     tenantId: UUID,
     periodHours: number,
   ): Promise<{
@@ -232,7 +232,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
         eb.fn.avg<number>('riskScore').as('averageRiskScore'),
         eb.fn.count<number>('id').filterWhere('riskScore', '>=', 70).as('highRiskAccesses'),
       ])
-      .where('principalId', '=', principalId)
+      .where('principalId', '=', principalId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .where('accessedAt', '>=', startDate)
       .executeTakeFirstOrThrow();

@@ -1,17 +1,4 @@
 import type { Ctx as CommonContext } from '@intterra/event-log';
-import { makeLogPIIAccess, type Deps as LogPIIAccessDeps } from './log-pii-access/log-pii-access.use-case';
-import {
-  makeGetPIIAccessLog,
-  type Deps as GetPIIAccessLogDeps,
-} from './get-pii-access-log/get-pii-access-log.use-case';
-import {
-  makeListPIIAccessLogs,
-  type Deps as ListPIIAccessLogsDeps,
-} from './list-pii-access-logs/list-pii-access-logs.use-case';
-import {
-  makeGetHighRiskAccesses,
-  type Deps as GetHighRiskAccessesDeps,
-} from './get-high-risk-accesses/get-high-risk-accesses.use-case';
 import {
   makeCreateClassificationRule,
   type Deps as CreateClassificationRuleDeps,
@@ -31,20 +18,12 @@ import {
 
 export type Ctx = CommonContext;
 
-export type Deps = LogPIIAccessDeps &
-  GetPIIAccessLogDeps &
-  ListPIIAccessLogsDeps &
-  GetHighRiskAccessesDeps &
-  CreateClassificationRuleDeps &
+export type Deps = CreateClassificationRuleDeps &
   GetClassificationRulesDeps &
   UpdateClassificationRuleDeps &
   DeleteClassificationRuleDeps;
 
 export type BuiltUseCases = readonly [
-  ReturnType<typeof makeLogPIIAccess>,
-  ReturnType<typeof makeGetPIIAccessLog>,
-  ReturnType<typeof makeListPIIAccessLogs>,
-  ReturnType<typeof makeGetHighRiskAccesses>,
   ReturnType<typeof makeCreateClassificationRule>,
   ReturnType<typeof makeGetClassificationRules>,
   ReturnType<typeof makeUpdateClassificationRule>,
@@ -53,10 +32,6 @@ export type BuiltUseCases = readonly [
 
 function buildUseCases(deps: Deps): BuiltUseCases {
   return [
-    makeLogPIIAccess(deps),
-    makeGetPIIAccessLog(deps),
-    makeListPIIAccessLogs(deps),
-    makeGetHighRiskAccesses(deps),
     makeCreateClassificationRule(deps),
     makeGetClassificationRules(deps),
     makeUpdateClassificationRule(deps),

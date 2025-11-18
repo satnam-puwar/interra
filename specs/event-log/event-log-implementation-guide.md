@@ -359,7 +359,7 @@ export class EventLogAuthorizationClient implements IEventLogAuthorizationClient
       service: 'event-log-svc'
     };
     
-    await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'coarse');
+    await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'fine');
   }
 }
 ```

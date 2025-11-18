@@ -54,7 +54,7 @@ export class GetClassificationRules implements KeyedUseCase<Ctx, typeof key, Req
       uri: `tenant/${tenantId.attributes.value}/pii-classification`,
     };
 
-    await authorizationService.enforceOrThrow(principal, 'read', resource, 'coarse');
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
   }
 }
 

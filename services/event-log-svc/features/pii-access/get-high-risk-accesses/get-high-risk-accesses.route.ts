@@ -1,40 +1,21 @@
-import type { PIIAccessLog } from '@domain/entities/pii-access-log.entity';
+import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { Resource } from '@intterra/authz';
 import {
+  describeResource,
   errorResponseSchemas,
   extractCtxFromRequest,
-  tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-
-const logPIIAccessSchema = Type.Object({
-  eventLogId: Type.String({ format: 'uuid' }),
-  accessType: Type.String({ maxLength: 100 }),
-  piiFields: Type.Array(Type.String()),
-  accessReason: Type.String({ maxLength: 500 }),
-  sessionId: Type.Optional(Type.String()),
-  ipAddress: Type.Optional(Type.String()),
-  userAgent: Type.Optional(Type.String()),
-  correlationId: Type.Optional(Type.String()),
-});
+import { tenantHeaderSchema } from '@intterra/http';
 
 const piiAccessLogSchema = Type.Object({
   id: Type.String(),
   eventLogId: Type.String(),
-  accessType: Type.Union([
-    Type.Literal('view'),
-    Type.Literal('decrypt'),
-    Type.Literal('export'),
-    Type.Literal('modify'),
-    Type.Literal('delete'),
-    Type.Literal('classify'),
-    Type.Literal('anonymize'),
-  ]),
+  accessType: Type.String(),
   piiFields: Type.Array(Type.String()),
   principalId: Type.String(),
   tenantId: Type.String(),
@@ -47,64 +28,79 @@ const piiAccessLogSchema = Type.Object({
   accessedAt: Type.String({ format: 'date-time' }),
 });
 
-const piiAccessLogResponseSchema = Type.Object({
+const highRiskAccessesResponseSchema = Type.Object({
   success: Type.Literal(true),
-  data: piiAccessLogSchema,
+  data: Type.Array(piiAccessLogSchema),
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
+    minRiskScore: Type.Number(),
+    count: Type.Number(),
   }),
 });
 
-export interface LogPIIAccessRouteOptions {
+export interface GetHighRiskAccessesRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const logPIIAccessRoute: FastifyPluginCallback<LogPIIAccessRouteOptions> = (fastify, opts, done) => {
+export const getHighRiskAccessesRoute: FastifyPluginCallback<GetHighRiskAccessesRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { mediator } = opts;
 
   fastify.route<{
-    Body: typeof logPIIAccessSchema.static;
+    Querystring: {
+      minRiskScore?: number;
+      limit?: number;
+    };
   }>({
-    url: '/',
-    method: 'POST',
+    url: '/high-risk',
+    method: 'GET',
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      summary: 'Log PII access',
-      description: 'Logs access to personally identifiable information with risk scoring.',
-      tags: ['PII Management'],
+      summary: 'Get high-risk PII accesses',
+      description: 'Retrieves PII access logs with risk scores above the specified threshold.',
+      tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
-      body: logPIIAccessSchema,
+      querystring: Type.Object({
+        minRiskScore: Type.Optional(Type.Number({ minimum: 0, maximum: 100, default: 75 })),
+        startDate: Type.Optional(Type.String({ format: 'date-time' })),
+        endDate: Type.Optional(Type.String({ format: 'date-time' })),
+      }),
       response: {
-        201: piiAccessLogResponseSchema,
+        200: highRiskAccessesResponseSchema,
         400: errorResponseSchemas[400],
         401: errorResponseSchemas[401],
+        403: errorResponseSchemas[403],
       },
     },
     config: {
       auth: {
-        requires: [],
+        requires: [
+          {
+            action: 'pii-access-log:read',
+            resource: (req: FastifyRequest): Resource => describeResource(req, 'pii-access-log', SERVICE_NAME),
+          },
+        ],
       },
     },
     handler: async (request, reply) => {
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
-      const { body } = request;
+      const { query } = request;
 
-      const { accessLog } = await mediator.execute('pii-access.log', ctx, {
-        eventLogId: new UUID(body.eventLogId),
-        accessType: body.accessType as PIIAccessLog['accessType'],
-        piiFields: body.piiFields,
-        accessReason: body.accessReason,
-        ipAddress: body.ipAddress,
-        userAgent: body.userAgent,
-        sessionId: body.sessionId,
-        correlationId: body.correlationId,
+      const minRiskScore = query.minRiskScore ?? 75;
+
+      const { accessLogs } = await mediator.execute('pii-access.high-risk', ctx, {
+        minRiskScore,
+        limit: query.limit ?? 20,
       });
 
-      return reply.code(201).send({
+      return reply.send({
         success: true,
-        data: {
+        data: accessLogs.map(accessLog => ({
           id: accessLog.id.attributes.value,
           eventLogId: accessLog.eventLogId.attributes.value,
           accessType: accessLog.accessType,
@@ -118,10 +114,12 @@ export const logPIIAccessRoute: FastifyPluginCallback<LogPIIAccessRouteOptions> 
           riskScore: accessLog.riskScore,
           complianceFlags: accessLog.complianceFlags,
           accessedAt: accessLog.accessedAt.toISOString(),
-        },
+        })),
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
+          minRiskScore,
+          count: accessLogs.length,
         },
       });
     },
