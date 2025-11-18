@@ -1745,7 +1745,8 @@ describe('IncidentService', () => {
         isPublic: true,
       });
 
-      incidentRepo.getById.mockResolvedValue(existingIncident);
+      // First call returns existing incident, second call (for publishing) returns updated
+      incidentRepo.getById.mockResolvedValueOnce(existingIncident).mockResolvedValueOnce(updatedIncident);
       incidentRepo.save.mockResolvedValue(updatedIncident);
       countyRepo.getByIncidentId.mockResolvedValue([]);
       agencyRepo.getByIncidentId.mockResolvedValue([]);
@@ -1757,13 +1758,14 @@ describe('IncidentService', () => {
       await service.updateIncident(testIncidentId, { isPublic: true }, validTenantId, principal);
 
       expect(incidentPublisher.publish).toHaveBeenCalledTimes(1);
-      expect(incidentPublisher.publish).toHaveBeenCalledWith(
-        expect.objectContaining({
-          incident: updatedIncident,
-          eventType: 'CREATED',
-          publishedAt: expect.any(Number),
-        }),
-      );
+      const [[publishedEvent]] = incidentPublisher.publish.mock.calls;
+      expect(publishedEvent.incident.id.attributes.value).toBe(testIncidentId.attributes.value);
+      expect(publishedEvent.incident.attributes.isPublic).toBe(true);
+      expect(publishedEvent.eventType).toBe('CREATED');
+      expect(publishedEvent.publishedAt).toEqual(expect.any(Number));
+      expect(publishedEvent.counties).toEqual([]);
+      expect(publishedEvent.agencies).toEqual([]);
+      expect(publishedEvent.perimeters).toEqual([]);
     });
 
     it('should not publish when isPublic remains false', async () => {
