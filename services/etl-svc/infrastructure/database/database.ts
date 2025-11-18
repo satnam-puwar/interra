@@ -3,7 +3,7 @@ import type { EntityTable } from './schemas/base-entity-table';
 
 export interface IntegrationProfilesTable extends EntityTable {
   tenantId: string;
-  type: 'configurable' | 'OLEG' | 'Geotab' | 'Skymira';
+  type: 'configurable' | 'incidents';
   isActive: boolean;
   credentials: unknown; // JSONB
   connectionSettings: unknown | null; // JSONB

@@ -2,9 +2,7 @@ import { Type, Static } from '@sinclair/typebox';
 
 export const integrationProfileTypeEnum = Type.Union([
   Type.Literal('configurable'),
-  Type.Literal('OLEG'),
-  Type.Literal('Geotab'),
-  Type.Literal('Skymira'),
+  Type.Literal('incidents'),
 ]);
 
 export const configurableDestinationEnum = Type.Union([
@@ -37,8 +35,9 @@ export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
 
 export const createIntegrationProfileRequestSchema = Type.Object({
   type: integrationProfileTypeEnum,
+  tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  credentials: Type.Record(Type.String(), Type.Unknown()),
+  credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   connectionSettings: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   destination: Type.Optional(configurableDestinationEnum),
   triggerIntervalSeconds: Type.Optional(Type.Number({ minimum: 1 })),
@@ -47,6 +46,7 @@ export const createIntegrationProfileRequestSchema = Type.Object({
 
 export const updateIntegrationProfileRequestSchema = Type.Object({
   type: Type.Optional(integrationProfileTypeEnum),
+  tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
   credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   connectionSettings: Type.Optional(Type.Record(Type.String(), Type.Unknown())),

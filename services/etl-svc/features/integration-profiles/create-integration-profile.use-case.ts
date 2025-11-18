@@ -16,8 +16,9 @@ export const key = 'integration-profile.create' as const;
 
 export type Request = {
   type: IntegrationProfileType;
+  tenantId?: string;
   isActive?: boolean;
-  credentials: Record<string, unknown>;
+  credentials?: Record<string, unknown>;
   connectionSettings?: Record<string, unknown>;
   destination?: ConfigurableDestination;
   triggerIntervalSeconds?: number;
@@ -59,12 +60,15 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:create', resource);
 
+    // Use explicitly provided tenantId or fall back to resolved tenant from context
+    const targetTenantId = request.tenantId ? new UUID(request.tenantId) : resolvedTenantId;
+
     const profile = IntegrationProfile.create(
       {
-        tenantId: resolvedTenantId,
+        tenantId: targetTenantId,
         type: request.type,
         isActive: request.isActive ?? false,
-        credentials: request.credentials,
+        credentials: request.credentials ?? {},
         connectionSettings: request.connectionSettings ?? null,
         destination: request.destination ?? null,
         triggerIntervalSeconds: request.triggerIntervalSeconds ?? null,

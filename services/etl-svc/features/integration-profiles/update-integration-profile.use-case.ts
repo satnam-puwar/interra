@@ -16,6 +16,7 @@ export const key = 'integration-profile.update' as const;
 export type Request = {
   id: string;
   type?: IntegrationProfileType;
+  tenantId?: string;
   isActive?: boolean;
   credentials?: Record<string, unknown>;
   connectionSettings?: Record<string, unknown>;
