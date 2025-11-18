@@ -13,7 +13,12 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, UnprocessableEntityError } from '@intterra/errors';
+import {
+  BadValueError,
+  NotFoundError,
+  UniqueConstraintViolationError,
+  UnprocessableEntityError,
+} from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
@@ -354,5 +359,44 @@ export class UserService implements IUserService {
     }
 
     await Promise.all(updateUserPromises);
+  }
+
+  /**
+   * Admin initiates password reset on behalf of a user
+   * Requires user:reset-password permission (User Admin or User Manager roles)
+   * Validates user is active, then sends password reset email via external auth
+   * Logs the attempt for audit purposes
+   */
+  async adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:reset-password', {
+      kind: 'user',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/${targetUserId.attributes.value}`,
+    });
+    // Fetch target user
+    const targetUser = await this.userRepo.getById(targetUserId);
+    if (!targetUser) {
+      throw new NotFoundError(`User not found`);
+    }
+
+    // Validate account is active
+    if (!targetUser.attributes.isActive) {
+      throw new BadValueError('Cannot process password reset for inactive accounts');
+    }
+
+    // Send forgot password link via OAuth2 repo FIRST
+    try {
+      await this.externalAuthRepository.sendForgotPasswordUrl({
+        email: targetUser.attributes.email,
+      });
+
+      // Log successful attempt AFTER API call succeeds
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'success');
+    } catch (error) {
+      // Log failed attempt AFTER API call fails
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'failed');
+      throw error;
+    }
   }
 }
