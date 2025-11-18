@@ -187,7 +187,7 @@ describe('PgUser2FaRepo', () => {
       method: 'email',
       code: '123456',
     };
-    await expect(repo.deactivate2Fa(body)).rejects.toThrow('User not found in FusionAuth');
+    await expect(repo.deactivate2Fa(body)).rejects.toThrow('User not found in external auth provider');
   });
 
   it('throws if 2FA is not enabled for user', async () => {

@@ -8,6 +8,7 @@ import type {
   UserDeactivate2FaRequest,
   Send2FaCodeResponse,
   Activate2FaResponse,
+  UserCodeRequest,
 } from '@domain/interfaces/user-2fa-service';
 import { BadValueError } from '@intterra/errors';
 
@@ -39,8 +40,15 @@ export class User2FaService implements IUser2FaService {
       if (body.email === undefined || body.email === null || body.email.trim() === '') {
         throw new BadValueError('Email is required for email method');
       }
+      const userData = this.user2FaRepo.finUserAuthId(body.userId);
+      const emailRequest: UserCodeRequest = {
+        tenantId: body.tenantId,
+        userId: userData.authId,
+        method: body.method,
+        email: body.email,
+      };
       // Send email code through repository
-      return await this.user2FaRepo.sendEmailCode(body);
+      return await this.user2FaRepo.sendEmailCode(emailRequest);
     }
 
     throw new BadValueError('Invalid 2FA method');
