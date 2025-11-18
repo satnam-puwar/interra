@@ -159,7 +159,10 @@ describe('User2FaService', () => {
     expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
     expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
       expect.objectContaining({
-        ...body,
+        tenantId: body.tenantId,
+        method: body.method,
+        code: body.code,
+        email: body.email,
         authId: authId,
       }),
     );
