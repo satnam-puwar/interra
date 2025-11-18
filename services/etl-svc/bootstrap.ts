@@ -167,6 +167,7 @@ export async function createETLServiceContainer({
   }
 
   return {
+    db,
     workflowConfigRepository,
     incidentWarehouseRepository,
     integrationProfileRepository,

@@ -1,7 +1,8 @@
 import type { FastifyPluginCallback } from 'fastify';
 import { Type } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
-import { tenantResolutionMiddleware } from '@intterra/http';
+import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
+import { SERVICE_NAME } from '@src/service-name';
 import * as GetSyncedEntities from './get-synced-entities.use-case';
 
 export interface GetSyncedEntitiesRouteOptions {
@@ -50,7 +51,8 @@ export const getSyncedEntitiesRoute: FastifyPluginCallback<GetSyncedEntitiesRout
       const { id } = req.params as { id: string };
       const { limit } = req.query as { limit?: number };
 
-      const result = await opts.mediator.execute(GetSyncedEntities.key, req.resolveContext(), {
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
+      const result = await opts.mediator.execute(GetSyncedEntities.key, ctx, {
         id,
         limit,
       });

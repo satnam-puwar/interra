@@ -31,6 +31,7 @@ export async function buildServer(opts: {
   await fastify.register(cors, {
     origin: true,
     credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
   // Apply authentication middleware (will create mock principal when auth disabled)

@@ -86,13 +86,14 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
     const savedProfile = await integrationProfileRepository.save(profile);
 
-    // Create workflow config and schedule if the profile has trigger settings
-    if (
-      savedProfile.attributes.isActive &&
-      (savedProfile.attributes.triggerIntervalSeconds || savedProfile.attributes.triggerCronSchedule)
-    ) {
-      logger.info('Creating workflow config and Temporal schedule for integration profile', {
+    // Create workflow config if the profile is active (for both scheduled and manual triggering)
+    if (savedProfile.attributes.isActive) {
+      const hasSchedule =
+        savedProfile.attributes.triggerIntervalSeconds || savedProfile.attributes.triggerCronSchedule;
+
+      logger.info('Creating workflow config for integration profile', {
         profileId: savedProfile.id.attributes.value,
+        hasSchedule,
         intervalSeconds: savedProfile.attributes.triggerIntervalSeconds,
         cronSchedule: savedProfile.attributes.triggerCronSchedule,
       });
@@ -122,42 +123,51 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         },
       );
 
-      // Generate Temporal schedule and workflow IDs
-      const scheduleId = `schedule-${workflowConfig.id.attributes.value}`;
+      // Generate Temporal workflow ID
       const workflowId = `workflow-${workflowConfig.id.attributes.value}`;
-
-      // Update workflow config with Temporal IDs
       workflowConfig.setTemporalWorkflowId(workflowId, principal.userId);
-      workflowConfig.setScheduleId(scheduleId, principal.userId);
 
-      // Save workflow config
-      const savedWorkflowConfig = await workflowConfigRepository.save(workflowConfig);
+      // Only create schedule if trigger settings are provided
+      if (hasSchedule) {
+        const scheduleId = `schedule-${workflowConfig.id.attributes.value}`;
+        workflowConfig.setScheduleId(scheduleId, principal.userId);
 
-      // Create Temporal schedule
-      try {
-        await temporalClient.createSchedule({
-          scheduleId,
-          workflowId,
-          workflowType: 'etlWorkflow',
-          input: savedWorkflowConfig.attributes.config,
-          intervalSeconds: savedProfile.attributes.triggerIntervalSeconds || undefined,
-          cronSchedule: savedProfile.attributes.triggerCronSchedule || undefined,
-        });
+        // Save workflow config with schedule ID
+        const savedWorkflowConfig = await workflowConfigRepository.save(workflowConfig);
 
-        logger.info('Successfully created Temporal schedule', {
-          scheduleId,
+        // Create Temporal schedule
+        try {
+          await temporalClient.createSchedule({
+            scheduleId,
+            workflowId,
+            workflowType: 'etlWorkflow',
+            input: savedWorkflowConfig.attributes.config,
+            intervalSeconds: savedProfile.attributes.triggerIntervalSeconds || undefined,
+            cronSchedule: savedProfile.attributes.triggerCronSchedule || undefined,
+          });
+
+          logger.info('Successfully created Temporal schedule', {
+            scheduleId,
+            workflowId,
+            profileId: savedProfile.id.attributes.value,
+          });
+        } catch (error) {
+          logger.error('Failed to create Temporal schedule', {
+            error,
+            scheduleId,
+            workflowId,
+            profileId: savedProfile.id.attributes.value,
+          });
+          // Don't fail the entire operation if Temporal schedule creation fails
+          // The workflow config is saved, and the schedule can be created later
+        }
+      } else {
+        // No schedule, just save workflow config for manual triggering
+        await workflowConfigRepository.save(workflowConfig);
+        logger.info('Created workflow config without schedule (manual triggering only)', {
           workflowId,
           profileId: savedProfile.id.attributes.value,
         });
-      } catch (error) {
-        logger.error('Failed to create Temporal schedule', {
-          error,
-          scheduleId,
-          workflowId,
-          profileId: savedProfile.id.attributes.value,
-        });
-        // Don't fail the entire operation if Temporal schedule creation fails
-        // The workflow config is saved, and the schedule can be created later
       }
     }
 

@@ -34,6 +34,9 @@ export type Response = {
     credentials: Record<string, unknown>;
     connectionSettings: Record<string, unknown> | null;
     destination: string | null;
+    sourceType?: string;
+    sourceUrl?: string;
+    fieldMappings?: unknown[];
     triggerIntervalSeconds: number | null;
     triggerCronSchedule: string | null;
     updatedAt: string;
@@ -169,6 +172,11 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       // For now, log this case - it shouldn't happen in normal flow
     }
 
+    // Extract sourceType, sourceUrl, and fieldMappings from connectionSettings if available
+    const sourceType = savedProfile.attributes.connectionSettings?.['sourceType'] as string | undefined;
+    const sourceUrl = savedProfile.attributes.connectionSettings?.['sourceUrl'] as string | undefined;
+    const fieldMappings = savedProfile.attributes.connectionSettings?.['fieldMappings'] as unknown[] | undefined;
+
     return {
       profile: {
         id: savedProfile.id.attributes.value,
@@ -178,6 +186,9 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         credentials: savedProfile.attributes.credentials,
         connectionSettings: savedProfile.attributes.connectionSettings ?? null,
         destination: savedProfile.attributes.destination ?? null,
+        ...(sourceType !== undefined && { sourceType }),
+        ...(sourceUrl !== undefined && { sourceUrl }),
+        ...(fieldMappings !== undefined && { fieldMappings }),
         triggerIntervalSeconds: savedProfile.attributes.triggerIntervalSeconds ?? null,
         triggerCronSchedule: savedProfile.attributes.triggerCronSchedule ?? null,
         updatedAt: savedProfile.updatedAt.toISOString(),
