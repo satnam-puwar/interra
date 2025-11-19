@@ -328,11 +328,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: true,
         maxAgeDays: 90, // Valid: positive number
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
@@ -353,9 +353,9 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: true,
         minAgeDays: 1, // Valid: positive number
         requireChangeOnFirstLogin: false,
@@ -378,7 +378,7 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: true,
         maxAgeDays: 90, // Valid
         enableMinAge: true,
@@ -1374,7 +1374,7 @@ describe('ExternalAuthRepository', () => {
         enableMaxAge: true,
         maxAgeDays: 90,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: true,
       };
 
@@ -1410,11 +1410,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
@@ -1442,11 +1442,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
@@ -1470,11 +1470,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
@@ -1498,11 +1498,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
@@ -1528,11 +1528,11 @@ describe('ExternalAuthRepository', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       };
 
