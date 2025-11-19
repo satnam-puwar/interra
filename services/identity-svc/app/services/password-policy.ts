@@ -37,7 +37,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
-    if (payload.maxLength !== null && payload.maxLength !== undefined && payload.maxLength <= payload.minLength)
+    if (payload.maxLength !== undefined && payload.maxLength <= payload.minLength)
       throw new BadValueError('Password maximum length must be greater than minimum length');
 
     if (
@@ -67,9 +67,15 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     )
       throw new BadValueError('Maximum validity days of a password must be greater than minimum validity days');
 
-    const historyCount: number | null = Boolean(payload.history.enabled) ? (payload.history.count as number) : null;
-    const maxAgeDays: number | null = Boolean(payload.maxAge.enabled) ? (payload.maxAge.days as number) : null;
-    const minAgeDays: number | null = Boolean(payload.minAge.enabled) ? (payload.minAge.days as number) : null;
+    const historyCount: number | undefined = Boolean(payload.history.enabled)
+      ? (payload.history.count as number)
+      : undefined;
+    const maxAgeDays: number | undefined = Boolean(payload.maxAge.enabled)
+      ? (payload.maxAge.days as number)
+      : undefined;
+    const minAgeDays: number | undefined = Boolean(payload.minAge.enabled)
+      ? (payload.minAge.days as number)
+      : undefined;
 
     // If maxLength is not provided, use a safe default greater than minLength
     // Use 256 as a reasonable upper limit, but ensure it's > minLength

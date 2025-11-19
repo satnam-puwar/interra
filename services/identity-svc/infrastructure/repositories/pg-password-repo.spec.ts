@@ -91,11 +91,11 @@ describe('PgPasswordRepo', () => {
       requireNumber: overrides.requireNumber ?? false,
       requireSpecialChar: overrides.requireSpecialChar ?? false,
       enforceHistory: overrides.enforceHistory ?? false,
-      historyCount: overrides.historyCount ?? null,
+      historyCount: overrides.historyCount ?? undefined,
       enableMaxAge: overrides.enableMaxAge ?? false,
-      maxAgeDays: overrides.maxAgeDays ?? null,
+      maxAgeDays: overrides.maxAgeDays ?? undefined,
       enableMinAge: overrides.enableMinAge ?? false,
-      minAgeDays: overrides.minAgeDays ?? null,
+      minAgeDays: overrides.minAgeDays ?? undefined,
       requireChangeOnFirstLogin: overrides.requireChangeOnFirstLogin ?? false,
       createdBy: systemUserId.attributes.value,
       updatedBy: systemUserId.attributes.value,
@@ -142,11 +142,11 @@ describe('PgPasswordRepo', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       });
 
@@ -171,14 +171,14 @@ describe('PgPasswordRepo', () => {
     it('updates existing policy when id provided', async () => {
       const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const updated = await repo.save(
-        buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: null }),
+        buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: undefined }),
         systemUserId,
         initialId,
       );
       expect(updated.attributes.minLength).toBe(12);
       expect(updated.attributes.maxLength).toBe(16);
       expect(updated.attributes.enforceHistory).toBe(false);
-      expect(updated.attributes.historyCount).toBeNull();
+      expect(updated.attributes.historyCount).toBeUndefined();
       // Ensure updatedAt changed
       const after = await repo.getByTenantId(tenantId);
       expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());

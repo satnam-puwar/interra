@@ -8,22 +8,22 @@ export interface PasswordPolicyDTO {
   updatedBy: string;
   attributes: {
     minLength: number;
-    maxLength: number | null;
+    maxLength: number | undefined;
     requireUppercase: boolean;
     requireLowercase: boolean;
     requireNumber: boolean;
     requireSpecialChar: boolean;
     history: {
       enabled: boolean;
-      count: number | null;
+      count: number | undefined;
     };
     maxAge: {
       enabled: boolean;
-      days: number | null;
+      days: number | undefined;
     };
     minAge: {
       enabled: boolean;
-      days: number | null;
+      days: number | undefined;
     };
     requireChangeOnFirstLogin: boolean;
     id: string;

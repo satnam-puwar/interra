@@ -4,17 +4,17 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 export interface PasswordAttributes {
   tenantId: string;
   minLength: number;
-  maxLength: number | null;
+  maxLength: number | undefined;
   requireUppercase: boolean;
   requireLowercase: boolean;
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number | null;
+  historyCount: number | undefined;
   enableMaxAge: boolean;
-  maxAgeDays: number | null;
+  maxAgeDays: number | undefined;
   enableMinAge: boolean;
-  minAgeDays: number | null;
+  minAgeDays: number | undefined;
   requireChangeOnFirstLogin: boolean;
 }
 

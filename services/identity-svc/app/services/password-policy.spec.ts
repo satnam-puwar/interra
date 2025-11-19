@@ -124,11 +124,11 @@ describe('PasswordPolicyService', () => {
       expect(savedAttrs.maxLength).toBeGreaterThan(payload.minLength);
       expect(savedAttrs.maxLength).toBe(Math.max(payload.minLength + 1, 256));
       expect(savedAttrs.enforceHistory).toBe(false);
-      expect(savedAttrs.historyCount).toBe(null);
+      expect(savedAttrs.historyCount).toBeUndefined();
       expect(savedAttrs.enableMaxAge).toBe(false);
-      expect(savedAttrs.maxAgeDays).toBe(null);
+      expect(savedAttrs.maxAgeDays).toBeUndefined();
       expect(savedAttrs.enableMinAge).toBe(false);
-      expect(savedAttrs.minAgeDays).toBe(null);
+      expect(savedAttrs.minAgeDays).toBeUndefined();
     });
 
     it('throws if maxLength < minLength', async () => {

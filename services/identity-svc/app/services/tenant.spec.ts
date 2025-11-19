@@ -74,7 +74,7 @@ describe('TenantService', () => {
         attributes: {
           tenantId: new UUID(),
           minLength: 8,
-          maxLength: null,
+          maxLength: undefined,
           requireUppercase: false,
           requireLowercase: false,
           requireNumber: false,
@@ -248,11 +248,11 @@ describe('TenantService', () => {
           requireNumber: false,
           requireSpecialChar: false,
           enforceHistory: false,
-          historyCount: null,
+          historyCount: undefined,
           enableMaxAge: false,
-          maxAgeDays: null,
+          maxAgeDays: undefined,
           enableMinAge: false,
-          minAgeDays: null,
+          minAgeDays: undefined,
           requireChangeOnFirstLogin: false,
         }),
       );

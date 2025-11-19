@@ -46,11 +46,11 @@ function mapDefaultToExternalPasswordPolicy(globalDefault: DefaultPasswordPolicy
     requireNumber: globalDefault.attributes.requireNumber,
     requireSpecialChar: globalDefault.attributes.requireSpecialChar,
     enforceHistory: globalDefault.attributes.history.enabled,
-    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
     enableMaxAge: globalDefault.attributes.maxAge.enabled,
-    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
     enableMinAge: globalDefault.attributes.minAge.enabled,
-    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
     requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
   };
 }
@@ -68,11 +68,11 @@ function mapDefaultToPasswordAttributes(globalDefault: DefaultPasswordPolicy, te
     requireNumber: globalDefault.attributes.requireNumber,
     requireSpecialChar: globalDefault.attributes.requireSpecialChar,
     enforceHistory: globalDefault.attributes.history.enabled,
-    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : null,
+    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
     enableMaxAge: globalDefault.attributes.maxAge.enabled,
-    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : null,
+    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
     enableMinAge: globalDefault.attributes.minAge.enabled,
-    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : null,
+    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
     requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
   };
 }

@@ -29,7 +29,7 @@ export class PasswordValidationService {
       const defaultPolicy = await this.defaultPasswordPolicyRepo.get();
       policy = {
         minLength: defaultPolicy.attributes.minLength,
-        maxLength: defaultPolicy.attributes.maxLength ?? null,
+        maxLength: defaultPolicy.attributes.maxLength,
         requireUppercase: defaultPolicy.attributes.requireUppercase,
         requireLowercase: defaultPolicy.attributes.requireLowercase,
         requireNumber: defaultPolicy.attributes.requireNumber,
@@ -43,7 +43,7 @@ export class PasswordValidationService {
     if (password.length < policy.minLength) {
       errors.push(`Password must be at least ${policy.minLength} characters long`);
     }
-    if (policy.maxLength !== null && policy.maxLength > 0 && password.length > policy.maxLength) {
+    if (policy.maxLength !== undefined && policy.maxLength > 0 && password.length > policy.maxLength) {
       errors.push(`Password must be at most ${policy.maxLength} characters long`);
     }
 
