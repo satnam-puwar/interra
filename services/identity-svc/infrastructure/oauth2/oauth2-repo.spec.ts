@@ -339,6 +339,28 @@ describe('ExternalAuthRepository', () => {
       const res = await repository.createExternalTenant('MaxAge Tenant', validPolicy);
       expect(res.tenantId).toBeDefined();
       expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
     });
 
     it('accepts valid password policy with enableMinAge true and valid minAgeDays', async () => {
@@ -364,6 +386,28 @@ describe('ExternalAuthRepository', () => {
       const res = await repository.createExternalTenant('MinAge Tenant', validPolicy);
       expect(res.tenantId).toBeDefined();
       expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
     });
 
     it('accepts valid password policy with both age constraints enabled', async () => {
@@ -389,6 +433,28 @@ describe('ExternalAuthRepository', () => {
       const res = await repository.createExternalTenant('BothAge Tenant', validPolicy);
       expect(res.tenantId).toBeDefined();
       expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
     });
   });
 
