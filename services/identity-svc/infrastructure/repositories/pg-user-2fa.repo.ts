@@ -82,10 +82,20 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       throw new ForbiddenError('Failed to generate TOTP secret');
     }
 
-    const data = await fetchResponse.json();
+    let data;
+    try {
+      data = await fetchResponse.json();
+    } catch {
+      throw new BadValueError('Authentication provider returned invalid response format');
+    }
 
     // Validate that FusionAuth returned the expected fields
-    if (typeof data.secret !== 'string' || typeof data.secretBase32Encoded !== 'string') {
+    if (
+      typeof data.secret !== 'string' ||
+      typeof data.secretBase32Encoded !== 'string' ||
+      data.secret.trim() === '' ||
+      data.secretBase32Encoded.trim() === ''
+    ) {
       throw new BadValueError('Authentication provider did not return expected secret fields');
     }
 
