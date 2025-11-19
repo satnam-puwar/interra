@@ -108,15 +108,15 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         requireSpecialChar: payload.requireSpecialChar,
         history: {
           enabled: payload.history.enabled,
-          count: payload.history.count ?? undefined,
+          count: payload.history.enabled ? (payload.history.count ?? undefined) : undefined,
         },
         maxAge: {
           enabled: payload.maxAge.enabled,
-          days: payload.maxAge.days ?? undefined,
+          days: payload.maxAge.enabled ? (payload.maxAge.days ?? undefined) : undefined,
         },
         minAge: {
           enabled: payload.minAge.enabled,
-          days: payload.minAge.days ?? undefined,
+          days: payload.minAge.enabled ? (payload.minAge.days ?? undefined) : undefined,
         },
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
         tenantId: tenantId.attributes.value,
