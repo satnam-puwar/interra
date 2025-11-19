@@ -126,7 +126,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
         ...(request.city !== undefined && { city: request.city }),
         ...(formattedState !== null && { state: formattedState }),
         ...(request.postalCode !== undefined && { postalCode: request.postalCode }),
-        ...(typeof request.country !== undefined && { country: new UUID(request.country) }),
+        ...(request.country !== undefined && { country: new UUID(request.country) }),
         ...(request.latitude !== undefined && { latitude: request.latitude }),
         ...(request.longitude !== undefined && { longitude: request.longitude }),
         ...(request.startDate !== undefined && { startDate: request.startDate }),

@@ -695,7 +695,7 @@ describe('PgStationRepository (integration)', () => {
   it('inserts duplicate mappings when duplicate jurisdiction ids provided', async () => {
     const regionId = new UUID();
     const agencyId = new UUID();
-    const seededTenant = new UUID();
+    const seededTenant = tenant1Id;
 
     const station = createMockStation({
       tenantId: seededTenant,

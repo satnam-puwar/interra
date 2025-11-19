@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS "cad_core"."jurisdictions" (
   "created_by" UUID NOT NULL,
   "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updated_by" UUID NOT NULL,
-  "version" int NOT NULL,
+  "version" int NOT NULL DEFAULT 1,
   "status" boolean DEFAULT true,
   "jurisdiction_type" UUID NOT NULL REFERENCES "cad_core"."jurisdiction_type"("id"),
   "value" TEXT NOT NULL,

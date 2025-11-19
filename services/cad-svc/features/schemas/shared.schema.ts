@@ -35,7 +35,7 @@ export const stationResponseSchema = Type.Object({
   createdAt: Type.String({ format: 'date-time' }),
   updatedAt: Type.Optional(Type.String({ format: 'date-time' })),
   createdBy: Type.String({ format: 'uuid' }),
-  updatedBy: Type.Optional(Type.String({ format: 'uuid' })),
+  updatedBy: Type.String({ format: 'uuid' }),
   attributes: Type.Object({
     tenantId: Type.String({ format: 'uuid' }),
     name: Type.String(),
@@ -87,9 +87,7 @@ export function mapStationResponseToDTO(
 
   if (station.attributes.description != null) attrs.description = station.attributes.description;
   if (station.attributes.status != null) attrs.status = station.attributes.status;
-  if (station.attributes.jurisdictions != null) {
-    attrs.jurisdictions = jurisdictionData;
-  }
+
   if (station.attributes.startDate != null) attrs.startDate = station.attributes.startDate.toISOString();
   if (station.attributes.endDate != null) attrs.endDate = station.attributes.endDate.toISOString();
   if (station.attributes.address1 != null) attrs.address1 = station.attributes.address1;
