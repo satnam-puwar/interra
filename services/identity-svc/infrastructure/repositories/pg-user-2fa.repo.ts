@@ -129,7 +129,9 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     if (body.method === 'authenticator') {
       if (body.secret === undefined || body.secret === null || body.secret.trim() === '') {
-        throw new BadValueError('Secret is required for authenticator method. Call generateTotpSecret first to get the secret.');
+        throw new BadValueError(
+          'Secret is required for authenticator method. Call generateTotpSecret first to get the secret.',
+        );
       }
     }
 
