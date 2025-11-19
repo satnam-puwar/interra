@@ -191,11 +191,28 @@ describe('PgPasswordRepo', () => {
     });
 
     it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
-      const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
-      const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /tenant id and policy id do not match/i,
-      );
+      // Create a second tenant first (required for foreign key)
+      const otherTenantId = new UUID();
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Tenant Two',
+          contactEmail: 'tenant2@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Create a policy for the different tenant
+      const existingId = await insertPolicyRow({ tenantId: otherTenantId.attributes.value });
+      // Try to save with the same ID but different tenantId - should throw mismatch error
+      await expect(
+        repo.save(buildAttrs({ tenantId: tenantId.attributes.value, minLength: 11 }), systemUserId, existingId),
+      ).rejects.toThrow(/tenant id and policy id do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')

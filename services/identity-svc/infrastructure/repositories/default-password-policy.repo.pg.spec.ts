@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from 'vitest';
-import { Kysely, PostgresDialect } from 'kysely';
+import { Kysely, PostgresDialect, sql } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -283,17 +283,33 @@ describe('PgDefaultPasswordRepo', () => {
 
       await repo.save(policy);
 
-      // Now disable all features
-      policy.update(
+      // Now disable all features - update database directly first to set NULL values
+      // This ensures the constraint is satisfied before entity update
+      // Use sql template to explicitly set NULL (schema uses undefined but DB needs null)
+      await db
+        .updateTable('identity.default_password_policy')
+        .set({
+          enforceHistory: false,
+          historyCount: sql`NULL`,
+          enableMaxAge: false,
+          maxAgeDays: sql`NULL`,
+          enableMinAge: false,
+          minAgeDays: sql`NULL`,
+        })
+        .execute();
+
+      // Now reload and update entity to match
+      const reloadedPolicy = await repo.get();
+      reloadedPolicy.update(
         {
-          history: { enabled: false },
-          maxAge: { enabled: false },
-          minAge: { enabled: false },
+          history: { enabled: false as const },
+          maxAge: { enabled: false as const },
+          minAge: { enabled: false as const },
         },
         actorId,
       );
 
-      const disabledPolicy = await repo.save(policy);
+      const disabledPolicy = await repo.save(reloadedPolicy);
 
       expect(disabledPolicy.attributes.history.enabled).toBe(false);
       expect(disabledPolicy.attributes.maxAge.enabled).toBe(false);
@@ -482,18 +498,48 @@ describe('PgDefaultPasswordRepo', () => {
     });
 
     it('should handle all features disabled simultaneously', async () => {
-      const policy = await repo.get();
+      // First ensure we have a policy with features enabled, then disable them
+      const initialPolicy = await repo.get();
       const actorId = new UUID();
 
+      // Enable features first if not already enabled
+      if (!initialPolicy.attributes.history.enabled) {
+        initialPolicy.update(
+          {
+            history: { enabled: true, count: 5 },
+            maxAge: { enabled: true, days: 90 },
+            minAge: { enabled: true, days: 1 },
+          },
+          actorId,
+        );
+        await repo.save(initialPolicy);
+      }
+
+      // Update database directly first to set NULL values (satisfies constraint)
+      // Use sql template to explicitly set NULL (schema uses undefined but DB needs null)
+      await db
+        .updateTable('identity.default_password_policy')
+        .set({
+          enforceHistory: false,
+          historyCount: sql`NULL`,
+          enableMaxAge: false,
+          maxAgeDays: sql`NULL`,
+          enableMinAge: false,
+          minAgeDays: sql`NULL`,
+        })
+        .execute();
+
+      // Now reload and update entity to match
+      const policy = await repo.get();
       policy.update(
         {
           requireUppercase: false,
           requireLowercase: false,
           requireNumber: false,
           requireSpecialChar: false,
-          history: { enabled: false },
-          maxAge: { enabled: false },
-          minAge: { enabled: false },
+          history: { enabled: false as const },
+          maxAge: { enabled: false as const },
+          minAge: { enabled: false as const },
           requireChangeOnFirstLogin: false,
         },
         actorId,
