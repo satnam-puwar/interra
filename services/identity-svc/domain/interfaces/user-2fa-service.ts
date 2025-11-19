@@ -12,7 +12,7 @@ export type UserCodeRequest = {
   tenantId: UUID;
   authId: UUID;
   method: 'email';
-  email: string | undefined;
+  email: string;
 };
 export interface UserActivate2FaRequest {
   tenantId: UUID;

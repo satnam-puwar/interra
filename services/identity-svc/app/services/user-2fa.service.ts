@@ -51,6 +51,10 @@ export class User2FaService implements IUser2FaService {
         throw new NotFoundError('User not found');
       }
 
+      if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
+        throw new BadValueError('User authentication ID is missing');
+      }
+
       const emailRequest: UserCodeRequest = {
         tenantId: body.tenantId,
         authId: userData.attributes.authId,
@@ -74,6 +78,10 @@ export class User2FaService implements IUser2FaService {
 
     // Get authId from user repository
     const userData = await this.userRepo.getById(body.userId);
+    if (userData === undefined || userData === null) {
+      throw new NotFoundError('User not found');
+    }
+
     if (userData === undefined || userData === null) {
       throw new NotFoundError('User not found');
     }
