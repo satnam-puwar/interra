@@ -113,41 +113,26 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
 
       const result = await mediator.execute('station.create', ctx, {
         title: body.name,
-        description: body.description ?? null,
         identifier: body.identifier ?? null,
         agencyId: new UUID(body.agencyId),
         version: 1,
-        jurisdictionLevel1Id:
-          typeof body.jurisdictionLevel1Id === 'string' && body.jurisdictionLevel1Id.trim() !== ''
-            ? new UUID(body.jurisdictionLevel1Id)
-            : null,
-        jurisdictionLevel2Id:
-          typeof body.jurisdictionLevel2Id === 'string' && body.jurisdictionLevel2Id.trim() !== ''
-            ? new UUID(body.jurisdictionLevel2Id)
-            : null,
-        jurisdictionLevel3Id:
-          typeof body.jurisdictionLevel3Id === 'string' && body.jurisdictionLevel3Id.trim() !== ''
-            ? new UUID(body.jurisdictionLevel3Id)
-            : null,
-        jurisdictionLevel4Id:
-          typeof body.jurisdictionLevel4Id === 'string' && body.jurisdictionLevel4Id.trim() !== ''
-            ? new UUID(body.jurisdictionLevel4Id)
-            : null,
-        status: body.status ?? null,
-        startDate: formattedStartDate,
-        endDate: formattedEndDate,
-        address1: body.address1 ?? null,
-        address2: body.address2 ?? null,
-        city: body.city ?? null,
-        state: body.state ?? null,
-        postalCode: body.postalCode ?? null,
-        country: body.country ?? null,
-        latitude: hasLatitude ? Number(body.latitude) : null,
-        longitude: hasLongitude ? Number(body.longitude) : null,
+        ...(body.jurisdictions !== undefined && { jurisdictions: body.jurisdictions.map(j => new UUID(j.id)) }),
+        ...(body.description !== undefined && { description: body.description }),
+        ...(body.status !== undefined && { status: body.status }),
+        ...(formattedStartDate !== null && { startDate: formattedStartDate as Date }),
+        ...(formattedEndDate !== null && { endDate: formattedEndDate as Date }),
+        ...(body.address1 !== undefined && { address1: body.address1 }),
+        ...(body.address2 !== undefined && { address2: body.address2 }),
+        ...(body.city !== undefined && { city: body.city }),
+        ...(body.state !== undefined && { state: body.state }),
+        ...(body.postalCode !== undefined && { postalCode: body.postalCode }),
+        ...(body.country !== undefined && { country: body.country }),
+        ...(hasLatitude && { latitude: Number(body.latitude) }),
+        ...(hasLongitude && { longitude: Number(body.longitude) }),
       });
 
       // Return 201 with created station (assume mediator returns an object with id and fields)
-      return reply.code(201).send(mapStationResponseToDTO(result));
+      return reply.code(201).send(mapStationResponseToDTO(result, body.jurisdictions ?? []));
     },
   });
 

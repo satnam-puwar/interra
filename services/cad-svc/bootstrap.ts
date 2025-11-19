@@ -11,7 +11,13 @@ import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import { runtimeUseCases, type Ctx, type Deps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { PgStationRepository } from './infrastructure/repositories/pg-station-repo';
+import { PgAgencyRepository } from './infrastructure/repositories/pg-agency-repo';
+import { PgJurisdictionRepository } from './infrastructure/repositories/pg-jurisdiction-repo';
+import { PgStateRepository } from './infrastructure/repositories/pg-state-repo';
 import type { IStationRepository } from '@domain/repositories/station.repo.interface';
+import type { IAgencyRepository } from '@domain/repositories/agency.repo.interface';
+import type { IJurisdictionRepository } from '@domain/repositories/jurisdiction.repo.interface';
+import type { IStateRepository } from '@domain/repositories/state.repo.interface';
 import { PgDatabaseService } from './infrastructure/services/database/pg-database-service';
 import type { CadDatabase } from './infrastructure/database/database';
 
@@ -30,6 +36,10 @@ export function buildMediator(deps: Deps): CadServiceMediator {
 export type CadServiceDIContainer = Deps & {
   authorizationService: IAuthorizationService;
   stationRepository: IStationRepository;
+  agencyRepository: IAgencyRepository;
+  jurisdictionRepository: IJurisdictionRepository;
+  stateRepository: IStateRepository;
+  dbService: PgDatabaseService;
 };
 
 // Create and configure the DI container
@@ -57,6 +67,9 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
   // Create repositories
   const dbService = new PgDatabaseService(db);
   const stationRepository: IStationRepository = new PgStationRepository(db);
+  const agencyRepository: IAgencyRepository = new PgAgencyRepository(db);
+  const jurisdictionRepository: IJurisdictionRepository = new PgJurisdictionRepository(db);
+  const stateRepository: IStateRepository = new PgStateRepository(db);
 
   // Create authorization service
   let authorizationService: IAuthorizationService;
@@ -74,5 +87,8 @@ export async function createCadServiceContainer({ config }: { config: ServiceCon
     authorizationService,
     dbService,
     stationRepository,
+    agencyRepository,
+    jurisdictionRepository,
+    stateRepository,
   };
 }

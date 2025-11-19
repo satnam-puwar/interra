@@ -2,45 +2,17 @@ import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
 import type { CadDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IStationRepository, StationStatus } from '@domain/repositories/station.repo.interface';
+import type { IStationRepository } from '@domain/repositories/station.repo.interface';
 import { Station } from '@domain/entities/station.entity';
 import type { StationTable } from '@infrastructure/database/schemas/station-table';
+import type { StationStatus } from '@domain/entities/station.entity';
 
 export class PgStationRepository implements IStationRepository {
   constructor(private readonly db: Kysely<CadDatabase>) {}
 
-  async agencyExists(agencyId: UUID, tenantId: UUID): Promise<boolean> {
-    const row = await this.db
-      .selectFrom('core.agencies')
-      .select('id')
-      .where('id', '=', agencyId.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirst();
-    return row != null;
-  }
-
-  async regionExists(regionId: UUID, tenantId: UUID): Promise<boolean> {
-    const row = await this.db
-      .selectFrom('cad_core.jurisdictions')
-      .select('id')
-      .where('id', '=', regionId.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirst();
-    return row != null;
-  }
-
-  async stateExists(stateId: UUID): Promise<boolean> {
-    const row = await this.db
-      .selectFrom('lookup.states')
-      .select('id')
-      .where('id', '=', stateId.attributes.value)
-      .executeTakeFirst();
-    return row != null;
-  }
-
-  async save(station: Station, regionIdVOs?: Array<UUID>): Promise<Station> {
+  async save(station: Station): Promise<Station> {
     const tenantIdValue = station.attributes.tenantId.attributes.value;
-
+    const regionIdVOs = station.attributes.jurisdictions;
     // Normalize desired region ids to array of strings (no nulls)
     const desiredRegionIds = regionIdVOs?.map(r => {
       return r.attributes.value;
@@ -110,7 +82,7 @@ export class PgStationRepository implements IStationRepository {
             title: row.title,
             description: row.description,
             identifier: row.identifier,
-            version: sql`version + 1`,
+            version: sql`${sql.ref('cad_core.stations.version')} + 1`,
             active: row.active,
             status: row.status,
             startDate: row.startDate,
@@ -145,7 +117,7 @@ export class PgStationRepository implements IStationRepository {
         .where('active', '=', true)
         .execute();
 
-      const existingRegionIds = existingMaps.map(m => m.regionId);
+      const existingRegionIds = existingMaps.map(m => m.jurisdictionId);
       const normalizedDesired = desiredRegionIds?.filter((id): id is string => id != null) ?? [];
 
       // if the desired set is different from existing set, replace mappings
@@ -162,7 +134,7 @@ export class PgStationRepository implements IStationRepository {
               active: false,
               updatedBy: station.updatedBy.attributes.value,
               updatedAt: sql`now()`,
-              version: sql`version + 1`,
+              version: sql`${sql.ref('cad_core.stations_jurisdictions.version')} + 1`,
               isDeleted: true,
             })
             .where('stationId', '=', stationId)
@@ -181,7 +153,7 @@ export class PgStationRepository implements IStationRepository {
                 version: 1,
                 active: true,
                 stationId,
-                regionId,
+                jurisdictionId: regionId,
                 createdBy: station.createdBy.attributes.value,
                 updatedBy: station.updatedBy.attributes.value,
               })
@@ -200,7 +172,7 @@ export class PgStationRepository implements IStationRepository {
         .orderBy('createdAt', 'asc')
         .execute();
 
-      const regionIds = activeMaps.map(m => m.regionId);
+      const regionIds = activeMaps.map(m => m.jurisdictionId);
 
       // also fetch geometry as numeric lon/lat (if any)
       const geomRow = await trx
@@ -235,27 +207,23 @@ export class PgStationRepository implements IStationRepository {
       {
         tenantId: new UUID(s.tenantId),
         title: s.title,
-        description: s.description ?? null,
-        identifier: s.identifier ?? null,
+        ...(s.description != null && { description: s.description }),
+        identifier: s.identifier,
         agencyId: new UUID(s.agencyId),
-        jurisdictionLevel1Id: regionIds.length > 0 ? new UUID(regionIds[0]) : null,
-        jurisdictionLevel2Id: regionIds.length > 1 ? new UUID(regionIds[1]) : null,
-        jurisdictionLevel3Id: regionIds.length > 2 ? new UUID(regionIds[2]) : null,
-        jurisdictionLevel4Id: regionIds.length > 3 ? new UUID(regionIds[3]) : null,
-        address1: s.address1 ?? null,
-        address2: s.address2 ?? null,
-        city: s.city ?? null,
-        state: s.state != null ? new UUID(s.state) : null,
-        postalCode: s.postalCode ?? null,
-        country: s.country != null ? new UUID(s.country) : null,
-        latitude: lat != null ? Number(lat) : null,
-        longitude: lon != null ? Number(lon) : null,
-        staffingLevel: null,
+        jurisdictions: regionIds.map(rid => new UUID(rid)),
+        ...(s.address1 != null && { address1: s.address1 }),
+        ...(s.address2 != null && { address2: s.address2 }),
+        ...(s.city != null && { city: s.city }),
+        ...(s.state != null && { state: new UUID(s.state) }),
+        ...(s.postalCode != null && { postalCode: s.postalCode }),
+        ...(s.country != null && { country: new UUID(s.country) }),
+        ...(lat != null && { latitude: Number(lat) }),
+        ...(lon != null && { longitude: Number(lon) }),
+        ...(s.startDate != null && { startDate: parseDateOnly(s.startDate) }),
+        ...(s.endDate != null && { endDate: parseDateOnly(s.endDate) }),
         version: s.version,
         active: s.active,
         status: s.status as StationStatus,
-        startDate: s.startDate != null ? parseDateOnly(s.startDate) : null,
-        endDate: s.endDate != null ? parseDateOnly(s.endDate) : null,
       },
       {
         id: new UUID(s.id),

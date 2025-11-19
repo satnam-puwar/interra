@@ -3,18 +3,24 @@ import type { IStationRepository } from '@domain/repositories/station.repo.inter
 import { Station } from '@domain/entities/station.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
+import type { IAgencyRepository } from '@domain/repositories/agency.repo.interface';
+import type { IJurisdictionRepository } from '@src/domain/repositories/jurisdiction.repo.interface';
+import type { IStateRepository } from '@domain/repositories/state.repo.interface';
 import { NotFoundError } from '@intterra/errors';
 
 export const key = 'station.create' as const;
 
 export type Deps = {
   stationRepository: IStationRepository;
+  agencyRepository: IAgencyRepository;
+  jurisdictionRepository: IJurisdictionRepository;
+  stateRepository: IStateRepository;
 };
 
 export type Request = {
   title: string;
   description?: string;
-  identifier?: string;
+  identifier: string;
   agencyId: UUID;
   version: number;
   address1?: string;
@@ -23,10 +29,7 @@ export type Request = {
   state?: string;
   postalCode?: string;
   country?: string;
-  jurisdictionLevel1Id?: UUID;
-  jurisdictionLevel2Id?: UUID;
-  jurisdictionLevel3Id?: UUID;
-  jurisdictionLevel4Id?: UUID;
+  jurisdictions?: UUID[];
   status?: string;
   startDate?: Date;
   endDate?: Date;
@@ -42,7 +45,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { stationRepository } = this.deps;
+    const { stationRepository, agencyRepository, jurisdictionRepository, stateRepository } = this.deps;
     const { principal, resolvedTenantId } = ctx;
 
     // Build entity metadata with the creating actor
@@ -51,84 +54,91 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
       updatedBy: principal.userId,
     };
 
-    // Create domain entity from request DTO
-    // Validate referenced ids before creating entity
-    const { jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id } = request;
+    // Run existence checks in parallel but keep labels so we can report which
+    // related record was not found. Treat `false` or `null` as missing.
+    const checks: Array<{ label: string; id: string | undefined; promise: Promise<boolean> }> = [];
 
-    const recordsExistsChecks = [];
-    recordsExistsChecks.push(stationRepository.agencyExists(request.agencyId, resolvedTenantId));
-    const jurisdictions = [jurisdictionLevel1Id, jurisdictionLevel2Id, jurisdictionLevel3Id, jurisdictionLevel4Id];
-    for (const rid of jurisdictions) {
-      if (rid != null) {
-        recordsExistsChecks.push(stationRepository.regionExists(rid, resolvedTenantId));
-      }
+    const extractId = (val: unknown): string | undefined => {
+      if (val == null) return undefined;
+      if (typeof val === 'string') return val;
+      const asObj = val as { attributes?: { value?: string } };
+      if (asObj.attributes && typeof asObj.attributes.value === 'string') return asObj.attributes.value;
+      return undefined;
+    };
+
+    checks.push({
+      label: 'Agency',
+      id: extractId(request.agencyId),
+      promise: agencyRepository.agencyExists(request.agencyId, resolvedTenantId),
+    });
+
+    const jurisdictionIds = request.jurisdictions ?? [];
+    for (const rid of jurisdictionIds) {
+      checks.push({
+        label: 'Jurisdiction',
+        id: extractId(rid),
+        promise: jurisdictionRepository.jurisdictionExists(rid, resolvedTenantId),
+      });
     }
-    recordsExistsChecks.push(stationRepository.stateExists(formattedState));
 
-    const results = await Promise.allSettled(recordsExistsChecks);
+    let formattedState: UUID | null = null;
+    if (request.state !== undefined && request.state !== null) {
+      formattedState = new UUID(request.state);
+      checks.push({
+        label: 'State',
+        id: formattedState.attributes.value,
+        promise: stateRepository.stateExists(formattedState),
+      });
+    }
 
-    if (results[0].status !== 'fulfilled' || results[0].value === null)
-      throw new NotFoundError(`Agency not found: ${request.agencyId.attributes.value}`);
+    const promises: Promise<boolean>[] = [];
+    for (const c of checks) {
+      promises.push(c.promise);
+    }
+    const settled = await Promise.allSettled(promises);
 
-    if (jurisdictionLevel1Id !== undefined && (results[1].status !== 'fulfilled' || results[1].value === null))
-      throw new NotFoundError(`Region not found: ${jurisdictionLevel1Id.attributes.value}`);
-    if (jurisdictionLevel2Id !== undefined && (results[2].status !== 'fulfilled' || results[2].value === null))
-      throw new NotFoundError(`Region not found: ${jurisdictionLevel2Id.attributes.value}`);
-    if (jurisdictionLevel3Id !== undefined && (results[3].status !== 'fulfilled' || results[3].value === null))
-      throw new NotFoundError(`Region not found: ${jurisdictionLevel3Id.attributes.value}`);
-    if (jurisdictionLevel4Id !== undefined && (results[4].status !== 'fulfilled' || results[4].value === null))
-      throw new NotFoundError(`Region not found: ${jurisdictionLevel4Id.attributes.value}`);
+    for (let i = 0; i < settled.length; i++) {
+      const res = settled[i];
+      const meta = checks[i];
+      if (res.status === 'rejected') {
+        // Bubble up repository errors
+        throw res.reason;
+      }
 
-    // validate state and country lookups if provided (request.state/country are strings)
-    const formattedState =
-      typeof request.state === 'string' && request.state.trim() !== '' ? new UUID(request.state) : null;
-    if (formattedState != null) {
-      if (
-        results[recordsExistsChecks.length - 1].status !== 'fulfilled' ||
-        results[recordsExistsChecks.length - 1].value === null
-      )
-        throw new NotFoundError(`State not found: ${formattedState.attributes.value}`);
+      const value = res.status === 'fulfilled' ? res.value : null;
+      // Consider false or null as missing resource
+      if (value === null || value === false) {
+        const idPart = meta.id !== undefined && meta.id !== null ? ` with id ${meta.id}` : '';
+        throw new NotFoundError(`${meta.label}${idPart} not found`);
+      }
     }
 
     const stationEntity = Station.create(
       {
         title: request.title,
-        description: request.description ?? null,
-        identifier: request.identifier ?? null,
+        ...(request.description !== undefined && { description: request.description }),
+        identifier: request.identifier,
         agencyId: request.agencyId,
         tenantId: resolvedTenantId,
-        jurisdictionLevel1Id: request.jurisdictionLevel1Id ?? null,
-        jurisdictionLevel2Id: request.jurisdictionLevel2Id ?? null,
-        jurisdictionLevel3Id: request.jurisdictionLevel3Id ?? null,
-        jurisdictionLevel4Id: request.jurisdictionLevel4Id ?? null,
-        address1: request.address1 ?? null,
-        address2: request.address2 ?? null,
-        city: request.city ?? null,
-        state: formattedState,
-        postalCode: request.postalCode ?? null,
-        country:
-          typeof request.country === 'string' && request.country.trim() !== '' ? new UUID(request.country) : null,
-        latitude: request.latitude ?? null,
-        longitude: request.longitude ?? null,
-        staffingLevel: null,
+        jurisdictions: jurisdictionIds,
+        ...(request.address1 !== undefined && { address1: request.address1 }),
+        ...(request.address2 !== undefined && { address2: request.address2 }),
+        ...(request.city !== undefined && { city: request.city }),
+        ...(formattedState !== null && { state: formattedState }),
+        ...(request.postalCode !== undefined && { postalCode: request.postalCode }),
+        ...(typeof request.country !== undefined && { country: new UUID(request.country) }),
+        ...(request.latitude !== undefined && { latitude: request.latitude }),
+        ...(request.longitude !== undefined && { longitude: request.longitude }),
+        ...(request.startDate !== undefined && { startDate: request.startDate }),
+        ...(request.endDate !== undefined && { endDate: request.endDate }),
         version: request.version ?? 1,
         active: true,
         status: request.status ?? 'Operational',
-        startDate: request.startDate ?? null,
-        endDate: request.endDate ?? null,
       },
       metadata,
     );
 
-    // collect jurisdiction region ids (may be undefined/null)
-    const regionIds = [
-      request.jurisdictionLevel1Id ?? null,
-      request.jurisdictionLevel2Id ?? null,
-      request.jurisdictionLevel3Id ?? null,
-      request.jurisdictionLevel4Id ?? null,
-    ];
-
-    const saved = await stationRepository.save(stationEntity, regionIds);
+    const saved = await stationRepository.save(stationEntity);
     return saved;
   };
 }

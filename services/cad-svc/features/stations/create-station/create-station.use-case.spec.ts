@@ -14,7 +14,19 @@ describe('CreateStationUseCase', () => {
 
   beforeEach(() => {
     repo = createMockStationRepository();
-    deps = { stationRepository: repo } as unknown as Deps;
+    // repo implements the simple mocked methods (agencyExists, regionExists, stateExists, save)
+    // map those to the Deps expected by the use case
+    // add a jurisdictionExists alias so tests can use regionExists mock
+    // (fixtures provide regionExists; the use case expects jurisdictionRepository.jurisdictionExists)
+    // @ts-ignore - test wiring
+    repo.jurisdictionExists = repo.regionExists;
+
+    deps = {
+      stationRepository: repo,
+      agencyRepository: repo as any,
+      jurisdictionRepository: repo as any,
+      stateRepository: repo as any,
+    } as unknown as Deps;
     useCase = makeCreateStationUseCase(deps) as CreateStationUseCase;
 
     ctx = {
@@ -68,7 +80,7 @@ describe('CreateStationUseCase', () => {
       agencyId: new UUID(),
       identifier: 'T-3',
       version: 1,
-      jurisdictionLevel1Id: new UUID(),
+      jurisdictions: [new UUID()],
     } as any;
 
     await expect(useCase.handle(ctx, request)).rejects.toBeInstanceOf(NotFoundError);
@@ -112,5 +124,170 @@ describe('CreateStationUseCase', () => {
     const result = await useCase.handle(ctx, request);
     expect(result).toBe(station);
     expect(repo.save).toHaveBeenCalled();
+  });
+
+  it('bubbles up repository errors (rejects when a check throws)', async () => {
+    // simulate repository throwing an error during existence check
+    repo.agencyExists.mockRejectedValueOnce(new Error('db failure'));
+
+    const request = {
+      title: 'My Station',
+      agencyId: new UUID(),
+      identifier: 'T-ERR',
+      version: 1,
+    } as any;
+
+    await expect(useCase.handle(ctx, request)).rejects.toThrow('db failure');
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('accepts agencyId as a plain string and proceeds', async () => {
+    const station = createMockStation({ identifier: 'T-STR' });
+    repo.save.mockResolvedValue(station);
+
+    const agencyIdStr = station.attributes.agencyId.attributes.value;
+    const request = {
+      title: 'My Station',
+      agencyId: agencyIdStr,
+      identifier: 'T-STR',
+      version: 1,
+    } as any;
+
+    const result = await useCase.handle(ctx, request);
+    expect(result).toBe(station);
+    expect(repo.agencyExists).toHaveBeenCalledWith(request.agencyId, tenant1Id);
+    expect(repo.save).toHaveBeenCalled();
+  });
+
+  it('accepts mixed jurisdiction id types (UUID objects and string ids)', async () => {
+    const station = createMockStation({ identifier: 'T-JMIX' });
+    repo.save.mockResolvedValue(station);
+
+    const j1 = new UUID();
+    const j2 = new UUID();
+
+    const request = {
+      title: 'My Station',
+      agencyId: station.attributes.agencyId,
+      identifier: 'T-JMIX',
+      version: 1,
+      jurisdictions: [j1, j2.attributes.value],
+    } as any;
+
+    // ensure jurisdictionExists resolves true for both
+    repo.regionExists.mockResolvedValue(true);
+
+    const result = await useCase.handle(ctx, request);
+    expect(result).toBe(station);
+    // jurisdiction repository should have been invoked for both entries
+    expect(repo.regionExists).toHaveBeenCalledTimes(2);
+    expect(repo.save).toHaveBeenCalled();
+  });
+
+  it('bubbles up when a jurisdiction existence check throws', async () => {
+    // simulate a repository error during jurisdictionExists
+    repo.agencyExists.mockResolvedValue(true);
+    repo.regionExists.mockRejectedValueOnce(new Error('jurisdiction-db-fail'));
+
+    const request = {
+      title: 'My Station',
+      agencyId: new UUID(),
+      identifier: 'T-JERR',
+      version: 1,
+      jurisdictions: [new UUID()],
+    } as any;
+
+    await expect(useCase.handle(ctx, request)).rejects.toThrow('jurisdiction-db-fail');
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('bubbles up when state existence check throws', async () => {
+    repo.agencyExists.mockResolvedValue(true);
+    repo.regionExists.mockResolvedValue(true);
+    // simulate state check throwing
+    repo.stateExists.mockRejectedValueOnce(new Error('state-db-fail'));
+
+    const request = {
+      title: 'My Station',
+      agencyId: new UUID(),
+      identifier: 'T-SERR',
+      version: 1,
+      state: new UUID().attributes.value,
+    } as any;
+
+    await expect(useCase.handle(ctx, request)).rejects.toThrow('state-db-fail');
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('includes the missing id in NotFoundError messages', async () => {
+    repo.agencyExists.mockResolvedValue(true);
+    // make the first jurisdiction check return false
+    const missing = new UUID();
+    repo.regionExists.mockResolvedValueOnce(false);
+
+    const request = {
+      title: 'My Station',
+      agencyId: new UUID(),
+      identifier: 'T-MSG',
+      version: 1,
+      jurisdictions: [missing],
+    } as any;
+
+    await expect(useCase.handle(ctx, request)).rejects.toThrow(new RegExp(missing.attributes.value));
+    expect(repo.save).not.toHaveBeenCalled();
+  });
+
+  it('saves station when all optional fields are provided (addresses, coords, dates, country, jurisdictions)', async () => {
+    // prepare repository to report all referenced ids exist
+    repo.agencyExists.mockResolvedValue(true);
+    repo.regionExists.mockResolvedValue(true);
+    repo.stateExists.mockResolvedValue(true);
+
+    const station = createMockStation({
+      identifier: 'T-ALL',
+      address1: '100 Test Blvd',
+      address2: 'Suite 10',
+      city: 'Testville',
+      postalCode: '12345',
+      country: new UUID(),
+      latitude: 12.34,
+      longitude: 56.78,
+      startDate: new Date('2020-01-01T00:00:00Z'),
+      endDate: new Date('2020-12-31T23:59:59Z'),
+    });
+
+    repo.save.mockResolvedValue(station);
+
+    const j1 = new UUID();
+    const j2 = new UUID();
+
+    const request = {
+      title: 'Full Station',
+      description: 'Full payload',
+      agencyId: station.attributes.agencyId,
+      identifier: 'T-ALL',
+      version: 1,
+      address1: '100 Test Blvd',
+      address2: 'Suite 10',
+      city: 'Testville',
+      state: new UUID().attributes.value,
+      postalCode: '12345',
+      country: new UUID().attributes.value,
+      jurisdictions: [j1, j2.attributes.value],
+      latitude: 12.34,
+      longitude: 56.78,
+      startDate: new Date('2020-01-01T00:00:00Z'),
+      endDate: new Date('2020-12-31T23:59:59Z'),
+    } as any;
+
+    const result = await useCase.handle(ctx, request);
+
+    expect(repo.agencyExists).toHaveBeenCalledWith(request.agencyId, ctx.resolvedTenantId);
+    // jurisdiction checks should be invoked for both j1 and j2
+    expect(repo.regionExists).toHaveBeenCalledTimes(2);
+    // stateExists should be called with a UUID instance
+    expect(repo.stateExists).toHaveBeenCalled();
+    expect(repo.save).toHaveBeenCalled();
+    expect(result).toBe(station);
   });
 });

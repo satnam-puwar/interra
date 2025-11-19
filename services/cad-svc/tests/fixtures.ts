@@ -9,41 +9,37 @@ export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 
 export function createMockStation(overrides: Partial<Parameters<typeof Station.create>[0]> = {}): Station {
   const now = new Date();
-  return Station.create(
-    {
-      // include tenantId on test fixtures so response mapping includes it
-      tenantId: tenant1Id,
-      title: overrides.title ?? 'Test Station',
-      description: overrides.description ?? 'Station for testing',
-      identifier: overrides.identifier ?? 'TS-001',
-      agencyId: overrides.agencyId ?? new UUID(),
-      jurisdictionLevel1Id: overrides.jurisdictionLevel1Id ?? null,
-      jurisdictionLevel2Id: overrides.jurisdictionLevel2Id ?? null,
-      jurisdictionLevel3Id: overrides.jurisdictionLevel3Id ?? null,
-      jurisdictionLevel4Id: overrides.jurisdictionLevel4Id ?? null,
-      address1: overrides.address1 ?? null,
-      address2: overrides.address2 ?? null,
-      city: overrides.city ?? null,
-      state: overrides.state ?? null,
-      postalCode: overrides.postalCode ?? null,
-      country: overrides.country ?? null,
-      latitude: typeof overrides.latitude === 'number' ? overrides.latitude : null,
-      longitude: typeof overrides.longitude === 'number' ? overrides.longitude : null,
-      startDate: overrides.startDate ?? null,
-      endDate: overrides.endDate ?? null,
-      staffingLevel: overrides.staffingLevel ?? null,
-      version: overrides.version ?? 1,
-      active: overrides.active ?? true,
-      status: overrides.status ?? 'Operational',
-    },
-    {
-      id: new UUID(),
-      createdAt: now,
-      createdBy: user1Id,
-      updatedAt: now,
-      updatedBy: user1Id,
-    },
-  );
+  const attrs: Parameters<typeof Station.create>[0] = {
+    tenantId: tenant1Id,
+    title: overrides.title ?? 'Test Station',
+    description: overrides.description ?? 'Station for testing',
+    identifier: overrides.identifier ?? '12hhy',
+    agencyId: overrides.agencyId ?? new UUID(),
+    jurisdictions: overrides.jurisdictions ?? [],
+    version: overrides.version ?? 1,
+    active: overrides.active ?? true,
+    status: overrides.status ?? 'Operational',
+  };
+
+  if (overrides.address1 !== undefined) attrs.address1 = overrides.address1;
+  if (overrides.address2 !== undefined) attrs.address2 = overrides.address2;
+  if (overrides.city !== undefined) attrs.city = overrides.city;
+  if (overrides.state !== undefined) attrs.state = overrides.state;
+  if (overrides.postalCode !== undefined) attrs.postalCode = overrides.postalCode;
+  if (overrides.country !== undefined) attrs.country = overrides.country;
+  if (overrides.latitude !== undefined) attrs.latitude = overrides.latitude;
+  if (overrides.longitude !== undefined) attrs.longitude = overrides.longitude;
+  if (overrides.staffingLevel !== undefined) attrs.staffingLevel = overrides.staffingLevel;
+  if (overrides.startDate !== undefined) attrs.startDate = overrides.startDate;
+  if (overrides.endDate !== undefined) attrs.endDate = overrides.endDate;
+
+  return Station.create(attrs, {
+    id: new UUID(),
+    createdAt: now,
+    createdBy: user1Id,
+    updatedAt: now,
+    updatedBy: user1Id,
+  });
 }
 
 export function buildMockMediator(returnValue: unknown = undefined): CadServiceMediator {

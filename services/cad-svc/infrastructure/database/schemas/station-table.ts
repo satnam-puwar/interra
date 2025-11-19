@@ -5,7 +5,7 @@ export interface StationTable extends EntityTable {
   title: string;
   version: number;
   description: string | null;
-  identifier: string | null;
+  identifier: string;
   active: boolean;
   status: 'Operational' | 'Under Construction' | 'Out of Service';
   startDate: string | null;

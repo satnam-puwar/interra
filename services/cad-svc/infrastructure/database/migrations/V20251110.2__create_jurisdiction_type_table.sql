@@ -4,18 +4,18 @@ CREATE TABLE IF NOT EXISTS "cad_core"."jurisdiction_type" (
  "title" text NOT NULL, -- note:'JURISDICTION, BATTALION, COUNCIL_DISTRICT, DISTRICT, DIVISION, FIRST_DUE, OTHER'
  "description" text,
  "active" boolean default true,
- "region_type_parent" UUID REFERENCES "cad_core"."jurisdiction_type"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+ "jurisdiction_type_parent" UUID REFERENCES "cad_core"."jurisdiction_type"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
  "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  "created_by" UUID NOT NULL,
  "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
  "updated_by" UUID NOT NULL,
- "is_deleted" Boolean NOT NULL DEFAULT FALSE,
+ "is_deleted" Boolean NOT NULL DEFAULT FALSE
 );
 
-CREATE INDEX IF NOT EXISTS idx_region_types_parent ON "cad_core"."jurisdiction_type"(region_type_parent);
-CREATE INDEX IF NOT EXISTS idx_region_types_tenant ON "cad_core"."jurisdiction_type"(tenant_id);
+CREATE INDEX IF NOT EXISTS idx_jurisdiction_types_parent ON "cad_core"."jurisdiction_type"(jurisdiction_type_parent);
+CREATE INDEX IF NOT EXISTS idx_jurisdiction_types_tenant ON "cad_core"."jurisdiction_type"(tenant_id);
 
-CREATE OR REPLACE FUNCTION "cad_core".trigger_region_types_updated_at()
+CREATE OR REPLACE FUNCTION "cad_core".trigger_jurisdiction_type_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
     NEW.updated_at := now();
@@ -23,7 +23,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_region_types_updated_at
+CREATE TRIGGER trigger_jurisdiction_type_updated_at
     BEFORE UPDATE ON "cad_core"."jurisdiction_type"
     FOR EACH ROW
     EXECUTE FUNCTION "cad_core".trigger_jurisdiction_type_updated_at();

@@ -9,10 +9,14 @@ export const createStationRequestSchema = Type.Object({
   identifier: Type.String({ maxLength: 100 }),
   status: Type.Optional(Type.String({ enum: ['Operational', 'Under Construction', 'Out of Service'] })),
   agencyId: Type.String({ format: 'uuid' }),
-  jurisdictionLevel1Id: Type.Optional(Type.String({ format: 'uuid' })),
-  jurisdictionLevel2Id: Type.Optional(Type.String({ format: 'uuid' })),
-  jurisdictionLevel3Id: Type.Optional(Type.String({ format: 'uuid' })),
-  jurisdictionLevel4Id: Type.Optional(Type.String({ format: 'uuid' })),
+  jurisdictions: Type.Optional(
+    Type.Array(
+      Type.Object({
+        level: Type.Number({ minimum: 1, maximum: 4 }),
+        id: Type.String({ format: 'uuid' }),
+      }),
+    ),
+  ),
   startDate: Type.Optional(Type.String({ format: 'date-time' })),
   endDate: Type.Optional(Type.String({ format: 'date-time' })),
   address1: Type.Optional(Type.String()),
@@ -38,10 +42,14 @@ export const stationResponseSchema = Type.Object({
     description: Type.Optional(Type.String()),
     identifier: Type.String(),
     agencyId: Type.String({ format: 'uuid' }),
-    jurisdictionLevel1Id: Type.Optional(Type.String({ format: 'uuid' })),
-    jurisdictionLevel2Id: Type.Optional(Type.String({ format: 'uuid' })),
-    jurisdictionLevel3Id: Type.Optional(Type.String({ format: 'uuid' })),
-    jurisdictionLevel4Id: Type.Optional(Type.String({ format: 'uuid' })),
+    jurisdictions: Type.Optional(
+      Type.Array(
+        Type.Object({
+          level: Type.Number({ minimum: 1, maximum: 4 }),
+          id: Type.String({ format: 'uuid' }),
+        }),
+      ),
+    ),
     status: Type.Optional(Type.String({ enum: ['Operational', 'Under Construction', 'Out of Service'] })),
     startDate: Type.Optional(Type.String({ format: 'date-time' })),
     endDate: Type.Optional(Type.String({ format: 'date-time' })),
@@ -60,26 +68,28 @@ export const stationResponseSchema = Type.Object({
 });
 
 export type StationResponseDto = Static<typeof stationResponseSchema>;
+export type JurisdictionPayload = {
+  level: number;
+  id: string;
+}[];
 
-export function mapStationResponseToDTO(station: Station): StationResponseDto {
+export function mapStationResponseToDTO(
+  station: Station,
+  jurisdictionData: JurisdictionPayload = [],
+): StationResponseDto {
   const attrs: StationResponseDto['attributes'] = {
+    tenantId: station.attributes.tenantId.attributes.value,
     name: station.attributes.title,
+    identifier: station.attributes.identifier ?? '',
     agencyId: station.attributes.agencyId.attributes.value,
+    jurisdictions: jurisdictionData,
   };
 
   if (station.attributes.description != null) attrs.description = station.attributes.description;
-  if (station.attributes.identifier != null) attrs.identifier = station.attributes.identifier;
-  // tenantId is required by the response schema - include it from the Station entity
-  attrs.tenantId = station.attributes.tenantId.attributes.value;
   if (station.attributes.status != null) attrs.status = station.attributes.status;
-  if (station.attributes.jurisdictionLevel1Id != null)
-    attrs.jurisdictionLevel1Id = station.attributes.jurisdictionLevel1Id.attributes.value;
-  if (station.attributes.jurisdictionLevel2Id != null)
-    attrs.jurisdictionLevel2Id = station.attributes.jurisdictionLevel2Id.attributes.value;
-  if (station.attributes.jurisdictionLevel3Id != null)
-    attrs.jurisdictionLevel3Id = station.attributes.jurisdictionLevel3Id.attributes.value;
-  if (station.attributes.jurisdictionLevel4Id != null)
-    attrs.jurisdictionLevel4Id = station.attributes.jurisdictionLevel4Id.attributes.value;
+  if (station.attributes.jurisdictions != null) {
+    attrs.jurisdictions = jurisdictionData;
+  }
   if (station.attributes.startDate != null) attrs.startDate = station.attributes.startDate.toISOString();
   if (station.attributes.endDate != null) attrs.endDate = station.attributes.endDate.toISOString();
   if (station.attributes.address1 != null) attrs.address1 = station.attributes.address1;

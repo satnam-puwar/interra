@@ -358,4 +358,109 @@ describe('Create Station Route', () => {
 
     expect(vi.mocked(mockMediator.execute)).toHaveBeenCalledTimes(1);
   });
+
+  it('returns 400 when address is missing a required field (partial address)', async () => {
+    const mockMediator = buildMockMediator();
+    fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
+    await fastify.ready();
+
+    const payload = {
+      name: 'Partial Address',
+      agencyId: new UUID().attributes.value,
+      address1: '123 Main St',
+      // missing city
+      state: 'CA',
+      postalCode: '90001',
+      country: 'US',
+    } as any;
+
+    const response = await fastify.inject({
+      method: 'POST',
+      url: '/stations',
+      headers: { 'x-tenant-id': tenant1Id.attributes.value },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
+  });
+
+  it('accepts an empty startDate string and a valid endDate (startDate treated as null)', async () => {
+    const station = createMockStation();
+    const mockMediator = buildMockMediator(station);
+
+    fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
+    await fastify.ready();
+
+    const payload = {
+      ...validPayloadWithAddress,
+      endDate: '2022-12-31T00:00:00.000Z',
+    } as any;
+
+    const response = await fastify.inject({
+      method: 'POST',
+      url: '/stations',
+      headers: { 'x-tenant-id': tenant1Id.attributes.value },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(201);
+    expect(vi.mocked(mockMediator.execute)).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns 400 when startDate is after endDate', async () => {
+    const mockMediator = buildMockMediator();
+    fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
+    await fastify.ready();
+
+    const payload = {
+      ...validPayloadWithAddress,
+      startDate: '2021-01-02T00:00:00.000Z',
+      endDate: '2021-01-01T00:00:00.000Z',
+    } as any;
+
+    const response = await fastify.inject({
+      method: 'POST',
+      url: '/stations',
+      headers: { 'x-tenant-id': tenant1Id.attributes.value },
+      payload,
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
+  });
+
+  it('passes jurisdictions payload to mediator as UUIDs', async () => {
+    const j1 = new UUID();
+    const j2 = new UUID();
+    const station = createMockStation();
+    const mockMediator = buildMockMediator(station);
+
+    fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
+    await fastify.ready();
+
+    const payload = {
+      ...validPayloadWithAddress,
+      jurisdictions: [
+        { level: 1, id: j1.attributes.value },
+        { level: 2, id: j2.attributes.value },
+      ],
+    } as any;
+
+    await fastify.inject({
+      method: 'POST',
+      url: '/stations',
+      headers: { 'x-tenant-id': tenant1Id.attributes.value },
+      payload,
+    });
+
+    expect(vi.mocked(mockMediator.execute)).toHaveBeenCalledTimes(1);
+    // third argument is the request payload forwarded to the use case
+    const [, , forwarded] = vi.mocked(mockMediator.execute).mock.calls[0] as [unknown, unknown, any];
+    expect(Array.isArray(forwarded.jurisdictions)).toBe(true);
+    expect(forwarded.jurisdictions.map((u: any) => u.attributes.value)).toEqual([
+      j1.attributes.value,
+      j2.attributes.value,
+    ]);
+  });
 });

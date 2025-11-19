@@ -10,23 +10,8 @@ describe('mapStationResponseToDTO', () => {
     const station = createMockStation({
       agencyId,
       title: 'Minimal Station',
-      description: null,
-      identifier: null,
-      jurisdictionLevel1Id: null,
-      jurisdictionLevel2Id: null,
-      jurisdictionLevel3Id: null,
-      jurisdictionLevel4Id: null,
-      startDate: null,
-      endDate: null,
-      address1: null,
-      address2: null,
-      city: null,
-      state: null,
-      postalCode: null,
-      country: null,
-      latitude: null,
-      longitude: null,
-      staffingLevel: null,
+      identifier: '12hhy',
+      jurisdictions: [],
       version: 1,
       active: true,
       status: 'Operational',
@@ -41,8 +26,9 @@ describe('mapStationResponseToDTO', () => {
 
     // Optional fields reflect defaults from the fixture
     expect(dto.attributes.description).toBe('Station for testing');
-    expect(dto.attributes.identifier).toBe('TS-001');
-    expect(dto.attributes.jurisdictionLevel1Id).toBeUndefined();
+    expect(dto.attributes.identifier).toBe('12hhy');
+    // mapper returns the jurisdictions payload (empty by default)
+    expect(dto.attributes.jurisdictions).toEqual([]);
     expect(dto.attributes.latitude).toBeUndefined();
     expect(dto.attributes.longitude).toBeUndefined();
   });
@@ -59,8 +45,7 @@ describe('mapStationResponseToDTO', () => {
       title: 'Full Station',
       description: 'Full description',
       identifier: 'FULL-1',
-      jurisdictionLevel1Id: j1,
-      jurisdictionLevel2Id: j2,
+      jurisdictions: [j1, j2],
       startDate: new Date('2020-01-01T00:00:00.000Z'),
       endDate: new Date('2021-01-01T00:00:00.000Z'),
       address1: '1 Test Way',
@@ -77,15 +62,20 @@ describe('mapStationResponseToDTO', () => {
       status: 'Under Construction',
     });
 
-    const dto = mapStationResponseToDTO(station);
+    const jurisdictionsPayload = [
+      { level: 1, id: j1.attributes.value },
+      { level: 2, id: j2.attributes.value },
+    ];
+
+    const dto = mapStationResponseToDTO(station, jurisdictionsPayload);
 
     expect(dto).toBeDefined();
     expect(dto.id).toBe(station.id.attributes.value);
     expect(dto.attributes.name).toBe('Full Station');
     expect(dto.attributes.description).toBe('Full description');
     expect(dto.attributes.identifier).toBe('FULL-1');
-    expect(dto.attributes.jurisdictionLevel1Id).toBe(j1.attributes.value);
-    expect(dto.attributes.jurisdictionLevel2Id).toBe(j2.attributes.value);
+    // mapper exposes the jurisdictions array when a payload is provided
+    expect(dto.attributes.jurisdictions).toEqual(jurisdictionsPayload);
     expect(dto.attributes.startDate).toBe(new Date('2020-01-01T00:00:00.000Z').toISOString());
     expect(dto.attributes.endDate).toBe(new Date('2021-01-01T00:00:00.000Z').toISOString());
     expect(dto.attributes.address1).toBe('1 Test Way');

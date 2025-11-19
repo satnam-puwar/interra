@@ -1,32 +1,30 @@
 import { BadValueError } from '@intterra/errors';
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { Coordinate } from '@intterra/shared-domain/value-objects';
 
 export type StationStatus = 'Operational' | 'Under Construction' | 'Out of Service';
 export type StationAttributes = {
   tenantId: UUID;
   title: string;
   description?: string;
-  identifier?: string;
+  identifier: string;
   agencyId: UUID;
-  jurisdictionLevel1Id?: UUID;
-  jurisdictionLevel2Id?: UUID | null;
-  jurisdictionLevel3Id?: UUID | null;
-  jurisdictionLevel4Id?: UUID | null;
-  address1?: string | null;
-  address2?: string | null;
-  city?: string | null;
-  state?: UUID | null;
-  postalCode?: string | null;
-  country?: UUID | null;
-  latitude?: number | null;
-  longitude?: number | null;
-  staffingLevel?: number | null;
+  jurisdictions?: UUID[];
+  address1?: string;
+  address2?: string;
+  city?: string;
+  state?: UUID;
+  postalCode?: string;
+  country?: UUID;
+  latitude?: number;
+  longitude?: number;
+  staffingLevel?: number;
   version: number;
   active: boolean;
   status: string;
-  startDate?: Date | null;
-  endDate?: Date | null;
+  startDate?: Date;
+  endDate?: Date;
 };
 
 export class Station extends Entity<StationAttributes> {
@@ -35,45 +33,36 @@ export class Station extends Entity<StationAttributes> {
       throw new BadValueError('title is required');
     }
 
-    // If latitude/longitude provided ensure both are numbers and in range
     if (
-      (attrs.latitude !== undefined && attrs.latitude !== null) ||
-      (attrs.longitude !== undefined && attrs.longitude !== null)
+      attrs.latitude !== undefined &&
+      attrs.latitude !== null &&
+      attrs.longitude !== undefined &&
+      attrs.longitude !== null
     ) {
-      const lat = attrs.latitude;
-      const lon = attrs.longitude;
-      if (typeof lat !== 'number' || Number.isNaN(lat) || lat < -90 || lat > 90) {
-        throw new BadValueError('latitude must be a number between -90 and 90');
-      }
-      if (typeof lon !== 'number' || Number.isNaN(lon) || lon < -180 || lon > 180) {
-        throw new BadValueError('longitude must be a number between -180 and 180');
-      }
+      new Coordinate({ lat: attrs.latitude, lon: attrs.longitude });
     }
 
     const attributes: StationAttributes = {
       tenantId: attrs.tenantId,
       title: attrs.title,
-      description: attrs.description ?? null,
-      identifier: attrs.identifier ?? null,
+      identifier: attrs.identifier,
       agencyId: attrs.agencyId,
-      jurisdictionLevel1Id: attrs.jurisdictionLevel1Id ?? null,
-      jurisdictionLevel2Id: attrs.jurisdictionLevel2Id ?? null,
-      jurisdictionLevel3Id: attrs.jurisdictionLevel3Id ?? null,
-      jurisdictionLevel4Id: attrs.jurisdictionLevel4Id ?? null,
-      address1: attrs.address1 ?? null,
-      address2: attrs.address2 ?? null,
-      city: attrs.city ?? null,
-      state: attrs.state ?? null,
-      postalCode: attrs.postalCode ?? null,
-      country: attrs.country ?? null,
-      latitude: typeof attrs.latitude === 'number' ? attrs.latitude : null,
-      longitude: typeof attrs.longitude === 'number' ? attrs.longitude : null,
-      staffingLevel: attrs.staffingLevel ?? null,
+      jurisdictions: attrs.jurisdictions ?? [],
       version: attrs.version ?? 1,
       active: attrs.active ?? true,
       status: attrs.status ?? 'Operational',
-      startDate: attrs.startDate ?? null,
-      endDate: attrs.endDate ?? null,
+      ...(attrs.description !== undefined ? { description: attrs.description } : {}),
+      ...(attrs.address1 !== undefined ? { address1: attrs.address1 } : {}),
+      ...(attrs.address2 !== undefined ? { address2: attrs.address2 } : {}),
+      ...(attrs.city !== undefined ? { city: attrs.city } : {}),
+      ...(attrs.state !== undefined ? { state: attrs.state } : {}),
+      ...(attrs.postalCode !== undefined ? { postalCode: attrs.postalCode } : {}),
+      ...(attrs.country !== undefined ? { country: attrs.country } : {}),
+      ...(attrs.latitude !== undefined ? { latitude: attrs.latitude } : {}),
+      ...(attrs.longitude !== undefined ? { longitude: attrs.longitude } : {}),
+      ...(attrs.staffingLevel !== undefined ? { staffingLevel: attrs.staffingLevel } : {}),
+      ...(attrs.startDate !== undefined ? { startDate: attrs.startDate } : {}),
+      ...(attrs.endDate !== undefined ? { endDate: attrs.endDate } : {}),
     };
 
     return new Station(attributes, metadata);
