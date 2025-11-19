@@ -18,26 +18,6 @@ export interface PasswordAttributes {
   requireChangeOnFirstLogin: boolean;
 }
 
-/**
- * Password policy attributes without tenantId.
- * Used when creating external auth tenants where tenantId is not required.
- */
-export interface PasswordPolicyAttributesWithoutTenant {
-  minLength: number;
-  maxLength: number | null;
-  requireUppercase: boolean;
-  requireLowercase: boolean;
-  requireNumber: boolean;
-  requireSpecialChar: boolean;
-  enforceHistory: boolean;
-  historyCount: number | null;
-  enableMaxAge: boolean;
-  maxAgeDays: number | null;
-  enableMinAge: boolean;
-  minAgeDays: number | null;
-  requireChangeOnFirstLogin: boolean;
-}
-
 export class PasswordPolicy extends Entity<PasswordAttributes> {
   static create(attributes: PasswordAttributes, createdBy: UUID, updatedBy: UUID): PasswordPolicy {
     return new PasswordPolicy(

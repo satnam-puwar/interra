@@ -184,7 +184,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         } catch {
           errorMessage += ` - ${errorText}`;
         }
-        throw new UnauthorizedError(errorMessage);
+        throw new Error(errorMessage);
       }
 
       const data = await response.json();
