@@ -156,12 +156,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (!response.ok) {
         throw new ForbiddenError('Failed to activate 2FA');
       }
-      await this._client
-        .updateTable('identity.users')
-        .set({ twoFactorEnabled: true })
-        .set({ twoFactorMethod: body.method })
-        .where('authId', '=', body.authId.attributes.value)
-        .execute();
 
       const result = await response.json();
 
@@ -169,6 +163,18 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (result.recoveryCodes === undefined || result.recoveryCodes === null || !Array.isArray(result.recoveryCodes)) {
         throw new BadValueError('Authentication provider did not return recovery codes');
       }
+
+      if (result.recoveryCodes.length === 0) {
+        throw new BadValueError('Authentication provider returned empty recovery codes array');
+      }
+
+      // Only update the database after successful validation
+      await this._client
+        .updateTable('identity.users')
+        .set({ twoFactorEnabled: true })
+        .set({ twoFactorMethod: body.method })
+        .where('authId', '=', body.authId.attributes.value)
+        .execute();
 
       const activate2FaResponse: Activate2FaResponse = {
         recoveryCodes: result.recoveryCodes,
