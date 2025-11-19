@@ -3,7 +3,7 @@ import { User } from '@domain/entities/user';
 import type { IOauth2Repository, IUserService } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import type { UserListItem, UserListResponse } from '@domain/interfaces/user-service';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, UnauthorizedError, BadValueError } from '@intterra/errors';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { FastifyInstance } from 'fastify';
@@ -1529,7 +1529,6 @@ describe('user routes', () => {
       userService.getUserById.mockResolvedValue(internalUser);
 
       const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
-      repo.verifyUserPassword.mockResolvedValue(true);
       repo.changeUserPassword.mockResolvedValue(undefined as any);
 
       const token = generateAuthToken(userPayload.userId);
@@ -1548,7 +1547,6 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
       expect(body).toEqual({ message: 'Password updated successfully.' });
-      expect(repo.verifyUserPassword).toHaveBeenCalledWith('john.doe@example.com', 'OldPass123!');
       expect(repo.changeUserPassword).toHaveBeenCalledWith(
         expect.objectContaining({
           loginId: 'john.doe@example.com',
@@ -1564,7 +1562,6 @@ describe('user routes', () => {
 
       userService.getUserById.mockResolvedValue(createMockUser());
       const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
-      repo.verifyUserPassword.mockResolvedValue(true);
 
       const token = generateAuthToken(userPayload.userId);
 
@@ -1580,7 +1577,7 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
-      expect(repo.verifyUserPassword).not.toHaveBeenCalled();
+      expect(repo.changeUserPassword).not.toHaveBeenCalled();
     });
 
     it('validates required fields', async () => {
@@ -1600,13 +1597,13 @@ describe('user routes', () => {
       expect(res.statusCode).toBe(400);
     });
 
-    it('returns 409 when current password is incorrect', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+    it('returns 401 when current password is incorrect', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
       fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
       await fastify.ready();
 
       userService.getUserById.mockResolvedValue(createMockUser({ email: 'john.doe@example.com' }));
       const repo = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
-      repo.verifyUserPassword.mockResolvedValue(false);
+      repo.changeUserPassword.mockRejectedValue(new UnauthorizedError('Current password is incorrect'));
 
       const token = generateAuthToken(userPayload.userId);
 
@@ -1621,9 +1618,8 @@ describe('user routes', () => {
         headers: { authorization: `Bearer ${token}` },
       });
 
-      expect(res.statusCode).toBe(409);
-      expect(repo.verifyUserPassword).toHaveBeenCalledTimes(1);
-      expect(repo.changeUserPassword).not.toHaveBeenCalled();
+      expect(res.statusCode).toBe(401);
+      expect(repo.changeUserPassword).toHaveBeenCalledTimes(1);
     });
 
     it('returns 400 when user not found internally', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
@@ -1645,9 +1641,8 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
-      // should not attempt to verify or change password
+      // should not attempt to change password
       const repoInstance = fastify.diContainer.externalAuthRepo as unknown as MockedObject<IOauth2Repository>;
-      expect(repoInstance.verifyUserPassword).not.toHaveBeenCalled();
       expect(repoInstance.changeUserPassword).not.toHaveBeenCalled();
     });
 
@@ -1710,6 +1705,122 @@ describe('user routes', () => {
       });
 
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('POST /:id/reset-password', () => {
+    it('should successfully initiate password reset', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockResolvedValue(undefined);
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${targetUserId.attributes.value}/reset-password`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({
+        message: 'Password reset instructions have been sent to the user.',
+      });
+      expect(userService.adminInitiatePasswordReset).toHaveBeenCalledWith(
+        expect.any(UUID),
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+    });
+
+    it('should return 404 when user not found', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(new NotFoundError(`User not found`));
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${targetUserId.attributes.value}/reset-password`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should return 400 when user is inactive', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(
+        new BadValueError('Cannot process password reset for inactive accounts'),
+      );
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${targetUserId.attributes.value}/reset-password`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should validate userId format', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invalid-uuid/reset-password',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('should require userId in path', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/reset-password',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('should handle external auth service errors', async ({ userPayload }: { userPayload: AppTokenPayload }) => {
+      fastify = buildFastifyWithUserService(userService, invitationService, userPayload);
+      await fastify.ready();
+
+      const targetUserId = new UUID();
+
+      userService.adminInitiatePasswordReset.mockRejectedValue(new Error('External auth service error'));
+
+      const token = generateAuthToken(userPayload.userId);
+      const res = await fastify.inject({
+        method: 'POST',
+        url: `/${targetUserId.attributes.value}/reset-password`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(500);
     });
   });
 });

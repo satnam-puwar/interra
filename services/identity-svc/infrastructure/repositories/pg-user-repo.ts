@@ -621,4 +621,28 @@ export class PgUserRepo implements IUserRepository {
 
     return Promise.all(users.map(async userData => this.reconstructUserData(userData)));
   }
+
+  /**
+   * Log password reset request for audit purposes
+   * This is called after attempting to send password reset email
+   */
+  async savePasswordResetRequest(userId: UUID, initiatedBy: UUID, status: 'success' | 'failed'): Promise<void> {
+    try {
+      await this._client
+        .insertInto('identity.password_reset_requests')
+        .values({
+          userId: userId.attributes.value,
+          initiatedBy: initiatedBy.attributes.value,
+          createdBy: initiatedBy.attributes.value,
+          updatedBy: initiatedBy.attributes.value,
+          status,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+    } catch (error) {
+      console.error('Failed to submit password reset request:', error);
+      throw new Error('Failed to log password reset request');
+    }
+  }
 }

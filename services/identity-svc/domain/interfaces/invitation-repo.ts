@@ -197,7 +197,7 @@ export interface IInvitationRepository {
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
-  deleteGuestInvitation(id: UUID, deletedBy: UUID, tenantId: UUID): Promise<void>;
+  deleteGuestInvitations(ids: UUID[], deletedBy: UUID, tenantId: UUID): Promise<void>;
   extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
   markGuestInvitationAsAccepted(
     id: UUID,

@@ -7,3 +7,4 @@ export * from './incident-type';
 export * from './incident';
 export * from './perimeter';
 export * from './wildfire-metadata';
+export * from './resource-url';

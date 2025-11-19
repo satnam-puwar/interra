@@ -1,19 +1,23 @@
 import { sql, type Kysely, type Selectable } from 'kysely';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import { Group } from '@domain/entities/group';
+import { Group, type RoleInfo } from '@domain/entities/group';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { GroupMemberRecord } from '@domain/interfaces/group-repo';
 import type { Principal } from '@intterra/authz';
 
-function reconstructGroup(groupData: Selectable<IdentityDatabase['identity.groups']> & { roleIds?: string[] }): Group {
+interface GroupDataWithRoles extends Selectable<IdentityDatabase['identity.groups']> {
+  roles?: RoleInfo[];
+}
+
+function reconstructGroup(groupData: GroupDataWithRoles): Group {
   return new Group(
     {
       name: groupData.name,
       description: groupData.description,
       tenantId: new UUID(groupData.tenantId),
       isActive: groupData.isActive,
-      roleIds: groupData.roleIds?.map(id => new UUID(id)) ?? [],
+      roles: groupData.roles ?? [],
     },
     {
       id: new UUID(groupData.id),
@@ -31,14 +35,19 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
-  private async getRoleIdsByGroupId(groupId: string): Promise<string[]> {
-    const roleIds = await this._client
+  private async getRolesByGroupId(groupId: string): Promise<RoleInfo[]> {
+    const roles = await this._client
       .selectFrom('identity.group_roles')
-      .where('groupId', '=', groupId)
-      .select('roleId')
+      .innerJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
+      .where('identity.group_roles.groupId', '=', groupId)
+      .select(['identity.roles.id as id', 'identity.roles.name as name', 'identity.roles.description as description'])
       .execute();
 
-    return roleIds.map(role => role.roleId);
+    return roles.map(role => ({
+      id: new UUID(role.id),
+      name: role.name,
+      description: role.description,
+    }));
   }
 
   async save(group: Group): Promise<Group> {
@@ -72,11 +81,11 @@ export class PgGroupRepo implements IGroupRepository {
         .executeTakeFirstOrThrow();
 
       // Handle roles
-      const roleIds = group.getRoleIds();
+      const roles = group.getRoles();
 
       await tx.deleteFrom('identity.group_roles').where('groupId', '=', group.id.attributes.value).execute();
 
-      const uniqueRoleIds = Array.from(new Set(roleIds.map(r => r.attributes.value)));
+      const uniqueRoleIds = Array.from(new Set(roles.map(r => r.id.attributes.value)));
       if (uniqueRoleIds.length > 0) {
         // Insert new roles
         await tx
@@ -95,12 +104,23 @@ export class PgGroupRepo implements IGroupRepository {
           .execute();
       }
 
-      // Get the saved group with role IDs
-      const roleIdsArray = roleIds.map(roleId => roleId.attributes.value);
+      // Get the saved group with role information from within the transaction
+      const savedRoles = await tx
+        .selectFrom('identity.group_roles')
+        .innerJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
+        .where('identity.group_roles.groupId', '=', group.id.attributes.value)
+        .select(['identity.roles.id as id', 'identity.roles.name as name', 'identity.roles.description as description'])
+        .execute();
+
+      const rolesInfo: RoleInfo[] = savedRoles.map(role => ({
+        id: new UUID(role.id),
+        name: role.name,
+        description: role.description,
+      }));
 
       return reconstructGroup({
         ...savedGroup,
-        roleIds: roleIdsArray,
+        roles: rolesInfo,
       });
     });
   }
@@ -115,12 +135,12 @@ export class PgGroupRepo implements IGroupRepository {
 
     if (!group) return null;
 
-    // Get role IDs for this group
-    const roleIds = await this.getRoleIdsByGroupId(group.id);
+    // Get role information for this group
+    const roles = await this.getRolesByGroupId(group.id);
 
     return reconstructGroup({
       ...group,
-      roleIds,
+      roles,
     });
   }
 
@@ -133,12 +153,12 @@ export class PgGroupRepo implements IGroupRepository {
 
     if (!group) return null;
 
-    // Get role IDs for this group
-    const roleIds = await this.getRoleIdsByGroupId(group.id);
+    // Get role information for this group
+    const roles = await this.getRolesByGroupId(group.id);
 
     return reconstructGroup({
       ...group,
-      roleIds,
+      roles,
     });
   }
 
@@ -147,15 +167,35 @@ export class PgGroupRepo implements IGroupRepository {
       .selectFrom('identity.groups')
       // use LEFT JOIN so groups without any roles are still returned
       .leftJoin('identity.group_roles', 'identity.groups.id', 'identity.group_roles.groupId')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isActive', '=', true)
+      .leftJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
+      .where('identity.groups.tenantId', '=', tenantId.attributes.value)
+      .where('identity.groups.isActive', '=', true)
       .selectAll('identity.groups')
-      // coalesce to an empty UUID array when there are no roles
-      .select(sql<string[]>`coalesce(array_agg("identity"."group_roles"."role_id"), ARRAY[]::uuid[])`.as('roleIds'))
+      .select(
+        sql<
+          Array<{ id: string; name: string; description: string | null }>
+        >`coalesce(array_agg(jsonb_build_object('id', "identity"."roles"."id", 'name', "identity"."roles"."name", 'description', "identity"."roles"."description")) FILTER (WHERE "identity"."roles"."id" IS NOT NULL), ARRAY[]::jsonb[])`.as(
+          'rolesJson',
+        ),
+      )
       .groupBy('identity.groups.id')
       .execute();
 
-    return groups.map(reconstructGroup);
+    return groups.map(group => {
+      const rolesJson = (group as { rolesJson?: unknown }).rolesJson ?? [];
+      const roles: RoleInfo[] = (Array.isArray(rolesJson) ? rolesJson : []).map(
+        (r: { id: string; name: string; description: string | null }) => ({
+          id: new UUID(r.id),
+          name: r.name,
+          description: r.description,
+        }),
+      );
+
+      return reconstructGroup({
+        ...group,
+        roles,
+      });
+    });
   }
 
   async getGroupByIdAndTenant(groupId: UUID, tenantId: UUID): Promise<Group | null> {
@@ -168,12 +208,12 @@ export class PgGroupRepo implements IGroupRepository {
       .executeTakeFirst();
     if (!group) return null;
 
-    // Get role IDs for this group
-    const roleIds = await this.getRoleIdsByGroupId(group.id);
+    // Get role information for this group
+    const roles = await this.getRolesByGroupId(group.id);
 
     return reconstructGroup({
       ...group,
-      roleIds,
+      roles,
     });
   }
 

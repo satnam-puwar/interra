@@ -11,6 +11,12 @@ export interface UpdateGroupRequestDTO {
   roleIds?: string[];
 }
 
+export interface GroupRoleDTO {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 export interface GroupDTO {
   id: string;
   createdAt: string;
@@ -22,7 +28,7 @@ export interface GroupDTO {
     description: string | null;
     tenantId: string;
     isActive: boolean;
-    roleIds: string[];
+    roles: GroupRoleDTO[];
   };
 }
 export interface GroupMemberDto {
@@ -59,7 +65,11 @@ export function transformGroupToDTO(group: Group): GroupDTO {
       description: group.attributes.description ?? null,
       isActive: group.attributes.isActive ?? true,
       tenantId: group.attributes.tenantId.attributes.value,
-      roleIds: group.getRoleIds().map(roleId => roleId.attributes.value),
+      roles: group.getRoles().map(role => ({
+        id: role.id.attributes.value,
+        name: role.name,
+        description: role.description,
+      })),
     },
   };
 }

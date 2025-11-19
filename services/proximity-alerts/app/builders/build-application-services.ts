@@ -1,0 +1,123 @@
+import type {
+  IIncidentPerimeterService,
+  IReverseGeofenceService,
+  IRGIIndexService,
+  IIncidentRGIReindexService,
+  IPerimeterStateService,
+  IProcessorCoreService,
+  ILoiUpdateProcessorService,
+  INotificationQueueService,
+  IKeyValueService,
+} from '@domain/interfaces';
+import type {
+  INotificationJobRepository,
+  INotificationHistoryRepository,
+  IIncidentRepository,
+  ILocationOfInterestRepository,
+  IReverseGeofenceIndexRepository,
+  IUserPerimeterStateRepository,
+} from '@domain/repositories';
+import type { LocationEvent } from '@domain/types/events';
+import {
+  IncidentPerimeterService,
+  ReverseGeofenceService,
+  RGIIndexService,
+  IncidentRGIReindexService,
+  PerimeterStateService,
+  LocationProcessorCoreService,
+  LoiUpdateProcessorService,
+  NotificationQueueService,
+} from '@app/services';
+import type { EnvironmentConfig } from '@infrastructure/config/environment';
+
+export interface ApplicationServices {
+  incidentPerimeterService: IIncidentPerimeterService;
+  reverseGeofenceService: IReverseGeofenceService;
+  rgiIndexService: IRGIIndexService;
+  incidentRGIReindexService: IIncidentRGIReindexService;
+  perimeterStateService: IPerimeterStateService;
+  locationProcessorService: IProcessorCoreService<LocationEvent>;
+  loiUpdateProcessorService: ILoiUpdateProcessorService;
+  notificationQueueService: INotificationQueueService;
+}
+
+export function buildApplicationServices(
+  env: EnvironmentConfig,
+  repos: {
+    incidentRepository: IIncidentRepository;
+    locationOfInterestRepository: ILocationOfInterestRepository;
+    reverseGeofenceIndexRepository: IReverseGeofenceIndexRepository;
+    userPerimeterStateRepository: IUserPerimeterStateRepository;
+    notificationJobRepository: INotificationJobRepository;
+    notificationHistoryRepository: INotificationHistoryRepository;
+  },
+  infra: {
+    redisService: IKeyValueService;
+  },
+): ApplicationServices {
+  const {
+    incidentRepository,
+    locationOfInterestRepository,
+    reverseGeofenceIndexRepository,
+    userPerimeterStateRepository,
+    notificationJobRepository,
+    notificationHistoryRepository,
+  } = repos;
+  const { redisService } = infra;
+
+  const notificationQueueService = new NotificationQueueService(
+    notificationJobRepository,
+    notificationHistoryRepository,
+  );
+  const incidentPerimeterService = new IncidentPerimeterService(incidentRepository);
+  const reverseGeofenceService: IReverseGeofenceService = new ReverseGeofenceService(reverseGeofenceIndexRepository);
+  const rgiIndexService: IRGIIndexService = new RGIIndexService(incidentRepository, reverseGeofenceIndexRepository);
+  const incidentRGIReindexService = new IncidentRGIReindexService(
+    incidentRepository,
+    locationOfInterestRepository,
+    reverseGeofenceIndexRepository,
+  );
+  const perimeterStateService = new PerimeterStateService(redisService, userPerimeterStateRepository);
+
+  // Create LoiUpdateProcessorService with direct dependencies
+  const loiUpdateProcessorService = new LoiUpdateProcessorService({
+    reverseGeofenceService,
+    incidentRepository,
+    perimeterStateService,
+    notificationQueueService,
+  });
+
+  // Use LocationProcessorCoreService for Azure Functions context (Service Bus queue trigger)
+  const locationProcessorService = new LocationProcessorCoreService(
+    {
+      catchupMinDistanceMeters: env.catchupMinDistanceMeters,
+      catchupMinIntervalMs: env.catchupMinIntervalMs,
+      userLocationsGeohashPrecision: env.userLocationsGeohashPrecision,
+      enableLoiEventsInLocationStream: env.enableLoiEventsInLocationStream,
+    },
+    {
+      redisService,
+      incidentPerimeterService,
+      reverseGeofenceService,
+      rgiIndexService,
+      perimeterStateService,
+      incidentRepository,
+      notificationQueueService,
+      loiUpdateProcessorService,
+    },
+  );
+
+  // Attach LOI processor to location processor for mixed event streams
+  locationProcessorService.setLoiUpdateProcessorService(loiUpdateProcessorService);
+
+  return {
+    incidentPerimeterService,
+    reverseGeofenceService,
+    rgiIndexService,
+    incidentRGIReindexService,
+    perimeterStateService,
+    locationProcessorService,
+    loiUpdateProcessorService,
+    notificationQueueService,
+  };
+}
