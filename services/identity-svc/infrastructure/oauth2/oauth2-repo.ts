@@ -626,10 +626,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
           throw new BadValueError(errorMessage);
         }
         if (response.status === 401 || response.status === 403) {
-          throw new UnauthorizedError('Unauthorized to update tenant password policy');
+          throw new UnauthorizedError('Unauthorized to create tenant');
         }
         if (response.status === 404) {
-          throw new NotFoundError('Tenant password policy not found');
+          throw new NotFoundError('Tenant not found during creation');
         }
         if (response.status === 422) {
           throw new UnprocessableEntityError(errorMessage);

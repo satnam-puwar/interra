@@ -194,7 +194,7 @@ describe('PgPasswordRepo', () => {
       const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const otherId = new UUID();
       await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /duplicate key value violates unique constraint/i,
+        /tenant id and policy id do not match/i,
       );
       // keep original unchanged
       const row = await db

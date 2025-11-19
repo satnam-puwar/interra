@@ -60,11 +60,11 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
       requireNumber: passwordPolicy.attributes.requireNumber,
       requireSpecialChar: passwordPolicy.attributes.requireSpecialChar,
       enforceHistory: passwordPolicy.attributes.history.enabled,
-      historyCount: passwordPolicy.attributes.history.enabled ? passwordPolicy.attributes.history.count : null,
+      historyCount: passwordPolicy.attributes.history.enabled ? passwordPolicy.attributes.history.count : undefined,
       enableMaxAge: passwordPolicy.attributes.maxAge.enabled,
-      maxAgeDays: passwordPolicy.attributes.maxAge.enabled ? passwordPolicy.attributes.maxAge.days : null,
+      maxAgeDays: passwordPolicy.attributes.maxAge.enabled ? passwordPolicy.attributes.maxAge.days : undefined,
       enableMinAge: passwordPolicy.attributes.minAge.enabled,
-      minAgeDays: passwordPolicy.attributes.minAge.enabled ? passwordPolicy.attributes.minAge.days : null,
+      minAgeDays: passwordPolicy.attributes.minAge.enabled ? passwordPolicy.attributes.minAge.days : undefined,
       requireChangeOnFirstLogin: passwordPolicy.attributes.requireChangeOnFirstLogin,
       createdAt: passwordPolicy.createdAt,
       updatedAt: passwordPolicy.updatedAt,
@@ -113,11 +113,11 @@ type DefaultPasswordPolicyRow = {
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number | null;
+  historyCount: number | undefined;
   enableMaxAge: boolean;
-  maxAgeDays: number | null;
+  maxAgeDays: number | undefined;
   enableMinAge: boolean;
-  minAgeDays: number | null;
+  minAgeDays: number | undefined;
   requireChangeOnFirstLogin: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;
