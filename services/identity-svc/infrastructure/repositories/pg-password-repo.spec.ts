@@ -116,12 +116,18 @@ describe('PgPasswordRepo', () => {
       requireLowercase: true,
       requireNumber: true,
       requireSpecialChar: false,
-      enforceHistory: true,
-      historyCount: 5,
-      enableMaxAge: true,
-      maxAgeDays: 60,
-      enableMinAge: true,
-      minAgeDays: 5,
+      history: {
+        enabled: true,
+        count: 5,
+      },
+      maxAge: {
+        enabled: true,
+        days: 60,
+      },
+      minAge: {
+        enabled: true,
+        days: 5,
+      },
       requireChangeOnFirstLogin: false,
       ...overrides,
     };
@@ -171,14 +177,14 @@ describe('PgPasswordRepo', () => {
     it('updates existing policy when id provided', async () => {
       const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const updated = await repo.save(
-        buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: undefined }),
+        buildAttrs({ minLength: 12, maxLength: 16, history: { enabled: false, count: undefined } }),
         systemUserId,
         initialId,
       );
       expect(updated.attributes.minLength).toBe(12);
       expect(updated.attributes.maxLength).toBe(16);
-      expect(updated.attributes.enforceHistory).toBe(false);
-      expect(updated.attributes.historyCount).toBeUndefined();
+      expect(updated.attributes.history.enabled).toBe(false);
+      expect(updated.attributes.history.count).toBeUndefined();
       // Ensure updatedAt changed
       const after = await repo.getByTenantId(tenantId);
       expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());

@@ -621,6 +621,20 @@ export class ExternalAuthRepository implements IOauth2Repository {
         } catch {
           errorMessage += ` - ${errorText}`;
         }
+
+        if (response.status === 400) {
+          throw new BadValueError(errorMessage);
+        }
+        if (response.status === 401 || response.status === 403) {
+          throw new UnauthorizedError('Unauthorized to update tenant password policy');
+        }
+        if (response.status === 404) {
+          throw new NotFoundError('Tenant password policy not found');
+        }
+        if (response.status === 422) {
+          throw new UnprocessableEntityError(errorMessage);
+        }
+
         throw new ConfigurationError(errorMessage);
       }
 
@@ -686,7 +700,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
         throw error;
       }
       throw new ConfigurationError(
-        `Failed to update external auth tenant password policy: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        `Failed to update external auth tenant password policy: ${
+          error instanceof Error ? error.message : 'Unknown error'
+        }`,
       );
     }
   }

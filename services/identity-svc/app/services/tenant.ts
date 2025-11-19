@@ -67,12 +67,18 @@ function mapDefaultToPasswordAttributes(globalDefault: DefaultPasswordPolicy, te
     requireLowercase: globalDefault.attributes.requireLowercase,
     requireNumber: globalDefault.attributes.requireNumber,
     requireSpecialChar: globalDefault.attributes.requireSpecialChar,
-    enforceHistory: globalDefault.attributes.history.enabled,
-    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
-    enableMaxAge: globalDefault.attributes.maxAge.enabled,
-    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
-    enableMinAge: globalDefault.attributes.minAge.enabled,
-    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+    history: {
+      enabled: globalDefault.attributes.history.enabled,
+      count: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+    },
+    maxAge: {
+      enabled: globalDefault.attributes.maxAge.enabled,
+      days: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+    },
+    minAge: {
+      enabled: globalDefault.attributes.minAge.enabled,
+      days: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+    },
     requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
   };
 }

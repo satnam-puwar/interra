@@ -44,18 +44,9 @@ export function transformPasswordPolicyToDTO(payload: PasswordPolicy): PasswordP
       requireLowercase: payload.attributes.requireLowercase,
       requireNumber: payload.attributes.requireNumber,
       requireSpecialChar: payload.attributes.requireSpecialChar,
-      history: {
-        enabled: payload.attributes.enforceHistory,
-        count: payload.attributes.historyCount,
-      },
-      maxAge: {
-        enabled: payload.attributes.enableMaxAge,
-        days: payload.attributes.maxAgeDays,
-      },
-      minAge: {
-        enabled: payload.attributes.enableMinAge,
-        days: payload.attributes.minAgeDays,
-      },
+      history: payload.attributes.history,
+      maxAge: payload.attributes.maxAge,
+      minAge: payload.attributes.minAge,
       requireChangeOnFirstLogin: payload.attributes.requireChangeOnFirstLogin,
       id: payload.id.attributes.value,
     },

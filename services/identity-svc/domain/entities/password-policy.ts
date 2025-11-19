@@ -1,6 +1,21 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export interface HistoryPolicy {
+  enabled: boolean;
+  count: number | undefined;
+}
+
+export interface MaxAgePolicy {
+  enabled: boolean;
+  days: number | undefined;
+}
+
+export interface MinAgePolicy {
+  enabled: boolean;
+  days: number | undefined;
+}
+
 export interface PasswordAttributes {
   tenantId: string;
   minLength: number;
@@ -9,12 +24,9 @@ export interface PasswordAttributes {
   requireLowercase: boolean;
   requireNumber: boolean;
   requireSpecialChar: boolean;
-  enforceHistory: boolean;
-  historyCount: number | undefined;
-  enableMaxAge: boolean;
-  maxAgeDays: number | undefined;
-  enableMinAge: boolean;
-  minAgeDays: number | undefined;
+  history: HistoryPolicy;
+  maxAge: MaxAgePolicy;
+  minAge: MinAgePolicy;
   requireChangeOnFirstLogin: boolean;
 }
 
@@ -29,12 +41,9 @@ export class PasswordPolicy extends Entity<PasswordAttributes> {
         requireLowercase: attributes.requireLowercase,
         requireNumber: attributes.requireNumber,
         requireSpecialChar: attributes.requireSpecialChar,
-        enforceHistory: attributes.enforceHistory,
-        historyCount: attributes.historyCount,
-        enableMaxAge: attributes.enableMaxAge,
-        maxAgeDays: attributes.maxAgeDays,
-        enableMinAge: attributes.enableMinAge,
-        minAgeDays: attributes.minAgeDays,
+        history: attributes.history,
+        maxAge: attributes.maxAge,
+        minAge: attributes.minAge,
         requireChangeOnFirstLogin: attributes.requireChangeOnFirstLogin,
       },
       {

@@ -67,16 +67,6 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     )
       throw new BadValueError('Maximum validity days of a password must be greater than minimum validity days');
 
-    const historyCount: number | undefined = Boolean(payload.history.enabled)
-      ? (payload.history.count as number)
-      : undefined;
-    const maxAgeDays: number | undefined = Boolean(payload.maxAge.enabled)
-      ? (payload.maxAge.days as number)
-      : undefined;
-    const minAgeDays: number | undefined = Boolean(payload.minAge.enabled)
-      ? (payload.minAge.days as number)
-      : undefined;
-
     // If maxLength is not provided, use a safe default greater than minLength
     // Use 256 as a reasonable upper limit, but ensure it's > minLength
     const maxLength = payload.maxLength ?? Math.max(payload.minLength + 1, 256);
@@ -97,16 +87,17 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
         enforceHistory: payload.history.enabled,
-        historyCount,
+        historyCount: payload.history.count ?? undefined,
         enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays,
+        maxAgeDays: payload.maxAge.days ?? undefined,
         enableMinAge: payload.minAge.enabled,
-        minAgeDays,
+        minAgeDays: payload.minAge.days ?? undefined,
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
       });
     }
 
     // Only save to DB if FusionAuth sync succeeded (or tenant has no externalAuthId)
+    // Convert null to undefined for count/days to match entity structure
     const result = await this._passwordPolicyRepo.save(
       {
         minLength: payload.minLength,
@@ -115,12 +106,18 @@ export class PasswordPolicyService implements IPasswordPolicyService {
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
         requireSpecialChar: payload.requireSpecialChar,
-        enforceHistory: payload.history.enabled,
-        historyCount,
-        enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays,
-        enableMinAge: payload.minAge.enabled,
-        minAgeDays,
+        history: {
+          enabled: payload.history.enabled,
+          count: payload.history.count ?? undefined,
+        },
+        maxAge: {
+          enabled: payload.maxAge.enabled,
+          days: payload.maxAge.days ?? undefined,
+        },
+        minAge: {
+          enabled: payload.minAge.enabled,
+          days: payload.minAge.days ?? undefined,
+        },
         requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
         tenantId: tenantId.attributes.value,
       },
