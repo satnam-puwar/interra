@@ -1,7 +1,6 @@
 import { Role, Tenant, User, type TenantAttributes } from '@domain/entities';
 import type {
   IDefaultPasswordRepository,
-  IModuleService,
   IOauth2Repository,
   IPasswordRepository,
   ITenantRepository,
@@ -54,7 +53,6 @@ describe('TenantService', () => {
   let externalAuthRepo: MockedObject<IOauth2Repository>;
   let passwordRepo: MockedObject<IPasswordRepository>;
   let defaultPasswordRepo: MockedObject<IDefaultPasswordRepository>;
-  let moduleService: MockedObject<IModuleService>;
   let passwordValidationService: MockedObject<PasswordValidationService>;
   let service: TenantService;
 
@@ -107,10 +105,6 @@ describe('TenantService', () => {
       }),
     } as any;
 
-    moduleService = {
-      getModuleById: vi.fn().mockResolvedValue({ id: new UUID(), name: 'Module', description: null, isActive: true }),
-    } as any;
-
     passwordValidationService = createMockPasswordValidationService();
 
     service = new TenantService(
@@ -120,7 +114,6 @@ describe('TenantService', () => {
       externalAuthRepo,
       roleRepo,
       passwordValidationService,
-      moduleService,
       passwordRepo,
       defaultPasswordRepo,
     );

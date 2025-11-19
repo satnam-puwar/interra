@@ -206,7 +206,6 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     externalAuthRepository,
     roleRepo,
     passwordValidationService,
-    moduleService,
     passwordPolicyRepo,
     defaultPasswordPolicyRepo,
   );
