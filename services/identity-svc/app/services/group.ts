@@ -8,6 +8,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type { IUserRepository } from '@domain/interfaces';
 import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
 
 type GroupCreatedEvent = {
   groupId: string;
@@ -24,6 +25,7 @@ export class GroupService implements IGroupService {
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
     private readonly userRepo: IUserRepository,
+    private readonly roleRepo: IRoleRepository,
     private readonly eventLogPublisher: IEventLogPublisher,
   ) {}
 
@@ -163,11 +165,22 @@ export class GroupService implements IGroupService {
       group.updateDescription(payload.description, userId);
     }
 
-    if (payload.roleIds !== undefined) {
-      group.assignRoles(
-        payload.roleIds.map(id => new UUID(id)),
-        principal.userId,
-      );
+    if (payload.roleIds !== undefined && payload.roleIds.length > 0) {
+      // Fetch all roles in a single query to avoid N+1 problem
+      const roleUUIDs = payload.roleIds.map(roleId => new UUID(roleId));
+      const roles = await this.roleRepo.getRolesByIds(group.attributes.tenantId, roleUUIDs);
+
+      // Map to the format expected by assignRoles
+      const roleInfos = roles.map(role => ({
+        id: role.id,
+        name: role.attributes.name,
+        description: role.attributes.description,
+      }));
+
+      group.assignRoles(roleInfos, principal.userId);
+    } else if (payload.roleIds !== undefined && payload.roleIds.length === 0) {
+      // Clear all roles if empty array is provided
+      group.assignRoles([], principal.userId);
     }
 
     return await this.groupRepo.save(group);

@@ -1,4 +1,5 @@
 import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
+import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type {
@@ -9,13 +10,16 @@ import type {
   Send2FaCodeResponse,
   Activate2FaResponse,
   UserCodeRequest,
+  User2FaActivateRequest,
+  User2FaDeactivateRequest,
 } from '@domain/interfaces/user-2fa-service';
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 
 export class User2FaService implements IUser2FaService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly user2FaRepo: IUser2FaRepository,
+    private readonly userRepo: IUserRepository,
   ) {}
 
   async send2FaCode(principal: Principal, body: User2FaRequest): Promise<Send2FaCodeResponse> {
@@ -40,10 +44,16 @@ export class User2FaService implements IUser2FaService {
       if (body.email === undefined || body.email === null || body.email.trim() === '') {
         throw new BadValueError('Email is required for email method');
       }
-      const userData = this.user2FaRepo.finUserAuthId(body.userId);
+
+      // Get authId from user repository
+      const userData = await this.userRepo.getById(body.userId);
+      if (userData === undefined || userData === null) {
+        throw new NotFoundError('User not found');
+      }
+
       const emailRequest: UserCodeRequest = {
         tenantId: body.tenantId,
-        userId: userData.authId,
+        authId: userData.attributes.authId,
         method: body.method,
         email: body.email,
       };
@@ -61,7 +71,23 @@ export class User2FaService implements IUser2FaService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
-    return await this.user2FaRepo.activate2Fa(body);
+
+    // Get authId from user repository
+    const userData = await this.userRepo.getById(body.userId);
+    if (userData === undefined || userData === null) {
+      throw new NotFoundError('User not found');
+    }
+
+    const activateRequest: User2FaActivateRequest = {
+      tenantId: body.tenantId,
+      method: body.method,
+      code: body.code,
+      ...(body.method === 'email' && { email: body.email }),
+      ...(body.method === 'authenticator' && { secret: body.secret }),
+      authId: userData.attributes.authId,
+    };
+
+    return await this.user2FaRepo.activate2Fa(activateRequest);
   }
 
   async deactivate2Fa(principal: Principal, body: UserDeactivate2FaRequest): Promise<string> {
@@ -71,6 +97,18 @@ export class User2FaService implements IUser2FaService {
       service: SERVICE_NAME,
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
-    return await this.user2FaRepo.deactivate2Fa(body);
+
+    // Get authId from user repository
+    const userData = await this.userRepo.getById(principal.userId);
+    if (userData === undefined || userData === null) {
+      throw new NotFoundError('User not found');
+    }
+
+    const deactivateRequest: User2FaDeactivateRequest = {
+      ...body,
+      authId: userData.attributes.authId,
+    };
+
+    return await this.user2FaRepo.deactivate2Fa(deactivateRequest);
   }
 }
