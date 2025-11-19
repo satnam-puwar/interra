@@ -104,8 +104,7 @@ describe('user2Fa routes', () => {
   describe('POST /user/activate', () => {
     it('activates 2FA for user', async () => {
       mockUser2FaService.activate2Fa.mockResolvedValue({
-        message: '2FA activated successfully',
-        twoFactorId: 'test-id',
+        recoveryCodes: ['recovery-code-1', 'recovery-code-2', 'recovery-code-3'],
       });
       const payload = {
         tenantId: fixedTenantId.attributes.value,
@@ -121,8 +120,7 @@ describe('user2Fa routes', () => {
       });
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body)).toEqual({
-        message: '2FA activated successfully',
-        twoFactorId: 'test-id',
+        recoveryCodes: ['recovery-code-1', 'recovery-code-2', 'recovery-code-3'],
       });
       expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(
         expect.anything(),

@@ -60,9 +60,7 @@ export interface Send2FaCodeResponse {
 }
 
 export interface Activate2FaResponse {
-  message: string;
-  twoFactorId?: string;
-  code?: string;
+ recoveryCodes: string[];
 }
 
 export interface IUser2FaService {

@@ -89,7 +89,7 @@ beforeEach(async () => {
 
 describe('PgUser2FaRepo', () => {
   it('activates 2FA and sets twoFactorEnabled to true', async () => {
-    const jsonMock = vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' });
+    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     const body: User2FaActivateRequest = {
       tenantId: tenantId,
@@ -107,7 +107,7 @@ describe('PgUser2FaRepo', () => {
     expect(preUser).toBeDefined();
     const result = await repo.activate2Fa(body);
     expect(jsonMock).toHaveBeenCalled();
-    expect(result).toEqual({ message: '2FA activated successfully', twoFactorId: 'test-id' });
+    expect(result).toEqual({ recoveryCodes: ['code1', 'code2', 'code3'] });
     // Assert DB twoFactorEnabled is true
     const dbUser = await db
       .selectFrom('identity.users')
@@ -148,7 +148,7 @@ describe('PgUser2FaRepo', () => {
     fetchMock.mockResolvedValueOnce({
       status: 200,
       ok: true,
-      json: vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' }),
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
       tenantId: tenantId,
@@ -294,7 +294,7 @@ describe('PgUser2FaRepo', () => {
     fetchMock.mockResolvedValueOnce({
       status: 200,
       ok: true,
-      json: vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' }),
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
       tenantId: tenantId,
@@ -329,7 +329,7 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('does not change DB if activation is called twice', async () => {
-    const jsonMock = vi.fn().mockResolvedValue({ message: '2FA activated successfully', twoFactorId: 'test-id' });
+    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     await repo.activate2Fa({
       tenantId: tenantId,

@@ -53,9 +53,7 @@ const sendCodeResponse = Type.Object({
 });
 
 const activate2FaResponse = Type.Object({
-  message: Type.String(),
-  twoFactorId: Type.Optional(Type.String()),
-  code: Type.Optional(Type.String()),
+  recoveryCodes: Type.Array(Type.String(), { minItems: 1, description: 'List of recovery codes for 2FA' }),
 });
 
 const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -104,16 +102,16 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const body: User2FaRequest =
         request.body.method === 'email'
           ? {
-              tenantId: resolvedTenantId,
-              userId: new UUID(request.body.userId),
-              method: 'email',
-              email: request.body.email,
-            }
+            tenantId: resolvedTenantId,
+            userId: new UUID(request.body.userId),
+            method: 'email',
+            email: request.body.email,
+          }
           : {
-              tenantId: resolvedTenantId,
-              userId: new UUID(request.body.userId),
-              method: 'authenticator',
-            };
+            tenantId: resolvedTenantId,
+            userId: new UUID(request.body.userId),
+            method: 'authenticator',
+          };
       const result = await user2FaService.send2FaCode(principal, body);
       // Ensure we return the full result including secret fields
       return reply.code(200).send(result);
@@ -160,19 +158,19 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const body: UserActivate2FaRequest =
         request.body.method === 'email'
           ? {
-              tenantId: resolvedTenantId,
-              userId: new UUID(request.body.userId),
-              method: 'email',
-              email: request.body.email,
-              code: request.body.code,
-            }
+            tenantId: resolvedTenantId,
+            userId: new UUID(request.body.userId),
+            method: 'email',
+            email: request.body.email,
+            code: request.body.code,
+          }
           : {
-              tenantId: resolvedTenantId,
-              userId: new UUID(request.body.userId),
-              method: 'authenticator',
-              code: request.body.code,
-              secret: request.body.secret,
-            };
+            tenantId: resolvedTenantId,
+            userId: new UUID(request.body.userId),
+            method: 'authenticator',
+            code: request.body.code,
+            secret: request.body.secret,
+          };
       const result = await user2FaService.activate2Fa(principal, body);
       return reply.code(200).send(result);
     },

@@ -162,8 +162,19 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         .set({ twoFactorMethod: body.method })
         .where('authId', '=', body.authId.attributes.value)
         .execute();
-      const result = (await response.json()) as Activate2FaResponse;
-      return result;
+
+      const result = await response.json();
+
+      // Validate and transform response to match Activate2FaResponse interface
+      if (result.recoveryCodes === undefined || result.recoveryCodes === null || !Array.isArray(result.recoveryCodes)) {
+        throw new BadValueError('Authentication provider did not return recovery codes');
+      }
+
+      const activate2FaResponse: Activate2FaResponse = {
+        recoveryCodes: result.recoveryCodes,
+      };
+
+      return activate2FaResponse;
     } catch (error) {
       // Re-throw the original error if it's already a known error type
       if (error instanceof BadValueError || error instanceof NotFoundError) {
