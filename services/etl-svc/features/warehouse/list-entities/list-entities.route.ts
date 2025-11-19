@@ -3,8 +3,10 @@ import type { FastifyPluginCallback } from 'fastify';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
+import type { WarehouseEntityType } from '@domain/entities/warehouse-entity.entity';
 
-const listIncidentsQuerySchema = Type.Object({
+const listEntitiesQuerySchema = Type.Object({
+  entityType: Type.Optional(Type.String()),
   externalSource: Type.Optional(Type.String()),
   synced: Type.Optional(Type.Boolean()),
   since: Type.Optional(Type.String({ format: 'date-time' })),
@@ -12,21 +14,17 @@ const listIncidentsQuerySchema = Type.Object({
   offset: Type.Optional(Type.Integer({ minimum: 0, default: 0 })),
 });
 
-const listIncidentsResponseSchema = Type.Object({
-  incidents: Type.Array(
+const listEntitiesResponseSchema = Type.Object({
+  entities: Type.Array(
     Type.Object({
       id: Type.String({ format: 'uuid' }),
       tenantId: Type.String({ format: 'uuid' }),
+      integrationId: Type.String({ format: 'uuid' }),
+      entityType: Type.String(),
       externalId: Type.String(),
       externalSource: Type.String(),
-      incidentNumber: Type.String(),
-      description: Type.Union([Type.String(), Type.Null()]),
-      status: Type.String(),
-      locationAddress: Type.Union([Type.String(), Type.Null()]),
-      locationLatitude: Type.Union([Type.Number(), Type.Null()]),
-      locationLongitude: Type.Union([Type.Number(), Type.Null()]),
-      occurredAt: Type.String({ format: 'date-time' }),
-      syncedToIncidentSvc: Type.Boolean(),
+      entityData: Type.Record(Type.String(), Type.Unknown()),
+      syncedToTargetSvc: Type.Boolean(),
       syncedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
       createdAt: Type.String({ format: 'date-time' }),
     }),
@@ -36,11 +34,11 @@ const listIncidentsResponseSchema = Type.Object({
   offset: Type.Integer(),
 });
 
-export interface ListIncidentsRouteOptions {
+export interface ListEntitiesRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const listIncidentsRoute: FastifyPluginCallback<ListIncidentsRouteOptions> = (fastify, opts, done) => {
+export const listEntitiesRoute: FastifyPluginCallback<ListEntitiesRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route({
@@ -49,17 +47,18 @@ export const listIncidentsRoute: FastifyPluginCallback<ListIncidentsRouteOptions
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Warehouse'],
-      summary: 'List incidents from warehouse',
-      description: 'Retrieves transformed incident data from the warehouse for consumption by other services',
+      summary: 'List entities from warehouse',
+      description: 'Retrieves transformed entity data from the warehouse for consumption by other services',
       security: [{ bearerAuth: [] }],
-      querystring: listIncidentsQuerySchema,
+      querystring: listEntitiesQuerySchema,
       response: {
-        200: listIncidentsResponseSchema,
+        200: listEntitiesResponseSchema,
       },
     },
     handler: async (request, reply) => {
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const query = request.query as {
+        entityType?: string;
         externalSource?: string;
         synced?: boolean;
         since?: string;
@@ -67,8 +66,9 @@ export const listIncidentsRoute: FastifyPluginCallback<ListIncidentsRouteOptions
         offset?: number;
       };
 
-      const result = await mediator.execute('warehouse.incidents.list', ctx, {
+      const result = await mediator.execute('warehouse.entities.list', ctx, {
         tenantId: ctx.resolvedTenantId,
+        entityType: query.entityType as WarehouseEntityType | undefined,
         externalSource: query.externalSource,
         synced: query.synced,
         since: query.since ? new Date(query.since) : undefined,

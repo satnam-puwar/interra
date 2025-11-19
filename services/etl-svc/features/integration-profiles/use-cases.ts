@@ -9,9 +9,17 @@ import {
   type Deps as TriggerDeps,
 } from './trigger-integration-profile-workflow.use-case';
 import { GetSyncedEntities, type Deps as GetSyncedDeps } from './get-synced-entities.use-case';
+import { TestRunIntegrationProfile, type Deps as TestRunDeps } from './test-run-integration-profile.use-case';
 
 export type Ctx = CommonContext;
-export type Deps = CreateDeps & ListDeps & GetDeps & UpdateDeps & DeleteDeps & TriggerDeps & GetSyncedDeps;
+export type Deps = CreateDeps &
+  ListDeps &
+  GetDeps &
+  UpdateDeps &
+  DeleteDeps &
+  TriggerDeps &
+  GetSyncedDeps &
+  TestRunDeps;
 
 export type BuiltUseCases = readonly [
   CreateIntegrationProfile,
@@ -21,6 +29,7 @@ export type BuiltUseCases = readonly [
   DeleteIntegrationProfile,
   TriggerIntegrationProfileWorkflow,
   GetSyncedEntities,
+  TestRunIntegrationProfile,
 ];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
@@ -32,6 +41,7 @@ function buildUseCases(deps: Deps): BuiltUseCases {
     new DeleteIntegrationProfile(deps),
     new TriggerIntegrationProfileWorkflow(deps),
     new GetSyncedEntities(deps),
+    new TestRunIntegrationProfile(deps),
   ] as const;
 }
 

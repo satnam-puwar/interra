@@ -9,12 +9,11 @@ export const key = 'integration-profile.get-synced-entities' as const;
 
 export interface SyncedEntity {
   id: string;
+  entityType: string;
   externalId: string;
-  incidentNumber: string;
-  description: string | null;
-  status: string;
-  occurredAt: string;
-  syncedToIncidentSvc: boolean;
+  externalSource: string;
+  entityData: Record<string, any>;
+  syncedToTargetSvc: boolean;
   syncedAt: string | null;
   createdAt: string;
 }
@@ -55,15 +54,14 @@ export class GetSyncedEntities implements KeyedUseCase<Ctx, typeof key, Request,
     const externalSource = `profile-${profile.id.attributes.value}`;
 
     const entities = await db
-      .selectFrom('warehouse.incidents')
+      .selectFrom('warehouse.entities')
       .select([
         'id',
+        'entity_type as entityType',
         'external_id as externalId',
-        'incident_number as incidentNumber',
-        'description',
-        'status',
-        'occurred_at as occurredAt',
-        'synced_to_incident_svc as syncedToIncidentSvc',
+        'external_source as externalSource',
+        'entity_data as entityData',
+        'synced_to_target_svc as syncedToTargetSvc',
         'synced_at as syncedAt',
         'created_at as createdAt',
       ])
@@ -77,12 +75,11 @@ export class GetSyncedEntities implements KeyedUseCase<Ctx, typeof key, Request,
     return {
       entities: entities.map(e => ({
         id: e.id,
+        entityType: e.entityType,
         externalId: e.externalId,
-        incidentNumber: e.incidentNumber,
-        description: e.description,
-        status: e.status,
-        occurredAt: e.occurredAt.toISOString(),
-        syncedToIncidentSvc: e.syncedToIncidentSvc,
+        externalSource: e.externalSource,
+        entityData: e.entityData,
+        syncedToTargetSvc: e.syncedToTargetSvc,
         syncedAt: e.syncedAt ? e.syncedAt.toISOString() : null,
         createdAt: e.createdAt.toISOString(),
       })),

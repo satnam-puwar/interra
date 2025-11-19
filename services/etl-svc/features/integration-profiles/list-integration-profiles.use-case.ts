@@ -19,10 +19,16 @@ export type Response = {
     type: string;
     isActive: boolean;
     credentials: Record<string, unknown>;
-    connectionSettings: Record<string, unknown> | null;
-    destination: string | null;
-    triggerIntervalSeconds: number | null;
-    triggerCronSchedule: string | null;
+    destinationService: string | null;
+    // Cloud Pull fields
+    profileName: string | null;
+    dataSourceType: string | null;
+    dbConfig: Record<string, unknown> | null;
+    webServiceConfig: Record<string, unknown> | null;
+    esriConfig: Record<string, unknown> | null;
+    fileLocationConfig: Record<string, unknown> | null;
+    scheduleType: string | null;
+    scheduleConfig: Record<string, unknown> | null;
     createdAt: string;
     updatedAt: string;
   }>;
@@ -57,10 +63,16 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
         type: profile.attributes.type,
         isActive: profile.attributes.isActive,
         credentials: profile.attributes.credentials,
-        connectionSettings: profile.attributes.connectionSettings ?? null,
-        destination: profile.attributes.destination ?? null,
-        triggerIntervalSeconds: profile.attributes.triggerIntervalSeconds ?? null,
-        triggerCronSchedule: profile.attributes.triggerCronSchedule ?? null,
+        destinationService: profile.attributes.destinationService ?? null,
+        // Cloud Pull fields
+        profileName: profile.attributes.profileName ?? null,
+        dataSourceType: profile.attributes.dataSourceType ?? null,
+        dbConfig: profile.attributes.dbConfig as Record<string, unknown> | null ?? null,
+        webServiceConfig: profile.attributes.webServiceConfig as Record<string, unknown> | null ?? null,
+        esriConfig: profile.attributes.esriConfig as Record<string, unknown> | null ?? null,
+        fileLocationConfig: profile.attributes.fileLocationConfig as Record<string, unknown> | null ?? null,
+        scheduleType: profile.attributes.scheduleType ?? null,
+        scheduleConfig: profile.attributes.scheduleConfig as Record<string, unknown> | null ?? null,
         createdAt: profile.createdAt.toISOString(),
         updatedAt: profile.updatedAt.toISOString(),
       })),

@@ -50,9 +50,9 @@ async function main() {
     const worker = await createTemporalWorker(
       config,
       {
-        incidentWarehouseRepository: diContainer.incidentWarehouseRepository,
-        incidentPublisher: diContainer.incidentPublisher,
-        eventPublisher: diContainer.incidentPublisher, // Reuse incident publisher for events
+        db: diContainer.db,
+        warehouseRepository: diContainer.warehouseRepository,
+        eventPublisher: diContainer.entitiesSyncedPublisher,
       },
       logger,
     );

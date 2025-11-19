@@ -1,24 +1,22 @@
 import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback } from 'fastify';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
 
 const markSyncedRequestSchema = Type.Object({
-  incidentIds: Type.Array(Type.String({ format: 'uuid' })),
-  tenantId: Type.String({ format: 'uuid' }),
+  entityIds: Type.Array(Type.String({ format: 'uuid' })),
 });
 
 const markSyncedResponseSchema = Type.Object({
   markedCount: Type.Integer(),
 });
 
-export interface MarkIncidentsSyncedRouteOptions {
+export interface MarkEntitiesSyncedRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const markIncidentsSyncedRoute: FastifyPluginCallback<MarkIncidentsSyncedRouteOptions> = (
+export const markEntitiesSyncedRoute: FastifyPluginCallback<MarkEntitiesSyncedRouteOptions> = (
   fastify,
   opts,
   done,
@@ -31,8 +29,8 @@ export const markIncidentsSyncedRoute: FastifyPluginCallback<MarkIncidentsSynced
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Warehouse'],
-      summary: 'Mark incidents as synced',
-      description: 'Marks incidents as successfully synced to incident-svc',
+      summary: 'Mark entities as synced',
+      description: 'Marks warehouse entities as successfully synced to target service',
       security: [{ bearerAuth: [] }],
       body: markSyncedRequestSchema,
       response: {
@@ -42,13 +40,11 @@ export const markIncidentsSyncedRoute: FastifyPluginCallback<MarkIncidentsSynced
     handler: async (request, reply) => {
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const body = request.body as {
-        incidentIds: string[];
-        tenantId: string;
+        entityIds: string[];
       };
 
-      const result = await mediator.execute('warehouse.incidents.markSynced', ctx, {
-        incidentIds: body.incidentIds,
-        tenantId: new UUID(body.tenantId),
+      const result = await mediator.execute('warehouse.entities.markSynced', ctx, {
+        entityIds: body.entityIds,
       });
 
       return reply.send(result);

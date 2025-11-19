@@ -1,16 +1,17 @@
 import { Type, Static } from '@sinclair/typebox';
+import {
+  dataSourceTypeEnum,
+  scheduleTypeEnum,
+  databaseConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
+  fileLocationConfigSchema,
+  scheduleConfigSchema,
+} from './cloud-pull.schema';
 
-export const integrationProfileTypeEnum = Type.Union([
-  Type.Literal('configurable'),
-  Type.Literal('incidents'),
-]);
+export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
 
-export const configurableDestinationEnum = Type.Union([
-  Type.Literal('incident'),
-  Type.Literal('map_object'),
-  Type.Literal('fire_hydrant'),
-  Type.Literal('building_perimeter'),
-]);
+export const destinationServiceEnum = Type.Literal('cad');
 
 export const integrationProfileSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
@@ -18,10 +19,16 @@ export const integrationProfileSchema = Type.Object({
   type: integrationProfileTypeEnum,
   isActive: Type.Boolean(),
   credentials: Type.Record(Type.String(), Type.Unknown()),
-  connectionSettings: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
-  destination: Type.Union([Type.String(), Type.Null()]),
-  triggerIntervalSeconds: Type.Union([Type.Number(), Type.Null()]),
-  triggerCronSchedule: Type.Union([Type.String(), Type.Null()]),
+  destinationService: Type.Union([destinationServiceEnum, Type.Null()]),
+  // Cloud Pull fields
+  profileName: Type.Union([Type.String(), Type.Null()]),
+  dataSourceType: Type.Union([dataSourceTypeEnum, Type.Null()]),
+  dbConfig: Type.Union([databaseConfigSchema, Type.Null()]),
+  webServiceConfig: Type.Union([webServiceConfigSchema, Type.Null()]),
+  esriConfig: Type.Union([esriConfigSchema, Type.Null()]),
+  fileLocationConfig: Type.Union([fileLocationConfigSchema, Type.Null()]),
+  scheduleType: Type.Union([scheduleTypeEnum, Type.Null()]),
+  scheduleConfig: Type.Union([scheduleConfigSchema, Type.Null()]),
   createdAt: Type.String({ format: 'date-time' }),
   updatedAt: Type.String({ format: 'date-time' }),
 });
@@ -38,10 +45,16 @@ export const createIntegrationProfileRequestSchema = Type.Object({
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
   credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  connectionSettings: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  destination: Type.Optional(configurableDestinationEnum),
-  triggerIntervalSeconds: Type.Optional(Type.Number({ minimum: 1 })),
-  triggerCronSchedule: Type.Optional(Type.String()),
+  destinationService: Type.Optional(destinationServiceEnum),
+  // Cloud Pull fields
+  profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
+  dataSourceType: Type.Optional(dataSourceTypeEnum),
+  dbConfig: Type.Optional(databaseConfigSchema),
+  webServiceConfig: Type.Optional(webServiceConfigSchema),
+  esriConfig: Type.Optional(esriConfigSchema),
+  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeEnum),
+  scheduleConfig: Type.Optional(scheduleConfigSchema),
 });
 
 export const updateIntegrationProfileRequestSchema = Type.Object({
@@ -49,10 +62,16 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
   credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  connectionSettings: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
-  destination: Type.Optional(configurableDestinationEnum),
-  triggerIntervalSeconds: Type.Optional(Type.Number({ minimum: 1 })),
-  triggerCronSchedule: Type.Optional(Type.String()),
+  destinationService: Type.Optional(destinationServiceEnum),
+  // Cloud Pull fields
+  profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
+  dataSourceType: Type.Optional(dataSourceTypeEnum),
+  dbConfig: Type.Optional(databaseConfigSchema),
+  webServiceConfig: Type.Optional(webServiceConfigSchema),
+  esriConfig: Type.Optional(esriConfigSchema),
+  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeEnum),
+  scheduleConfig: Type.Optional(scheduleConfigSchema),
 });
 
 export const listIntegrationProfilesQuerySchema = Type.Object({
@@ -86,4 +105,4 @@ export const deleteIntegrationProfileResponseSchema = Type.Object({
 });
 
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
-export type ConfigurableDestination = Static<typeof configurableDestinationEnum>;
+export type DestinationService = Static<typeof destinationServiceEnum>;

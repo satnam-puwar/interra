@@ -1,9 +1,8 @@
 import type { ETLDatabase } from '@infrastructure/database/database';
-import { PgWorkflowConfigRepository } from '@infrastructure/repositories/workflow-config.repo.pg';
-import { PgIncidentWarehouseRepository } from '@infrastructure/repositories/incident-warehouse.repo.pg';
+import { PgWarehouseRepository } from '@infrastructure/repositories/warehouse.repo.pg';
+import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
 import { PgIntegrationProfileRepository } from '@infrastructure/repositories/integration-profile.repo.pg';
-import { PgFieldMappingRepository } from '@infrastructure/repositories/field-mapping.repo.pg';
-import { PgTransformationRepository } from '@infrastructure/repositories/transformation.repo.pg';
+import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import { ServiceBusPublisher } from '@infrastructure/messaging/service-bus-publisher';
 import { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
 import type { IAuthorizationService } from '@intterra/authz';
@@ -49,9 +48,13 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
 }
 
 export interface ETLServiceDIContainer extends Deps {
+  db: Kysely<ETLDatabase>;
+  warehouseRepository: IWarehouseRepository;
+  integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
+  eventLogPublisher: IEventLogPublisher;
   temporalClient: TemporalClientService;
-  incidentPublisher?: ServiceBusPublisher<unknown> | undefined;
+  entitiesSyncedPublisher?: ServiceBusPublisher<unknown> | undefined;
 }
 
 /**
@@ -61,7 +64,7 @@ async function createServiceBusPublishers(
   config: ServiceConfig,
   logger: BaseLogger,
 ): Promise<{
-  incidentPublisher?: ServiceBusPublisher<unknown> | undefined;
+  entitiesSyncedPublisher?: ServiceBusPublisher<unknown> | undefined;
 }> {
   const { serviceBus } = config;
 
@@ -77,9 +80,9 @@ async function createServiceBusPublishers(
     // Create Service Bus client
     const client = new ServiceBusClient(serviceBus.connectionString);
 
-    // Create publishers for each service
-    const incidentPublisher = serviceBus.incidentsQueueOrTopic
-      ? new ServiceBusPublisher(client, client.createSender(serviceBus.incidentsQueueOrTopic), {
+    // Create publisher for warehouse entities synced events
+    const entitiesSyncedPublisher = serviceBus.entitiesSyncedTopic
+      ? new ServiceBusPublisher(client, client.createSender(serviceBus.entitiesSyncedTopic), {
           maxRetries: 3,
           retryDelayMs: 1000,
           maxRetryDelayMs: 30000,
@@ -87,11 +90,11 @@ async function createServiceBusPublishers(
       : undefined;
 
     logger.info('✅ Service Bus publishers created', {
-      incidentsQueue: serviceBus.incidentsQueueOrTopic,
+      entitiesSyncedTopic: serviceBus.entitiesSyncedTopic,
     });
 
     return {
-      incidentPublisher,
+      entitiesSyncedPublisher,
     };
   } catch (error) {
     logger.error('❌ Failed to create Service Bus publishers:', error);
@@ -120,7 +123,7 @@ export async function createETLServiceContainer({
 
   // Test database connection
   try {
-    await db.selectFrom('etl.workflow_configs').selectAll().limit(1).execute();
+    await db.selectFrom('etl.integration_profiles').selectAll().limit(1).execute();
     logger.info('✅ Database connection successful');
   } catch (error) {
     logger.error({ err: error }, '❌ Database connection failed');
@@ -135,11 +138,8 @@ export async function createETLServiceContainer({
   const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
-  const workflowConfigRepository = new PgWorkflowConfigRepository(db);
-  const incidentWarehouseRepository = new PgIncidentWarehouseRepository(db);
+  const warehouseRepository = new PgWarehouseRepository(db);
   const integrationProfileRepository = new PgIntegrationProfileRepository(db);
-  const fieldMappingRepository = new PgFieldMappingRepository(db);
-  const transformationRepository = new PgTransformationRepository(db);
 
   // Create authorization service
   let authorizationService: IAuthorizationService;
@@ -154,7 +154,7 @@ export async function createETLServiceContainer({
   }
 
   // Create Service Bus publishers
-  const { incidentPublisher } = await createServiceBusPublishers(config, logger);
+  const { entitiesSyncedPublisher } = await createServiceBusPublishers(config, logger);
 
   // Create Temporal client
   const temporalClient = new TemporalClientService(config, logger);
@@ -168,15 +168,12 @@ export async function createETLServiceContainer({
 
   return {
     db,
-    workflowConfigRepository,
-    incidentWarehouseRepository,
+    warehouseRepository,
     integrationProfileRepository,
-    fieldMappingRepository,
-    transformationRepository,
     authorizationService,
     eventLogPublisher,
     temporalClient,
-    incidentPublisher,
+    entitiesSyncedPublisher,
   };
 }
 

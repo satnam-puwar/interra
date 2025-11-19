@@ -1,23 +1,23 @@
 import type { Ctx } from '@intterra/event-log';
 import {
-  makeListWarehouseIncidents,
-  type Deps as ListIncidentsDeps,
-} from './list-incidents/list-incidents.use-case';
+  makeListWarehouseEntities,
+  type Deps as ListWarehouseEntitiesDeps,
+} from './list-entities/list-entities.use-case';
 import {
-  makeMarkIncidentsSynced,
-  type Deps as MarkIncidentsSyncedDeps,
-} from './mark-incidents-synced/mark-incidents-synced.use-case';
+  makeMarkEntitiesSynced,
+  type Deps as MarkEntitiesSyncedDeps,
+} from './mark-entities-synced/mark-entities-synced.use-case';
 
 export type { Ctx };
-export type Deps = ListIncidentsDeps & MarkIncidentsSyncedDeps;
+export type Deps = ListWarehouseEntitiesDeps & MarkEntitiesSyncedDeps;
 
 export type BuiltUseCases = readonly [
-  ReturnType<typeof makeListWarehouseIncidents>,
-  ReturnType<typeof makeMarkIncidentsSynced>,
+  ReturnType<typeof makeListWarehouseEntities>,
+  ReturnType<typeof makeMarkEntitiesSynced>,
 ];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
-  return [makeListWarehouseIncidents(deps), makeMarkIncidentsSynced(deps)] as const;
+  return [makeListWarehouseEntities(deps), makeMarkEntitiesSynced(deps)] as const;
 }
 
 export type AllUseCases = BuiltUseCases[number];

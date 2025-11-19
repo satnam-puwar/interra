@@ -1,5 +1,6 @@
 import * as activity from '@temporalio/activity';
 import fetch, { type RequestInit } from 'node-fetch';
+import { Match } from 'effect';
 
 export interface FetchFromAPIConfig {
   url: string;
@@ -36,24 +37,25 @@ export async function fetchFromAPI(config: FetchFromAPIConfig): Promise<FetchRes
 
     // Add authentication headers
     if (config.auth) {
-      switch (config.auth.type) {
-        case 'bearer':
-          if (config.auth.token) {
-            headers['Authorization'] = `Bearer ${config.auth.token}`;
+      Match.value(config.auth.type).pipe(
+        Match.when('bearer', () => {
+          if (config.auth!.token) {
+            headers['Authorization'] = `Bearer ${config.auth!.token}`;
           }
-          break;
-        case 'basic':
-          if (config.auth.username && config.auth.password) {
-            const credentials = Buffer.from(`${config.auth.username}:${config.auth.password}`).toString('base64');
+        }),
+        Match.when('basic', () => {
+          if (config.auth!.username && config.auth!.password) {
+            const credentials = Buffer.from(`${config.auth!.username}:${config.auth!.password}`).toString('base64');
             headers['Authorization'] = `Basic ${credentials}`;
           }
-          break;
-        case 'apiKey':
-          if (config.auth.apiKey && config.auth.apiKeyHeader) {
-            headers[config.auth.apiKeyHeader] = config.auth.apiKey;
+        }),
+        Match.when('apiKey', () => {
+          if (config.auth!.apiKey && config.auth!.apiKeyHeader) {
+            headers[config.auth!.apiKeyHeader] = config.auth!.apiKey;
           }
-          break;
-      }
+        }),
+        Match.exhaustive
+      );
     }
 
     const requestOptions: RequestInit = {

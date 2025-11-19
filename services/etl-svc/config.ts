@@ -14,7 +14,7 @@ export interface ServiceConfig {
   };
   serviceBus: {
     connectionString: string;
-    incidentsQueueOrTopic: string;
+    entitiesSyncedTopic: string;
   };
   auth: {
     enabled: boolean;
@@ -44,7 +44,7 @@ export function getConfigFromEnvironment(): ServiceConfig {
     },
     serviceBus: {
       connectionString: process.env.AZURE_SERVICE_BUS_CONNECTION_STRING ?? '',
-      incidentsQueueOrTopic: process.env.AZURE_SERVICE_BUS_INCIDENTS_QUEUE ?? 'incidents.create',
+      entitiesSyncedTopic: process.env.AZURE_SERVICE_BUS_ENTITIES_SYNCED_TOPIC ?? 'warehouse.entities.synced',
     },
     auth: {
       enabled: process.env.AUTH_ENABLED === 'true',

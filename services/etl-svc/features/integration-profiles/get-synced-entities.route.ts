@@ -11,12 +11,11 @@ export interface GetSyncedEntitiesRouteOptions {
 
 const syncedEntitySchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
+  entityType: Type.String(),
   externalId: Type.String(),
-  incidentNumber: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
-  status: Type.String(),
-  occurredAt: Type.String({ format: 'date-time' }),
-  syncedToIncidentSvc: Type.Boolean(),
+  externalSource: Type.String(),
+  entityData: Type.Record(Type.String(), Type.Any()),
+  syncedToTargetSvc: Type.Boolean(),
   syncedAt: Type.Union([Type.String({ format: 'date-time' }), Type.Null()]),
   createdAt: Type.String({ format: 'date-time' }),
 });

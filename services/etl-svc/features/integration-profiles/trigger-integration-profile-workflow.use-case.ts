@@ -3,7 +3,6 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IWorkflowConfigRepository } from '@domain/repositories/workflow-config.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
 
@@ -19,9 +18,19 @@ export type Response = {
   message: string;
 };
 
+type EventLogDetails = {
+  profileId: string;
+  profileName: string | null;
+  tenantId: string;
+  triggeredBy: string;
+  triggeredAt: string;
+  workflowId: string;
+  runId: string;
+  success: boolean;
+};
+
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
-  workflowConfigRepository: IWorkflowConfigRepository;
   authorizationService: IAuthorizationService;
   temporalClient: TemporalClientService;
 };
@@ -34,8 +43,8 @@ export class TriggerIntegrationProfileWorkflow
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { resolvedTenantId, logger } = ctx;
-    const { integrationProfileRepository, workflowConfigRepository, temporalClient } = this.deps;
+    const { principal, resolvedTenantId, logger, events } = ctx;
+    const { integrationProfileRepository, temporalClient } = this.deps;
 
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:trigger', resource);
@@ -53,33 +62,45 @@ export class TriggerIntegrationProfileWorkflow
       throw new Error('Cannot trigger workflow for inactive profile');
     }
 
-    // Get or create workflow config
-    const workflowConfigs = await workflowConfigRepository.findByIntegrationProfileId(profile.id);
-    let workflowConfig = workflowConfigs[0];
-
-    if (!workflowConfig) {
-      throw new NotFoundError('Workflow configuration not found for this profile');
+    if (!profile.attributes.temporalWorkflowId) {
+      throw new Error('Profile does not have a workflow configured');
     }
 
     // Generate unique workflow ID for this execution
     const timestamp = Date.now();
-    const workflowId = `${workflowConfig.attributes.temporalWorkflowId}-${timestamp}`;
+    const workflowId = `${profile.attributes.temporalWorkflowId}-${timestamp}`;
     const workflowInput = profile.getWorkflowConfig();
 
     logger.info('Triggering workflow manually', {
       profileId: profile.id.attributes.value,
       workflowId,
-      workflowConfigId: workflowConfig.id.attributes.value,
     });
 
     try {
       const runId = await temporalClient.startWorkflow(workflowId, 'etlWorkflow', workflowInput);
+
+      // Mark workflow run in profile
+      profile.markWorkflowRun(principal.userId);
+      await integrationProfileRepository.save(profile);
 
       logger.info('Workflow triggered successfully', {
         profileId: profile.id.attributes.value,
         workflowId,
         runId,
       });
+
+      // Publish event log
+      const eventDetails: EventLogDetails = {
+        profileId: profile.id.attributes.value,
+        profileName: profile.attributes.profileName ?? null,
+        tenantId: resolvedTenantId.attributes.value,
+        triggeredBy: principal.userId.attributes.value,
+        triggeredAt: new Date().toISOString(),
+        workflowId,
+        runId,
+        success: true,
+      };
+      events.add(key, eventDetails);
 
       return {
         workflowId,
@@ -92,6 +113,11 @@ export class TriggerIntegrationProfileWorkflow
         profileId: profile.id.attributes.value,
         workflowId,
       });
+      
+      // Mark workflow as failed
+      profile.setWorkflowStatus('failed', principal.userId);
+      await integrationProfileRepository.save(profile);
+      
       throw new Error(`Failed to trigger workflow: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
   };

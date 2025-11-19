@@ -3,12 +3,13 @@ import * as activities from '@infrastructure/temporal/activities';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
 import type { ServiceBusPublisher } from '@infrastructure/messaging/service-bus-publisher';
-import type { IIncidentWarehouseRepository } from '@domain/repositories/incident-warehouse.repo.interface';
+import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
+import type { Kysely } from 'kysely';
+import type { ETLDatabase } from '@infrastructure/database/database';
 
 export interface TemporalWorkerDependencies {
-  incidentWarehouseRepository?: IIncidentWarehouseRepository | undefined;
-  incidentPublisher?: ServiceBusPublisher<unknown> | undefined;
-  attachmentPublisher?: ServiceBusPublisher<unknown> | undefined;
+  db?: Kysely<ETLDatabase> | undefined;
+  warehouseRepository?: IWarehouseRepository | undefined;
   eventPublisher?: ServiceBusPublisher<unknown> | undefined;
 }
 
@@ -31,18 +32,14 @@ export async function createTemporalWorker(
     activities: {
       ...activities,
       // Bind activities with context
-      storeIncidents: (config: unknown) =>
-        activities.storeIncidents(config as activities.StoreIncidentsConfig, {
-          incidentWarehouseRepository: deps.incidentWarehouseRepository,
-        }),
-      storeAttachments: (config: unknown) =>
-        activities.storeAttachments(config as activities.StoreAttachmentsConfig, {
-          attachmentPublisher: deps.attachmentPublisher,
-        }),
-      publishIncidentsAvailable: (config: unknown) =>
-        activities.publishIncidentsAvailable(config as activities.PublishIncidentsAvailableConfig, {
-          eventPublisher: deps.eventPublisher,
-        }),
+      storeCloudPullData: (config: unknown) => {
+        if (!deps.db) {
+          throw new Error('Database connection is required for storeCloudPullData activity');
+        }
+        return activities.storeCloudPullData(config as activities.StoreCloudPullDataConfig, {
+          db: deps.db,
+        });
+      },
     },
   });
 

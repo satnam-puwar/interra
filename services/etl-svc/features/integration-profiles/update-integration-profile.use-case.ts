@@ -4,10 +4,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import {
   IntegrationProfileType,
-  ConfigurableDestination,
+  DestinationService,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IWorkflowConfigRepository } from '@domain/repositories/workflow-config.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
 
@@ -19,10 +18,7 @@ export type Request = {
   tenantId?: string;
   isActive?: boolean;
   credentials?: Record<string, unknown>;
-  connectionSettings?: Record<string, unknown>;
-  destination?: ConfigurableDestination;
-  triggerIntervalSeconds?: number;
-  triggerCronSchedule?: string;
+  destinationService?: DestinationService;
 };
 
 export type Response = {
@@ -32,20 +28,23 @@ export type Response = {
     type: string;
     isActive: boolean;
     credentials: Record<string, unknown>;
-    connectionSettings: Record<string, unknown> | null;
-    destination: string | null;
-    sourceType?: string;
-    sourceUrl?: string;
-    fieldMappings?: unknown[];
-    triggerIntervalSeconds: number | null;
-    triggerCronSchedule: string | null;
+    destinationService: string | null;
     updatedAt: string;
   };
 };
 
+type EventLogDetails = {
+  profileId: string;
+  tenantId: string;
+  updatedBy: string;
+  updatedAt: string;
+  wasActive: boolean;
+  isActive: boolean;
+  scheduleAction: 'created' | 'updated' | 'paused' | 'unpaused' | 'none';
+};
+
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
-  workflowConfigRepository: IWorkflowConfigRepository;
   authorizationService: IAuthorizationService;
   temporalClient: TemporalClientService;
 };
@@ -56,8 +55,8 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { principal, resolvedTenantId, logger } = ctx;
-    const { integrationProfileRepository, workflowConfigRepository, temporalClient } = this.deps;
+    const { principal, resolvedTenantId, logger, events } = ctx;
+    const { integrationProfileRepository, temporalClient } = this.deps;
 
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:update', resource);
@@ -72,6 +71,9 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     }
 
     const wasActive = profile.attributes.isActive;
+    const oldScheduleId = profile.attributes.temporalScheduleId;
+    const oldWorkflowId = profile.attributes.temporalWorkflowId;
+    let scheduleAction: 'created' | 'updated' | 'paused' | 'unpaused' | 'none' = 'none';
 
     // Update attributes
     if (request.type !== undefined) {
@@ -87,95 +89,95 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     if (request.credentials !== undefined) {
       profile.updateCredentials(request.credentials, principal.userId);
     }
-    if (request.connectionSettings !== undefined) {
-      profile.updateConnectionSettings(request.connectionSettings, principal.userId);
-    }
-    if (request.destination !== undefined) {
-      profile.attributes.destination = request.destination;
+    if (request.destinationService !== undefined) {
+      profile.attributes.destinationService = request.destinationService;
       profile.updatedAt = new Date();
       profile.updatedBy = principal.userId;
-    }
-    if (request.triggerIntervalSeconds !== undefined || request.triggerCronSchedule !== undefined) {
-      profile.updateTriggerSchedule(
-        request.triggerIntervalSeconds ?? profile.attributes.triggerIntervalSeconds ?? null,
-        request.triggerCronSchedule ?? profile.attributes.triggerCronSchedule ?? null,
-        principal.userId,
-      );
     }
 
     const savedProfile = await integrationProfileRepository.save(profile);
 
     // Handle Temporal schedule updates
-    const workflowConfigs = await workflowConfigRepository.findByIntegrationProfileId(
-      savedProfile.id,
-    );
-    const workflowConfig = workflowConfigs[0]; // Assuming one workflow per profile
-
     const isActive = savedProfile.attributes.isActive;
     const hasSchedule =
-      savedProfile.attributes.triggerIntervalSeconds || savedProfile.attributes.triggerCronSchedule;
+      savedProfile.attributes.scheduleType && savedProfile.attributes.scheduleConfig;
 
-    if (workflowConfig && workflowConfig.attributes.scheduleId) {
-      const scheduleId = workflowConfig.attributes.scheduleId;
-
+    if (oldScheduleId) {
       try {
         // If deactivated, pause the schedule
         if (wasActive && !isActive) {
-          await temporalClient.pauseSchedule(scheduleId);
-          workflowConfig.pause(principal.userId);
-          await workflowConfigRepository.save(workflowConfig);
-          logger.info('Paused Temporal schedule', { scheduleId, profileId: savedProfile.id.attributes.value });
+          await temporalClient.pauseSchedule(oldScheduleId);
+          savedProfile.setWorkflowStatus('paused', principal.userId);
+          await integrationProfileRepository.save(savedProfile);
+          scheduleAction = 'paused';
+          logger.info('Paused Temporal schedule', { scheduleId: oldScheduleId, profileId: savedProfile.id.attributes.value });
         }
         // If reactivated, unpause the schedule
         else if (!wasActive && isActive && hasSchedule) {
-          await temporalClient.unpauseSchedule(scheduleId);
-          workflowConfig.activate(principal.userId);
-          await workflowConfigRepository.save(workflowConfig);
-          logger.info('Unpaused Temporal schedule', { scheduleId, profileId: savedProfile.id.attributes.value });
-        }
-        // If schedule settings changed, update the schedule
-        else if (
-          isActive &&
-          (request.triggerIntervalSeconds !== undefined || request.triggerCronSchedule !== undefined)
-        ) {
-          const workflowId = workflowConfig.attributes.temporalWorkflowId!;
-          const intervalSeconds = savedProfile.attributes.triggerIntervalSeconds ?? undefined;
-          const cronSchedule = savedProfile.attributes.triggerCronSchedule ?? undefined;
-          
-          await temporalClient.updateSchedule(scheduleId, {
-            scheduleId,
-            workflowId,
-            workflowType: 'etlWorkflow',
-            input: savedProfile.getWorkflowConfig(),
-            intervalSeconds,
-            cronSchedule,
-          });
-          workflowConfig.updateConfig(savedProfile.getWorkflowConfig(), principal.userId);
-          await workflowConfigRepository.save(workflowConfig);
-          logger.info('Updated Temporal schedule', { scheduleId, profileId: savedProfile.id.attributes.value });
+          await temporalClient.unpauseSchedule(oldScheduleId);
+          savedProfile.setWorkflowStatus('active', principal.userId);
+          await integrationProfileRepository.save(savedProfile);
+          scheduleAction = 'unpaused';
+          logger.info('Unpaused Temporal schedule', { scheduleId: oldScheduleId, profileId: savedProfile.id.attributes.value });
         }
       } catch (error) {
         logger.error('Failed to update Temporal schedule', {
           error,
+          scheduleId: oldScheduleId,
+          profileId: savedProfile.id.attributes.value,
+        });
+        savedProfile.setWorkflowStatus('failed', principal.userId);
+        await integrationProfileRepository.save(savedProfile);
+      }
+    }
+    // If no schedule exists but profile is now active with schedule, create one
+    else if (!oldScheduleId && isActive && hasSchedule) {
+      logger.info('Creating schedule for updated profile', {
+        profileId: savedProfile.id.attributes.value,
+      });
+      
+      const workflowId = oldWorkflowId || `workflow-${savedProfile.id.attributes.value}`;
+      const scheduleId = `schedule-${savedProfile.id.attributes.value}`;
+      
+      if (!oldWorkflowId) {
+        savedProfile.setTemporalWorkflowId(workflowId, principal.userId);
+      }
+      savedProfile.setTemporalScheduleId(scheduleId, principal.userId);
+      savedProfile.setWorkflowStatus('active', principal.userId);
+      
+      try {
+        await temporalClient.createSchedule({
+          scheduleId,
+          workflowId,
+          workflowType: 'etlWorkflow',
+          input: savedProfile.getWorkflowConfig(),
+        });
+        
+        await integrationProfileRepository.save(savedProfile);
+        scheduleAction = 'created';
+        logger.info('Created Temporal schedule for updated profile', { scheduleId, profileId: savedProfile.id.attributes.value });
+      } catch (error) {
+        logger.error('Failed to create Temporal schedule', {
+          error,
           scheduleId,
           profileId: savedProfile.id.attributes.value,
         });
-        // Don't fail the update if Temporal operations fail
+        savedProfile.setWorkflowStatus('failed', principal.userId);
+        await integrationProfileRepository.save(savedProfile);
       }
     }
-    // If no workflow exists but profile is now active with schedule, create one
-    else if (!workflowConfig && isActive && hasSchedule) {
-      logger.info('Creating workflow config for updated profile', {
-        profileId: savedProfile.id.attributes.value,
-      });
-      // TODO: Create workflow config and schedule (similar to create use case)
-      // For now, log this case - it shouldn't happen in normal flow
-    }
 
-    // Extract sourceType, sourceUrl, and fieldMappings from connectionSettings if available
-    const sourceType = savedProfile.attributes.connectionSettings?.['sourceType'] as string | undefined;
-    const sourceUrl = savedProfile.attributes.connectionSettings?.['sourceUrl'] as string | undefined;
-    const fieldMappings = savedProfile.attributes.connectionSettings?.['fieldMappings'] as unknown[] | undefined;
+    // Publish event log
+    const eventDetails: EventLogDetails = {
+      profileId: savedProfile.id.attributes.value,
+      tenantId: resolvedTenantId.attributes.value,
+      updatedBy: principal.userId.attributes.value,
+      updatedAt: savedProfile.updatedAt.toISOString(),
+      wasActive,
+      isActive: savedProfile.attributes.isActive,
+      scheduleAction,
+    };
+    events.add(key, eventDetails);
 
     return {
       profile: {
@@ -184,13 +186,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         type: savedProfile.attributes.type,
         isActive: savedProfile.attributes.isActive,
         credentials: savedProfile.attributes.credentials,
-        connectionSettings: savedProfile.attributes.connectionSettings ?? null,
-        destination: savedProfile.attributes.destination ?? null,
-        ...(sourceType !== undefined && { sourceType }),
-        ...(sourceUrl !== undefined && { sourceUrl }),
-        ...(fieldMappings !== undefined && { fieldMappings }),
-        triggerIntervalSeconds: savedProfile.attributes.triggerIntervalSeconds ?? null,
-        triggerCronSchedule: savedProfile.attributes.triggerCronSchedule ?? null,
+        destinationService: savedProfile.attributes.destinationService ?? null,
         updatedAt: savedProfile.updatedAt.toISOString(),
       },
     };
