@@ -18,7 +18,7 @@ describe('PgDefaultPasswordRepo', () => {
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
-  });
+  }, 60000);
 
   afterAll(async () => {
     await snapshot.pgContainer.stop();
