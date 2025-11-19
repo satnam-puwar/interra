@@ -104,7 +104,7 @@ describe('User2FaService', () => {
         '2fa-activation-code:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
-      expect(mockRepo.generateTotpSecret).toHaveBeenCalledWith(principal.tenantId.attributes.value);
+      expect(mockRepo.generateTotpSecret).toHaveBeenCalledWith(principal.tenantId);
       expect(result).toEqual({
         message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
         secret: 'test-secret',
