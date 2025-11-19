@@ -112,7 +112,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    *
    * Validates the verification code and enables 2FA in both FusionAuth and local database.
    * For email method, requires email parameter.
-   * For authenticator method, requires secret from send2FaCode.
+   * For authenticator method, requires secret from generateTotpSecret.
    *
    * @param body - Request containing tenant ID, authId, method, code, and method-specific fields
    * @returns Response confirming 2FA activation
@@ -129,7 +129,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
     if (body.method === 'authenticator') {
       if (body.secret === undefined || body.secret === null || body.secret.trim() === '') {
-        throw new BadValueError('Secret is required for authenticator method. Call send-code first to get the secret.');
+        throw new BadValueError('Secret is required for authenticator method. Call generateTotpSecret first to get the secret.');
       }
     }
 
