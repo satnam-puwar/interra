@@ -44,6 +44,20 @@ const deactivate2faRequestSchema = Type.Object({
   code: Type.String(),
 });
 
+const sendCodeResponse = Type.Object({
+  message: Type.String(),
+  secret: Type.Optional(Type.String()),
+  secretBase32Encoded: Type.Optional(
+    Type.String({ description: 'Base32 encoded secret for authenticator app (frontend generates QR code)' }),
+  ),
+});
+
+const activate2FaResponse = Type.Object({
+  message: Type.String(),
+  twoFactorId: Type.Optional(Type.String()),
+  code: Type.Optional(Type.String()),
+});
+
 const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { user2FaService } = fastify.diContainer;
 
@@ -63,13 +77,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         headers: tenantHeaderSchema,
         body: activationCodeRequestSchema,
         response: {
-          200: Type.Object({
-            message: Type.String(),
-            secret: Type.Optional(Type.String()),
-            secretBase32Encoded: Type.Optional(
-              Type.String({ description: 'Base32 encoded secret for authenticator app (frontend generates QR code)' }),
-            ),
-          }),
+          200: sendCodeResponse,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -126,11 +134,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         headers: tenantHeaderSchema,
         body: activate2faRequestSchema,
         response: {
-          200: Type.Object({
-            message: Type.String(),
-            twoFactorId: Type.Optional(Type.String()),
-            code: Type.Optional(Type.String()),
-          }),
+          200: activate2FaResponse,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],

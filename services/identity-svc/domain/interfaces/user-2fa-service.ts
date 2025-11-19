@@ -10,11 +10,7 @@ export type User2FaRequest = {
 
 export type UserCodeRequest = {
   tenantId: UUID;
-<<<<<<< HEAD
-  userId: UUID;
-=======
   authId: UUID;
->>>>>>> ebb94167f5b9b58b7f651df2f246008af0bf28d9
   method: 'email';
   email: string | undefined;
 };
