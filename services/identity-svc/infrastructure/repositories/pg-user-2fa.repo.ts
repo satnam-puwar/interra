@@ -12,6 +12,7 @@ import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { Kysely } from 'kysely';
 import { BadValueError, NotFoundError, ForbiddenError } from '@intterra/errors';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export class PgUser2FaRepo implements IUser2FaRepository {
   private readonly config: ExternalauthConfig;
@@ -68,12 +69,12 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @throws {ForbiddenError} When FusionAuth API call fails
    * @throws {BadValueError} When returns invalid data
    */
-  async generateTotpSecret(tenantId: string): Promise<Send2FaCodeResponse> {
+  async generateTotpSecret(tenantId: UUID): Promise<Send2FaCodeResponse> {
     const fetchResponse = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'X-FusionAuth-TenantId': tenantId,
+        'X-FusionAuth-TenantId': tenantId.attributes.value,
         Authorization: this.config.apiKey ?? '',
       },
     });

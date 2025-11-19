@@ -33,7 +33,7 @@ export class User2FaService implements IUser2FaService {
     // Handle method-specific logic in service layer
     if (body.method === 'authenticator') {
       // For authenticator method, generate TOTP secret directly
-      return await this.user2FaRepo.generateTotpSecret(body.tenantId.attributes.value);
+      return await this.user2FaRepo.generateTotpSecret(body.tenantId);
     }
 
     // Email method validations
