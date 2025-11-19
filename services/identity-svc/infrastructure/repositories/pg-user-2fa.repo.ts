@@ -133,8 +133,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       }
     }
 
-    let fusionAuthActivated = false;
-
     try {
       const payload: User2FaPayload = {
         method: body.method,
@@ -155,7 +153,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (!response.ok) {
         throw new ForbiddenError('Failed to activate 2FA');
       }
-      fusionAuthActivated = true;
       await this._client
         .updateTable('identity.users')
         .set({ twoFactorEnabled: true })
@@ -165,14 +162,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       const result = (await response.json()) as Activate2FaResponse;
       return result;
     } catch (error) {
-      if (fusionAuthActivated) {
-        await this._client
-          .updateTable('identity.users')
-          .set({ twoFactorEnabled: true })
-          .set({ twoFactorMethod: body.method })
-          .where('authId', '=', body.authId.attributes.value)
-          .execute();
-      }
       // Re-throw the original error if it's already a known error type
       if (error instanceof BadValueError || error instanceof NotFoundError) {
         throw error;
@@ -195,8 +184,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
    */
   async deactivate2Fa(body: User2FaDeactivateRequest): Promise<string> {
-    let fusionAuthDeactivated = false;
-
     try {
       const userDataExternal = await fetch(`${this.config.baseUrl}/api/user/${body.authId.attributes.value}`, {
         method: 'GET',
@@ -242,7 +229,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       if (!response.ok) {
         throw new ForbiddenError('Failed to deactivate 2FA');
       }
-      fusionAuthDeactivated = true;
 
       await this._client
         .updateTable('identity.users')
@@ -253,14 +239,6 @@ export class PgUser2FaRepo implements IUser2FaRepository {
 
       return '2Fa deactivated successfully';
     } catch (error) {
-      if (fusionAuthDeactivated) {
-        await this._client
-          .updateTable('identity.users')
-          .set({ twoFactorEnabled: false })
-          .set({ twoFactorMethod: body.method })
-          .where('authId', '=', body.authId.attributes.value)
-          .execute();
-      }
       // Re-throw the original error if it's already a known error type
       if (error instanceof BadValueError || error instanceof NotFoundError) {
         throw error;
