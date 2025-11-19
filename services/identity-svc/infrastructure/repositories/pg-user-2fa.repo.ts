@@ -169,12 +169,16 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       }
 
       // Only update the database after successful validation
-      await this._client
+      const updateResult = await this._client
         .updateTable('identity.users')
         .set({ twoFactorEnabled: true })
         .set({ twoFactorMethod: body.method })
         .where('authId', '=', body.authId.attributes.value)
         .execute();
+
+      if (updateResult.length === 0 || Number(updateResult[0].numUpdatedRows) === 0) {
+        throw new NotFoundError(`User with authId ${body.authId.attributes.value} not found`);
+      }
 
       const activate2FaResponse: Activate2FaResponse = {
         recoveryCodes: result.recoveryCodes,
@@ -250,12 +254,16 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         throw new ForbiddenError('Failed to deactivate 2FA');
       }
 
-      await this._client
+      const updateResult = await this._client
         .updateTable('identity.users')
         .set({ twoFactorEnabled: false })
         .set({ twoFactorMethod: body.method })
         .where('authId', '=', body.authId.attributes.value)
         .execute();
+
+      if (updateResult.length === 0 || Number(updateResult[0].numUpdatedRows) === 0) {
+        throw new NotFoundError(`User with authId ${body.authId.attributes.value} not found`);
+      }
 
       return '2Fa deactivated successfully';
     } catch (error) {
