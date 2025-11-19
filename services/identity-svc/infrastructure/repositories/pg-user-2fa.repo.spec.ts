@@ -127,7 +127,7 @@ describe('PgUser2FaRepo', () => {
       // secret is missing
     };
     await expect(repo.activate2Fa(body)).rejects.toThrow(
-      'Secret is required for authenticator method. Call send-code first to get the secret.',
+      'Secret is required for authenticator method. Call generateTotpSecret first to get the secret.',
     );
   });
 
