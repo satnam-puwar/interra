@@ -25,11 +25,6 @@ const logger = pino({
 let container: ProximityAlertsDIContainer | null = null;
 let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
 
-/**
- * Process incident events from Service Bus queue.
- * Validates events against schema and prepares them for processing.
- * Business logic integration with the proximity-alerts service will be added later.
- */
 // Compile schema once at module initialization
 const incidentEventSchemaValidator = TypeCompiler.Compile(incidentEventSchema);
 
