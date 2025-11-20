@@ -1,5 +1,4 @@
 import { proxyActivities } from '@temporalio/workflow';
-import { Effect, Match, pipe } from 'effect';
 import type * as activities from '../activities';
 
 // Fetch activities don't need dependency injection
@@ -52,137 +51,94 @@ export interface CloudPullWorkflowResult {
 }
 
 /**
- * Fetch data based on data source type using Effect Match pattern
- */
-const fetchDataBySourceType = (
-  dataSourceType: CloudPullWorkflowInput['dataSourceType'],
-  dataSourceConfig: CloudPullWorkflowInput['dataSourceConfig'],
-): Promise<
-  | activities.DatabaseFetchResult
-  | activities.WebServiceFetchResult
-  | activities.ESRIServiceFetchResult
-  | activities.FileLocationFetchResult
-> =>
-  Match.value(dataSourceType).pipe(
-    Match.when('database', () => fetchFromDatabase(dataSourceConfig as activities.DatabaseFetchConfig)),
-    Match.when('web_service', () => fetchFromWebService(dataSourceConfig as activities.WebServiceFetchConfig)),
-    Match.when('esri_service', () => fetchFromESRIService(dataSourceConfig as activities.ESRIServiceFetchConfig)),
-    Match.when('file_location', () => fetchFromFileLocation(dataSourceConfig as activities.FileLocationFetchConfig)),
-    Match.exhaustive,
-  );
-
-/**
- * Validate fetch result using Effect pipe
- */
-const validateFetchResult = (
-  fetchResult:
-    | activities.DatabaseFetchResult
-    | activities.WebServiceFetchResult
-    | activities.ESRIServiceFetchResult
-    | activities.FileLocationFetchResult,
-  dataSourceType: string,
-) =>
-  pipe(
-    Effect.sync(() => fetchResult),
-    Effect.flatMap((result) =>
-      result.success
-        ? Effect.succeed(result)
-        : Effect.fail(new Error(result.error || `Failed to fetch data from ${dataSourceType}`)),
-    ),
-    Effect.flatMap((result) =>
-      result.recordCount && result.recordCount > 0 && result.data && result.data.length > 0
-        ? Effect.succeed(result)
-        : Effect.succeed({ ...result, isEmpty: true } as const),
-    ),
-  );
-
-/**
- * Store data in ODS using Effect pipe
- */
-const storeData = (
-  profileId: string,
-  data: unknown[],
-) =>
-  pipe(
-    Effect.tryPromise({
-      try: () =>
-        ingestEntitiesToODS({
-          entities: data.map(item => ({
-            externalId: String((item as any).id || crypto.randomUUID()),
-            data: item as Record<string, unknown>,
-          })),
-          integrationId: profileId,
-          createdBy: profileId,
-        }),
-      catch: (error) => new Error(`Failed to store data: ${error}`),
-    }),
-    Effect.flatMap((storeResult) =>
-      storeResult.storedCount > 0
-        ? Effect.succeed(storeResult)
-        : Effect.fail(new Error('Failed to store data in ODS')),
-    ),
-  );
-
-/**
- * Create workflow result object
- */
-const createWorkflowResult = (
-  success: boolean,
-  recordsFetched: number,
-  recordsStored: number,
-  errors: string[] = [],
-): CloudPullWorkflowResult => ({
-  success,
-  recordsFetched,
-  recordsStored,
-  ...(errors.length > 0 && { errors }),
-  completedAt: new Date().toISOString(),
-});
-
-/**
  * Cloud Pull Workflow for fetching data from external sources
  * Supports Database, Web Service, ESRI, and File Location data sources
- * Uses Effect for functional workflow composition and error handling
  */
 export async function cloudPullWorkflow(input: CloudPullWorkflowInput): Promise<CloudPullWorkflowResult> {
-  type FetchResult =
-    | activities.DatabaseFetchResult
-    | activities.WebServiceFetchResult
-    | activities.ESRIServiceFetchResult
-    | activities.FileLocationFetchResult;
-
-  // Create Effect program for the entire workflow
-  const workflowProgram = pipe(
+  try {
     // Step 1: Fetch data based on source type
-    Effect.tryPromise({
-      try: () => fetchDataBySourceType(input.dataSourceType, input.dataSourceConfig),
-      catch: (error) => new Error(`Failed to fetch data: ${error}`),
-    }),
+    let fetchResult:
+      | activities.DatabaseFetchResult
+      | activities.WebServiceFetchResult
+      | activities.ESRIServiceFetchResult
+      | activities.FileLocationFetchResult;
+
+    switch (input.dataSourceType) {
+      case 'database':
+        fetchResult = await fetchFromDatabase(input.dataSourceConfig as activities.DatabaseFetchConfig);
+        break;
+      case 'web_service':
+        fetchResult = await fetchFromWebService(input.dataSourceConfig as activities.WebServiceFetchConfig);
+        break;
+      case 'esri_service':
+        fetchResult = await fetchFromESRIService(input.dataSourceConfig as activities.ESRIServiceFetchConfig);
+        break;
+      case 'file_location':
+        fetchResult = await fetchFromFileLocation(input.dataSourceConfig as activities.FileLocationFetchConfig);
+        break;
+      default:
+        throw new Error(`Unsupported data source type: ${input.dataSourceType}`);
+    }
+
     // Step 2: Validate fetch result
-    Effect.flatMap((fetchResult: FetchResult) => validateFetchResult(fetchResult, input.dataSourceType)),
-    // Step 3: Process result - either return early for empty data or continue to store
-    Effect.flatMap((validatedResult) => {
-      const result = validatedResult as FetchResult & { isEmpty?: boolean };
+    if (!fetchResult.success) {
+      return {
+        success: false,
+        recordsFetched: 0,
+        recordsStored: 0,
+        errors: [fetchResult.error || `Failed to fetch data from ${input.dataSourceType}`],
+        completedAt: new Date().toISOString(),
+      };
+    }
 
-      if (result.isEmpty) {
-        return Effect.succeed(createWorkflowResult(true, 0, 0, ['No data fetched from source']));
-      }
+    // Step 3: Check if data is empty
+    const recordsFetched = fetchResult.recordCount || 0;
+    const data = (fetchResult.data || []) as Record<string, unknown>[];
 
-      const recordsFetched = result.recordCount || 0;
-      const data = (result.data || []) as Record<string, unknown>[];
+    if (recordsFetched === 0 || data.length === 0) {
+      return {
+        success: true,
+        recordsFetched: 0,
+        recordsStored: 0,
+        errors: ['No data fetched from source'],
+        completedAt: new Date().toISOString(),
+      };
+    }
 
-      // Step 4: Store data in ODS
-      return pipe(
-        storeData(input.profileId, data),
-        Effect.map((storeResult) => createWorkflowResult(true, recordsFetched, storeResult.storedCount)),
-      );
-    }),
-    // Step 5: Handle errors
-    Effect.catchAll((error) =>
-      Effect.succeed(createWorkflowResult(false, 0, 0, [error instanceof Error ? error.message : String(error)])),
-    ),
-  );
+    // Step 4: Store data in ODS
+    const storeResult = await ingestEntitiesToODS({
+      entities: data.map((item) => ({
+        externalId: String((item as any).id || crypto.randomUUID()),
+        data: item,
+      })),
+      integrationId: input.profileId,
+      createdBy: input.profileId,
+    });
 
-  // Run the Effect program and return result
-  return Effect.runPromise(workflowProgram);
+    if (storeResult.storedCount === 0) {
+      return {
+        success: false,
+        recordsFetched,
+        recordsStored: 0,
+        errors: storeResult.errors || ['Failed to store data in ODS'],
+        completedAt: new Date().toISOString(),
+      };
+    }
+
+    // Success
+    return {
+      success: true,
+      recordsFetched,
+      recordsStored: storeResult.storedCount,
+      completedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      recordsFetched: 0,
+      recordsStored: 0,
+      errors: [error instanceof Error ? error.message : String(error)],
+      completedAt: new Date().toISOString(),
+    };
+  }
 }

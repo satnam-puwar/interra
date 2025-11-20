@@ -11,7 +11,11 @@ import {
 
 export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
 
-export const destinationServiceEnum = Type.Literal('cad');
+export const destinationServiceEnum = Type.Union([
+  Type.Literal('cad'),
+  Type.Literal('attachment'),
+  Type.Literal('incident'),
+]);
 
 export const integrationProfileSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
@@ -73,7 +77,7 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
 
 export const listIntegrationProfilesQuerySchema = Type.Object({
   page: Type.Optional(Type.Number({ minimum: 1 })),
-  limit: Type.Optional(Type.Number({ minimum: 1, maximum: 100 })),
+  limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000 })),
   type: Type.Optional(Type.String()),
   isActive: Type.Optional(Type.Boolean()),
 });

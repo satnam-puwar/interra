@@ -175,49 +175,49 @@ export function decryptConfigCredentials(
 }
 
 /**
- * Synchronous version for direct config encryption (for repository use)
+ * Async version for direct config encryption (for repository use)
  * Handles configs with a credentials sub-object
  */
-export function encryptConfigCredentialsSync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
+export async function encryptConfigCredentialsAsync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
   config: T,
   encryptionKey: string,
-): T {
+): Promise<T> {
   if (!config || !config.credentials) {
     return config;
   }
 
-  const result = Effect.runSync(encryptConfigCredentials(config as any, encryptionKey));
+  const result = await Effect.runPromise(encryptConfigCredentials(config as any, encryptionKey));
   return result as T;
 }
 
 /**
- * Synchronous version for direct config decryption (for repository use)
+ * Async version for direct config decryption (for repository use)
  * Handles configs with a credentials sub-object
  */
-export function decryptConfigCredentialsSync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
+export async function decryptConfigCredentialsAsync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
   config: T,
   encryptionKey: string,
-): T {
+): Promise<T> {
   if (!config || !config.credentials) {
     return config;
   }
 
-  const result = Effect.runSync(decryptConfigCredentials(config as any, encryptionKey));
+  const result = await Effect.runPromise(decryptConfigCredentials(config as any, encryptionKey));
   return result as T;
 }
 
 /**
  * Encrypt database config (password is a direct field, not in credentials object)
  */
-export function encryptDatabaseConfigSync<T extends { password?: string } | null | undefined>(
+export async function encryptDatabaseConfigAsync<T extends { password?: string } | null | undefined>(
   config: T,
   encryptionKey: string,
-): T {
+): Promise<T> {
   if (!config || !config.password) {
     return config;
   }
 
-  const encryptedPassword = Effect.runSync(encrypt(config.password, encryptionKey));
+  const encryptedPassword = await Effect.runPromise(encrypt(config.password, encryptionKey));
   return {
     ...config,
     password: encryptedPassword,
@@ -227,10 +227,10 @@ export function encryptDatabaseConfigSync<T extends { password?: string } | null
 /**
  * Decrypt database config (password is a direct field, not in credentials object)
  */
-export function decryptDatabaseConfigSync<T extends { password?: string } | null | undefined>(
+export async function decryptDatabaseConfigAsync<T extends { password?: string } | null | undefined>(
   config: T,
   encryptionKey: string,
-): T {
+): Promise<T> {
   if (!config || !config.password) {
     return config;
   }
@@ -240,7 +240,7 @@ export function decryptDatabaseConfigSync<T extends { password?: string } | null
     return config;
   }
 
-  const decryptedPassword = Effect.runSync(decrypt(config.password, encryptionKey));
+  const decryptedPassword = await Effect.runPromise(decrypt(config.password, encryptionKey));
   return {
     ...config,
     password: decryptedPassword,

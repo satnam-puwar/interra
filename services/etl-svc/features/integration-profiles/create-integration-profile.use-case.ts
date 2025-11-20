@@ -296,7 +296,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       Effect.flatMap((profile) =>
         Effect.tryPromise({
           try: () => integrationProfileRepository.save(profile),
-          catch: (error) => new Error(`Failed to save profile: ${error}`),
+          catch: (error) => new Error(`Failed to save profile: ${error instanceof Error ? error.message : String(error)}`),
         }),
       ),
       // Step 4: Create Temporal schedule if active
@@ -307,7 +307,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
               Effect.flatMap(({ profile, scheduleCreated }) =>
                 Effect.tryPromise({
                   try: () => integrationProfileRepository.save(profile),
-                  catch: (error) => new Error(`Failed to update profile with schedule: ${error}`),
+                  catch: (error) => new Error(`Failed to update profile with schedule: ${error instanceof Error ? error.message : String(error)}`),
                 }).pipe(Effect.map(() => ({ profile, scheduleCreated }))),
               ),
             )

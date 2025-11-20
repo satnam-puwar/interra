@@ -145,7 +145,7 @@ const pauseSchedule = (
     },
     catch: (error) => {
       logger.error('Failed to pause Temporal schedule', { error, scheduleId, profileId });
-      return new Error(`Failed to pause schedule: ${error}`);
+      return new Error(`Failed to pause schedule: ${error instanceof Error ? error.message : String(error)}`);
     },
   });
 
@@ -164,7 +164,7 @@ const unpauseSchedule = (
     },
     catch: (error) => {
       logger.error('Failed to unpause Temporal schedule', { error, scheduleId, profileId });
-      return new Error(`Failed to unpause schedule: ${error}`);
+      return new Error(`Failed to unpause schedule: ${error instanceof Error ? error.message : String(error)}`);
     },
   });
 
@@ -206,7 +206,7 @@ const createSchedule = (
         scheduleId: `schedule-${profile.id.attributes.value}`,
         profileId: profile.id.attributes.value,
       });
-      return new Error(`Failed to create schedule: ${error}`);
+      return new Error(`Failed to create schedule: ${error instanceof Error ? error.message : String(error)}`);
     },
   });
 

@@ -20,10 +20,10 @@ import type {
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { ETLDatabase, IntegrationProfileRow } from '../database/database';
 import {
-  encryptConfigCredentialsSync,
-  decryptConfigCredentialsSync,
-  encryptDatabaseConfigSync,
-  decryptDatabaseConfigSync,
+  encryptConfigCredentialsAsync,
+  decryptConfigCredentialsAsync,
+  encryptDatabaseConfigAsync,
+  decryptDatabaseConfigAsync,
 } from '../utils/encryption';
 
 export class PgIntegrationProfileRepository implements IIntegrationProfileRepository {
@@ -44,6 +44,22 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
       }
 
+      // Encrypt configs before saving
+      const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
+        entity.attributes.dbConfig
+          ? encryptDatabaseConfigAsync(entity.attributes.dbConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.webServiceConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.webServiceConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.esriConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.esriConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.fileLocationConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.fileLocationConfig, this.encryptionKey)
+          : Promise.resolve(null),
+      ]);
+
       const result = await this.db
         .updateTable('etl.integration_profiles')
         .set({
@@ -52,18 +68,10 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           destinationService: entity.attributes.destinationService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: entity.attributes.dbConfig 
-            ? JSON.stringify(encryptDatabaseConfigSync(entity.attributes.dbConfig, this.encryptionKey))
-            : null,
-          webServiceConfig: entity.attributes.webServiceConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.webServiceConfig, this.encryptionKey))
-            : null,
-          esriConfig: entity.attributes.esriConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.esriConfig, this.encryptionKey))
-            : null,
-          fileLocationConfig: entity.attributes.fileLocationConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.fileLocationConfig, this.encryptionKey))
-            : null,
+          dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
+          webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
+          esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
+          fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
@@ -77,8 +85,24 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      return this.mapToEntity(result);
+      return await this.mapToEntity(result);
     } else {
+      // Encrypt configs before saving
+      const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
+        entity.attributes.dbConfig
+          ? encryptDatabaseConfigAsync(entity.attributes.dbConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.webServiceConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.webServiceConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.esriConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.esriConfig, this.encryptionKey)
+          : Promise.resolve(null),
+        entity.attributes.fileLocationConfig
+          ? encryptConfigCredentialsAsync(entity.attributes.fileLocationConfig, this.encryptionKey)
+          : Promise.resolve(null),
+      ]);
+
       const result = await this.db
         .insertInto('etl.integration_profiles')
         .values({
@@ -89,18 +113,10 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           destinationService: entity.attributes.destinationService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: entity.attributes.dbConfig 
-            ? JSON.stringify(encryptDatabaseConfigSync(entity.attributes.dbConfig, this.encryptionKey))
-            : null,
-          webServiceConfig: entity.attributes.webServiceConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.webServiceConfig, this.encryptionKey))
-            : null,
-          esriConfig: entity.attributes.esriConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.esriConfig, this.encryptionKey))
-            : null,
-          fileLocationConfig: entity.attributes.fileLocationConfig 
-            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.fileLocationConfig, this.encryptionKey))
-            : null,
+          dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
+          webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
+          esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
+          fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
@@ -114,7 +130,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .returningAll()
         .executeTakeFirstOrThrow();
 
-      return this.mapToEntity(result);
+      return await this.mapToEntity(result);
     }
   }
 
@@ -127,7 +143,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
-    return result ? this.mapToEntity(result) : null;
+    return result ? await this.mapToEntity(result) : null;
   }
 
   async findMany(
@@ -162,7 +178,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     ]);
 
     return {
-      data: results.map((row) => this.mapToEntity(row)),
+      data: await Promise.all(results.map((row) => this.mapToEntity(row))),
       total: Number(countResult.count),
       page,
       limit,
@@ -182,7 +198,22 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       .execute();
   }
 
-  private mapToEntity(row: IntegrationProfileRow): IntegrationProfile {
+  private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {
+    const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
+      row.dbConfig
+        ? decryptDatabaseConfigAsync(row.dbConfig as DatabaseConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      row.webServiceConfig
+        ? decryptConfigCredentialsAsync(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      row.esriConfig
+        ? decryptConfigCredentialsAsync(row.esriConfig as ESRIConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      row.fileLocationConfig
+        ? decryptConfigCredentialsAsync(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
+        : Promise.resolve(null),
+    ]);
+
     return IntegrationProfile.create(
       {
         tenantId: new UUID(row.tenantId),
@@ -191,18 +222,10 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         destinationService: row.destinationService ? (row.destinationService as DestinationService) : null,
         profileName: row.profileName ?? null,
         dataSourceType: row.dataSourceType as DataSourceType | null ?? null,
-        dbConfig: row.dbConfig 
-          ? decryptDatabaseConfigSync(row.dbConfig as DatabaseConfig, this.encryptionKey)
-          : null,
-        webServiceConfig: row.webServiceConfig
-          ? decryptConfigCredentialsSync(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
-          : null,
-        esriConfig: row.esriConfig 
-          ? decryptConfigCredentialsSync(row.esriConfig as ESRIConfig, this.encryptionKey)
-          : null,
-        fileLocationConfig: row.fileLocationConfig 
-          ? decryptConfigCredentialsSync(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
-          : null,
+        dbConfig,
+        webServiceConfig,
+        esriConfig,
+        fileLocationConfig,
         scheduleType: row.scheduleType as ScheduleType | null ?? null,
         scheduleConfig: row.scheduleConfig as ScheduleConfig | null ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,
