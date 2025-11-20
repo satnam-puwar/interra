@@ -1,25 +1,5 @@
 name: Deploy OpenAPI Docs
 
-# Documentation Comment:
-#
-# This workflow deploys the OpenAPI documentation site and specs to Azure Storage.
-# It runs on merge to dev branch, generating and uploading OpenAPI specs for changed
-# services, then building and deploying the static docs app.
-#
-# Pattern B Implementation:
-# - OpenAPI specs are generated during CI and uploaded to Azure Storage
-# - Only changed services have their specs regenerated
-# - Docs app is built and deployed to Azure Storage static website
-# - Both are served via Azure Frontdoor CDN
-#
-# Required Variables:
-# - DOCS_STORAGE_ACCOUNT: Azure Storage account name for docs hosting
-# - DOCS_STORAGE_CONTAINER: Container name for OpenAPI specs (default: openapi)
-# - AZURE_CLOUD_TYPE: Type of Azure cloud environment (e.g., AzureCloud, AzureUSGovernment)
-# - AZURE_CLIENT_ID: Client ID for Azure authentication
-# - AZURE_TENANT_ID: Tenant ID for Azure authentication
-# - AZURE_SUBSCRIPTION_ID: Subscription ID for Azure authentication
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -28,108 +8,13 @@ on:
   push:
     branches:
       - dev
-    paths:
-      - ".github/workflows/deploy-openapi-docs.yml"
-      - "apps/docs/**"
-      - "services/*/adapters/http/**"
-      - "services/*/features/**"
-      - "lib/http/**"
   
-  workflow_dispatch:
-    inputs:
-      force_rebuild_all_specs:
-        description: "Force rebuild all service specs regardless of changes"
-        required: false
-        type: boolean
-        default: false
+  workflow_dispatch: {}
 
 jobs:
-  detect-changes:
-    name: Detect Changed Services
-    runs-on: ubuntu-latest
-    outputs:
-      services: ${{ steps.detect.outputs.services }}
-      has_changes: ${{ steps.detect.outputs.has_changes }}
-      docs_changed: ${{ steps.detect.outputs.docs_changed }}
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      
-      - name: Detect changed services
-        id: detect
-        env:
-          FORCE_REBUILD_ALL: ${{ github.event.inputs.force_rebuild_all_specs }}
-        run: |
-          # Service configuration
-          declare -A SERVICES=(
-            ["attachment-svc"]="attachment-v1.json"
-            ["event-log-svc"]="event-log-v1.json"
-            ["identity-svc"]="identity-v1.json"
-            ["incident-svc"]="incident-v1.json"
-            ["public-users"]="public-users-v1.json"
-            ["cad-svc"]="cad-v1.json"
-          )
-          
-          ALL_SERVICE_NAMES=("${!SERVICES[@]}")
-          CHANGED_SERVICES=()
-          HAS_CHANGES=false
-          DOCS_CHANGED=false
-          
-          if [[ "$FORCE_REBUILD_ALL" == "true" ]]; then
-            echo "Force rebuild all specs requested"
-            CHANGED_SERVICES=("${ALL_SERVICE_NAMES[@]}")
-            HAS_CHANGES=true
-          else
-            # Detect changed services
-            BASE_SHA="${{ github.event.before }}"
-            HEAD_SHA="${{ github.sha }}"
-            
-            if [[ -z "$BASE_SHA" || "$BASE_SHA" == "0000000000000000000000000000000000000000" ]]; then
-              echo "No valid base SHA - building all services"
-              CHANGED_SERVICES=("${ALL_SERVICE_NAMES[@]}")
-              HAS_CHANGES=true
-            else
-              echo "Checking for changes in services..."
-              for service in "${ALL_SERVICE_NAMES[@]}"; do
-                # Check if service routes, features, or lib/http changed
-                if git diff --name-only "$BASE_SHA..$HEAD_SHA" | grep -E "^(services/$service/(adapters/http|features)|lib/http)"; then
-                  echo "Service $service has changes"
-                  CHANGED_SERVICES+=("$service")
-                  HAS_CHANGES=true
-                fi
-              done
-              
-              # Check if docs app changed
-              if git diff --name-only "$BASE_SHA..$HEAD_SHA" | grep -E "^apps/docs"; then
-                echo "Docs app has changes"
-                DOCS_CHANGED=true
-              fi
-            fi
-          fi
-          
-          # Convert array to JSON
-          SERVICES_JSON=$(printf '%s\n' "${CHANGED_SERVICES[@]}" | jq -R . | jq -s .)
-          
-          echo "services=$SERVICES_JSON" >> $GITHUB_OUTPUT
-          echo "has_changes=$HAS_CHANGES" >> $GITHUB_OUTPUT
-          echo "docs_changed=$DOCS_CHANGED" >> $GITHUB_OUTPUT
-          
-          echo "Changed services: ${CHANGED_SERVICES[*]}"
-          echo "Has changes: $HAS_CHANGES"
-          echo "Docs changed: $DOCS_CHANGED"
-
   export-specs:
     name: Export OpenAPI Specs
     runs-on: ubuntu-latest
-    needs: detect-changes
-    if: needs.detect-changes.outputs.has_changes == 'true'
-    
-    strategy:
-      matrix:
-        service: ${{ fromJson(needs.detect-changes.outputs.services) }}
     
     steps:
       - name: Checkout code
@@ -169,10 +54,6 @@ jobs:
   build-docs:
     name: Build Docs App
     runs-on: ubuntu-latest
-    needs: detect-changes
-    if: |
-      needs.detect-changes.outputs.has_changes == 'true' || 
-      needs.detect-changes.outputs.docs_changed == 'true'
     
     steps:
       - name: Checkout code
@@ -206,10 +87,8 @@ jobs:
   deploy:
     name: Deploy to Azure Storage
     runs-on: ubuntu-latest
-    needs: [detect-changes, export-specs, build-docs]
-    if: |
-      always() && 
-      (needs.export-specs.result == 'success' || needs.build-docs.result == 'success')
+    needs: [export-specs, build-docs]
+    if: ${{ false }} && (needs.export-specs.result == 'success' || needs.build-docs.result == 'success')
     
     steps:
       - name: Azure Login
@@ -270,7 +149,6 @@ jobs:
           echo "✓ Uploaded docs app to Azure Storage static website"
       
       - name: Purge Azure CDN cache
-        if: always()
         continue-on-error: true
         run: |
           # Purge Frontdoor cache if configured
@@ -290,16 +168,12 @@ jobs:
   summary:
     name: Deployment Summary
     runs-on: ubuntu-latest
-    needs: [detect-changes, export-specs, build-docs, deploy]
-    if: always()
+    needs: [export-specs, build-docs, deploy]
     
     steps:
       - name: Summary
         run: |
           echo "# OpenAPI Docs Deployment Summary" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "## Changed Services" >> $GITHUB_STEP_SUMMARY
-          echo "${{ needs.detect-changes.outputs.services }}" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "## Deployment Status" >> $GITHUB_STEP_SUMMARY
           echo "- Spec Export: ${{ needs.export-specs.result }}" >> $GITHUB_STEP_SUMMARY
