@@ -132,7 +132,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
       });
 
       // Return 201 with created station (assume mediator returns an object with id and fields)
-      return reply.code(201).send(mapStationResponseToDTO(result, body.jurisdictions ?? []));
+      return reply.code(201).send(mapStationResponseToDTO(result));
     },
   });
 

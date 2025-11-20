@@ -42,14 +42,7 @@ export const stationResponseSchema = Type.Object({
     description: Type.Optional(Type.String()),
     identifier: Type.String(),
     agencyId: Type.String({ format: 'uuid' }),
-    jurisdictions: Type.Optional(
-      Type.Array(
-        Type.Object({
-          level: Type.Number({ minimum: 1, maximum: 4 }),
-          id: Type.String({ format: 'uuid' }),
-        }),
-      ),
-    ),
+    jurisdictions: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
     status: Type.Optional(Type.String({ enum: ['Operational', 'Under Construction', 'Out of Service'] })),
     startDate: Type.Optional(Type.String({ format: 'date-time' })),
     endDate: Type.Optional(Type.String({ format: 'date-time' })),
@@ -73,16 +66,15 @@ export type JurisdictionPayload = {
   id: string;
 }[];
 
-export function mapStationResponseToDTO(
-  station: Station,
-  jurisdictionData: JurisdictionPayload = [],
-): StationResponseDto {
+export function mapStationResponseToDTO(station: Station): StationResponseDto {
   const attrs: StationResponseDto['attributes'] = {
     tenantId: station.attributes.tenantId.attributes.value,
     name: station.attributes.title,
     identifier: station.attributes.identifier ?? '',
     agencyId: station.attributes.agencyId.attributes.value,
-    jurisdictions: jurisdictionData,
+    jurisdictions: station.attributes.jurisdictions
+      ? station.attributes.jurisdictions.map(id => id.attributes.value)
+      : [],
   };
 
   if (station.attributes.description != null) attrs.description = station.attributes.description;

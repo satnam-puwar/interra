@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { createMockStation } from '../../tests/fixtures';
 import { mapStationResponseToDTO } from './shared.schema';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { Station } from '@domain/entities/station.entity';
+import { user1Id, tenant1Id } from '../../tests/fixtures';
 
 describe('mapStationResponseToDTO', () => {
   it('maps a minimal station to DTO with only required fields', () => {
@@ -62,12 +64,9 @@ describe('mapStationResponseToDTO', () => {
       status: 'Under Construction',
     });
 
-    const jurisdictionsPayload = [
-      { level: 1, id: j1.attributes.value },
-      { level: 2, id: j2.attributes.value },
-    ];
+    const jurisdictionsPayload = [j1.attributes.value, j2.attributes.value];
 
-    const dto = mapStationResponseToDTO(station, jurisdictionsPayload);
+    const dto = mapStationResponseToDTO(station);
 
     expect(dto).toBeDefined();
     expect(dto.id).toBe(station.id.attributes.value);
@@ -90,5 +89,59 @@ describe('mapStationResponseToDTO', () => {
     expect(dto.attributes.active).toBe(false);
     expect(dto.attributes.version).toBe(2);
     expect(dto.attributes.status).toBe('Under Construction');
+  });
+
+  it('omits optional attributes when they are not present on the station', () => {
+    // create a station with only required fields via Station.create to avoid fixture defaults
+    const now = new Date();
+    const station = Station.create(
+      {
+        tenantId: tenant1Id,
+        title: 'Bare Station',
+        identifier: 'BARE-1',
+        agencyId: new UUID(),
+        // do not provide optional fields like description, address, state, country, coords
+        version: 1,
+        active: true,
+        status: 'Operational',
+      },
+      {
+        id: new UUID(),
+        createdAt: now,
+        createdBy: user1Id,
+        updatedAt: now,
+        updatedBy: user1Id,
+      },
+    );
+
+    const dto = mapStationResponseToDTO(station);
+
+    expect(dto).toBeDefined();
+    // Optional fields should be undefined when not set on the entity
+    expect(dto.attributes.description).toBeUndefined();
+    expect(dto.attributes.address1).toBeUndefined();
+    expect(dto.attributes.city).toBeUndefined();
+    expect(dto.attributes.state).toBeUndefined();
+    expect(dto.attributes.postalCode).toBeUndefined();
+    expect(dto.attributes.country).toBeUndefined();
+    expect(dto.attributes.latitude).toBeUndefined();
+    expect(dto.attributes.longitude).toBeUndefined();
+    expect(dto.attributes.staffingLevel).toBeUndefined();
+  });
+
+  it('maps an empty identifier to an empty string in the DTO', () => {
+    const station = createMockStation({ identifier: '' });
+    const dto = mapStationResponseToDTO(station);
+    expect(dto.attributes.identifier).toBe('');
+  });
+
+  it('handles a station whose jurisdictions field is falsy (null) and returns empty array', () => {
+    const station = createMockStation();
+    // simulate an older/stale entity where jurisdictions might be null
+    // (mutate for test only)
+    (station as any).attributes.jurisdictions = null;
+
+    const dto = mapStationResponseToDTO(station);
+    expect(dto.attributes.jurisdictions).toEqual([]);
   });
 });
