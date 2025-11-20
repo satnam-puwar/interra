@@ -1,6 +1,6 @@
 /**
  * Domain Schemas Index
- * 
+ *
  * Central export point for all domain schemas.
  * Import schemas from this file for convenience.
  */

@@ -81,7 +81,7 @@ const extractRecords = (response: ESRIResponse): Record<string, unknown>[] => {
   }
 
   const features = response.features || [];
-  const records = features.map((f) => f.attributes);
+  const records = features.map(f => f.attributes);
   return records;
 };
 
@@ -110,13 +110,7 @@ const fetchAllPages = async (
     return state;
   }
 
-  const url = buildQueryUrl(
-    config.endpointUrl,
-    state.offset,
-    pageSize,
-    config.queryParams,
-    token,
-  );
+  const url = buildQueryUrl(config.endpointUrl, state.offset, pageSize, config.queryParams, token);
 
   const response = await fetchPage(url, state.pageCount + 1, state.offset, pageSize, activity);
   const records = extractRecords(response);
@@ -141,7 +135,7 @@ const fetchAllPages = async (
   if (
     newState.offset > state.offset &&
     newState.pageCount < maxPages &&
-    (newState.allRecords.length - state.allRecords.length) === pageSize
+    newState.allRecords.length - state.allRecords.length === pageSize
   ) {
     return fetchAllPages(config, token, newState, maxPages, pageSize, activity);
   }
@@ -150,9 +144,7 @@ const fetchAllPages = async (
 };
 
 // Helper: Create success result
-const createSuccessResult = (
-  records: Record<string, unknown>[],
-): ESRIServiceFetchResult => ({
+const createSuccessResult = (records: Record<string, unknown>[]): ESRIServiceFetchResult => ({
   success: true,
   data: records,
   recordCount: records.length,
@@ -169,9 +161,7 @@ const createErrorResult = (error: Error): ESRIServiceFetchResult => ({
 /**
  * Fetch data from ESRI ArcGIS service with pagination support
  */
-export async function fetchFromESRIService(
-  config: ESRIServiceFetchConfig,
-): Promise<ESRIServiceFetchResult> {
+export async function fetchFromESRIService(config: ESRIServiceFetchConfig): Promise<ESRIServiceFetchResult> {
   const activity = Context.current();
   activity.log.info('Fetching data from ESRI service', {
     endpointUrl: config.endpointUrl,

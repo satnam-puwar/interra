@@ -41,11 +41,7 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (
-  repository: IIntegrationProfileRepository,
-  profileId: UUID,
-  tenantId: UUID,
-) => {
+const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
@@ -66,27 +62,26 @@ const validateProfileExists = (profile: any) => {
 /**
  * Helper: Format profile response
  */
-const formatProfileResponse = (profile: any): Response =>
-  ({
-    profile: {
-      id: profile.id.attributes.value,
-      tenantId: profile.attributes.tenantId.attributes.value,
-      type: profile.attributes.type,
-      isActive: profile.attributes.isActive,
-      destinationService: profile.attributes.destinationService ?? null,
-      profileName: profile.attributes.profileName ?? null,
-      dataSourceType: profile.attributes.dataSourceType ?? null,
-      dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
-      webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
-      esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
-      fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
-      scheduleType: profile.attributes.scheduleType ?? null,
-      scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
-      createdAt: profile.createdAt.toISOString(),
-      updatedAt: profile.updatedAt.toISOString(),
-      workflowConfig: profile.getWorkflowConfig(),
-    },
-  });
+const formatProfileResponse = (profile: any): Response => ({
+  profile: {
+    id: profile.id.attributes.value,
+    tenantId: profile.attributes.tenantId.attributes.value,
+    type: profile.attributes.type,
+    isActive: profile.attributes.isActive,
+    destinationService: profile.attributes.destinationService ?? null,
+    profileName: profile.attributes.profileName ?? null,
+    dataSourceType: profile.attributes.dataSourceType ?? null,
+    dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
+    webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
+    esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
+    fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
+    scheduleType: profile.attributes.scheduleType ?? null,
+    scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
+    createdAt: profile.createdAt.toISOString(),
+    updatedAt: profile.updatedAt.toISOString(),
+    workflowConfig: profile.getWorkflowConfig(),
+  },
+});
 
 export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;

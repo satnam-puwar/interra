@@ -1,11 +1,14 @@
 /**
  * Entity Data Schemas
- * 
+ *
  * TypeBox schemas for ODS entity data structures stored in the database.
  * These schemas are used for validation at the repository level.
  */
 
-import { Type, Static } from '@sinclair/typebox';
+/* eslint-disable @typescript-eslint/naming-convention */
+
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
 
 // ===== Raw Entity Schema =====
 

@@ -90,7 +90,7 @@ export class PgFieldMappingRepository implements IFieldMappingRepository {
       .orderBy('createdAt', 'asc')
       .execute();
 
-    return results.map((row) => this.mapToEntity(row));
+    return results.map(row => this.mapToEntity(row));
   }
 
   async delete(id: UUID, userId: UUID): Promise<void> {

@@ -26,7 +26,7 @@ async function fetchDatabaseData(config: DatabaseFetchConfig): Promise<Record<st
   // For now, return mock data structure
   // In production, use pg, mysql2, tedious, or oracledb based on dbType
   // Connection would use: config.host, config.port, config.database, config.username, config.password
-  
+
   const mockData: Record<string, unknown>[] = [
     {
       id: '1',
@@ -43,7 +43,7 @@ async function fetchDatabaseData(config: DatabaseFetchConfig): Promise<Record<st
       dbType: config.dbType,
     },
   ];
-  
+
   return mockData;
 }
 
@@ -69,14 +69,12 @@ const createErrorResult = (error: unknown): DatabaseFetchResult => ({
 /**
  * Fetch data from a database
  */
-export async function fetchFromDatabase(
-  config: DatabaseFetchConfig,
-): Promise<DatabaseFetchResult> {
+export async function fetchFromDatabase(config: DatabaseFetchConfig): Promise<DatabaseFetchResult> {
   const context = Context.current();
-  context.log.info('Fetching data from database', { 
-    dbType: config.dbType, 
-    host: config.host, 
-    database: config.database 
+  context.log.info('Fetching data from database', {
+    dbType: config.dbType,
+    host: config.host,
+    database: config.database,
   });
 
   try {

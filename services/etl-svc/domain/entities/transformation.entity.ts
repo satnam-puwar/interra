@@ -31,10 +31,7 @@ export interface TransformationAttributes {
 }
 
 export class TransformationEntity extends Entity<TransformationAttributes> {
-  static create(
-    attributes: TransformationAttributes,
-    entityMetadata: EntityMetadata,
-  ): TransformationEntity {
+  static create(attributes: TransformationAttributes, entityMetadata: EntityMetadata): TransformationEntity {
     return new TransformationEntity(attributes, entityMetadata);
   }
 

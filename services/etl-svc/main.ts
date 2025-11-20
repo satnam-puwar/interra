@@ -56,7 +56,7 @@ async function main() {
     // Step 1: Load configuration
     logger.info(`Starting ${SERVICE_NAME}...`);
     const config = loadConfig();
-    
+
     logger.info('Configuration loaded', {
       port: config.server.port,
       nodeEnv: config.server.nodeEnv,

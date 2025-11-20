@@ -6,16 +6,16 @@ import type { RawEntity, TransformedEntity } from '@domain/schemas/configuration
  * ODS (Operational Data Store) Entity table schema
  * Unified entity hub for receiving ETL-integrated entities and notifying downstream services
  */
-export interface ODSEntitiesTable extends EntityTable { 
+export interface ODSEntitiesTable extends EntityTable {
   /** Foreign key to the integration profile that sourced this entity */
   integrationId: string;
-  
+
   /** Type of entity (incident, unit, personnel, etc.) - optional for now */
   entityType?: string;
-  
+
   /** Original identifier from the external source system */
   externalId: string;
-  
+
   /** Complete raw JSON data payload from the external source */
   rawEntity: ColumnType<RawEntity, RawEntity | string, RawEntity | string>;
 

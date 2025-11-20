@@ -1,6 +1,7 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
-import { TransformationEntity, Transformation } from '@domain/entities/transformation.entity';
+import type { Transformation } from '@domain/entities/transformation.entity';
+import { TransformationEntity } from '@domain/entities/transformation.entity';
 import type { ITransformationRepository } from '@domain/repositories/transformation.repo.interface';
 import type { ETLDatabase, TransformationRow } from '../database/database';
 
@@ -94,7 +95,7 @@ export class PgTransformationRepository implements ITransformationRepository {
       .orderBy('order', 'asc')
       .execute();
 
-    return results.map((row) => this.mapToEntity(row));
+    return results.map(row => this.mapToEntity(row));
   }
 
   async delete(id: UUID, userId: UUID): Promise<void> {

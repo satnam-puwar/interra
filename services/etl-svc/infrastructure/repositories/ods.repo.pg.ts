@@ -122,10 +122,7 @@ export class PgODSRepository implements IODSRepository {
     return result ? this.mapToEntity(result) : null;
   }
 
-  async findByExternalId(
-    externalId: string,
-    integrationId: UUID,
-  ): Promise<ODSEntity | null> {
+  async findByExternalId(externalId: string, integrationId: UUID): Promise<ODSEntity | null> {
     const result = await this.db
       .selectFrom('ods.entities')
       .selectAll()
@@ -140,10 +137,7 @@ export class PgODSRepository implements IODSRepository {
   async findMany(criteria: EntitySearchCriteria): Promise<EntityListResult> {
     const { limit = 100, offset = 0, integrationId, since } = criteria;
 
-    let query = this.db
-      .selectFrom('ods.entities')
-      .selectAll()
-      .where('isDeleted', '=', false);
+    let query = this.db.selectFrom('ods.entities').selectAll().where('isDeleted', '=', false);
 
     if (integrationId !== undefined) {
       query = query.where('integrationId', '=', integrationId.attributes.value);
@@ -157,15 +151,15 @@ export class PgODSRepository implements IODSRepository {
       query.orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
       this.db
         .selectFrom('ods.entities')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .select(eb => eb.fn.countAll<number>().as('count'))
         .where('isDeleted', '=', false)
-        .$if(integrationId !== undefined, (qb) => qb.where('integrationId', '=', integrationId!.attributes.value))
-        .$if(since !== undefined, (qb) => qb.where('createdAt', '>=', since!))
+        .$if(integrationId !== undefined, qb => qb.where('integrationId', '=', integrationId!.attributes.value))
+        .$if(since !== undefined, qb => qb.where('createdAt', '>=', since!))
         .executeTakeFirstOrThrow(),
     ]);
 
     return {
-      entities: results.map((row) => this.mapToEntity(row)),
+      entities: results.map(row => this.mapToEntity(row)),
       total: countResult.count,
       limit,
       offset,

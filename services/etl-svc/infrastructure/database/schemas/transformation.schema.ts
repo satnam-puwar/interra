@@ -7,14 +7,13 @@ import type { EntityTable } from './base-entity-table';
 export interface TransformationsTable extends EntityTable {
   /** Foreign key to the field mapping this transformation belongs to */
   fieldMappingId: string;
-  
+
   /** Execution order when multiple transformations are chained (1, 2, 3...) */
   order: number;
-  
+
   /** Type of transformation to apply */
-  transformation:
-    // String transformations
-    | 'Trim'
+  transformation: // String transformations
+  | 'Trim'
     | 'Concatenate'
     | 'Split'
     | 'Substring'
@@ -37,7 +36,7 @@ export interface TransformationsTable extends EntityTable {
     // Value handling
     | 'DefaultValue'
     | 'Coalesce';
-  
+
   /** Transformation-specific parameters stored as JSONB */
   transformationArgs: unknown;
 }

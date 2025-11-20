@@ -1,11 +1,14 @@
 /**
  * Data Source Configuration Schemas
- * 
+ *
  * TypeBox schemas for different data source types and their configurations.
  * These schemas are used for validation and type inference across the application.
  */
 
-import { Type, Static } from '@sinclair/typebox';
+/* eslint-disable @typescript-eslint/naming-convention */
+
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
 
 // ===== Data Source Type Enum =====
 
@@ -19,6 +22,7 @@ export const DataSourceTypeSchema = Type.Union([
 export type DataSourceType = Static<typeof DataSourceTypeSchema>;
 
 // ===== Database Configuration Schema =====
+// NOTE: Either 'query' OR 'storedProcedure' MUST be provided (validated in use case logic)
 
 export const DatabaseConfigSchema = Type.Object({
   dbType: Type.Union([
@@ -31,9 +35,9 @@ export const DatabaseConfigSchema = Type.Object({
   port: Type.Number({ minimum: 1, maximum: 65535 }),
   database: Type.String({ minLength: 1 }),
   username: Type.String({ minLength: 1 }),
-  password: Type.String(),
-  query: Type.Optional(Type.String()),
-  storedProcedure: Type.Optional(Type.String()),
+  password: Type.String({ minLength: 1 }), // Securely stored via encryption
+  query: Type.Optional(Type.String({ minLength: 1 })), // SQL Query - at least one of query or storedProcedure required
+  storedProcedure: Type.Optional(Type.String({ minLength: 1 })), // Stored Procedure name - at least one of query or storedProcedure required
   schema: Type.Optional(Type.String()),
   ssl: Type.Optional(Type.Boolean()),
 });
@@ -55,12 +59,7 @@ export type WebServiceCredentials = Static<typeof WebServiceCredentialsSchema>;
 export const WebServiceConfigSchema = Type.Object({
   endpointUrl: Type.String({ format: 'uri' }),
   serviceType: Type.Union([Type.Literal('soap'), Type.Literal('rest')]),
-  authMethod: Type.Union([
-    Type.Literal('none'),
-    Type.Literal('basic'),
-    Type.Literal('bearer'),
-    Type.Literal('apiKey'),
-  ]),
+  authMethod: Type.Union([Type.Literal('none'), Type.Literal('basic'), Type.Literal('bearer'), Type.Literal('apiKey')]),
   credentials: Type.Optional(WebServiceCredentialsSchema),
   queryParams: Type.Optional(Type.Record(Type.String(), Type.String())),
   requestBody: Type.Optional(Type.String()),
@@ -128,14 +127,14 @@ export const FileLocationConfigSchema = Type.Object({
     Type.Literal('azure_storage'),
     Type.Literal('azure_blob'),
   ]),
-  host: Type.Optional(Type.String()),
-  port: Type.Optional(Type.Number({ minimum: 1, maximum: 65535 })),
-  path: Type.String({ minLength: 1 }),
-  bucket: Type.Optional(Type.String()),
-  container: Type.Optional(Type.String()),
-  fileNamingPattern: Type.Optional(Type.String()),
-  filePattern: Type.Optional(Type.String()),
-  credentials: FileLocationCredentialsSchema,
+  host: Type.Optional(Type.String()), // Required for SFTP
+  port: Type.Optional(Type.Number({ minimum: 1, maximum: 65535 })), // Required for SFTP
+  path: Type.String({ minLength: 1 }), // File path or directory
+  bucket: Type.Optional(Type.String()), // Required for S3
+  container: Type.Optional(Type.String()), // Required for Azure Storage
+  filePattern: Type.String({ minLength: 1 }), // File naming pattern/convention (REQUIRED) - e.g., '*.csv', 'data_*.json'
+  fileNamingPattern: Type.Optional(Type.String()), // Deprecated - use filePattern instead
+  credentials: FileLocationCredentialsSchema, // Securely stored via encryption
 });
 
 export type FileLocationConfig = Static<typeof FileLocationConfigSchema>;

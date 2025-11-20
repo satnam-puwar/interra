@@ -13,9 +13,11 @@ export interface UpdateIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const updateIntegrationProfileRoute: FastifyPluginCallback<
-  UpdateIntegrationProfileRouteOptions
-> = (fastify, opts, done) => {
+export const updateIntegrationProfileRoute: FastifyPluginCallback<UpdateIntegrationProfileRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   fastify.route({
     method: 'PATCH',
     url: '/:id',

@@ -11,13 +11,7 @@ import {
 import { TestRunIntegrationProfile, type Deps as TestRunDeps } from './test-run-integration-profile.use-case';
 
 export type Ctx = CommonContext;
-export type Deps = CreateDeps &
-  ListDeps &
-  GetDeps &
-  UpdateDeps &
-  DeleteDeps &
-  TriggerDeps &
-  TestRunDeps;
+export type Deps = CreateDeps & ListDeps & GetDeps & UpdateDeps & DeleteDeps & TriggerDeps & TestRunDeps;
 
 export type BuiltUseCases = readonly [
   CreateIntegrationProfile,

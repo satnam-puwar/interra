@@ -2,11 +2,13 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import {
+import type {
   IntegrationProfileType,
   DestinationService,
-  DataSourceType,
   ScheduleType,
+} from '@domain/entities/integration-profile.entity';
+import {
+  DataSourceType,
   type IntegrationProfile,
   type DatabaseConfig,
   type WebServiceConfig,
@@ -73,11 +75,7 @@ export type Deps = {
 };
 
 // Helper: Apply updates to profile
-const applyUpdates = (
-  profile: IntegrationProfile,
-  request: Request,
-  userId: UUID,
-): IntegrationProfile => {
+const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): IntegrationProfile => {
   if (request.type !== undefined) {
     profile.attributes.type = request.type;
   }
@@ -93,19 +91,19 @@ const applyUpdates = (
     profile.updatedAt = new Date();
     profile.updatedBy = userId;
   }
-  
+
   // Update Cloud Pull fields
   if (request.profileName !== undefined) {
     profile.attributes.profileName = request.profileName;
     profile.updatedAt = new Date();
     profile.updatedBy = userId;
   }
-  
+
   // Update data source configuration
   if (request.dataSourceType !== undefined) {
-    const dataSourceType = request.dataSourceType;
+    const { dataSourceType } = request;
     let config: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | undefined;
-    
+
     if (dataSourceType === DataSourceType.Database && request.dbConfig !== undefined) {
       config = request.dbConfig;
     } else if (dataSourceType === DataSourceType.WebService && request.webServiceConfig !== undefined) {
@@ -115,17 +113,17 @@ const applyUpdates = (
     } else if (dataSourceType === DataSourceType.FileLocation && request.fileLocationConfig !== undefined) {
       config = request.fileLocationConfig;
     }
-    
+
     if (config !== undefined) {
       profile.updateDataSourceConfig(dataSourceType, config, userId);
     }
   }
-  
+
   // Update schedule configuration
   if (request.scheduleType !== undefined && request.scheduleConfig !== undefined) {
     profile.updateCloudPullSchedule(request.scheduleType, request.scheduleConfig, userId);
   }
-  
+
   return profile;
 };
 
@@ -174,24 +172,27 @@ const createSchedule = async (
   try {
     const workflowId = oldWorkflowId || `workflow-${profile.id.attributes.value}`;
     const scheduleId = `schedule-${profile.id.attributes.value}`;
-    
+
     if (!oldWorkflowId) {
       profile.setTemporalWorkflowId(workflowId, userId);
     }
     profile.setTemporalScheduleId(scheduleId, userId);
-    
+
+    // Validate profile has complete configuration before creating schedule
+    const workflowConfig = profile.getWorkflowConfig(); // This will throw if config is incomplete
+
     await temporalClient.createSchedule({
       scheduleId,
       workflowId,
       workflowType: 'cloudPullWorkflow',
-      input: profile.getWorkflowConfig(),
+      input: workflowConfig,
     });
-    
+
     logger.info('Created Temporal schedule for updated profile', {
       scheduleId,
       profileId: profile.id.attributes.value,
     });
-    
+
     return { action: 'created' as const, profile };
   } catch (error) {
     logger.error('Failed to create Temporal schedule', {
@@ -231,7 +232,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     let profile = await integrationProfileRepository.save(updatedProfile);
 
     // 4. Handle Temporal schedule updates
-    const isActive = profile.attributes.isActive;
+    const { isActive } = profile.attributes;
     const hasSchedule = profile.attributes.scheduleType && profile.attributes.scheduleConfig;
     const profileId = profile.id.attributes.value;
 

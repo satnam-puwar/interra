@@ -12,9 +12,11 @@ export interface ListIntegrationProfilesRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const listIntegrationProfilesRoute: FastifyPluginCallback<
-  ListIntegrationProfilesRouteOptions
-> = (fastify, opts, done) => {
+export const listIntegrationProfilesRoute: FastifyPluginCallback<ListIntegrationProfilesRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   fastify.route({
     method: 'GET',
     url: '/',

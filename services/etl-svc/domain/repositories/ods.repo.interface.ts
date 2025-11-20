@@ -34,10 +34,7 @@ export interface IODSRepository {
   /**
    * Find entity by external ID and source
    */
-  findByExternalId(
-    externalId: string,
-    integrationId: UUID,
-  ): Promise<ODSEntity | null>;
+  findByExternalId(externalId: string, integrationId: UUID): Promise<ODSEntity | null>;
 
   /**
    * List entities with filtering and pagination

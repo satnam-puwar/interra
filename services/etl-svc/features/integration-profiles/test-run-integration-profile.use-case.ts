@@ -26,11 +26,7 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (
-  repository: IIntegrationProfileRepository,
-  profileId: UUID,
-  tenantId: UUID,
-) => {
+const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
@@ -58,7 +54,7 @@ const validateProfileForTestRun = (profile: any) => {
  * Helper: Get data source config based on type
  */
 const getDataSourceConfig = (profile: any) => {
-  const dataSourceType = profile.attributes.dataSourceType;
+  const { dataSourceType } = profile.attributes;
   let config;
 
   switch (dataSourceType) {
@@ -110,11 +106,7 @@ const fetchData = async (dataSourceType: string, config: any) => {
 /**
  * Helper: Process fetch result
  */
-const processFetchResult = (
-  fetchResult: any,
-  dataSourceType: string,
-  maxRecords: number,
-): Response =>
+const processFetchResult = (fetchResult: any, dataSourceType: string, maxRecords: number): Response =>
   fetchResult.success
     ? {
         success: true,

@@ -10,9 +10,11 @@ export interface DeleteIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const deleteIntegrationProfileRoute: FastifyPluginCallback<
-  DeleteIntegrationProfileRouteOptions
-> = (fastify, opts, done) => {
+export const deleteIntegrationProfileRoute: FastifyPluginCallback<DeleteIntegrationProfileRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   fastify.route({
     method: 'DELETE',
     url: '/:id',

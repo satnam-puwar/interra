@@ -76,10 +76,7 @@ const fetchByLocationType = (
 };
 
 // Helper: Create success result
-const createSuccessResult = (
-  files: string[],
-  data: Record<string, unknown>[],
-): FileLocationFetchResult => ({
+const createSuccessResult = (files: string[], data: Record<string, unknown>[]): FileLocationFetchResult => ({
   success: true,
   data,
   recordCount: data.length,
@@ -98,9 +95,7 @@ const createErrorResult = (error: Error): FileLocationFetchResult => ({
 /**
  * Fetch files from SFTP, S3, or Azure Storage and parse them
  */
-export async function fetchFromFileLocation(
-  config: FileLocationFetchConfig,
-): Promise<FileLocationFetchResult> {
+export async function fetchFromFileLocation(config: FileLocationFetchConfig): Promise<FileLocationFetchResult> {
   const activity = Context.current();
   activity.log.info('Fetching files from file location', {
     locationType: config.locationType,

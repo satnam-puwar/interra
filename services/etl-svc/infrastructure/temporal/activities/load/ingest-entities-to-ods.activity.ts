@@ -24,9 +24,7 @@ export interface ActivityContext {
   odsRepository?: IODSRepository | undefined;
 }
 
-type EntitySaveResult =
-  | { success: true; entityId: string }
-  | { success: false; error: string; externalId: string };
+type EntitySaveResult = { success: true; entityId: string } | { success: false; error: string; externalId: string };
 
 // Helper: Create ODS entity from config
 const createODSEntity = (
@@ -48,10 +46,7 @@ const createODSEntity = (
   );
 
 // Helper: Save single entity with error handling
-const saveEntity = async (
-  entity: ODSEntity,
-  repository: IODSRepository,
-): Promise<EntitySaveResult> => {
+const saveEntity = async (entity: ODSEntity, repository: IODSRepository): Promise<EntitySaveResult> => {
   try {
     const saved = await repository.save(entity);
     return {
@@ -73,11 +68,8 @@ const saveEntity = async (
 };
 
 // Helper: Process all entities
-const processEntities = async (
-  entities: ODSEntity[],
-  repository: IODSRepository,
-): Promise<EntitySaveResult[]> =>
-  Promise.all(entities.map((entity) => saveEntity(entity, repository)));
+const processEntities = async (entities: ODSEntity[], repository: IODSRepository): Promise<EntitySaveResult[]> =>
+  Promise.all(entities.map(async entity => saveEntity(entity, repository)));
 
 // Helper: Aggregate results
 const aggregateResults = (
@@ -101,10 +93,7 @@ const aggregateResults = (
 };
 
 // Helper: Create final result
-const createResult = (
-  storedEntityIds: string[],
-  errors: string[],
-): IngestEntitiesToODSResult => ({
+const createResult = (storedEntityIds: string[], errors: string[]): IngestEntitiesToODSResult => ({
   storedCount: storedEntityIds.length,
   failed: errors.length,
   storedEntityIds,
@@ -141,9 +130,7 @@ export async function ingestEntitiesToODS(
     const createdBy = new UUID(config.createdBy);
 
     // 2. Create ODS entities
-    const entities = config.entities.map((entity) =>
-      createODSEntity(entity, integrationId, createdBy),
-    );
+    const entities = config.entities.map(entity => createODSEntity(entity, integrationId, createdBy));
 
     // 3. Process all entities
     const results = await processEntities(entities, context.odsRepository!);

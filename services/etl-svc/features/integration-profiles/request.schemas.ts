@@ -1,10 +1,13 @@
 /**
  * HTTP Request/Response Schemas
- * 
+ *
  * TypeBox schemas for API request and response validation.
  */
 
-import { Type, Static } from '@sinclair/typebox';
+/* eslint-disable @typescript-eslint/naming-convention */
+
+import type { Static } from '@sinclair/typebox';
+import { Type } from '@sinclair/typebox';
 import { DataSourceTypeSchema } from '@src/domain/schemas/data-source.schemas';
 import { ScheduleTypeSchema } from '@src/domain/schemas/schedule.schemas';
 import {

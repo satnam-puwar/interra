@@ -2,12 +2,9 @@ import { proxyActivities } from '@temporalio/workflow';
 import type * as activities from '../activities';
 
 // Fetch activities don't need dependency injection
-const {
-  fetchFromDatabase,
-  fetchFromWebService,
-  fetchFromESRIService,
-  fetchFromFileLocation,
-} = proxyActivities<typeof activities>({
+const { fetchFromDatabase, fetchFromWebService, fetchFromESRIService, fetchFromFileLocation } = proxyActivities<
+  typeof activities
+>({
   startToCloseTimeout: '10 minutes',
   retry: {
     initialInterval: '2s',
@@ -107,7 +104,7 @@ export async function cloudPullWorkflow(input: CloudPullWorkflowInput): Promise<
 
     // Step 4: Store data in ODS
     const storeResult = await ingestEntitiesToODS({
-      entities: data.map((item) => ({
+      entities: data.map(item => ({
         externalId: String((item as any).id || crypto.randomUUID()),
         data: item,
       })),

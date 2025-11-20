@@ -328,4 +328,240 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.scheduleConfig).toEqual(mockScheduleConfig);
     });
   });
+
+  describe('validation', () => {
+    describe('Database configuration', () => {
+      it('should accept database config with query', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const dbConfigWithQuery = {
+          ...mockDatabaseConfig,
+          query: 'SELECT * FROM incidents',
+          storedProcedure: undefined,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.Database, dbConfigWithQuery, mockUserId);
+        }).not.toThrow();
+        expect(profile.attributes.dbConfig).toEqual(dbConfigWithQuery);
+      });
+
+      it('should accept database config with storedProcedure', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const dbConfigWithStoredProc = {
+          ...mockDatabaseConfig,
+          query: undefined,
+          storedProcedure: 'sp_get_incidents',
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.Database, dbConfigWithStoredProc, mockUserId);
+        }).not.toThrow();
+        expect(profile.attributes.dbConfig).toEqual(dbConfigWithStoredProc);
+      });
+
+      it('should reject database config without query or storedProcedure', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const invalidDbConfig = {
+          ...mockDatabaseConfig,
+          query: undefined,
+          storedProcedure: undefined,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
+        }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+      });
+
+      it('should reject database config with empty query and no storedProcedure', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const invalidDbConfig = {
+          ...mockDatabaseConfig,
+          query: '   ', // Empty/whitespace only
+          storedProcedure: undefined,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
+        }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+      });
+    });
+
+    describe('File Location configuration', () => {
+      it('should accept file location config with filePattern', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const fileLocationConfig = {
+          locationType: 's3' as const,
+          bucket: 'my-bucket',
+          path: '/data',
+          filePattern: '*.csv',
+          credentials: {
+            accessKeyId: 'test-key',
+            secretAccessKey: 'test-secret',
+            region: 'us-west-2',
+            version: 1,
+          },
+          version: 1,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.FileLocation, fileLocationConfig, mockUserId);
+        }).not.toThrow();
+        expect(profile.attributes.fileLocationConfig).toEqual(fileLocationConfig);
+      });
+
+      it('should reject file location config without filePattern', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const invalidFileConfig = {
+          locationType: 's3' as const,
+          bucket: 'my-bucket',
+          path: '/data',
+          filePattern: undefined as unknown as string,
+          credentials: {
+            accessKeyId: 'test-key',
+            secretAccessKey: 'test-secret',
+            region: 'us-west-2',
+            version: 1,
+          },
+          version: 1,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
+        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+      });
+
+      it('should reject file location config with empty filePattern', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: IntegrationProfileType.CloudPull,
+            isActive: true,
+            destinationService: DestinationService.Cad,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const invalidFileConfig = {
+          locationType: 's3' as const,
+          bucket: 'my-bucket',
+          path: '/data',
+          filePattern: '   ', // Empty/whitespace only
+          credentials: {
+            accessKeyId: 'test-key',
+            secretAccessKey: 'test-secret',
+            region: 'us-west-2',
+            version: 1,
+          },
+          version: 1,
+        };
+
+        expect(() => {
+          profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
+        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+      });
+    });
+  });
 });

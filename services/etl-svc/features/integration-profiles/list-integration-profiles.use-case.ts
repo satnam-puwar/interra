@@ -45,11 +45,7 @@ export type Deps = {
 /**
  * Helper: Find profiles with pagination
  */
-const findProfiles = async (
-  repository: IIntegrationProfileRepository,
-  request: Request,
-  tenantId: UUID,
-) => {
+const findProfiles = async (repository: IIntegrationProfileRepository, request: Request, tenantId: UUID) => {
   try {
     return await repository.findMany(request, tenantId);
   } catch (error) {

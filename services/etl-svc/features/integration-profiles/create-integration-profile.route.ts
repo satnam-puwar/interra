@@ -12,9 +12,11 @@ export interface CreateIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const createIntegrationProfileRoute: FastifyPluginCallback<
-  CreateIntegrationProfileRouteOptions
-> = (fastify, opts, done) => {
+export const createIntegrationProfileRoute: FastifyPluginCallback<CreateIntegrationProfileRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   fastify.route({
     method: 'POST',
     url: '/',
@@ -32,16 +34,16 @@ export const createIntegrationProfileRoute: FastifyPluginCallback<
       req.log.info({ headers: req.headers }, 'Request headers');
       req.log.info({ userPayload: req.userPayload }, 'User payload from auth middleware');
       req.log.info({ body: req.body }, 'Request body');
-      
+
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       req.log.info({ ctx }, 'Extracted context');
-      
+
       const result = await opts.mediator.execute(
         CreateIntegrationProfile.key,
         ctx,
         req.body as CreateIntegrationProfile.Request,
       );
-      
+
       req.log.info({ result }, 'Integration profile created successfully');
       return reply.code(201).send(result);
     },

@@ -30,7 +30,7 @@ export async function createTemporalWorker(
     activities: {
       ...activities,
       // Bind activities with context
-      ingestEntitiesToODS: (config: unknown) => {
+      ingestEntitiesToODS: async (config: unknown) => {
         if (!deps.odsRepository) {
           throw new Error('ODS repository is required for ingestEntitiesToODS activity');
         }
@@ -55,4 +55,3 @@ export async function runTemporalWorker(worker: Worker, logger: BaseLogger): Pro
   await worker.run();
   logger.info('Temporal worker stopped');
 }
-

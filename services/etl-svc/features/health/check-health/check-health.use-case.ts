@@ -11,7 +11,6 @@ export type Response = {
   timestamp: string;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export type Deps = {};
 
 export class HealthCheck implements KeyedUseCase<Ctx, typeof key, Request, Response> {

@@ -84,7 +84,7 @@ export async function encryptCredentials<T extends Record<string, unknown>>(
   encryptionKey: string,
 ): Promise<T> {
   try {
-    const encrypted: any = { ...credentials };
+    const encrypted: Record<string, unknown> = { ...credentials };
 
     for (const field of SENSITIVE_FIELDS) {
       if (field in encrypted && typeof encrypted[field] === 'string') {
@@ -107,7 +107,7 @@ export async function decryptCredentials<T extends Record<string, unknown>>(
   encryptionKey: string,
 ): Promise<T> {
   try {
-    const decrypted: any = { ...encryptedCredentials };
+    const decrypted: Record<string, unknown> = { ...encryptedCredentials };
 
     for (const field of SENSITIVE_FIELDS) {
       if (field in decrypted && typeof decrypted[field] === 'string') {
@@ -128,15 +128,15 @@ export async function decryptCredentials<T extends Record<string, unknown>>(
 /**
  * Encrypt data source config credentials
  */
-export async function encryptConfigCredentials<T extends { credentials?: Record<string, unknown> } | null | undefined>(
+export async function encryptConfigCredentials<T extends Record<string, unknown> | null | undefined>(
   config: T,
   encryptionKey: string,
 ): Promise<T> {
-  if (!config?.credentials) {
+  if (!config || typeof config !== 'object' || !('credentials' in config) || !config.credentials) {
     return config;
   }
 
-  const encryptedCreds = await encryptCredentials(config.credentials, encryptionKey);
+  const encryptedCreds = await encryptCredentials(config.credentials as Record<string, unknown>, encryptionKey);
   return {
     ...config,
     credentials: encryptedCreds,
@@ -146,15 +146,15 @@ export async function encryptConfigCredentials<T extends { credentials?: Record<
 /**
  * Decrypt data source config credentials
  */
-export async function decryptConfigCredentials<T extends { credentials?: Record<string, unknown> } | null | undefined>(
+export async function decryptConfigCredentials<T extends Record<string, unknown> | null | undefined>(
   config: T,
   encryptionKey: string,
 ): Promise<T> {
-  if (!config?.credentials) {
+  if (!config || typeof config !== 'object' || !('credentials' in config) || !config.credentials) {
     return config;
   }
 
-  const decryptedCreds = await decryptCredentials(config.credentials, encryptionKey);
+  const decryptedCreds = await decryptCredentials(config.credentials as Record<string, unknown>, encryptionKey);
   return {
     ...config,
     credentials: decryptedCreds,
@@ -162,37 +162,13 @@ export async function decryptConfigCredentials<T extends { credentials?: Record<
 }
 
 /**
- * Async version for direct config encryption (for repository use)
- * Handles configs with a credentials sub-object
- * @deprecated Use encryptConfigCredentials directly
- */
-export async function encryptConfigCredentialsAsync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
-  config: T,
-  encryptionKey: string,
-): Promise<T> {
-  return encryptConfigCredentials(config, encryptionKey);
-}
-
-/**
- * Async version for direct config decryption (for repository use)
- * Handles configs with a credentials sub-object
- * @deprecated Use decryptConfigCredentials directly
- */
-export async function decryptConfigCredentialsAsync<T extends { credentials?: Record<string, unknown> } | null | undefined>(
-  config: T,
-  encryptionKey: string,
-): Promise<T> {
-  return decryptConfigCredentials(config, encryptionKey);
-}
-
-/**
  * Encrypt database config (password is a direct field, not in credentials object)
  */
-export async function encryptDatabaseConfig<T extends { password?: string } | null | undefined>(
+export async function encryptDatabaseConfig<T extends Record<string, unknown> | null | undefined>(
   config: T,
   encryptionKey: string,
 ): Promise<T> {
-  if (!config || !config.password) {
+  if (!config || typeof config !== 'object' || !('password' in config) || typeof config.password !== 'string') {
     return config;
   }
 
@@ -200,17 +176,17 @@ export async function encryptDatabaseConfig<T extends { password?: string } | nu
   return {
     ...config,
     password: encryptedPassword,
-  };
+  } as T;
 }
 
 /**
  * Decrypt database config (password is a direct field, not in credentials object)
  */
-export async function decryptDatabaseConfig<T extends { password?: string } | null | undefined>(
+export async function decryptDatabaseConfig<T extends Record<string, unknown> | null | undefined>(
   config: T,
   encryptionKey: string,
 ): Promise<T> {
-  if (!config || !config.password) {
+  if (!config || typeof config !== 'object' || !('password' in config) || typeof config.password !== 'string') {
     return config;
   }
 
@@ -223,5 +199,5 @@ export async function decryptDatabaseConfig<T extends { password?: string } | nu
   return {
     ...config,
     password: decryptedPassword,
-  };
+  } as T;
 }

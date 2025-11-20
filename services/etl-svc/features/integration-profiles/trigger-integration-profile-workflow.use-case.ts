@@ -38,11 +38,7 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (
-  repository: IIntegrationProfileRepository,
-  profileId: UUID,
-  tenantId: UUID,
-) => {
+const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
@@ -63,17 +59,34 @@ const validateProfile = (profile: any) => {
   if (!profile.attributes.temporalWorkflowId) {
     throw new Error('Profile does not have a workflow configured');
   }
+
+  // Validate that data source configuration is set
+  if (!profile.attributes.dataSourceType) {
+    throw new Error('Profile does not have a data source type configured');
+  }
+
+  // Check that the appropriate config is set for the data source type
+  const configMap = {
+    database: 'dbConfig',
+    web_service: 'webServiceConfig',
+    esri_service: 'esriConfig',
+    file_location: 'fileLocationConfig',
+  };
+
+  const configField = configMap[profile.attributes.dataSourceType as keyof typeof configMap];
+  if (configField && !profile.attributes[configField]) {
+    throw new Error(
+      `Profile data source is set to '${profile.attributes.dataSourceType}' but ${configField} is not configured. Please update the profile with the required configuration.`,
+    );
+  }
+
   return profile;
 };
 
 /**
  * Helper: Start workflow
  */
-const startWorkflow = async (
-  temporalClient: TemporalClientService,
-  workflowId: string,
-  workflowInput: any,
-) => {
+const startWorkflow = async (temporalClient: TemporalClientService, workflowId: string, workflowInput: any) => {
   try {
     return await temporalClient.startWorkflow(workflowId, 'cloudPullWorkflow', workflowInput);
   } catch (error) {
@@ -92,9 +105,7 @@ const saveProfile = async (repository: IIntegrationProfileRepository, profile: a
   }
 };
 
-export class TriggerIntegrationProfileWorkflow
-  implements KeyedUseCase<Ctx, typeof key, Request, Response>
-{
+export class TriggerIntegrationProfileWorkflow implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
   constructor(private readonly deps: Deps) {}
@@ -148,6 +159,5 @@ export class TriggerIntegrationProfileWorkflow
   };
 }
 
-export const makeTriggerIntegrationProfileWorkflow = (
-  deps: Deps,
-): TriggerIntegrationProfileWorkflow => new TriggerIntegrationProfileWorkflow(deps);
+export const makeTriggerIntegrationProfileWorkflow = (deps: Deps): TriggerIntegrationProfileWorkflow =>
+  new TriggerIntegrationProfileWorkflow(deps);

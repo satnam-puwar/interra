@@ -13,9 +13,7 @@ import {
 export type Ctx = CommonContext;
 export type Deps = HealthDeps & IntegrationProfilesDeps;
 
-export type RuntimeUseCases =
-  | HealthBuiltUseCases[number]
-  | IntegrationProfilesBuiltUseCases[number];
+export type RuntimeUseCases = HealthBuiltUseCases[number] | IntegrationProfilesBuiltUseCases[number];
 
 type AllUseCases = RuntimeUseCases;
 
@@ -26,8 +24,5 @@ export type UseCaseMap = {
 };
 
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
-  return [
-    ...healthRuntimeUseCases(deps),
-    ...integrationProfilesRuntimeUseCases(deps),
-  ];
+  return [...healthRuntimeUseCases(deps), ...integrationProfilesRuntimeUseCases(deps)];
 }

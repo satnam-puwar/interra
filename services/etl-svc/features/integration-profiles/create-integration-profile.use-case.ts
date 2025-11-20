@@ -1,12 +1,14 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import {
-  IntegrationProfile,
+import type {
   IntegrationProfileType,
   DestinationService,
   DataSourceType,
   ScheduleType,
+} from '@domain/entities/integration-profile.entity';
+import {
+  IntegrationProfile,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
@@ -201,11 +203,14 @@ const createTemporalSchedule = async (
   );
 
   try {
+    // Validate profile has complete configuration before creating schedule
+    const workflowConfig = profile.getWorkflowConfig(); // This will throw if config is incomplete
+
     await temporalClient.createSchedule({
       scheduleId,
       workflowId,
       workflowType: 'cloudPullWorkflow',
-      input: profile.getWorkflowConfig(),
+      input: workflowConfig,
       intervalSeconds,
       cronSchedule,
     });
@@ -324,4 +329,3 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     }
   };
 }
-

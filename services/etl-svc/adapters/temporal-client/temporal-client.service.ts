@@ -98,7 +98,7 @@ export class TemporalClientService {
     const handle = this.client.schedule.getHandle(scheduleId);
 
     // Update the schedule
-    await handle.update((schedule) => {
+    await handle.update(schedule => {
       schedule.spec.intervals = [
         {
           every: config.intervalSeconds! * 1000,
@@ -191,4 +191,3 @@ export class TemporalClientService {
     }
   }
 }
-

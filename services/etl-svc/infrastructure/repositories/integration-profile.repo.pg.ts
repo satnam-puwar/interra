@@ -1,12 +1,14 @@
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
-import {
-  IntegrationProfile,
+import type {
   IntegrationProfileType,
   DestinationService,
   DataSourceType,
   ScheduleType,
+} from '@domain/entities/integration-profile.entity';
+import {
+  IntegrationProfile,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
@@ -171,14 +173,14 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       query.orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
       this.db
         .selectFrom('etl.integration_profiles')
-        .select((eb) => eb.fn.countAll<number>().as('count'))
+        .select(eb => eb.fn.countAll<number>().as('count'))
         .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
         .executeTakeFirstOrThrow(),
     ]);
 
     return {
-      data: await Promise.all(results.map((row) => this.mapToEntity(row))),
+      data: await Promise.all(results.map(async row => this.mapToEntity(row))),
       total: Number(countResult.count),
       page,
       limit,
@@ -200,9 +202,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
 
   private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {
     const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
-      row.dbConfig
-        ? decryptDatabaseConfig(row.dbConfig as DatabaseConfig, this.encryptionKey)
-        : Promise.resolve(null),
+      row.dbConfig ? decryptDatabaseConfig(row.dbConfig as DatabaseConfig, this.encryptionKey) : Promise.resolve(null),
       row.webServiceConfig
         ? decryptConfigCredentials(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
         : Promise.resolve(null),
@@ -221,13 +221,13 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         isActive: row.isActive,
         destinationService: row.destinationService ? (row.destinationService as DestinationService) : null,
         profileName: row.profileName ?? null,
-        dataSourceType: row.dataSourceType as DataSourceType | null ?? null,
+        dataSourceType: (row.dataSourceType as DataSourceType | null) ?? null,
         dbConfig,
         webServiceConfig,
         esriConfig,
         fileLocationConfig,
-        scheduleType: row.scheduleType as ScheduleType | null ?? null,
-        scheduleConfig: row.scheduleConfig as ScheduleConfig | null ?? null,
+        scheduleType: (row.scheduleType as ScheduleType | null) ?? null,
+        scheduleConfig: (row.scheduleConfig as ScheduleConfig | null) ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,
         temporalScheduleId: row.temporalScheduleId ?? null,
       },

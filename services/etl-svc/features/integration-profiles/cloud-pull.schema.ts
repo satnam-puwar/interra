@@ -1,6 +1,6 @@
 /**
  * Cloud Pull Integration Profile Schemas
- * 
+ *
  * Re-exports schemas for cloud pull integration profiles.
  * All actual schema definitions are in domain/schemas for better organization.
  */

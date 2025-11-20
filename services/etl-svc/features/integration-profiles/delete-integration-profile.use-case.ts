@@ -35,11 +35,7 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (
-  repository: IIntegrationProfileRepository,
-  profileId: UUID,
-  tenantId: UUID,
-) => {
+const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {

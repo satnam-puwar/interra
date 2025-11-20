@@ -10,10 +10,7 @@ export interface ODSEntityAttributes {
 }
 
 export class ODSEntity extends Entity<ODSEntityAttributes> {
-  static create(
-    attributes: ODSEntityAttributes,
-    entityMetadata?: Partial<EntityMetadata>,
-  ): ODSEntity {
+  static create(attributes: ODSEntityAttributes, entityMetadata?: Partial<EntityMetadata>): ODSEntity {
     const metadata: EntityMetadata = {
       id: entityMetadata?.id ?? new UUID(crypto.randomUUID()),
       createdAt: entityMetadata?.createdAt ?? new Date(),

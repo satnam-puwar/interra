@@ -29,12 +29,10 @@ const buildAuthHeaders = (config: WebServiceFetchConfig): Record<string, string>
   };
 
   if (config.authMethod === 'basic' && config.credentials?.username && config.credentials?.password) {
-    const auth = Buffer.from(
-      `${config.credentials.username}:${config.credentials.password}`,
-    ).toString('base64');
-    headers['Authorization'] = `Basic ${auth}`;
+    const auth = Buffer.from(`${config.credentials.username}:${config.credentials.password}`).toString('base64');
+    headers.Authorization = `Basic ${auth}`;
   } else if (config.authMethod === 'bearer' && config.credentials?.token) {
-    headers['Authorization'] = `Bearer ${config.credentials.token}`;
+    headers.Authorization = `Bearer ${config.credentials.token}`;
   } else if (config.authMethod === 'apiKey' && config.credentials?.apiKey) {
     const headerName = config.credentials.apiKeyHeader || 'X-API-Key';
     headers[headerName] = config.credentials.apiKey;
@@ -76,7 +74,7 @@ const normalizeToArray = (data: unknown): Record<string, unknown>[] => {
 
   if (typeof data === 'object' && data !== null) {
     const dataObj = data as Record<string, unknown>;
-    
+
     // Check common array wrapper properties
     if (dataObj.data && Array.isArray(dataObj.data)) {
       return dataObj.data;
@@ -87,7 +85,7 @@ const normalizeToArray = (data: unknown): Record<string, unknown>[] => {
     if (dataObj.items && Array.isArray(dataObj.items)) {
       return dataObj.items;
     }
-    
+
     return [dataObj];
   }
 
@@ -112,9 +110,7 @@ const createErrorResult = (error: Error): WebServiceFetchResult => ({
 /**
  * Fetch data from a web service (REST or SOAP)
  */
-export async function fetchFromWebService(
-  config: WebServiceFetchConfig,
-): Promise<WebServiceFetchResult> {
+export async function fetchFromWebService(config: WebServiceFetchConfig): Promise<WebServiceFetchResult> {
   const activity = Context.current();
   activity.log.info('Fetching data from web service', {
     serviceType: config.serviceType,
@@ -141,10 +137,10 @@ export async function fetchFromWebService(
 
     // 3. Parse response
     const data = await parseResponse(response);
-    
+
     // 4. Normalize to array
     const records = normalizeToArray(data);
-    
+
     // 5. Create success result
     activity.log.info('Successfully fetched data from web service', {
       recordCount: records.length,

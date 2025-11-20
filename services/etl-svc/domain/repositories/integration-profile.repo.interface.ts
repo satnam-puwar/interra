@@ -18,9 +18,6 @@ export interface PaginatedResult<T> {
 export interface IIntegrationProfileRepository {
   save(entity: IntegrationProfile): Promise<IntegrationProfile>;
   findById(id: UUID, tenantId: UUID): Promise<IntegrationProfile | null>;
-  findMany(
-    criteria: IntegrationProfileSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedResult<IntegrationProfile>>;
+  findMany(criteria: IntegrationProfileSearchCriteria, tenantId: UUID): Promise<PaginatedResult<IntegrationProfile>>;
   delete(id: UUID, tenantId: UUID, userId: UUID): Promise<void>;
 }

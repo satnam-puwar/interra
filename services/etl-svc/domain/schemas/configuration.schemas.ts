@@ -1,6 +1,6 @@
 /**
  * Configuration Schemas - Central Export Point
- * 
+ *
  * This file re-exports all TypeBox schemas from their organized locations.
  * Use this file for backward compatibility with existing imports.
  */
@@ -28,17 +28,7 @@ export {
 } from './data-source.schemas';
 
 // Re-export schedule schemas
-export {
-  ScheduleTypeSchema,
-  type ScheduleType,
-  ScheduleConfigSchema,
-  type ScheduleConfig,
-} from './schedule.schemas';
+export { ScheduleTypeSchema, type ScheduleType, ScheduleConfigSchema, type ScheduleConfig } from './schedule.schemas';
 
 // Re-export entity schemas
-export {
-  RawEntitySchema,
-  type RawEntity,
-  TransformedEntitySchema,
-  type TransformedEntity,
-} from './entity.schemas';
+export { RawEntitySchema, type RawEntity, TransformedEntitySchema, type TransformedEntity } from './entity.schemas';
