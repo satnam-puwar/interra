@@ -5,27 +5,43 @@
 // Use TypeScript ESM-style imports; esbuild will transpile to CJS for the Functions host
 import { app, trigger, type InvocationContext } from '@azure/functions';
 import pino from 'pino';
+import { createProximityAlertsContainer, disposeContainer, type ProximityAlertsDIContainer } from '@src/di';
+import { ConfigurationError } from '@intterra/errors';
+import type { IncidentEvent } from '@src/domain/types/events';
+import { mapAzureContextToDomain } from '../context-mapper';
+import { incidentEventSchema } from '@adapters/events/schemas/incident-event.schema';
+import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { FormatRegistry } from '@sinclair/typebox';
+import { validate as validateUuid } from 'uuid';
+
+// Register UUID format validator for TypeBox (required for format: 'uuid' validation)
+FormatRegistry.Set('uuid', validateUuid);
 
 const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
   base: { service: 'proximity-alerts-af1-incident-processor' },
 });
 
+let container: ProximityAlertsDIContainer | null = null;
+let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
+
 /**
  * Process incident events from Service Bus queue.
- * This is the initial setup that receives events and logs them.
+ * Validates events against schema and prepares them for processing.
  * Business logic integration with the proximity-alerts service will be added later.
  */
 export const processIncidentEventsHandler = async (events: unknown[], context: InvocationContext): Promise<void> => {
   try {
-    // Use await to satisfy async requirement - will be used for business logic later
-    await Promise.resolve();
+    // Map Azure-specific context to domain-agnostic type
+    const contextData = mapAzureContextToDomain(context);
+    const { partitionId } = contextData;
 
     logger.info(
       {
         count: Array.isArray(events) ? events.length : 0,
         invocationId: context.invocationId,
         functionName: context.functionName,
+        partitionId,
       },
       'Received incident events from Service Bus',
     );
@@ -35,49 +51,87 @@ export const processIncidentEventsHandler = async (events: unknown[], context: I
       return;
     }
 
-    // Process each event
-    for (let i = 0; i < events.length; i++) {
-      const event = events[i];
+    // Lazy-initialize DI container once per instance, serialized across concurrent invocations
+    if (container == null) {
+      try {
+        containerInitPromise ??= createProximityAlertsContainer()
+          .then((c: ProximityAlertsDIContainer) => {
+            container = c;
+            containerInitPromise = null;
+            return c;
+          })
+          .catch((err: unknown) => {
+            // Clear the promise so subsequent attempts can retry
+            containerInitPromise = null;
+            throw err;
+          });
+        await containerInitPromise;
+        logger.info('Proximity alerts container initialized');
+      } catch (error: unknown) {
+        const isErr = error instanceof Error;
+        logger.error(
+          {
+            errorMessage: isErr ? error.message : String(error),
+            stack: isErr ? error.stack : undefined,
+          },
+          'Failed to initialize container',
+        );
+        throw error;
+      }
+    }
 
-      // Extract body from Service Bus message if present, otherwise use event directly
-      const raw = typeof event === 'object' && event != null && 'body' in event ? event.body : event;
+    // Guarded resolution to satisfy strictNullChecks
+    const resolvedContainer = container;
+    if (resolvedContainer == null) {
+      throw new ConfigurationError(
+        'Proximity Alerts DI container was not initialized after attempted initialization in AF1 handler',
+      );
+    }
 
+    // Parse and validate each event with TypeBox; skip invalid entries but log details
+    // Service Bus messages may have a 'body' property, so extract it if present
+    const C = TypeCompiler.Compile(incidentEventSchema);
+    const validEvents: IncidentEvent[] = [];
+    let invalidCount = 0;
+
+    for (const item of events) {
+      // Extract body from Service Bus message if present, otherwise use item directly
+      const raw = typeof item === 'object' && item != null && 'body' in item ? item.body : item;
       let parsed: unknown = raw;
       try {
         parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
       } catch (error: unknown) {
-        logger.warn(
-          {
-            error: error instanceof Error ? error.message : String(error),
-            eventIndex: i,
-          },
-          'Invalid JSON event - skipping',
-        );
+        invalidCount += 1;
+        logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Invalid JSON event');
         continue;
       }
 
-      // Log the parsed event for now
-      logger.info(
-        {
-          eventIndex: i,
-          event: parsed,
-        },
-        'Processing incident event',
-      );
+      if (!C.Check(parsed)) {
+        invalidCount += 1;
+        logger.warn({ validationErrors: Array.from(C.Errors(parsed)) }, 'Event failed schema validation');
+        continue;
+      }
 
-      // TODO: Add business logic integration here
-      // - Validate event schema
-      // - Call incident processor service
-      // - Handle errors and retries
+      // After validation, parsed is guaranteed to match IncidentEvent schema
+      const event = parsed;
+      validEvents.push(event);
     }
 
+    if (validEvents.length === 0) {
+      logger.info({ invalidCount, partitionId }, 'No valid events after validation; nothing to process');
+      return;
+    }
+
+    // Log summary of valid events (business logic integration will be added later)
     logger.info(
       {
-        count: events.length,
+        count: validEvents.length,
+        invalidCount,
+        partitionId,
         invocationId: context.invocationId,
         success: true,
       },
-      'Successfully processed incident events batch',
+      'Successfully validated incident events batch',
     );
   } catch (error: unknown) {
     logger.error(
@@ -110,12 +164,26 @@ app.generic('incidentProcessor', {
 });
 
 // Cleanup on process termination (Azure Functions may not always invoke this)
-process.on('SIGTERM', () => {
-  logger.info('SIGTERM received, shutting down gracefully...');
+process.on('SIGTERM', async () => {
+  logger.info('SIGTERM received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error: unknown) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
   process.exit(0);
 });
 
-process.on('SIGINT', () => {
-  logger.info('SIGINT received, shutting down gracefully...');
+process.on('SIGINT', async () => {
+  logger.info('SIGINT received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error: unknown) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
   process.exit(0);
 });
