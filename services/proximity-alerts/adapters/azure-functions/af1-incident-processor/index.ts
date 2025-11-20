@@ -30,64 +30,6 @@ let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
  * Validates events against schema and prepares them for processing.
  * Business logic integration with the proximity-alerts service will be added later.
  */
-export const processIncidentEventsHandler = async (events: unknown[], context: InvocationContext): Promise<void> => {
-  try {
-    // Map Azure-specific context to domain-agnostic type
-    const contextData = mapAzureContextToDomain(context);
-    const { partitionId } = contextData;
-
-    logger.info(
-      {
-        count: Array.isArray(events) ? events.length : 0,
-        invocationId: context.invocationId,
-        functionName: context.functionName,
-        partitionId,
-      },
-      'Received incident events from Service Bus',
-    );
-
-    if (!Array.isArray(events) || events.length === 0) {
-      logger.info('No events in batch; nothing to process');
-      return;
-    }
-
-    // Lazy-initialize DI container once per instance, serialized across concurrent invocations
-    if (container == null) {
-      try {
-        containerInitPromise ??= createProximityAlertsContainer()
-          .then((c: ProximityAlertsDIContainer) => {
-            container = c;
-            containerInitPromise = null;
-            return c;
-          })
-          .catch((err: unknown) => {
-            // Clear the promise so subsequent attempts can retry
-            containerInitPromise = null;
-            throw err;
-          });
-        await containerInitPromise;
-        logger.info('Proximity alerts container initialized');
-      } catch (error: unknown) {
-        const isErr = error instanceof Error;
-        logger.error(
-          {
-            errorMessage: isErr ? error.message : String(error),
-            stack: isErr ? error.stack : undefined,
-          },
-          'Failed to initialize container',
-        );
-        throw error;
-      }
-    }
-
-    // Guarded resolution to satisfy strictNullChecks
-    const resolvedContainer = container;
-    if (resolvedContainer == null) {
-      throw new ConfigurationError(
-        'Proximity Alerts DI container was not initialized after attempted initialization in AF1 handler',
-      );
-    }
-
 // Compile schema once at module initialization
 const incidentEventSchemaValidator = TypeCompiler.Compile(incidentEventSchema);
 
@@ -173,7 +115,10 @@ export const processIncidentEventsHandler = async (events: unknown[], context: I
 
       if (!incidentEventSchemaValidator.Check(parsed)) {
         invalidCount += 1;
-        logger.warn({ validationErrors: Array.from(incidentEventSchemaValidator.Errors(parsed)) }, 'Event failed schema validation');
+        logger.warn(
+          { validationErrors: Array.from(incidentEventSchemaValidator.Errors(parsed)) },
+          'Event failed schema validation',
+        );
         continue;
       }
 
