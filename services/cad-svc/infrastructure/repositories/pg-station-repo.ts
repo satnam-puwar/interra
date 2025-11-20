@@ -12,9 +12,9 @@ export class PgStationRepository implements IStationRepository {
 
   async save(station: Station): Promise<Station> {
     const tenantIdValue = station.attributes.tenantId.attributes.value;
-    const regionIdVOs = station.attributes.jurisdictions;
+    const jurisdictionIdVOs = station.attributes.jurisdictions;
     // Normalize desired region ids to array of strings (no nulls)
-    const desiredRegionIds = regionIdVOs?.map(r => {
+    const desiredjurisdictionIds = jurisdictionIdVOs?.map(r => {
       return r.attributes.value;
     });
 
@@ -117,16 +117,16 @@ export class PgStationRepository implements IStationRepository {
         .where('active', '=', true)
         .execute();
 
-      const existingRegionIds = existingMaps.map(m => m.jurisdictionId);
-      const normalizedDesired = desiredRegionIds?.filter((id): id is string => id != null) ?? [];
+      const existingJurisdictionIds = existingMaps.map(m => m.jurisdictionId);
+      const normalizedDesired = desiredjurisdictionIds?.filter((id): id is string => id != null) ?? [];
 
       // if the desired set is different from existing set, replace mappings
       const haveSame =
-        normalizedDesired.length === existingRegionIds.length &&
-        normalizedDesired.every((id, idx) => id === existingRegionIds[idx]);
+        normalizedDesired.length === existingJurisdictionIds.length &&
+        normalizedDesired.every((id, idx) => id === existingJurisdictionIds[idx]);
 
       if (!haveSame) {
-        if (existingRegionIds.length > 0) {
+        if (existingJurisdictionIds.length > 0) {
           // soft-deactivate existing mappings
           await trx
             .updateTable('cad_core.stations_jurisdictions')
@@ -145,13 +145,13 @@ export class PgStationRepository implements IStationRepository {
 
         if (normalizedDesired.length > 0) {
           const newValues = [];
-          for (const regionId of normalizedDesired) {
+          for (const jurisdictionId of normalizedDesired) {
             newValues.push({
               tenantId: tenantIdValue,
               version: 1,
               active: true,
               stationId,
-              jurisdictionId: regionId,
+              jurisdictionId,
               createdBy: station.createdBy.attributes.value,
               updatedBy: station.updatedBy.attributes.value,
             });
@@ -170,7 +170,7 @@ export class PgStationRepository implements IStationRepository {
         .orderBy('createdAt', 'asc')
         .execute();
 
-      const regionIds = activeMaps.map(m => m.jurisdictionId);
+      const jurisdictionIds = activeMaps.map(m => m.jurisdictionId);
 
       // also fetch geometry as numeric lon/lat (if any)
       const geomRow = await trx
@@ -183,11 +183,11 @@ export class PgStationRepository implements IStationRepository {
       const lon = geomRow?.lon ?? null;
       const lat = geomRow?.lat ?? null;
 
-      return { station: saved, regionIds, lat, lon };
+      return { station: saved, jurisdictionIds, lat, lon };
     });
 
     // Map savedRow back to domain Station, include jurisdiction ids
-    const { station: s, regionIds = [], lat = null, lon = null } = savedRow;
+    const { station: s, jurisdictionIds = [], lat = null, lon = null } = savedRow;
     const parseDateOnly = (d: string | Date): Date => {
       if (typeof d === 'string') {
         const [y, m, day] = d.split('-').map(Number);
@@ -208,7 +208,7 @@ export class PgStationRepository implements IStationRepository {
         ...(s.description != null && { description: s.description }),
         identifier: s.identifier,
         agencyId: new UUID(s.agencyId),
-        jurisdictions: regionIds.map(rid => new UUID(rid)),
+        jurisdictions: jurisdictionIds.map(rid => new UUID(rid)),
         ...(s.address1 != null && { address1: s.address1 }),
         ...(s.address2 != null && { address2: s.address2 }),
         ...(s.city != null && { city: s.city }),
