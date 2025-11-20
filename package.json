@@ -40,7 +40,10 @@
     "openapi:export:incident-svc": "pnpm --filter @intterra/incident-svc openapi:export",
     "openapi:export:public-users": "pnpm --filter @intterra/public-users openapi:export",
     "openapi:export:cad-svc": "pnpm --filter @intterra/cad-svc openapi:export",
-    "openapi:export:all": "pnpm run openapi:export:attachment-svc && pnpm run openapi:export:event-log-svc && pnpm run openapi:export:identity-svc && pnpm run openapi:export:incident-svc && pnpm run openapi:export:public-users && pnpm run openapi:export:cad-svc"
+    "openapi:export:all": "pnpm run openapi:export:attachment-svc && pnpm run openapi:export:event-log-svc && pnpm run openapi:export:identity-svc && pnpm run openapi:export:incident-svc && pnpm run openapi:export:public-users && pnpm run openapi:export:cad-svc",
+    "docs:dev": "pnpm --filter @intterra/docs dev",
+    "docs:build": "pnpm --filter @intterra/docs build",
+    "docs:preview": "pnpm --filter @intterra/docs preview"
   },
   "keywords": [],
   "author": "",
