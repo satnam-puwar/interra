@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "test:coverage": "vitest --config vitest.config.ts --coverage"
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json scripts/export-openapi.ts"
   },
   "keywords": [],
   "author": "",

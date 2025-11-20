@@ -10,7 +10,8 @@
     "test": "vitest --config ../../vitest.config.ts --run",
     "test:watch": "vitest --config ../../vitest.config.ts --watch",
     "lint": "eslint . --config ../../eslint.config.ts",
-    "type-check": "tsc -b"
+    "type-check": "tsc -b",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json scripts/export-openapi.ts"
   },
   "dependencies": {
     "@azure/service-bus": "^7.9.4",
