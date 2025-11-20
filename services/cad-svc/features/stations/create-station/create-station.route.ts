@@ -107,7 +107,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
       // Start date must be before end date if both provided
       if (formattedStartDate != null && formattedEndDate != null) {
         if (formattedStartDate > formattedEndDate) {
-          throw new BadValueError('Start date must be before endDate');
+          throw new BadValueError('Start date must be before end date');
         }
       }
 
