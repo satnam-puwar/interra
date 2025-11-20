@@ -1,14 +1,14 @@
 #!/usr/bin/env tsx
 /**
  * Export OpenAPI specification for the Cad Service.
- * 
+ *
  * This script builds the Fastify server (without starting it) and exports
  * the OpenAPI spec to a JSON file in the openapi/ directory.
- * 
+ *
  * Note: This script requires a valid database connection and other services
  * configured in .env file to fully initialize the service. For CI/CD, ensure
  * the environment is properly configured before running this script.
- * 
+ *
  * Usage:
  *   pnpm --filter @intterra/cad-svc openapi:export
  *   OR
@@ -53,7 +53,7 @@ async function main(): Promise<void> {
     console.log('Exporting OpenAPI specification...');
 
     // Export the spec to openapi/cad-v1.json
-    await exportOpenAPISpec({
+    exportOpenAPISpec({
       app,
       fileName: 'cad-v1',
       outputDir: path.join(process.cwd(), 'openapi'),
