@@ -4,24 +4,19 @@ import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { CadServiceDIContainer, CadServiceMediator } from '@src/bootstrap';
 import { healthRoutes } from '@src/features/health/routes';
+import type { ServiceConfig } from '@src/config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { ServiceConfig } from '@src/config';
 
-// Function to build and configure the Fastify server
-export async function buildServer(opts: {
-  config: ServiceConfig;
-  diContainer: CadServiceDIContainer;
+export interface CadRouteRegistrationOptions {
   mediator: CadServiceMediator;
-}): Promise<FastifyInstance> {
-  const { config: env } = opts;
+}
 
-  // Create Fastify instance with TypeBox for schema validation
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
-    logger: true, // Enable logging for debugging and monitoring
+    logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Register Swagger and Swagger-UI with Bearer authentication
   await fastify.register(import('@fastify/swagger'), {
     openapi: {
       openapi: '3.1.0',
@@ -44,10 +39,27 @@ export async function buildServer(opts: {
           bearerAuth: [],
         },
       ],
+      servers: [
+        {
+          url: 'https://{environment}.horizon.intterra.io/cad',
+          description: 'Horizon Platform API',
+          variables: {
+            environment: {
+              default: 'api',
+              enum: ['api', 'api.dev'],
+              description: 'Environment',
+            },
+          },
+        },
+        {
+          url: `http://localhost:${config.server.port}`,
+          description: 'Local development',
+        },
+      ],
     },
   });
 
-  if (env.server.nodeEnv !== 'production') {
+  if (config.server.nodeEnv !== 'production') {
     await fastify.register(import('@fastify/swagger-ui'), {
       routePrefix: '/docs',
       uiConfig: {
@@ -59,10 +71,8 @@ export async function buildServer(opts: {
           activate: true,
         },
         tryItOutEnabled: true,
-        // control model display in the request/response examples
         defaultModelExpandDepth: 2,
         defaultModelRendering: 'example',
-        // control the model display in the schema section
         defaultModelsExpandDepth: 0,
         showExtensions: true,
         showCommonExtensions: true,
@@ -70,51 +80,73 @@ export async function buildServer(opts: {
     });
   }
 
-  // Set custom error handler plugin for handling errors
+  return fastify;
+}
+
+export async function registerCadRoutes(
+  fastify: FastifyInstance,
+  { mediator }: CadRouteRegistrationOptions,
+): Promise<void> {
+  await fastify.register(healthRoutes, {
+    mediator,
+    prefix: '/health',
+  });
+}
+
+async function registerCadPlugins(
+  fastify: FastifyInstance,
+  {
+    config,
+    diContainer,
+  }: {
+    config: ServiceConfig;
+    diContainer: CadServiceDIContainer;
+  },
+): Promise<void> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
-  // Register CORS plugin to handle cross-origin requests
-  if (env.cors.allowedOrigins.length === 0) {
+  if (config.cors.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
-    // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
       origin: true,
       credentials: true,
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: env.cors.allowedOrigins,
+      origin: config.cors.allowedOrigins,
       credentials: true,
     });
   }
 
-  const { diContainer, mediator } = opts;
-
-  // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs and health routes
-    ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/docs') || request.url.startsWith('/health');
-    },
+    ignoreRoute: (request: FastifyRequest) => request.url.startsWith('/docs') || request.url.startsWith('/health'),
   });
 
-  // Apply authorization middleware
   fastify.register(fastifyAuthz, {
     authorizationService: diContainer.authorizationService,
   });
+}
 
-  // Register health routes
-  fastify.register(healthRoutes, {
-    mediator,
-    prefix: '/health',
+// Function to build and configure the Fastify server
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: CadServiceDIContainer;
+  mediator: CadServiceMediator;
+}): Promise<FastifyInstance> {
+  const fastify = await createOpenApiServer({ config: opts.config });
+
+  await registerCadPlugins(fastify, {
+    config: opts.config,
+    diContainer: opts.diContainer,
   });
+
+  await registerCadRoutes(fastify, { mediator: opts.mediator });
 
   fastify.addHook('onClose', async () => {
-    await diContainer.dbService?.close();
+    await opts.diContainer.dbService?.close();
   });
 
-  // Ensure the server is fully ready before returning
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

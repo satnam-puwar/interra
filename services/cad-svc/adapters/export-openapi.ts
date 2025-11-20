@@ -15,10 +15,12 @@
  *   tsx services/cad-svc/adapters/export-openapi.ts
  */
 
-import { buildServer } from '@adapters/http/server';
+import { createOpenApiServer, registerCadRoutes } from '@adapters/http/server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
+import { Mediator } from '@intterra/mediator';
+import type { CadServiceMediator } from '@src/bootstrap';
 import { getConfigFromEnvironment } from '@src/config';
-import { buildMediator, createCadServiceContainer } from '@src/bootstrap';
+import type { Ctx, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -27,11 +29,11 @@ import { fileURLToPath } from 'url';
 const currentFilename = fileURLToPath(import.meta.url);
 const currentDirname = path.dirname(currentFilename);
 const serviceRoot = path.resolve(currentDirname, '..');
+const repoRoot = path.resolve(serviceRoot, '..', '..');
 dotenv.config({ path: path.join(serviceRoot, '.env') });
 
 async function main(): Promise<void> {
-  let container: Awaited<ReturnType<typeof createCadServiceContainer>> | undefined;
-  let app: Awaited<ReturnType<typeof buildServer>> | undefined;
+  let app: Awaited<ReturnType<typeof createOpenApiServer>> | undefined;
 
   try {
     console.log('Building Cad Service application...');
@@ -39,24 +41,20 @@ async function main(): Promise<void> {
     // Load configuration
     const config = getConfigFromEnvironment();
 
-    // Create DI container and mediator
-    container = await createCadServiceContainer({ config });
-    const mediator = buildMediator(container);
+    const mediator = createMediatorStub();
 
     // Build the Fastify server (without starting it)
-    app = await buildServer({
-      config,
-      diContainer: container,
-      mediator,
-    });
+    app = await createOpenApiServer({ config });
+    await registerCadRoutes(app, { mediator });
+    await app.ready();
 
     console.log('Exporting OpenAPI specification...');
 
-    // Export the spec to openapi/cad-v1.json
+    // Export the spec to dist/openapi/cad-svc.json
     exportOpenAPISpec({
       app,
-      fileName: 'cad-v1',
-      outputDir: path.join(process.cwd(), 'openapi'),
+      fileName: 'cad-svc',
+      outputDir: path.join(repoRoot, 'dist', 'openapi'),
     });
 
     console.log('✓ Export complete!');
@@ -67,11 +65,8 @@ async function main(): Promise<void> {
   } finally {
     // Clean up resources
     try {
-      if (app) {
+      if (app != null) {
         await app.close();
-      }
-      if (container?.dbService) {
-        await container.dbService.close();
       }
     } catch (cleanupError) {
       console.error('Error during cleanup:', cleanupError);
@@ -80,3 +75,9 @@ async function main(): Promise<void> {
 }
 
 void main();
+
+function createMediatorStub(): CadServiceMediator {
+  return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
+    useCases: [],
+  });
+}
