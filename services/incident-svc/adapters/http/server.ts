@@ -54,10 +54,14 @@ export async function createOpenApiServer(): Promise<FastifyInstance> {
             },
           },
         },
-        {
-          url: `http://localhost:${process.env.PORT ?? 3000}`,
-          description: 'Local development',
-        },
+        ...(process.env.NODE_ENV !== 'production'
+          ? [
+              {
+                url: `http://localhost:${process.env.PORT ?? 3000}`,
+                description: 'Local development',
+              },
+            ]
+          : []),
       ],
     },
   });

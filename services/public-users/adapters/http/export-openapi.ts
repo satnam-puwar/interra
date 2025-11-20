@@ -1,24 +1,9 @@
-#!/usr/bin/env tsx
-/**
- * Export OpenAPI specification for the Public Users Service.
- *
- * This script builds the Fastify server (without starting it) and exports
- * the OpenAPI spec to a JSON file in the openapi/ directory.
- *
- * Note: This script requires a valid database connection and other services
- * configured in .env file to fully initialize the service. For CI/CD, ensure
- * the environment is properly configured before running this script.
- *
- * Usage:
- *   pnpm --filter @intterra/public-users openapi:export
- *   OR
- *   tsx services/public-users/adapters/export-openapi.ts
- */
+/* v8 ignore start */
 
-import { createOpenApiServer, decorateWithContainer, registerPublicUserRoutes } from '../adapters/http/server';
+import { createOpenApiServer, decorateWithContainer, registerPublicUserRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import { getConfigFromEnvironment } from '../config';
-import type { PublicUsersAPIDIContainer } from '../di';
+import { getConfigFromEnvironment } from '../../config';
+import type { PublicUsersAPIDIContainer } from '../../di';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -26,7 +11,7 @@ import { fileURLToPath } from 'url';
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
 const currentDirname = path.dirname(currentFilename);
-const serviceRoot = path.resolve(currentDirname, '..');
+const serviceRoot = path.resolve(currentDirname, '..', '..');
 const repoRoot = path.resolve(serviceRoot, '..', '..');
 dotenv.config({ path: path.join(serviceRoot, '.env') });
 

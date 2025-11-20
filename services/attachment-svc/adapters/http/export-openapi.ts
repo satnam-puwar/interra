@@ -1,19 +1,4 @@
-#!/usr/bin/env tsx
-/**
- * Export OpenAPI specification for the Attachment Service.
- *
- * This script builds the Fastify server (without starting it) and exports
- * the OpenAPI spec to a JSON file in the openapi/ directory.
- *
- * Note: This script requires a valid database connection and other services
- * configured in .env file to fully initialize the service. For CI/CD, ensure
- * the environment is properly configured before running this script.
- *
- * Usage:
- *   pnpm --filter @intterra/attachment-svc openapi:export
- *   OR
- *   tsx services/attachment-svc/adapters/export-openapi.ts
- */
+/* v8 ignore start */
 
 import type { IUrlGenerator } from '@domain/interfaces';
 import { createOpenApiServer, registerAttachmentRoutes } from '@adapters/http/server';
@@ -30,7 +15,7 @@ import { fileURLToPath } from 'url';
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
 const currentDirname = path.dirname(currentFilename);
-const serviceRoot = path.resolve(currentDirname, '..');
+const serviceRoot = path.resolve(currentDirname, '..', '..');
 const repoRoot = path.resolve(serviceRoot, '..', '..');
 dotenv.config({ path: path.join(serviceRoot, '.env') });
 

@@ -54,10 +54,14 @@ export async function createOpenApiServer({ config }: { config: ServiceConfig })
             },
           },
         },
-        {
-          url: `http://localhost:${config.server.port}`,
-          description: 'Local development',
-        },
+        ...(config.server.nodeEnv !== 'production'
+          ? [
+              {
+                url: `http://localhost:${config.server.port}`,
+                description: 'Local development',
+              },
+            ]
+          : []),
       ],
     },
   });
