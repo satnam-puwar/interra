@@ -33,7 +33,14 @@
     "build:af2": "pnpm run build:af2-di && pnpm run build:af2-func",
     "build:af2-di": "tsx esbuild.config.ts --service=proximity-alerts-af2-di",
     "build:af2-func": "tsx esbuild.config.ts --service=proximity-alerts-af2-func",
-    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
+    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
+    "openapi:export:attachment-svc": "pnpm --filter @intterra/attachment-svc openapi:export",
+    "openapi:export:event-log-svc": "pnpm --filter @intterra/event-log-svc openapi:export",
+    "openapi:export:identity-svc": "pnpm --filter @intterra/identity-svc openapi:export",
+    "openapi:export:incident-svc": "pnpm --filter @intterra/incident-svc openapi:export",
+    "openapi:export:public-users": "pnpm --filter @intterra/public-users openapi:export",
+    "openapi:export:cad-svc": "pnpm --filter @intterra/cad-svc openapi:export",
+    "openapi:export:all": "pnpm run openapi:export:attachment-svc && pnpm run openapi:export:event-log-svc && pnpm run openapi:export:identity-svc && pnpm run openapi:export:incident-svc && pnpm run openapi:export:public-users && pnpm run openapi:export:cad-svc"
   },
   "keywords": [],
   "author": "",
