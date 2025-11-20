@@ -1,5 +1,4 @@
 import { Context } from '@temporalio/activity';
-import { Effect, pipe } from 'effect';
 
 export interface ESRIServiceFetchConfig {
   endpointUrl: string;
@@ -53,42 +52,37 @@ const buildQueryUrl = (
 };
 
 // Helper: Fetch single page
-const fetchPage = (
+const fetchPage = async (
   url: string,
   pageNumber: number,
   offset: number,
   pageSize: number,
   activity: Context,
-): Effect.Effect<ESRIResponse, Error> =>
-  Effect.tryPromise({
-    try: async () => {
-      activity.log.info('Fetching ESRI page', {
-        page: pageNumber,
-        offset,
-        pageSize,
-      });
-
-      const response = await fetch(url);
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
-      return (await response.json()) as ESRIResponse;
-    },
-    catch: (error) =>
-      error instanceof Error ? error : new Error('Failed to fetch ESRI page'),
+): Promise<ESRIResponse> => {
+  activity.log.info('Fetching ESRI page', {
+    page: pageNumber,
+    offset,
+    pageSize,
   });
 
+  const response = await fetch(url);
+
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+  }
+
+  return (await response.json()) as ESRIResponse;
+};
+
 // Helper: Extract records from response
-const extractRecords = (response: ESRIResponse): Effect.Effect<Record<string, unknown>[], Error> => {
+const extractRecords = (response: ESRIResponse): Record<string, unknown>[] => {
   if (response.error) {
-    return Effect.fail(new Error(response.error.message));
+    throw new Error(response.error.message);
   }
 
   const features = response.features || [];
   const records = features.map((f) => f.attributes);
-  return Effect.succeed(records);
+  return records;
 };
 
 // Helper: Check if more pages exist
@@ -104,16 +98,16 @@ type PageFetchState = {
   pageCount: number;
 };
 
-const fetchAllPages = (
+const fetchAllPages = async (
   config: ESRIServiceFetchConfig,
   token: string | undefined,
   state: PageFetchState,
   maxPages: number,
   pageSize: number,
   activity: Context,
-): Effect.Effect<PageFetchState, Error> => {
+): Promise<PageFetchState> => {
   if (state.pageCount >= maxPages) {
-    return Effect.succeed(state);
+    return state;
   }
 
   const url = buildQueryUrl(
@@ -124,44 +118,35 @@ const fetchAllPages = (
     token,
   );
 
-  return pipe(
-    fetchPage(url, state.pageCount + 1, state.offset, pageSize, activity),
-    Effect.flatMap((response) =>
-      pipe(
-        extractRecords(response),
-        Effect.map((records) => {
-          activity.log.info('ESRI page fetched', {
-            pageRecords: records.length,
-            totalRecords: state.allRecords.length + records.length,
-          });
+  const response = await fetchPage(url, state.pageCount + 1, state.offset, pageSize, activity);
+  const records = extractRecords(response);
 
-          const newState: PageFetchState = {
-            allRecords: [...state.allRecords, ...records],
-            offset: state.offset + records.length,
-            pageCount: state.pageCount + 1,
-          };
+  activity.log.info('ESRI page fetched', {
+    pageRecords: records.length,
+    totalRecords: state.allRecords.length + records.length,
+  });
 
-          // Check if we should continue
-          if (records.length === 0 || !hasMorePages(response, pageSize)) {
-            return newState;
-          }
+  const newState: PageFetchState = {
+    allRecords: [...state.allRecords, ...records],
+    offset: state.offset + records.length,
+    pageCount: state.pageCount + 1,
+  };
 
-          return newState;
-        }),
-        Effect.flatMap((newState) => {
-          // Continue fetching if we got records and there might be more
-          if (
-            newState.offset > state.offset &&
-            newState.pageCount < maxPages &&
-            (newState.allRecords.length - state.allRecords.length) === pageSize
-          ) {
-            return fetchAllPages(config, token, newState, maxPages, pageSize, activity);
-          }
-          return Effect.succeed(newState);
-        }),
-      ),
-    ),
-  );
+  // Check if we should continue
+  if (records.length === 0 || !hasMorePages(response, pageSize)) {
+    return newState;
+  }
+
+  // Continue fetching if we got records and there might be more
+  if (
+    newState.offset > state.offset &&
+    newState.pageCount < maxPages &&
+    (newState.allRecords.length - state.allRecords.length) === pageSize
+  ) {
+    return fetchAllPages(config, token, newState, maxPages, pageSize, activity);
+  }
+
+  return newState;
 };
 
 // Helper: Create success result
@@ -195,38 +180,31 @@ export async function fetchFromESRIService(
   const pageSize = config.pagingConfig?.pageSize || 1000;
   const maxPages = config.pagingConfig?.maxPages || 100;
 
-  const fetchEffect = pipe(
+  try {
     // 1. Get authentication token if needed (placeholder for now)
-    Effect.sync(() => {
-      // TODO: Implement ESRI token generation
-      return undefined as string | undefined;
-    }),
-    // 2. Fetch all pages recursively
-    Effect.flatMap((token) =>
-      fetchAllPages(
-        config,
-        token,
-        { allRecords: [], offset: 0, pageCount: 0 },
-        maxPages,
-        pageSize,
-        activity,
-      ),
-    ),
-    // 3. Create success result
-    Effect.map(({ allRecords, pageCount }) => {
-      activity.log.info('Successfully fetched all data from ESRI service', {
-        recordCount: allRecords.length,
-        pageCount,
-      });
-      return createSuccessResult(allRecords);
-    }),
-    // 4. Handle errors
-    Effect.catchAll((error) => {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown ESRI service error';
-      activity.log.error('Failed to fetch data from ESRI service', { error: errorMessage });
-      return Effect.succeed(createErrorResult(new Error(errorMessage)));
-    }),
-  );
+    // TODO: Implement ESRI token generation
+    const token: string | undefined = undefined;
 
-  return Effect.runPromise(fetchEffect);
+    // 2. Fetch all pages recursively
+    const { allRecords, pageCount } = await fetchAllPages(
+      config,
+      token,
+      { allRecords: [], offset: 0, pageCount: 0 },
+      maxPages,
+      pageSize,
+      activity,
+    );
+
+    // 3. Create success result
+    activity.log.info('Successfully fetched all data from ESRI service', {
+      recordCount: allRecords.length,
+      pageCount,
+    });
+    return createSuccessResult(allRecords);
+  } catch (error) {
+    // 4. Handle errors
+    const errorMessage = error instanceof Error ? error.message : 'Unknown ESRI service error';
+    activity.log.error('Failed to fetch data from ESRI service', { error: errorMessage });
+    return createErrorResult(new Error(errorMessage));
+  }
 }

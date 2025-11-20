@@ -1,4 +1,3 @@
-import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -36,62 +35,63 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfileEffect = (
+const findProfile = async (
   repository: IIntegrationProfileRepository,
   profileId: UUID,
   tenantId: UUID,
-) =>
-  Effect.tryPromise({
-    try: () => repository.findById(profileId, tenantId),
-    catch: (error) => new Error(`Failed to find profile: ${error}`),
-  });
+) => {
+  try {
+    return await repository.findById(profileId, tenantId);
+  } catch (error) {
+    throw new Error(`Failed to find profile: ${error}`);
+  }
+};
 
 /**
  * Helper: Validate profile exists
  */
-const validateProfileExists = (profile: any) =>
-  profile
-    ? Effect.succeed(profile)
-    : Effect.fail(new NotFoundError('Integration profile not found'));
+const validateProfileExists = (profile: any) => {
+  if (!profile) {
+    throw new NotFoundError('Integration profile not found');
+  }
+  return profile;
+};
 
 /**
  * Helper: Delete Temporal schedule if exists
  */
-const deleteTemporalScheduleEffect = (
+const deleteTemporalSchedule = async (
   temporalClient: TemporalClientService,
   scheduleId: string | null,
   logger: any,
-) =>
-  scheduleId
-    ? pipe(
-        Effect.tryPromise({
-          try: async () => {
-            await temporalClient.deleteSchedule(scheduleId);
-            logger.info('Deleted Temporal schedule', { scheduleId });
-            return true;
-          },
-          catch: (error: unknown) => {
-            logger.error('Failed to delete Temporal schedule', { error, scheduleId });
-            return false;
-          },
-        }),
-        Effect.catchAll(() => Effect.succeed(false)),
-      )
-    : Effect.succeed(false);
+) => {
+  if (!scheduleId) return false;
+
+  try {
+    await temporalClient.deleteSchedule(scheduleId);
+    logger.info('Deleted Temporal schedule', { scheduleId });
+    return true;
+  } catch (error: unknown) {
+    logger.error('Failed to delete Temporal schedule', { error, scheduleId });
+    return false;
+  }
+};
 
 /**
  * Helper: Delete profile from repository
  */
-const deleteProfileEffect = (
+const deleteProfile = async (
   repository: IIntegrationProfileRepository,
   profileId: UUID,
   tenantId: UUID,
   userId: UUID,
-) =>
-  Effect.tryPromise({
-    try: () => repository.delete(profileId, tenantId, userId),
-    catch: (error) => new Error(`Failed to delete profile: ${error}`),
-  });
+) => {
+  try {
+    await repository.delete(profileId, tenantId, userId);
+  } catch (error) {
+    throw new Error(`Failed to delete profile: ${error}`);
+  }
+};
 
 export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
@@ -105,36 +105,29 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:delete', resource);
 
-    const program = pipe(
-      findProfileEffect(integrationProfileRepository, new UUID(request.id), resolvedTenantId),
-      Effect.flatMap(validateProfileExists),
-      Effect.flatMap((profile) =>
-        pipe(
-          deleteTemporalScheduleEffect(temporalClient, profile.attributes.temporalScheduleId, logger),
-          Effect.flatMap((temporalScheduleDeleted) =>
-            pipe(
-              deleteProfileEffect(integrationProfileRepository, new UUID(request.id), resolvedTenantId, principal.userId),
-              Effect.map(() => {
-                // Publish event log
-                const eventDetails: EventLogDetails = {
-                  profileId: profile.id.attributes.value,
-                  profileName: profile.attributes.profileName ?? null,
-                  profileType: profile.attributes.type,
-                  tenantId: resolvedTenantId.attributes.value,
-                  deletedBy: principal.userId.attributes.value,
-                  deletedAt: new Date().toISOString(),
-                  temporalScheduleDeleted,
-                };
-                events.add(key, eventDetails);
+    const foundProfile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
+    const profile = validateProfileExists(foundProfile);
 
-                return { success: true };
-              }),
-            ),
-          ),
-        ),
-      ),
+    const temporalScheduleDeleted = await deleteTemporalSchedule(
+      temporalClient,
+      profile.attributes.temporalScheduleId ?? null,
+      logger,
     );
 
-    return Effect.runPromise(program);
+    await deleteProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId, principal.userId);
+
+    // Publish event log
+    const eventDetails: EventLogDetails = {
+      profileId: profile.id.attributes.value,
+      profileName: profile.attributes.profileName ?? null,
+      profileType: profile.attributes.type,
+      tenantId: resolvedTenantId.attributes.value,
+      deletedBy: principal.userId.attributes.value,
+      deletedAt: new Date().toISOString(),
+      temporalScheduleDeleted,
+    };
+    events.add(key, eventDetails);
+
+    return { success: true };
   };
 }

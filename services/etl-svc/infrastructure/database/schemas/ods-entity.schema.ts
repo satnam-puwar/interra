@@ -1,6 +1,6 @@
 import type { ColumnType } from 'kysely';
 import type { EntityTable } from './base-entity-table';
-import type { RawEntity, TransformedEntity, ODSEntityType } from '@domain/schemas/configuration.schemas';
+import type { RawEntity, TransformedEntity } from '@domain/schemas/configuration.schemas';
 
 /**
  * ODS (Operational Data Store) Entity table schema
@@ -10,8 +10,8 @@ export interface ODSEntitiesTable extends EntityTable {
   /** Foreign key to the integration profile that sourced this entity */
   integrationId: string;
   
-  /** Type of entity (incident, unit, personnel, etc.) */
-  entityType: ODSEntityType;
+  /** Type of entity (incident, unit, personnel, etc.) - optional for now */
+  entityType?: string;
   
   /** Original identifier from the external source system */
   externalId: string;

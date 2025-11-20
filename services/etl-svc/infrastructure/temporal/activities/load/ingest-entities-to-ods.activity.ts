@@ -1,5 +1,4 @@
 import * as activity from '@temporalio/activity';
-import { Effect, pipe } from 'effect';
 import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import { ODSEntity } from '@domain/entities/ods-entity.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -49,41 +48,36 @@ const createODSEntity = (
   );
 
 // Helper: Save single entity with error handling
-const saveEntity = (
+const saveEntity = async (
   entity: ODSEntity,
   repository: IODSRepository,
-): Effect.Effect<EntitySaveResult, never> =>
-  pipe(
-    Effect.tryPromise({
-      try: () => repository.save(entity),
-      catch: (error) => error,
-    }),
-    Effect.map((saved) => ({
+): Promise<EntitySaveResult> => {
+  try {
+    const saved = await repository.save(entity);
+    return {
       success: true as const,
       entityId: saved.id.attributes.value,
-    })),
-    Effect.catchAll((error) => {
-      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-      activity.log.error('Failed to store entity', {
-        externalId: entity.attributes.externalId,
-        error: errorMsg,
-      });
-      return Effect.succeed({
-        success: false as const,
-        error: `Failed to store entity ${entity.attributes.externalId}: ${errorMsg}`,
-        externalId: entity.attributes.externalId,
-      });
-    }),
-  );
+    };
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+    activity.log.error('Failed to store entity', {
+      externalId: entity.attributes.externalId,
+      error: errorMsg,
+    });
+    return {
+      success: false as const,
+      error: `Failed to store entity ${entity.attributes.externalId}: ${errorMsg}`,
+      externalId: entity.attributes.externalId,
+    };
+  }
+};
 
 // Helper: Process all entities
-const processEntities = (
+const processEntities = async (
   entities: ODSEntity[],
   repository: IODSRepository,
-): Effect.Effect<EntitySaveResult[], never> =>
-  Effect.all(entities.map((entity) => saveEntity(entity, repository)), {
-    concurrency: 'unbounded',
-  });
+): Promise<EntitySaveResult[]> =>
+  Promise.all(entities.map((entity) => saveEntity(entity, repository)));
 
 // Helper: Aggregate results
 const aggregateResults = (
@@ -141,42 +135,36 @@ export async function ingestEntitiesToODS(
     };
   }
 
-  const ingestEffect = pipe(
+  try {
     // 1. Parse UUIDs
-    Effect.sync(() => ({
-      integrationId: new UUID(config.integrationId),
-      createdBy: new UUID(config.createdBy),
-    })),
-    // 2. Create ODS entities
-    Effect.map(({ integrationId, createdBy }) =>
-      config.entities.map((entity) =>
-        createODSEntity(entity, integrationId, createdBy),
-      ),
-    ),
-    // 3. Process all entities
-    Effect.flatMap((entities) => processEntities(entities, context.odsRepository!)),
-    // 4. Aggregate results
-    Effect.map(aggregateResults),
-    // 5. Create final result
-    Effect.map(({ storedEntityIds, errors }) => {
-      activity.log.info('Entities ingested to warehouse', {
-        storedCount: storedEntityIds.length,
-        failed: errors.length,
-      });
-      return createResult(storedEntityIds, errors);
-    }),
-    // 6. Handle catastrophic errors
-    Effect.catchAll((error: unknown) => {
-      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
-      activity.log.error('Failed to ingest entities to warehouse', { error: errorMsg });
-      return Effect.succeed({
-        storedCount: 0,
-        failed: config.entities.length,
-        storedEntityIds: [],
-        errors: [errorMsg],
-      });
-    }),
-  );
+    const integrationId = new UUID(config.integrationId);
+    const createdBy = new UUID(config.createdBy);
 
-  return Effect.runPromise(ingestEffect);
+    // 2. Create ODS entities
+    const entities = config.entities.map((entity) =>
+      createODSEntity(entity, integrationId, createdBy),
+    );
+
+    // 3. Process all entities
+    const results = await processEntities(entities, context.odsRepository!);
+
+    // 4. Aggregate results
+    const { storedEntityIds, errors } = aggregateResults(results);
+
+    // 5. Create final result
+    activity.log.info('Entities ingested to warehouse', {
+      storedCount: storedEntityIds.length,
+      failed: errors.length,
+    });
+    return createResult(storedEntityIds, errors);
+  } catch (error: unknown) {
+    const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+    activity.log.error('Failed to ingest entities to warehouse', { error: errorMsg });
+    return {
+      storedCount: 0,
+      failed: config.entities.length,
+      storedEntityIds: [],
+      errors: [errorMsg],
+    };
+  }
 }

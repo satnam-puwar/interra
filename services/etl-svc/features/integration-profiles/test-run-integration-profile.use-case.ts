@@ -1,4 +1,3 @@
-import { Effect, Match, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -20,76 +19,93 @@ export type Response = {
   error?: string;
 };
 
-type Deps = {
+export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
 };
 
 /**
  * Helper: Find profile by ID
  */
-const findProfileEffect = (
+const findProfile = async (
   repository: IIntegrationProfileRepository,
   profileId: UUID,
   tenantId: UUID,
-) =>
-  Effect.tryPromise({
-    try: () => repository.findById(profileId, tenantId),
-    catch: (error) => new Error(`Failed to find profile: ${error}`),
-  });
+) => {
+  try {
+    return await repository.findById(profileId, tenantId);
+  } catch (error) {
+    throw new Error(`Failed to find profile: ${error}`);
+  }
+};
 
 /**
  * Helper: Validate profile for test run
  */
-const validateProfileForTestRun = (profile: any) =>
-  pipe(
-    Effect.sync(() => profile),
-    Effect.flatMap((p) => (p ? Effect.succeed(p) : Effect.fail(new Error('Integration profile not found')))),
-    Effect.flatMap((p) =>
-      p.attributes.type === 'cloud_pull'
-        ? Effect.succeed(p)
-        : Effect.fail(new Error('Only Cloud Pull profiles support test run functionality')),
-    ),
-    Effect.flatMap((p) =>
-      p.attributes.dataSourceType
-        ? Effect.succeed(p)
-        : Effect.fail(new Error('Data source is not configured for this profile')),
-    ),
-  );
+const validateProfileForTestRun = (profile: any) => {
+  if (!profile) {
+    throw new Error('Integration profile not found');
+  }
+  if (profile.attributes.type !== 'cloud_pull') {
+    throw new Error('Only Cloud Pull profiles support test run functionality');
+  }
+  if (!profile.attributes.dataSourceType) {
+    throw new Error('Data source is not configured for this profile');
+  }
+  return profile;
+};
 
 /**
  * Helper: Get data source config based on type
  */
-const getDataSourceConfig = (profile: any) =>
-  pipe(
-    Match.value(profile.attributes.dataSourceType).pipe(
-      Match.when('database', () => Effect.succeed(profile.attributes.dbConfig)),
-      Match.when('web_service', () => Effect.succeed(profile.attributes.webServiceConfig)),
-      Match.when('esri_service', () => Effect.succeed(profile.attributes.esriConfig)),
-      Match.when('file_location', () => Effect.succeed(profile.attributes.fileLocationConfig)),
-      Match.orElse(() => Effect.fail(new Error(`Unsupported data source type: ${profile.attributes.dataSourceType}`))),
-    ),
-    Effect.flatMap((config) =>
-      config
-        ? Effect.succeed({ config, dataSourceType: profile.attributes.dataSourceType })
-        : Effect.fail(new Error(`Configuration for ${profile.attributes.dataSourceType} is missing`)),
-    ),
-  );
+const getDataSourceConfig = (profile: any) => {
+  const dataSourceType = profile.attributes.dataSourceType;
+  let config;
+
+  switch (dataSourceType) {
+    case 'database':
+      config = profile.attributes.dbConfig;
+      break;
+    case 'web_service':
+      config = profile.attributes.webServiceConfig;
+      break;
+    case 'esri_service':
+      config = profile.attributes.esriConfig;
+      break;
+    case 'file_location':
+      config = profile.attributes.fileLocationConfig;
+      break;
+    default:
+      throw new Error(`Unsupported data source type: ${dataSourceType}`);
+  }
+
+  if (!config) {
+    throw new Error(`Configuration for ${dataSourceType} is missing`);
+  }
+
+  return { config, dataSourceType };
+};
 
 /**
  * Helper: Fetch data based on source type
  */
-const fetchDataEffect = (dataSourceType: string, config: any) =>
-  Effect.tryPromise({
-    try: () =>
-      Match.value(dataSourceType).pipe(
-        Match.when('database', () => activities.fetchFromDatabase(config)),
-        Match.when('web_service', () => activities.fetchFromWebService(config)),
-        Match.when('esri_service', () => activities.fetchFromESRIService(config)),
-        Match.when('file_location', () => activities.fetchFromFileLocation(config)),
-        Match.exhaustive,
-      ),
-    catch: (error) => new Error(`Failed to fetch data: ${error}`),
-  });
+const fetchData = async (dataSourceType: string, config: any) => {
+  try {
+    switch (dataSourceType) {
+      case 'database':
+        return await activities.fetchFromDatabase(config);
+      case 'web_service':
+        return await activities.fetchFromWebService(config);
+      case 'esri_service':
+        return await activities.fetchFromESRIService(config);
+      case 'file_location':
+        return await activities.fetchFromFileLocation(config);
+      default:
+        throw new Error(`Unsupported data source type: ${dataSourceType}`);
+    }
+  } catch (error) {
+    throw new Error(`Failed to fetch data: ${error}`);
+  }
+};
 
 /**
  * Helper: Process fetch result
@@ -131,37 +147,30 @@ export class TestRunIntegrationProfile implements KeyedUseCase<Ctx, typeof key, 
 
     logger.info('Test run integration profile', { profileId, maxRecords });
 
-    const program = pipe(
-      findProfileEffect(integrationProfileRepository, new UUID(profileId), resolvedTenantId),
-      Effect.flatMap(validateProfileForTestRun),
-      Effect.flatMap(getDataSourceConfig),
-      Effect.flatMap(({ config, dataSourceType }) =>
-        pipe(
-          fetchDataEffect(dataSourceType, config),
-          Effect.map((fetchResult) => {
-            const result = processFetchResult(fetchResult, dataSourceType, maxRecords);
-            logger.info('Test run completed', {
-              profileId,
-              success: result.success,
-              recordCount: result.recordCount,
-            });
-            return result;
-          }),
-        ),
-      ),
-      Effect.catchAll((error) => {
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        logger.error('Test run failed', { profileId, error: errorMessage });
-        return Effect.succeed({
-          success: false,
-          recordCount: 0,
-          sampleData: [],
-          dataSourceType: 'unknown',
-          error: errorMessage,
-        });
-      }),
-    );
+    try {
+      const profile = await findProfile(integrationProfileRepository, new UUID(profileId), resolvedTenantId);
+      validateProfileForTestRun(profile);
 
-    return Effect.runPromise(program);
+      const { config, dataSourceType } = getDataSourceConfig(profile);
+      const fetchResult = await fetchData(dataSourceType, config);
+
+      const result = processFetchResult(fetchResult, dataSourceType, maxRecords);
+      logger.info('Test run completed', {
+        profileId,
+        success: result.success,
+        recordCount: result.recordCount,
+      });
+      return result;
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      logger.error('Test run failed', { profileId, error: errorMessage });
+      return {
+        success: false,
+        recordCount: 0,
+        sampleData: [],
+        dataSourceType: 'unknown',
+        error: errorMessage,
+      };
+    }
   };
 }

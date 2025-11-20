@@ -1,4 +1,3 @@
-import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -42,23 +41,27 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfileEffect = (
+const findProfile = async (
   repository: IIntegrationProfileRepository,
   profileId: UUID,
   tenantId: UUID,
-) =>
-  Effect.tryPromise({
-    try: () => repository.findById(profileId, tenantId),
-    catch: (error) => new Error(`Failed to find profile: ${error}`),
-  });
+) => {
+  try {
+    return await repository.findById(profileId, tenantId);
+  } catch (error) {
+    throw new Error(`Failed to find profile: ${error}`);
+  }
+};
 
 /**
  * Helper: Validate profile exists
  */
-const validateProfileExists = (profile: any) =>
-  profile
-    ? Effect.succeed(profile)
-    : Effect.fail(new NotFoundError('Integration profile not found'));
+const validateProfileExists = (profile: any) => {
+  if (!profile) {
+    throw new NotFoundError('Integration profile not found');
+  }
+  return profile;
+};
 
 /**
  * Helper: Format profile response
@@ -97,12 +100,8 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:read', resource);
 
-    const program = pipe(
-      findProfileEffect(integrationProfileRepository, new UUID(request.id), resolvedTenantId),
-      Effect.flatMap(validateProfileExists),
-      Effect.map(formatProfileResponse),
-    );
-
-    return Effect.runPromise(program);
+    const profile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
+    validateProfileExists(profile);
+    return formatProfileResponse(profile);
   };
 }

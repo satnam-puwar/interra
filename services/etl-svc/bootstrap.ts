@@ -1,4 +1,3 @@
-import { Effect, Layer, pipe } from 'effect';
 import type { ETLDatabase } from '@infrastructure/database/database';
 import { PgODSRepository } from '@infrastructure/repositories/ods.repo.pg';
 import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
@@ -25,16 +24,6 @@ import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
-import {
-  makeDatabaseLayer,
-  makeLoggerLayer,
-  makeODSRepositoryLayer,
-  makeIntegrationProfileRepositoryLayer,
-  makeAuthorizationServiceLayer,
-  makeEventLogPublisherLayer,
-  makeTemporalClientLayer,
-  makeConfigLayer,
-} from '@infrastructure/services';
 
 export type ETLServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
@@ -67,139 +56,102 @@ export interface ETLServiceDIContainer extends Deps {
 }
 
 /**
- * Create Database Layer using Effect
+ * Create Database
  */
-const createDatabaseEffect = (config: ServiceConfig, logger: BaseLogger) =>
-  Effect.gen(function* () {
-    const db = new Kysely<ETLDatabase>({
-      dialect: new PostgresDialect({
-        pool: new pg.Pool({
-          connectionString: config.db.pgConnectionString,
-        }),
+async function createDatabase(config: ServiceConfig, logger: BaseLogger): Promise<Kysely<ETLDatabase>> {
+  const db = new Kysely<ETLDatabase>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        connectionString: config.db.pgConnectionString,
       }),
-      plugins: [new CamelCasePlugin()],
-    });
+    }),
+    plugins: [new CamelCasePlugin()],
+  });
 
+  try {
     // Test database connection
-    yield* Effect.tryPromise({
-      try: () => db.selectFrom('etl.integration_profiles').selectAll().limit(1).execute(),
-      catch: (error) => {
-        logger.error({ err: error }, '❌ Database connection failed');
-        return new Error('Database connection failed');
-      },
-    });
-
+    await db.selectFrom('etl.integration_profiles').selectAll().limit(1).execute();
     logger.info('✅ Database connection successful');
     return db;
-  });
+  } catch (error) {
+    logger.error({ err: error }, '❌ Database connection failed');
+    throw new Error('Database connection failed');
+  }
+}
 
 /**
- * Create Authorization Service using Effect
+ * Create Authorization Service
  */
-const createAuthorizationEffect = (config: ServiceConfig, logger: BaseLogger) =>
-  Effect.gen(function* () {
-    if (!config.auth.enabled) {
-      logger.info('⚠️  Authorization service disabled (AlwaysTrue)');
-      return buildAlwaysTrueAuthorizationService();
-    }
+async function createAuthorizationService(config: ServiceConfig, logger: BaseLogger): Promise<IAuthorizationService> {
+  if (!config.auth.enabled) {
+    logger.info('⚠️  Authorization service disabled (AlwaysTrue)');
+    return buildAlwaysTrueAuthorizationService();
+  }
 
+  try {
     const enforcerOptions = getDefaultPGEnforcerOptions();
-    const enforcer = yield* Effect.tryPromise({
-      try: () => buildEnforcer('pg', enforcerOptions),
-      catch: (error) => new Error(`Failed to build enforcer: ${error}`),
-    });
-
-    const authService = yield* Effect.tryPromise({
-      try: () => buildCasbinAuthorizationService(enforcer),
-      catch: (error) => new Error(`Failed to build authorization service: ${error}`),
-    });
-
+    const enforcer = await buildEnforcer('pg', enforcerOptions);
+    const authService = await buildCasbinAuthorizationService(enforcer);
     logger.info('✅ Authorization service enabled (Casbin)');
     return authService;
-  });
+  } catch (error) {
+    throw new Error(`Failed to build authorization service: ${error}`);
+  }
+}
 
 /**
- * Create Event Publisher using Effect
+ * Create Event Publisher
  */
-const createEventPublisherEffect = () =>
-  Effect.gen(function* () {
+async function createEventPublisher(): Promise<IEventLogPublisher> {
+  try {
     const config = getEventLogClientConfig();
-    return yield* Effect.tryPromise({
-      try: () => createEventLogPublisher(config),
-      catch: (error) => new Error(`Failed to create event publisher: ${error}`),
-    });
-  });
+    return await createEventLogPublisher(config);
+  } catch (error) {
+    throw new Error(`Failed to create event publisher: ${error}`);
+  }
+}
 
 /**
- * Create Temporal Client using Effect
+ * Create Temporal Client
  */
-const createTemporalClientEffect = (config: ServiceConfig, logger: BaseLogger) =>
-  Effect.gen(function* () {
-    const temporalClient = new TemporalClientService(config, logger);
+async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<TemporalClientService> {
+  const temporalClient = new TemporalClientService(config, logger);
 
-    yield* Effect.tryPromise({
-      try: () => temporalClient.connect(),
-      catch: (error) => {
-        logger.error('❌ Failed to connect Temporal client:', error);
-        return error;
-      },
-    }).pipe(Effect.catchAll(() => Effect.succeed(undefined)));
-
+  try {
+    await temporalClient.connect();
     logger.info('✅ Temporal client connected');
-    return temporalClient;
-  });
+  } catch (error) {
+    logger.error('❌ Failed to connect Temporal client:', error);
+    // Continue without throwing - temporal connection is not critical for startup
+  }
+
+  return temporalClient;
+}
 
 /**
- * Create all service layers and compose them using Effect
+ * Create all services and compose them
  */
-export const createServiceLayersEffect = (config: ServiceConfig, logger: BaseLogger) =>
-  Effect.gen(function* () {
-    // Create all services in parallel where possible
-    const db = yield* createDatabaseEffect(config, logger);
-    const authorizationService = yield* createAuthorizationEffect(config, logger);
-    const eventLogPublisher = yield* createEventPublisherEffect();
-    const temporalClient = yield* createTemporalClientEffect(config, logger);
+export async function createServiceLayers(config: ServiceConfig, logger: BaseLogger): Promise<ETLServiceDIContainer> {
+  // Create all services in parallel where possible
+  const [db, authorizationService, eventLogPublisher, temporalClient] = await Promise.all([
+    createDatabase(config, logger),
+    createAuthorizationService(config, logger),
+    createEventPublisher(),
+    createTemporalClient(config, logger),
+  ]);
 
-    // Create repositories
-    const odsRepository = new PgODSRepository(db);
-    const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);
+  // Create repositories
+  const odsRepository = new PgODSRepository(db);
+  const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);
 
-    // Return DI container
-    return {
-      db,
-      odsRepository,
-      integrationProfileRepository,
-      authorizationService,
-      eventLogPublisher,
-      temporalClient,
-    } satisfies ETLServiceDIContainer;
-  });
-
-/**
- * Create the complete application Layer with all dependencies
- */
-export const createAppLayer = (config: ServiceConfig, logger: BaseLogger) =>
-  pipe(
-    Effect.all({
-      db: createDatabaseEffect(config, logger),
-      authService: createAuthorizationEffect(config, logger),
-      eventPublisher: createEventPublisherEffect(),
-      temporal: createTemporalClientEffect(config, logger),
-    }),
-    Effect.map(({ db, authService, eventPublisher, temporal }) => {
-      const odsRepository = new PgODSRepository(db);
-      const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);
-
-      return Layer.mergeAll(
-        makeDatabaseLayer(db),
-        makeLoggerLayer(logger),
-        makeODSRepositoryLayer(odsRepository),
-        makeIntegrationProfileRepositoryLayer(integrationProfileRepository),
-        makeAuthorizationServiceLayer(authService),
-        makeEventLogPublisherLayer(eventPublisher),
-        makeTemporalClientLayer(temporal),
-        makeConfigLayer(config),
-      );
-    }),
-  );
+  // Return DI container
+  return {
+    db,
+    odsRepository,
+    integrationProfileRepository,
+    authorizationService,
+    eventLogPublisher,
+    temporalClient,
+  } satisfies ETLServiceDIContainer;
+}
 

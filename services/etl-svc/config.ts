@@ -1,5 +1,3 @@
-import { Config } from 'effect';
-
 export interface ServiceConfig {
   readonly server: {
     readonly port: number;
@@ -29,68 +27,10 @@ export interface ServiceConfig {
 }
 
 /**
- * Effect-based configuration using Config API for type-safe environment variable loading
+ * Load configuration from environment variables
+ * Returns a ServiceConfig object with all required settings
  */
-const serverConfig = Config.all({
-  port: Config.integer('PORT').pipe(Config.withDefault(3000)),
-  nodeEnv: Config.string('NODE_ENV').pipe(Config.withDefault('development')),
-  host: Config.string('HOST').pipe(Config.withDefault('0.0.0.0')),
-});
-
-const dbConfig = Config.all({
-  pgConnectionString: Config.string('DATABASE_URL').pipe(Config.withDefault('')),
-});
-
-const temporalConfig = Config.all({
-  address: Config.string('TEMPORAL_ADDRESS').pipe(Config.withDefault('localhost:7233')),
-  namespace: Config.string('TEMPORAL_NAMESPACE').pipe(Config.withDefault('default')),
-  taskQueue: Config.string('TEMPORAL_TASK_QUEUE').pipe(Config.withDefault('etl-task-queue')),
-});
-
-const authRedisConfig = Config.all({
-  host: Config.string('REDIS_HOST').pipe(Config.withDefault('localhost')),
-  port: Config.integer('REDIS_PORT').pipe(Config.withDefault(6379)),
-  db: Config.integer('REDIS_DB').pipe(Config.withDefault(0)),
-});
-
-const authConfig = Config.all({
-  enabled: Config.string('AUTH_ENABLED')
-    .pipe(Config.withDefault('false'))
-    .pipe(Config.map((v) => v === 'true')),
-  skipCasbinForPaths: Config.string('SKIP_CASBIN_FOR_PATHS')
-    .pipe(Config.withDefault('/health'))
-    .pipe(Config.map((paths) => paths.split(',') as readonly string[])),
-  redis: authRedisConfig,
-});
-
-const encryptionConfig = Config.all({
-  key: Config.string('ENCRYPTION_KEY').pipe(
-    Config.withDefault('default-key-change-in-production'),
-  ),
-});
-
-/**
- * Complete service configuration using Effect Config
- */
-export const serviceConfig = Config.all({
-  server: serverConfig,
-  db: dbConfig,
-  temporal: temporalConfig,
-  auth: authConfig,
-  encryption: encryptionConfig,
-});
-
-/**
- * Load configuration from environment using Effect
- * Returns an Effect that will load and validate configuration
- */
-export const loadConfig = () => serviceConfig;
-
-/**
- * Legacy function for compatibility - loads config synchronously
- * @deprecated Use loadConfig() with Effect runtime instead
- */
-export function getConfigFromEnvironment(): ServiceConfig {
+export function loadConfig(): ServiceConfig {
   return {
     server: {
       port: parseInt(process.env.PORT ?? '3000', 10),

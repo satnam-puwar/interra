@@ -5,22 +5,16 @@ import {
   type Deps as HealthDeps,
 } from './health/use-cases';
 import {
-  runtimeUseCases as odsRuntimeUseCases,
-  type BuiltUseCases as ODSBuiltUseCases,
-  type Deps as ODSDeps,
-} from './ods/use-cases';
-import {
   runtimeUseCases as integrationProfilesRuntimeUseCases,
   type BuiltUseCases as IntegrationProfilesBuiltUseCases,
   type Deps as IntegrationProfilesDeps,
 } from './integration-profiles/use-cases';
 
 export type Ctx = CommonContext;
-export type Deps = HealthDeps & ODSDeps & IntegrationProfilesDeps;
+export type Deps = HealthDeps & IntegrationProfilesDeps;
 
 export type RuntimeUseCases =
   | HealthBuiltUseCases[number]
-  | ODSBuiltUseCases[number]
   | IntegrationProfilesBuiltUseCases[number];
 
 type AllUseCases = RuntimeUseCases;
@@ -34,7 +28,6 @@ export type UseCaseMap = {
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
   return [
     ...healthRuntimeUseCases(deps),
-    ...odsRuntimeUseCases(deps),
     ...integrationProfilesRuntimeUseCases(deps),
   ];
 }

@@ -3,7 +3,6 @@ import cors from '@fastify/cors';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { ServiceConfig } from '@src/config';
 import { healthRoutes } from '@features/health/routes';
-import { buildODSRoutes } from '@features/ods/routes';
 import { integrationProfileRoutes } from '@features/integration-profiles/routes';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { errorHandlerPlugin } from '@intterra/http';
@@ -49,7 +48,6 @@ export async function buildServer(opts: {
 
   // Register routes
   await fastify.register(healthRoutes, { mediator, prefix: '/health' });
-  await fastify.register(buildODSRoutes, { mediator, prefix: '/ods' });
   await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 
   await fastify.ready();

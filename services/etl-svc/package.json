@@ -26,7 +26,6 @@
     "@temporalio/worker": "^1.10.2",
     "@temporalio/workflow": "^1.10.2",
     "dotenv": "^17.2.1",
-    "effect": "^3.10.15",
     "fastify": "^5.5.0",
     "kysely": "^0.28.5",
     "node-fetch": "^3.3.2",

@@ -29,7 +29,7 @@ export interface IODSRepository {
   /**
    * Find entity by ID
    */
-  findById(id: UUID, tenantId: UUID): Promise<ODSEntity | null>;
+  findById(id: UUID): Promise<ODSEntity | null>;
 
   /**
    * Find entity by external ID and source
@@ -42,5 +42,5 @@ export interface IODSRepository {
   /**
    * List entities with filtering and pagination
    */
-  findMany(criteria: EntitySearchCriteria, tenantId: UUID): Promise<EntityListResult>;
+  findMany(criteria: EntitySearchCriteria): Promise<EntityListResult>;
 }

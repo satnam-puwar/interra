@@ -1,5 +1,4 @@
 import { Context } from '@temporalio/activity';
-import { Effect, pipe } from 'effect';
 
 export interface WebServiceFetchConfig {
   endpointUrl: string;
@@ -54,26 +53,20 @@ const buildUrl = (baseUrl: string, queryParams?: Record<string, string>): string
 };
 
 // Helper: Parse response based on content type
-const parseResponse = (
-  response: Response,
-): Effect.Effect<unknown, Error> =>
-  Effect.tryPromise({
-    try: async () => {
-      const contentType = response.headers.get('content-type');
+async function parseResponse(response: Response): Promise<unknown> {
+  const contentType = response.headers.get('content-type');
 
-      if (contentType?.includes('application/json')) {
-        return await response.json();
-      } else if (contentType?.includes('text/xml') || contentType?.includes('application/xml')) {
-        const text = await response.text();
-        // TODO: Implement XML parsing (e.g., using fast-xml-parser)
-        return { rawXml: text };
-      } else {
-        const text = await response.text();
-        return { rawData: text };
-      }
-    },
-    catch: () => new Error('Failed to parse response'),
-  });
+  if (contentType?.includes('application/json')) {
+    return await response.json();
+  } else if (contentType?.includes('text/xml') || contentType?.includes('application/xml')) {
+    const text = await response.text();
+    // TODO: Implement XML parsing (e.g., using fast-xml-parser)
+    return { rawXml: text };
+  } else {
+    const text = await response.text();
+    return { rawData: text };
+  }
+}
 
 // Helper: Normalize data to array format
 const normalizeToArray = (data: unknown): Record<string, unknown>[] => {
@@ -128,54 +121,38 @@ export async function fetchFromWebService(
     endpointUrl: config.endpointUrl,
   });
 
-  const fetchEffect = pipe(
+  try {
     // 1. Build request components
-    Effect.sync(() => ({
-      url: buildUrl(config.endpointUrl, config.queryParams),
-      headers: buildAuthHeaders(config),
-      method: config.requestBody ? 'POST' : 'GET',
-      body: config.requestBody,
-    })),
+    const url = buildUrl(config.endpointUrl, config.queryParams);
+    const headers = buildAuthHeaders(config);
+    const method = config.requestBody ? 'POST' : 'GET';
+    const body = config.requestBody;
+
     // 2. Execute fetch request
-    Effect.flatMap(({ url, headers, method, body }) =>
-      Effect.tryPromise({
-        try: async () => {
-          const response = await fetch(url, {
-            method,
-            headers,
-            ...(body && { body }),
-          });
+    const response = await fetch(url, {
+      method,
+      headers,
+      ...(body && { body }),
+    });
 
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-          }
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
 
-          return response;
-        },
-        catch: (error) =>
-          error instanceof Error
-            ? error
-            : new Error('Unknown error during fetch'),
-      }),
-    ),
     // 3. Parse response
-    Effect.flatMap(parseResponse),
+    const data = await parseResponse(response);
+    
     // 4. Normalize to array
-    Effect.map(normalizeToArray),
+    const records = normalizeToArray(data);
+    
     // 5. Create success result
-    Effect.map((records) => {
-      activity.log.info('Successfully fetched data from web service', {
-        recordCount: records.length,
-      });
-      return createSuccessResult(records);
-    }),
-    // 6. Handle errors
-    Effect.catchAll((error) => {
-      const errorMessage = error instanceof Error ? error.message : 'Unknown web service error';
-      activity.log.error('Failed to fetch data from web service', { error: errorMessage });
-      return Effect.succeed(createErrorResult(new Error(errorMessage)));
-    }),
-  );
-
-  return Effect.runPromise(fetchEffect);
+    activity.log.info('Successfully fetched data from web service', {
+      recordCount: records.length,
+    });
+    return createSuccessResult(records);
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown web service error';
+    activity.log.error('Failed to fetch data from web service', { error: errorMessage });
+    return createErrorResult(new Error(errorMessage));
+  }
 }

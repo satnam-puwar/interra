@@ -2,7 +2,6 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import { Effect, pipe } from 'effect';
 import {
   IntegrationProfileType,
   DestinationService,
@@ -131,84 +130,78 @@ const applyUpdates = (
 };
 
 // Helper: Handle schedule pause
-const pauseSchedule = (
+const pauseSchedule = async (
   scheduleId: string,
   temporalClient: TemporalClientService,
   logger: Ctx['logger'],
   profileId: string,
-) =>
-  Effect.tryPromise({
-    try: async () => {
-      await temporalClient.pauseSchedule(scheduleId);
-      logger.info('Paused Temporal schedule', { scheduleId, profileId });
-      return 'paused' as const;
-    },
-    catch: (error) => {
-      logger.error('Failed to pause Temporal schedule', { error, scheduleId, profileId });
-      return new Error(`Failed to pause schedule: ${error instanceof Error ? error.message : String(error)}`);
-    },
-  });
+) => {
+  try {
+    await temporalClient.pauseSchedule(scheduleId);
+    logger.info('Paused Temporal schedule', { scheduleId, profileId });
+    return 'paused' as const;
+  } catch (error) {
+    logger.error('Failed to pause Temporal schedule', { error, scheduleId, profileId });
+    throw new Error(`Failed to pause schedule: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
 
 // Helper: Handle schedule unpause
-const unpauseSchedule = (
+const unpauseSchedule = async (
   scheduleId: string,
   temporalClient: TemporalClientService,
   logger: Ctx['logger'],
   profileId: string,
-) =>
-  Effect.tryPromise({
-    try: async () => {
-      await temporalClient.unpauseSchedule(scheduleId);
-      logger.info('Unpaused Temporal schedule', { scheduleId, profileId });
-      return 'unpaused' as const;
-    },
-    catch: (error) => {
-      logger.error('Failed to unpause Temporal schedule', { error, scheduleId, profileId });
-      return new Error(`Failed to unpause schedule: ${error instanceof Error ? error.message : String(error)}`);
-    },
-  });
+) => {
+  try {
+    await temporalClient.unpauseSchedule(scheduleId);
+    logger.info('Unpaused Temporal schedule', { scheduleId, profileId });
+    return 'unpaused' as const;
+  } catch (error) {
+    logger.error('Failed to unpause Temporal schedule', { error, scheduleId, profileId });
+    throw new Error(`Failed to unpause schedule: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
 
 // Helper: Create new schedule
-const createSchedule = (
+const createSchedule = async (
   profile: IntegrationProfile,
   temporalClient: TemporalClientService,
   logger: Ctx['logger'],
   userId: UUID,
   oldWorkflowId: string | null,
-) =>
-  Effect.tryPromise({
-    try: async () => {
-      const workflowId = oldWorkflowId || `workflow-${profile.id.attributes.value}`;
-      const scheduleId = `schedule-${profile.id.attributes.value}`;
-      
-      if (!oldWorkflowId) {
-        profile.setTemporalWorkflowId(workflowId, userId);
-      }
-      profile.setTemporalScheduleId(scheduleId, userId);
-      
-      await temporalClient.createSchedule({
-        scheduleId,
-        workflowId,
-        workflowType: 'etlWorkflow',
-        input: profile.getWorkflowConfig(),
-      });
-      
-      logger.info('Created Temporal schedule for updated profile', {
-        scheduleId,
-        profileId: profile.id.attributes.value,
-      });
-      
-      return { action: 'created' as const, profile };
-    },
-    catch: (error) => {
-      logger.error('Failed to create Temporal schedule', {
-        error,
-        scheduleId: `schedule-${profile.id.attributes.value}`,
-        profileId: profile.id.attributes.value,
-      });
-      return new Error(`Failed to create schedule: ${error instanceof Error ? error.message : String(error)}`);
-    },
-  });
+) => {
+  try {
+    const workflowId = oldWorkflowId || `workflow-${profile.id.attributes.value}`;
+    const scheduleId = `schedule-${profile.id.attributes.value}`;
+    
+    if (!oldWorkflowId) {
+      profile.setTemporalWorkflowId(workflowId, userId);
+    }
+    profile.setTemporalScheduleId(scheduleId, userId);
+    
+    await temporalClient.createSchedule({
+      scheduleId,
+      workflowId,
+      workflowType: 'cloudPullWorkflow',
+      input: profile.getWorkflowConfig(),
+    });
+    
+    logger.info('Created Temporal schedule for updated profile', {
+      scheduleId,
+      profileId: profile.id.attributes.value,
+    });
+    
+    return { action: 'created' as const, profile };
+  } catch (error) {
+    logger.error('Failed to create Temporal schedule', {
+      error,
+      scheduleId: `schedule-${profile.id.attributes.value}`,
+      profileId: profile.id.attributes.value,
+    });
+    throw new Error(`Failed to create schedule: ${error instanceof Error ? error.message : String(error)}`);
+  }
+};
 
 export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
@@ -222,124 +215,87 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:update', resource);
 
-    const updateEffect = pipe(
-      // 1. Find profile
-      Effect.tryPromise({
-        try: () =>
-          integrationProfileRepository.findById(new UUID(request.id), resolvedTenantId),
-        catch: () => new Error('Failed to fetch profile'),
-      }),
-      Effect.flatMap((profile) =>
-        profile
-          ? Effect.succeed(profile)
-          : Effect.fail(new NotFoundError('Integration profile not found')),
-      ),
-      // 2. Capture state and apply updates
-      Effect.map((profile) => {
-        const wasActive = profile.attributes.isActive;
-        const oldScheduleId = profile.attributes.temporalScheduleId;
-        const oldWorkflowId = profile.attributes.temporalWorkflowId;
-        const updatedProfile = applyUpdates(profile, request, principal.userId);
-        return { profile: updatedProfile, wasActive, oldScheduleId, oldWorkflowId };
-      }),
-      // 3. Save profile
-      Effect.flatMap(({ profile, wasActive, oldScheduleId, oldWorkflowId }) =>
-        Effect.tryPromise({
-          try: () => integrationProfileRepository.save(profile),
-          catch: () => new Error('Failed to save profile'),
-        }).pipe(
-          Effect.map((savedProfile) => ({
-            profile: savedProfile,
-            wasActive,
-            oldScheduleId,
-            oldWorkflowId,
-          })),
-        ),
-      ),
-      // 4. Handle Temporal schedule updates
-      Effect.flatMap(({ profile, wasActive, oldScheduleId, oldWorkflowId }) => {
-        const isActive = profile.attributes.isActive;
-        const hasSchedule =
-          profile.attributes.scheduleType && profile.attributes.scheduleConfig;
-        const profileId = profile.id.attributes.value;
+    // 1. Find profile
+    const foundProfile = await integrationProfileRepository.findById(new UUID(request.id), resolvedTenantId);
+    if (!foundProfile) {
+      throw new NotFoundError('Integration profile not found');
+    }
 
-        type ScheduleResult = { profile: IntegrationProfile; action: 'created' | 'paused' | 'unpaused' | 'none'; wasActive: boolean };
+    // 2. Capture state and apply updates
+    const wasActive = foundProfile.attributes.isActive;
+    const oldScheduleId = foundProfile.attributes.temporalScheduleId;
+    const oldWorkflowId = foundProfile.attributes.temporalWorkflowId;
+    const updatedProfile = applyUpdates(foundProfile, request, principal.userId);
 
-        // Determine schedule action
-        if (oldScheduleId && wasActive && !isActive) {
-          // Pause schedule
-          return pipe(
-            pauseSchedule(oldScheduleId, temporalClient, logger, profileId),
-            Effect.catchAll(() => Effect.succeed('none' as const)),
-            Effect.flatMap((action) =>
-              Effect.tryPromise({
-                try: () => integrationProfileRepository.save(profile),
-                catch: () => new Error('Failed to save after pause'),
-              }).pipe(Effect.map(() => ({ profile, action, wasActive } as ScheduleResult))),
-            ),
-          );
-        } else if (oldScheduleId && !wasActive && isActive && hasSchedule) {
-          // Unpause schedule
-          return pipe(
-            unpauseSchedule(oldScheduleId, temporalClient, logger, profileId),
-            Effect.catchAll(() => Effect.succeed('none' as const)),
-            Effect.flatMap((action) =>
-              Effect.tryPromise({
-                try: () => integrationProfileRepository.save(profile),
-                catch: () => new Error('Failed to save after unpause'),
-              }).pipe(Effect.map(() => ({ profile, action, wasActive } as ScheduleResult))),
-            ),
-          );
-        } else if (!oldScheduleId && isActive && hasSchedule) {
-          // Create new schedule
-          return pipe(
-            createSchedule(profile, temporalClient, logger, principal.userId, oldWorkflowId ?? null),
-            Effect.catchAll(() => Effect.succeed({ action: 'none' as const, profile })),
-            Effect.flatMap(({ action, profile: updatedProfile }) =>
-              Effect.tryPromise({
-                try: () => integrationProfileRepository.save(updatedProfile),
-                catch: () => new Error('Failed to save after create'),
-              }).pipe(Effect.map((saved) => ({ profile: saved, action, wasActive } as ScheduleResult))),
-            ),
-          );
-        } else {
-          // No schedule changes
-          return Effect.succeed({ profile, action: 'none' as const, wasActive } as ScheduleResult);
-        }
-      }),
-    );
+    // 3. Save profile
+    let profile = await integrationProfileRepository.save(updatedProfile);
 
-    const result = await Effect.runPromise(updateEffect);
-    const { profile: savedProfile, action: scheduleAction, wasActive } = result;
+    // 4. Handle Temporal schedule updates
+    const isActive = profile.attributes.isActive;
+    const hasSchedule = profile.attributes.scheduleType && profile.attributes.scheduleConfig;
+    const profileId = profile.id.attributes.value;
+
+    type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'none';
+    let scheduleAction: ScheduleAction = 'none';
+
+    // Determine schedule action
+    if (oldScheduleId && wasActive && !isActive) {
+      // Pause schedule
+      try {
+        await pauseSchedule(oldScheduleId, temporalClient, logger, profileId);
+        scheduleAction = 'paused';
+        profile = await integrationProfileRepository.save(profile);
+      } catch (error) {
+        logger.error('Failed to pause schedule, continuing', { error });
+      }
+    } else if (oldScheduleId && !wasActive && isActive && hasSchedule) {
+      // Unpause schedule
+      try {
+        await unpauseSchedule(oldScheduleId, temporalClient, logger, profileId);
+        scheduleAction = 'unpaused';
+        profile = await integrationProfileRepository.save(profile);
+      } catch (error) {
+        logger.error('Failed to unpause schedule, continuing', { error });
+      }
+    } else if (!oldScheduleId && isActive && hasSchedule) {
+      // Create new schedule
+      try {
+        const result = await createSchedule(profile, temporalClient, logger, principal.userId, oldWorkflowId ?? null);
+        scheduleAction = result.action;
+        profile = await integrationProfileRepository.save(result.profile);
+      } catch (error) {
+        logger.error('Failed to create schedule, continuing', { error });
+      }
+    }
 
     // Publish event log
     const eventDetails: EventLogDetails = {
-      profileId: savedProfile.id.attributes.value,
+      profileId: profile.id.attributes.value,
       tenantId: resolvedTenantId.attributes.value,
       updatedBy: principal.userId.attributes.value,
-      updatedAt: savedProfile.updatedAt.toISOString(),
+      updatedAt: profile.updatedAt.toISOString(),
       wasActive,
-      isActive: savedProfile.attributes.isActive,
+      isActive: profile.attributes.isActive,
       scheduleAction,
     };
     events.add(key, eventDetails);
 
     return {
       profile: {
-        id: savedProfile.id.attributes.value,
-        tenantId: savedProfile.attributes.tenantId.attributes.value,
-        type: savedProfile.attributes.type,
-        isActive: savedProfile.attributes.isActive,
-        destinationService: savedProfile.attributes.destinationService ?? null,
-        profileName: savedProfile.attributes.profileName ?? null,
-        dataSourceType: savedProfile.attributes.dataSourceType ?? null,
-        dbConfig: savedProfile.attributes.dbConfig ?? null,
-        webServiceConfig: savedProfile.attributes.webServiceConfig ?? null,
-        esriConfig: savedProfile.attributes.esriConfig ?? null,
-        fileLocationConfig: savedProfile.attributes.fileLocationConfig ?? null,
-        scheduleType: savedProfile.attributes.scheduleType ?? null,
-        scheduleConfig: savedProfile.attributes.scheduleConfig ?? null,
-        updatedAt: savedProfile.updatedAt.toISOString(),
+        id: profile.id.attributes.value,
+        tenantId: profile.attributes.tenantId.attributes.value,
+        type: profile.attributes.type,
+        isActive: profile.attributes.isActive,
+        destinationService: profile.attributes.destinationService ?? null,
+        profileName: profile.attributes.profileName ?? null,
+        dataSourceType: profile.attributes.dataSourceType ?? null,
+        dbConfig: profile.attributes.dbConfig ?? null,
+        webServiceConfig: profile.attributes.webServiceConfig ?? null,
+        esriConfig: profile.attributes.esriConfig ?? null,
+        fileLocationConfig: profile.attributes.fileLocationConfig ?? null,
+        scheduleType: profile.attributes.scheduleType ?? null,
+        scheduleConfig: profile.attributes.scheduleConfig ?? null,
+        updatedAt: profile.updatedAt.toISOString(),
       },
     };
   };

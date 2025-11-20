@@ -1,6 +1,5 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { Match } from 'effect';
 import type {
   DatabaseConfig,
   WebServiceConfig,
@@ -100,21 +99,24 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     userId: UUID,
   ): void {
     this.attributes.dataSourceType = dataSourceType;
-    Match.value(dataSourceType).pipe(
-      Match.when(DataSourceType.Database, () => {
+    
+    switch (dataSourceType) {
+      case DataSourceType.Database:
         this.attributes.dbConfig = config as DatabaseConfig;
-      }),
-      Match.when(DataSourceType.WebService, () => {
+        break;
+      case DataSourceType.WebService:
         this.attributes.webServiceConfig = config as WebServiceConfig;
-      }),
-      Match.when(DataSourceType.ESRIService, () => {
+        break;
+      case DataSourceType.ESRIService:
         this.attributes.esriConfig = config as ESRIConfig;
-      }),
-      Match.when(DataSourceType.FileLocation, () => {
+        break;
+      case DataSourceType.FileLocation:
         this.attributes.fileLocationConfig = config as FileLocationConfig;
-      }),
-      Match.exhaustive
-    );
+        break;
+      default:
+        throw new Error(`Unknown data source type: ${dataSourceType}`);
+    }
+    
     this.touch(userId);
   }
 
@@ -122,19 +124,29 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    * Generate workflow config input for Temporal job based on this profile
    */
   getWorkflowConfig(): Record<string, unknown> {
+    // Map to the correct config based on data source type
+    let dataSourceConfig: Record<string, unknown> | null | undefined;
+    
+    switch (this.attributes.dataSourceType) {
+      case DataSourceType.Database:
+        dataSourceConfig = this.attributes.dbConfig;
+        break;
+      case DataSourceType.WebService:
+        dataSourceConfig = this.attributes.webServiceConfig;
+        break;
+      case DataSourceType.ESRIService:
+        dataSourceConfig = this.attributes.esriConfig;
+        break;
+      case DataSourceType.FileLocation:
+        dataSourceConfig = this.attributes.fileLocationConfig;
+        break;
+    }
+
     return {
       profileId: this.id.attributes.value,
-      profileType: this.attributes.type,
-      tenantId: this.attributes.tenantId.attributes.value,
-      destinationService: this.attributes.destinationService,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
-      dbConfig: this.attributes.dbConfig,
-      webServiceConfig: this.attributes.webServiceConfig,
-      esriConfig: this.attributes.esriConfig,
-      fileLocationConfig: this.attributes.fileLocationConfig,
-      scheduleType: this.attributes.scheduleType,
-      scheduleConfig: this.attributes.scheduleConfig,
+      dataSourceConfig,
     };
   }
 }

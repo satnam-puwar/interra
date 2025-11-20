@@ -1,5 +1,4 @@
 import { Context } from '@temporalio/activity';
-import { Effect, pipe } from 'effect';
 
 export interface DatabaseFetchConfig {
   dbType: 'postgresql' | 'mysql' | 'mssql' | 'oracle';
@@ -20,37 +19,33 @@ export interface DatabaseFetchResult {
 }
 
 /**
- * Helper: Create mock data (to be replaced with actual DB connection)
+ * Helper: Fetch data from database (mock implementation)
  */
-const fetchDatabaseDataEffect = (config: DatabaseFetchConfig) =>
-  Effect.tryPromise({
-    try: async () => {
-      // TODO: Implement actual database connection logic
-      // For now, return mock data structure
-      // In production, use pg, mysql2, tedious, or oracledb based on dbType
-      // Connection would use: config.host, config.port, config.database, config.username, config.password
-      
-      const mockData: Record<string, unknown>[] = [
-        {
-          id: '1',
-          name: 'Sample Record 1',
-          status: 'active',
-          timestamp: new Date().toISOString(),
-          dbType: config.dbType,
-        },
-        {
-          id: '2',
-          name: 'Sample Record 2',
-          status: 'pending',
-          timestamp: new Date().toISOString(),
-          dbType: config.dbType,
-        },
-      ];
-      
-      return mockData;
+async function fetchDatabaseData(config: DatabaseFetchConfig): Promise<Record<string, unknown>[]> {
+  // TODO: Implement actual database connection logic
+  // For now, return mock data structure
+  // In production, use pg, mysql2, tedious, or oracledb based on dbType
+  // Connection would use: config.host, config.port, config.database, config.username, config.password
+  
+  const mockData: Record<string, unknown>[] = [
+    {
+      id: '1',
+      name: 'Sample Record 1',
+      status: 'active',
+      timestamp: new Date().toISOString(),
+      dbType: config.dbType,
     },
-    catch: (error) => new Error(`Database fetch failed: ${error}`),
-  });
+    {
+      id: '2',
+      name: 'Sample Record 2',
+      status: 'pending',
+      timestamp: new Date().toISOString(),
+      dbType: config.dbType,
+    },
+  ];
+  
+  return mockData;
+}
 
 /**
  * Helper: Create success result
@@ -84,17 +79,12 @@ export async function fetchFromDatabase(
     database: config.database 
   });
 
-  const program = pipe(
-    fetchDatabaseDataEffect(config),
-    Effect.map((data) => {
-      context.log.info('Successfully fetched data from database', { recordCount: data.length });
-      return createSuccessResult(data);
-    }),
-    Effect.catchAll((error) => {
-      context.log.error('Failed to fetch data from database', { error: error.message });
-      return Effect.succeed(createErrorResult(error));
-    }),
-  );
-
-  return Effect.runPromise(program);
+  try {
+    const data = await fetchDatabaseData(config);
+    context.log.info('Successfully fetched data from database', { recordCount: data.length });
+    return createSuccessResult(data);
+  } catch (error) {
+    context.log.error('Failed to fetch data from database', { error: error instanceof Error ? error.message : error });
+    return createErrorResult(error);
+  }
 }

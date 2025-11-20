@@ -1,4 +1,3 @@
-import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -46,15 +45,17 @@ export type Deps = {
 /**
  * Helper: Find profiles with pagination
  */
-const findProfilesEffect = (
+const findProfiles = async (
   repository: IIntegrationProfileRepository,
   request: Request,
   tenantId: UUID,
-) =>
-  Effect.tryPromise({
-    try: () => repository.findMany(request, tenantId),
-    catch: (error) => new Error(`Failed to fetch profiles: ${error}`),
-  });
+) => {
+  try {
+    return await repository.findMany(request, tenantId);
+  } catch (error) {
+    throw new Error(`Failed to fetch profiles: ${error}`);
+  }
+};
 
 /**
  * Helper: Format profiles response
@@ -94,11 +95,7 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:list', resource);
 
-    const program = pipe(
-      findProfilesEffect(integrationProfileRepository, request, resolvedTenantId),
-      Effect.map(formatProfilesResponse),
-    );
-
-    return Effect.runPromise(program);
+    const result = await findProfiles(integrationProfileRepository, request, resolvedTenantId);
+    return formatProfilesResponse(result);
   };
 }

@@ -20,10 +20,10 @@ import type {
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { ETLDatabase, IntegrationProfileRow } from '../database/database';
 import {
-  encryptConfigCredentialsAsync,
-  decryptConfigCredentialsAsync,
-  encryptDatabaseConfigAsync,
-  decryptDatabaseConfigAsync,
+  encryptConfigCredentials,
+  decryptConfigCredentials,
+  encryptDatabaseConfig,
+  decryptDatabaseConfig,
 } from '../utils/encryption';
 
 export class PgIntegrationProfileRepository implements IIntegrationProfileRepository {
@@ -47,16 +47,16 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       // Encrypt configs before saving
       const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
         entity.attributes.dbConfig
-          ? encryptDatabaseConfigAsync(entity.attributes.dbConfig, this.encryptionKey)
+          ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.webServiceConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.webServiceConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.esriConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.esriConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.fileLocationConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.fileLocationConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
           : Promise.resolve(null),
       ]);
 
@@ -90,16 +90,16 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       // Encrypt configs before saving
       const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
         entity.attributes.dbConfig
-          ? encryptDatabaseConfigAsync(entity.attributes.dbConfig, this.encryptionKey)
+          ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.webServiceConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.webServiceConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.esriConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.esriConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
           : Promise.resolve(null),
         entity.attributes.fileLocationConfig
-          ? encryptConfigCredentialsAsync(entity.attributes.fileLocationConfig, this.encryptionKey)
+          ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
           : Promise.resolve(null),
       ]);
 
@@ -201,16 +201,16 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {
     const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
       row.dbConfig
-        ? decryptDatabaseConfigAsync(row.dbConfig as DatabaseConfig, this.encryptionKey)
+        ? decryptDatabaseConfig(row.dbConfig as DatabaseConfig, this.encryptionKey)
         : Promise.resolve(null),
       row.webServiceConfig
-        ? decryptConfigCredentialsAsync(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
+        ? decryptConfigCredentials(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
         : Promise.resolve(null),
       row.esriConfig
-        ? decryptConfigCredentialsAsync(row.esriConfig as ESRIConfig, this.encryptionKey)
+        ? decryptConfigCredentials(row.esriConfig as ESRIConfig, this.encryptionKey)
         : Promise.resolve(null),
       row.fileLocationConfig
-        ? decryptConfigCredentialsAsync(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
+        ? decryptConfigCredentials(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
         : Promise.resolve(null),
     ]);
 
