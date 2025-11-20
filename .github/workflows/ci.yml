@@ -128,7 +128,7 @@ jobs:
         if: steps.should-run.outputs.run == 'true'
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.23
 
       - name: Get pnpm store directory
         if: steps.should-run.outputs.run == 'true'
@@ -219,7 +219,7 @@ jobs:
         if: steps.should-skip.outputs.skip == 'false'
         uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 10.23
 
       - name: Get pnpm store directory
         if: steps.should-skip.outputs.skip == 'false'
