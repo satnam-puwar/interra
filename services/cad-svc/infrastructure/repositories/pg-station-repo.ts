@@ -144,21 +144,19 @@ export class PgStationRepository implements IStationRepository {
         }
 
         if (normalizedDesired.length > 0) {
+          const newValues = [];
           for (const regionId of normalizedDesired) {
-            await trx
-              .insertInto('cad_core.stations_jurisdictions')
-              .values({
-                id: new UUID().attributes.value,
-                tenantId: tenantIdValue,
-                version: 1,
-                active: true,
-                stationId,
-                jurisdictionId: regionId,
-                createdBy: station.createdBy.attributes.value,
-                updatedBy: station.updatedBy.attributes.value,
-              })
-              .execute();
+            newValues.push({
+              tenantId: tenantIdValue,
+              version: 1,
+              active: true,
+              stationId,
+              jurisdictionId: regionId,
+              createdBy: station.createdBy.attributes.value,
+              updatedBy: station.updatedBy.attributes.value,
+            });
           }
+          await trx.insertInto('cad_core.stations_jurisdictions').values(newValues).execute();
         }
       }
 

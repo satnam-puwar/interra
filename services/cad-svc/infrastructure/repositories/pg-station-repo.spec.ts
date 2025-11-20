@@ -13,19 +13,6 @@ describe('PgStationRepository (integration)', () => {
   let db: Kysely<CadDatabase>;
   let repo: PgStationRepository;
 
-  async function dumpDbState(label: string): Promise<void> {
-    try {
-      const stations = await db.selectFrom('cad_core.stations').selectAll().execute();
-
-      console.log(label, 'STATIONS:', stations);
-      const maps = await db.selectFrom('cad_core.stations_jurisdictions').selectAll().execute();
-
-      console.log(label, 'STATION_JURISDICTIONS:', maps);
-    } catch (err) {
-      console.log('dumpDbState error', err);
-    }
-  }
-
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
@@ -139,8 +126,6 @@ describe('PgStationRepository (integration)', () => {
       .where('id', '=', station.id.attributes.value)
       .where('tenantId', '=', seededTenant.attributes.value)
       .executeTakeFirst();
-    // dump DB state for debugging if station row missing
-    if (!stationRow) await dumpDbState('inserts a station - after save');
     expect(stationRow).toBeDefined();
     expect(saved.attributes.tenantId.attributes.value).toBe(station.attributes.tenantId.attributes.value);
     expect(saved.attributes.identifier).toBe('T-PG-1');
@@ -255,8 +240,6 @@ describe('PgStationRepository (integration)', () => {
 
     const saved2 = await repo.save(updated);
     expect(saved2).toBeDefined();
-    // dump DB state for debugging if mapping not present
-    await dumpDbState('removes existing mappings - after save2');
 
     // old mapping should be soft-deactivated
     const allMaps = await db
@@ -396,7 +379,6 @@ describe('PgStationRepository (integration)', () => {
     await repo.save(station);
     // second save with same jurisdictions/order
     await repo.save(station);
-    await dumpDbState('avoids duplicating mappings - after second save');
 
     const maps = await db
       .selectFrom('cad_core.stations_jurisdictions')
@@ -507,7 +489,6 @@ describe('PgStationRepository (integration)', () => {
     (updated as any).attributes.jurisdictions = [regionB, regionA];
 
     await repo.save(updated);
-    await dumpDbState('replaces mappings when order changes - after updated save');
 
     const maps = await db
       .selectFrom('cad_core.stations_jurisdictions')
