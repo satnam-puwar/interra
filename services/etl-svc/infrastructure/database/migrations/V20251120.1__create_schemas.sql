@@ -1,0 +1,3 @@
+-- Create the ETL and ODS schemas
+CREATE SCHEMA IF NOT EXISTS etl;
+CREATE SCHEMA IF NOT EXISTS ods;

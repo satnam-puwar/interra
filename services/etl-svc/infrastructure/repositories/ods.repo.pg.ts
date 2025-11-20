@@ -1,25 +1,20 @@
 import type { Kysely } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError } from '@intterra/errors';
 import type { ETLDatabase } from '../database/database';
 import type {
   IODSRepository,
   EntitySearchCriteria,
   EntityListResult,
 } from '@src/domain/repositories/ods.repo.interface';
-import { ODSEntity, type ODSEntityType } from '@src/domain/entities/ods-entity.entity';
+import { ODSEntity } from '@src/domain/entities/ods-entity.entity';
+import type { RawEntity, TransformedEntity } from '@domain/schemas/configuration.schemas';
 
 interface ODSEntityRow {
   id: string;
-  tenantId: string;
   integrationId: string;
-  entityType: ODSEntityType;
   externalId: string;
-  externalSource: string;
-  entityData: unknown;
-  syncMetadata: unknown;
-  syncedToTargetSvc: boolean;
-  syncedAt: Date | null;
+  rawEntity: unknown;
+  transformedEntity: unknown;
   createdAt: Date;
   updatedAt: Date;
   createdBy: string;
@@ -34,34 +29,24 @@ export class PgODSRepository implements IODSRepository {
     // Check if entity exists
     const existing = await this.db
       .selectFrom('ods.entities')
-      .select(['id', 'tenantId'])
+      .select(['id'])
       .where('id', '=', entity.id.attributes.value)
       .executeTakeFirst();
 
     if (existing) {
-      // Verify tenant matches
-      if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
-        throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
-      }
-
       // Update existing
       const result = await this.db
         .updateTable('ods.entities')
         .set({
           integrationId: entity.attributes.integrationId.attributes.value,
-          entityType: entity.attributes.entityType,
           externalId: entity.attributes.externalId,
-          externalSource: entity.attributes.externalSource,
-          entityData: JSON.stringify(entity.attributes.entityData),
-          syncMetadata: JSON.stringify(entity.attributes.syncMetadata),
-          syncedToTargetSvc: entity.attributes.syncedToTargetSvc,
-          syncedAt: entity.attributes.syncedAt,
+          rawEntity: entity.attributes.rawEntity,
+          transformedEntity: entity.attributes.transformedEntity,
           updatedAt: entity.updatedAt,
           updatedBy: entity.updatedBy.attributes.value,
           isDeleted: entity.isDeleted,
         })
         .where('id', '=', entity.id.attributes.value)
-        .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
         .returningAll()
         .executeTakeFirstOrThrow();
 
@@ -72,15 +57,10 @@ export class PgODSRepository implements IODSRepository {
         .insertInto('ods.entities')
         .values({
           id: entity.id.attributes.value,
-          tenantId: entity.attributes.tenantId.attributes.value,
           integrationId: entity.attributes.integrationId.attributes.value,
-          entityType: entity.attributes.entityType,
           externalId: entity.attributes.externalId,
-          externalSource: entity.attributes.externalSource,
-          entityData: JSON.stringify(entity.attributes.entityData),
-          syncMetadata: JSON.stringify(entity.attributes.syncMetadata),
-          syncedToTargetSvc: entity.attributes.syncedToTargetSvc,
-          syncedAt: entity.attributes.syncedAt,
+          rawEntity: entity.attributes.rawEntity,
+          transformedEntity: entity.attributes.transformedEntity,
           createdAt: entity.createdAt,
           updatedAt: entity.updatedAt,
           createdBy: entity.createdBy.attributes.value,
@@ -102,15 +82,10 @@ export class PgODSRepository implements IODSRepository {
     // Use bulk insert with ON CONFLICT for efficient upsert
     const values = entities.map(entity => ({
       id: entity.id.attributes.value,
-      tenantId: entity.attributes.tenantId.attributes.value,
       integrationId: entity.attributes.integrationId.attributes.value,
-      entityType: entity.attributes.entityType,
       externalId: entity.attributes.externalId,
-      externalSource: entity.attributes.externalSource,
-      entityData: JSON.stringify(entity.attributes.entityData),
-      syncMetadata: JSON.stringify(entity.attributes.syncMetadata),
-      syncedToTargetSvc: entity.attributes.syncedToTargetSvc,
-      syncedAt: entity.attributes.syncedAt,
+      rawEntity: entity.attributes.rawEntity,
+      transformedEntity: entity.attributes.transformedEntity,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
       createdBy: entity.createdBy.attributes.value,
@@ -122,11 +97,9 @@ export class PgODSRepository implements IODSRepository {
       .insertInto('ods.entities')
       .values(values)
       .onConflict(oc =>
-        oc.columns(['tenantId', 'integrationId', 'entityType', 'externalSource', 'externalId']).doUpdateSet(eb => ({
-          entityData: eb.ref('excluded.entityData'),
-          syncMetadata: eb.ref('excluded.syncMetadata'),
-          syncedToTargetSvc: eb.ref('excluded.syncedToTargetSvc'),
-          syncedAt: eb.ref('excluded.syncedAt'),
+        oc.columns(['integrationId', 'externalId']).doUpdateSet(eb => ({
+          rawEntity: eb.ref('excluded.rawEntity'),
+          transformedEntity: eb.ref('excluded.transformedEntity'),
           updatedAt: eb.ref('excluded.updatedAt'),
           updatedBy: eb.ref('excluded.updatedBy'),
           isDeleted: eb.ref('excluded.isDeleted'),
@@ -138,12 +111,11 @@ export class PgODSRepository implements IODSRepository {
     return results.map(row => this.mapToEntity(row));
   }
 
-  async findById(id: UUID, tenantId: UUID): Promise<ODSEntity | null> {
+  async findById(id: UUID): Promise<ODSEntity | null> {
     const result = await this.db
       .selectFrom('ods.entities')
       .selectAll()
       .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
@@ -152,48 +124,29 @@ export class PgODSRepository implements IODSRepository {
 
   async findByExternalId(
     externalId: string,
-    externalSource: string,
-    entityType: ODSEntityType,
     integrationId: UUID,
-    tenantId: UUID,
   ): Promise<ODSEntity | null> {
     const result = await this.db
       .selectFrom('ods.entities')
       .selectAll()
       .where('externalId', '=', externalId)
-      .where('externalSource', '=', externalSource)
-      .where('entityType', '=', entityType)
       .where('integrationId', '=', integrationId.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .executeTakeFirst();
 
     return result ? this.mapToEntity(result) : null;
   }
 
-  async findMany(criteria: EntitySearchCriteria, tenantId: UUID): Promise<EntityListResult> {
-    const { limit = 100, offset = 0, entityType, integrationId, externalSource, synced, since } = criteria;
+  async findMany(criteria: EntitySearchCriteria): Promise<EntityListResult> {
+    const { limit = 100, offset = 0, integrationId, since } = criteria;
 
     let query = this.db
       .selectFrom('ods.entities')
       .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false);
-
-    if (entityType !== undefined) {
-      query = query.where('entityType', '=', entityType);
-    }
 
     if (integrationId !== undefined) {
       query = query.where('integrationId', '=', integrationId.attributes.value);
-    }
-
-    if (externalSource !== undefined) {
-      query = query.where('externalSource', '=', externalSource);
-    }
-
-    if (synced !== undefined) {
-      query = query.where('syncedToTargetSvc', '=', synced);
     }
 
     if (since !== undefined) {
@@ -205,12 +158,8 @@ export class PgODSRepository implements IODSRepository {
       this.db
         .selectFrom('ods.entities')
         .select((eb) => eb.fn.countAll<number>().as('count'))
-        .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
-        .$if(entityType !== undefined, (qb) => qb.where('entityType', '=', entityType!))
         .$if(integrationId !== undefined, (qb) => qb.where('integrationId', '=', integrationId!.attributes.value))
-        .$if(externalSource !== undefined, (qb) => qb.where('externalSource', '=', externalSource!))
-        .$if(synced !== undefined, (qb) => qb.where('syncedToTargetSvc', '=', synced!))
         .$if(since !== undefined, (qb) => qb.where('createdAt', '>=', since!))
         .executeTakeFirstOrThrow(),
     ]);
@@ -223,78 +172,36 @@ export class PgODSRepository implements IODSRepository {
     };
   }
 
-  async markAsSynced(entityIds: UUID[], tenantId: UUID, principal: UUID): Promise<number> {
-    const result = await this.db
-      .updateTable('ods.entities')
-      .set({
-        syncedToTargetSvc: true,
-        syncedAt: new Date(),
-        updatedAt: new Date(),
-        updatedBy: principal.attributes.value,
-      })
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where(
-        'id',
-        'in',
-        entityIds.map((id) => id.attributes.value),
-      )
-      .execute();
-
-    return Number(result[0]?.numUpdatedRows ?? 0);
-  }
-
-  async countUnsynced(tenantId: UUID, entityType?: ODSEntityType): Promise<number> {
-    let query = this.db
-      .selectFrom('ods.entities')
-      .select((eb) => eb.fn.countAll<number>().as('count'))
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('syncedToTargetSvc', '=', false)
-      .where('isDeleted', '=', false);
-
-    if (entityType !== undefined) {
-      query = query.where('entityType', '=', entityType);
-    }
-
-    const result = await query.executeTakeFirstOrThrow();
-
-    return result.count;
-  }
-
   private mapToEntity(row: ODSEntityRow): ODSEntity {
     // Parse JSON fields
-    let entityData: Record<string, unknown> = {};
-    if (typeof row.entityData === 'string') {
+    let rawEntity: RawEntity = {};
+    if (typeof row.rawEntity === 'string') {
       try {
-        entityData = JSON.parse(row.entityData) as Record<string, unknown>;
+        rawEntity = JSON.parse(row.rawEntity) as RawEntity;
       } catch {
-        entityData = {};
+        rawEntity = {};
       }
-    } else if (typeof row.entityData === 'object' && row.entityData !== null) {
-      entityData = row.entityData as Record<string, unknown>;
+    } else if (typeof row.rawEntity === 'object' && row.rawEntity !== null) {
+      rawEntity = row.rawEntity as RawEntity;
     }
 
-    let syncMetadata: Record<string, unknown> = {};
-    if (typeof row.syncMetadata === 'string') {
+    let transformedEntity: TransformedEntity = {};
+    if (typeof row.transformedEntity === 'string') {
       try {
-        syncMetadata = JSON.parse(row.syncMetadata) as Record<string, unknown>;
+        transformedEntity = JSON.parse(row.transformedEntity) as TransformedEntity;
       } catch {
-        syncMetadata = {};
+        transformedEntity = {};
       }
-    } else if (typeof row.syncMetadata === 'object' && row.syncMetadata !== null) {
-      syncMetadata = row.syncMetadata as Record<string, unknown>;
+    } else if (typeof row.transformedEntity === 'object' && row.transformedEntity !== null) {
+      transformedEntity = row.transformedEntity as TransformedEntity;
     }
 
     return ODSEntity.create(
       {
-        tenantId: new UUID(row.tenantId),
         integrationId: new UUID(row.integrationId),
-        entityType: row.entityType,
         externalId: row.externalId,
-        externalSource: row.externalSource,
-        entityData,
-        syncMetadata,
-        syncedToTargetSvc: row.syncedToTargetSvc,
-        syncedAt: row.syncedAt,
+        rawEntity,
+        transformedEntity,
       },
       {
         id: new UUID(row.id),

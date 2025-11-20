@@ -1,11 +1,8 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { ODSEntity, ODSEntityType } from '../entities/ods-entity.entity';
+import type { ODSEntity } from '../entities/ods-entity.entity';
 
 export interface EntitySearchCriteria {
-  entityType?: ODSEntityType | undefined;
   integrationId?: UUID | undefined;
-  externalSource?: string | undefined;
-  synced?: boolean | undefined;
   since?: Date | undefined;
   limit?: number | undefined;
   offset?: number | undefined;
@@ -39,24 +36,11 @@ export interface IODSRepository {
    */
   findByExternalId(
     externalId: string,
-    externalSource: string,
-    entityType: ODSEntityType,
     integrationId: UUID,
-    tenantId: UUID,
   ): Promise<ODSEntity | null>;
 
   /**
    * List entities with filtering and pagination
    */
   findMany(criteria: EntitySearchCriteria, tenantId: UUID): Promise<EntityListResult>;
-
-  /**
-   * Mark entities as synced to target service
-   */
-  markAsSynced(entityIds: UUID[], tenantId: UUID, principal: UUID): Promise<number>;
-
-  /**
-   * Get count of unsynced entities by type
-   */
-  countUnsynced(tenantId: UUID, entityType?: ODSEntityType): Promise<number>;
 }

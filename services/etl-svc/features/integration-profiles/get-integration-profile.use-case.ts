@@ -1,3 +1,4 @@
+import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -17,7 +18,6 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    credentials: Record<string, unknown>;
     destinationService: string | null;
     // Cloud Pull fields
     profileName: string | null;
@@ -39,6 +39,52 @@ export type Deps = {
   authorizationService: IAuthorizationService;
 };
 
+/**
+ * Helper: Find profile by ID
+ */
+const findProfileEffect = (
+  repository: IIntegrationProfileRepository,
+  profileId: UUID,
+  tenantId: UUID,
+) =>
+  Effect.tryPromise({
+    try: () => repository.findById(profileId, tenantId),
+    catch: (error) => new Error(`Failed to find profile: ${error}`),
+  });
+
+/**
+ * Helper: Validate profile exists
+ */
+const validateProfileExists = (profile: any) =>
+  profile
+    ? Effect.succeed(profile)
+    : Effect.fail(new NotFoundError('Integration profile not found'));
+
+/**
+ * Helper: Format profile response
+ */
+const formatProfileResponse = (profile: any): Response =>
+  ({
+    profile: {
+      id: profile.id.attributes.value,
+      tenantId: profile.attributes.tenantId.attributes.value,
+      type: profile.attributes.type,
+      isActive: profile.attributes.isActive,
+      destinationService: profile.attributes.destinationService ?? null,
+      profileName: profile.attributes.profileName ?? null,
+      dataSourceType: profile.attributes.dataSourceType ?? null,
+      dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
+      webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
+      esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
+      fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
+      scheduleType: profile.attributes.scheduleType ?? null,
+      scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
+      createdAt: profile.createdAt.toISOString(),
+      updatedAt: profile.updatedAt.toISOString(),
+      workflowConfig: profile.getWorkflowConfig(),
+    },
+  });
+
 export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
@@ -51,36 +97,12 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:read', resource);
 
-    const profile = await integrationProfileRepository.findById(
-      new UUID(request.id),
-      resolvedTenantId,
+    const program = pipe(
+      findProfileEffect(integrationProfileRepository, new UUID(request.id), resolvedTenantId),
+      Effect.flatMap(validateProfileExists),
+      Effect.map(formatProfileResponse),
     );
 
-    if (!profile) {
-      throw new NotFoundError('Integration profile not found');
-    }
-
-    return {
-      profile: {
-        id: profile.id.attributes.value,
-        tenantId: profile.attributes.tenantId.attributes.value,
-        type: profile.attributes.type,
-        isActive: profile.attributes.isActive,
-        credentials: profile.attributes.credentials,
-        destinationService: profile.attributes.destinationService ?? null,
-        // Cloud Pull fields
-        profileName: profile.attributes.profileName ?? null,
-        dataSourceType: profile.attributes.dataSourceType ?? null,
-        dbConfig: profile.attributes.dbConfig as Record<string, unknown> | null ?? null,
-        webServiceConfig: profile.attributes.webServiceConfig as Record<string, unknown> | null ?? null,
-        esriConfig: profile.attributes.esriConfig as Record<string, unknown> | null ?? null,
-        fileLocationConfig: profile.attributes.fileLocationConfig as Record<string, unknown> | null ?? null,
-        scheduleType: profile.attributes.scheduleType ?? null,
-        scheduleConfig: profile.attributes.scheduleConfig as Record<string, unknown> | null ?? null,
-        createdAt: profile.createdAt.toISOString(),
-        updatedAt: profile.updatedAt.toISOString(),
-        workflowConfig: profile.getWorkflowConfig(),
-      },
-    };
+    return Effect.runPromise(program);
   };
 }

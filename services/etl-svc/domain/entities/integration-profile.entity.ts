@@ -1,6 +1,13 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { Match } from 'effect';
+import type {
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+} from '@domain/schemas/configuration.schemas';
 
 export enum IntegrationProfileType {
   CloudPull = 'cloud_pull',
@@ -25,103 +32,26 @@ export enum ScheduleType {
   OneTime = 'one_time',
 }
 
-export interface DatabaseConfig {
-  version?: 1;
-  dbType: 'postgresql' | 'mysql' | 'mssql' | 'oracle';
-  host: string;
-  port: number;
-  database: string;
-  username: string;
-  password: string; // Will be encrypted
-  query?: string;
-  storedProcedure?: string;
-}
-
-export interface WebServiceConfig {
-  version?: 1;
-  endpointUrl: string;
-  serviceType: 'soap' | 'rest';
-  authMethod: 'none' | 'basic' | 'bearer' | 'apiKey';
-  credentials?: {
-    version?: 1;
-    username?: string;
-    password?: string; // Will be encrypted
-    token?: string; // Will be encrypted
-    apiKey?: string; // Will be encrypted
-    apiKeyHeader?: string;
-  };
-  queryParams?: Record<string, string>;
-  requestBody?: string;
-}
-
-export interface ESRIServiceConfig {
-  version?: 1;
-  endpointUrl: string;
-  authMethod: 'none' | 'token' | 'oauth';
-  credentials?: {
-    version?: 1;
-    username?: string;
-    password?: string; // Will be encrypted
-    clientId?: string;
-    clientSecret?: string; // Will be encrypted
-  };
-  queryParams?: Record<string, string>;
-  pagingConfig?: {
-    version?: 1;
-    pageSize: number;
-    maxPages?: number;
-  };
-}
-
-export interface FileLocationConfig {
-  version?: 1;
-  locationType: 'sftp' | 's3' | 'azure_storage';
-  host?: string; // For SFTP
-  path: string;
-  credentials: {
-    version?: 1;
-    // SFTP
-    username?: string;
-    password?: string; // Will be encrypted
-    privateKey?: string; // Will be encrypted
-    // S3
-    accessKeyId?: string;
-    secretAccessKey?: string; // Will be encrypted
-    region?: string;
-    bucket?: string;
-    // Azure Storage
-    connectionString?: string; // Will be encrypted
-    containerName?: string;
-  };
-  fileNamingPattern: string;
-}
-
-export interface ScheduleConfig {
-  version?: 1;
-  // For interval type
-  intervalValue?: number;
-  intervalUnit?: 'minutes' | 'hours';
-  // For specific_time type
-  time?: string; // HH:mm format
-  frequency?: 'daily' | 'weekly' | 'monthly';
-  dayOfWeek?: number; // 0-6 for weekly
-  dayOfMonth?: number; // 1-31 for monthly
-  // For one_time type
-  scheduledAt?: Date;
-}
+// Re-export types from schemas for backward compatibility
+export type {
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+};
 
 export interface IntegrationProfileAttributes {
   tenantId: UUID;
   type: IntegrationProfileType;
   isActive: boolean;
-  credentials: Record<string, unknown>; // includes secret key for webhooks
   destinationService?: DestinationService | null;
   // For type=cloud_pull
   profileName?: string | null;
   dataSourceType?: DataSourceType | null;
   dbConfig?: DatabaseConfig | null;
   webServiceConfig?: WebServiceConfig | null;
-  esriConfig?: ESRIServiceConfig | null;
+  esriConfig?: ESRIConfig | null;
   fileLocationConfig?: FileLocationConfig | null;
   scheduleType?: ScheduleType | null;
   scheduleConfig?: ScheduleConfig | null;
@@ -158,11 +88,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  updateCredentials(credentials: Record<string, unknown>, userId: UUID): void {
-    this.attributes.credentials = credentials;
-    this.touch(userId);
-  }
-
   updateCloudPullSchedule(scheduleType: ScheduleType, scheduleConfig: ScheduleConfig, userId: UUID): void {
     this.attributes.scheduleType = scheduleType;
     this.attributes.scheduleConfig = scheduleConfig;
@@ -171,7 +96,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   updateDataSourceConfig(
     dataSourceType: DataSourceType,
-    config: DatabaseConfig | WebServiceConfig | ESRIServiceConfig | FileLocationConfig,
+    config: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig,
     userId: UUID,
   ): void {
     this.attributes.dataSourceType = dataSourceType;
@@ -183,7 +108,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
         this.attributes.webServiceConfig = config as WebServiceConfig;
       }),
       Match.when(DataSourceType.ESRIService, () => {
-        this.attributes.esriConfig = config as ESRIServiceConfig;
+        this.attributes.esriConfig = config as ESRIConfig;
       }),
       Match.when(DataSourceType.FileLocation, () => {
         this.attributes.fileLocationConfig = config as FileLocationConfig;
@@ -197,21 +122,13 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    * Generate workflow config input for Temporal job based on this profile
    */
   getWorkflowConfig(): Record<string, unknown> {
-    // Determine entity type based on destination service or use default
-    // For CAD service, default to map_object; extend this logic as needed
-    const entityType = this.attributes.destinationService === DestinationService.Cad 
-      ? 'map_object' 
-      : 'map_object'; // Default fallback
-
     return {
       profileId: this.id.attributes.value,
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
-      credentials: this.attributes.credentials,
       destinationService: this.attributes.destinationService,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
-      entityType, // Entity type for ODS storage
       dbConfig: this.attributes.dbConfig,
       webServiceConfig: this.attributes.webServiceConfig,
       esriConfig: this.attributes.esriConfig,

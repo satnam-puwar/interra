@@ -1,3 +1,4 @@
+import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -35,6 +36,62 @@ export type Deps = {
   temporalClient: TemporalClientService;
 };
 
+/**
+ * Helper: Find profile by ID
+ */
+const findProfileEffect = (
+  repository: IIntegrationProfileRepository,
+  profileId: UUID,
+  tenantId: UUID,
+) =>
+  Effect.tryPromise({
+    try: () => repository.findById(profileId, tenantId),
+    catch: (error) => new Error(`Failed to find profile: ${error}`),
+  });
+
+/**
+ * Helper: Validate profile exists and is active
+ */
+const validateProfile = (profile: any) =>
+  pipe(
+    Effect.sync(() => profile),
+    Effect.flatMap((p) =>
+      p ? Effect.succeed(p) : Effect.fail(new NotFoundError('Integration profile not found')),
+    ),
+    Effect.flatMap((p) =>
+      p.attributes.isActive
+        ? Effect.succeed(p)
+        : Effect.fail(new Error('Cannot trigger workflow for inactive profile')),
+    ),
+    Effect.flatMap((p) =>
+      p.attributes.temporalWorkflowId
+        ? Effect.succeed(p)
+        : Effect.fail(new Error('Profile does not have a workflow configured')),
+    ),
+  );
+
+/**
+ * Helper: Start workflow
+ */
+const startWorkflowEffect = (
+  temporalClient: TemporalClientService,
+  workflowId: string,
+  workflowInput: any,
+) =>
+  Effect.tryPromise({
+    try: () => temporalClient.startWorkflow(workflowId, 'cloudPullWorkflow', workflowInput),
+    catch: (error) => new Error(`Failed to start workflow: ${error}`),
+  });
+
+/**
+ * Helper: Save profile
+ */
+const saveProfileEffect = (repository: IIntegrationProfileRepository, profile: any) =>
+  Effect.tryPromise({
+    try: () => repository.save(profile),
+    catch: (error) => new Error(`Failed to save profile: ${error}`),
+  });
+
 export class TriggerIntegrationProfileWorkflow
   implements KeyedUseCase<Ctx, typeof key, Request, Response>
 {
@@ -49,75 +106,57 @@ export class TriggerIntegrationProfileWorkflow
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:trigger', resource);
 
-    const profile = await integrationProfileRepository.findById(
-      new UUID(request.id),
-      resolvedTenantId,
+    const program = pipe(
+      findProfileEffect(integrationProfileRepository, new UUID(request.id), resolvedTenantId),
+      Effect.flatMap(validateProfile),
+      Effect.flatMap((profile) => {
+        const timestamp = Date.now();
+        const workflowId = `${profile.attributes.temporalWorkflowId}-${timestamp}`;
+        const workflowInput = profile.getWorkflowConfig();
+
+        logger.info('Triggering workflow manually', {
+          profileId: profile.id.attributes.value,
+          workflowId,
+        });
+
+        return pipe(
+          startWorkflowEffect(temporalClient, workflowId, workflowInput),
+          Effect.flatMap((runId) =>
+            pipe(
+              saveProfileEffect(integrationProfileRepository, profile),
+              Effect.map(() => {
+                logger.info('Workflow triggered successfully', {
+                  profileId: profile.id.attributes.value,
+                  workflowId,
+                  runId,
+                });
+
+                // Publish event log
+                const eventDetails: EventLogDetails = {
+                  profileId: profile.id.attributes.value,
+                  profileName: profile.attributes.profileName ?? null,
+                  tenantId: resolvedTenantId.attributes.value,
+                  triggeredBy: principal.userId.attributes.value,
+                  triggeredAt: new Date().toISOString(),
+                  workflowId,
+                  runId,
+                  success: true,
+                };
+                events.add(key, eventDetails);
+
+                return {
+                  workflowId,
+                  runId,
+                  message: 'Workflow started successfully',
+                };
+              }),
+            ),
+          ),
+        );
+      }),
     );
 
-    if (!profile) {
-      throw new NotFoundError('Integration profile not found');
-    }
-
-    if (!profile.attributes.isActive) {
-      throw new Error('Cannot trigger workflow for inactive profile');
-    }
-
-    if (!profile.attributes.temporalWorkflowId) {
-      throw new Error('Profile does not have a workflow configured');
-    }
-
-    // Generate unique workflow ID for this execution
-    const timestamp = Date.now();
-    const workflowId = `${profile.attributes.temporalWorkflowId}-${timestamp}`;
-    const workflowInput = profile.getWorkflowConfig();
-
-    logger.info('Triggering workflow manually', {
-      profileId: profile.id.attributes.value,
-      workflowId,
-    });
-
-    try {
-      const runId = await temporalClient.startWorkflow(workflowId, 'etlWorkflow', workflowInput);
-
-      // Note: Workflow run time is tracked in event-log-svc
-      await integrationProfileRepository.save(profile);
-
-      logger.info('Workflow triggered successfully', {
-        profileId: profile.id.attributes.value,
-        workflowId,
-        runId,
-      });
-
-      // Publish event log
-      const eventDetails: EventLogDetails = {
-        profileId: profile.id.attributes.value,
-        profileName: profile.attributes.profileName ?? null,
-        tenantId: resolvedTenantId.attributes.value,
-        triggeredBy: principal.userId.attributes.value,
-        triggeredAt: new Date().toISOString(),
-        workflowId,
-        runId,
-        success: true,
-      };
-      events.add(key, eventDetails);
-
-      return {
-        workflowId,
-        runId,
-        message: 'Workflow started successfully',
-      };
-    } catch (error) {
-      logger.error('Failed to trigger workflow', {
-        error,
-        profileId: profile.id.attributes.value,
-        workflowId,
-      });
-      
-      // Note: Workflow failure status is tracked in Temporal
-      await integrationProfileRepository.save(profile);
-      
-      throw new Error(`Failed to trigger workflow: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    }
+    return Effect.runPromise(program);
   };
 }
 

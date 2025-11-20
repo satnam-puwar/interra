@@ -2,7 +2,6 @@ import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from '@infrastructure/temporal/activities';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
-import type { ServiceBusPublisher } from '@infrastructure/messaging/service-bus-publisher';
 import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import type { Kysely } from 'kysely';
 import type { ETLDatabase } from '@infrastructure/database/database';
@@ -10,7 +9,6 @@ import type { ETLDatabase } from '@infrastructure/database/database';
 export interface TemporalWorkerDependencies {
   db?: Kysely<ETLDatabase> | undefined;
   odsRepository?: IODSRepository | undefined;
-  eventPublisher?: ServiceBusPublisher<unknown> | undefined;
 }
 
 export async function createTemporalWorker(
@@ -32,12 +30,12 @@ export async function createTemporalWorker(
     activities: {
       ...activities,
       // Bind activities with context
-      storeCloudPullData: (config: unknown) => {
-        if (!deps.db) {
-          throw new Error('Database connection is required for storeCloudPullData activity');
+      ingestEntitiesToODS: (config: unknown) => {
+        if (!deps.odsRepository) {
+          throw new Error('ODS repository is required for ingestEntitiesToODS activity');
         }
-        return activities.storeCloudPullData(config as activities.StoreCloudPullDataConfig, {
-          db: deps.db,
+        return activities.ingestEntitiesToODS(config as activities.IngestEntitiesToODSConfig, {
+          odsRepository: deps.odsRepository,
         });
       },
     },

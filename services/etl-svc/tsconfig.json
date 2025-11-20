@@ -4,6 +4,7 @@
     "outDir": "./dist",
     "rootDir": ".",
     "baseUrl": ".",
+    "downlevelIteration": true,
     "paths": {
       "@src/*": ["./*"],
       "@domain/*": ["./domain/*"],

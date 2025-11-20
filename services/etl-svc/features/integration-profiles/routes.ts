@@ -6,7 +6,6 @@ import { getIntegrationProfileRoute } from './get-integration-profile.route';
 import { updateIntegrationProfileRoute } from './update-integration-profile.route';
 import { deleteIntegrationProfileRoute } from './delete-integration-profile.route';
 import { triggerIntegrationProfileWorkflowRoute } from './trigger-integration-profile-workflow.route';
-import { getSyncedEntitiesRoute } from './get-synced-entities.route';
 import { testRunIntegrationProfileRoute } from './test-run-integration-profile.route';
 
 export interface IntegrationProfileRoutesOptions {
@@ -25,7 +24,6 @@ export const integrationProfileRoutes: FastifyPluginCallback<IntegrationProfileR
   fastify.register(updateIntegrationProfileRoute, { mediator });
   fastify.register(deleteIntegrationProfileRoute, { mediator });
   fastify.register(triggerIntegrationProfileWorkflowRoute, { mediator });
-  fastify.register(getSyncedEntitiesRoute, { mediator });
   fastify.register(testRunIntegrationProfileRoute, { mediator });
   done();
 };

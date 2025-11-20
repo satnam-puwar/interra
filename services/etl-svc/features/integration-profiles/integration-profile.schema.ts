@@ -18,7 +18,6 @@ export const integrationProfileSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
   type: integrationProfileTypeEnum,
   isActive: Type.Boolean(),
-  credentials: Type.Record(Type.String(), Type.Unknown()),
   destinationService: Type.Union([destinationServiceEnum, Type.Null()]),
   // Cloud Pull fields
   profileName: Type.Union([Type.String(), Type.Null()]),
@@ -44,7 +43,6 @@ export const createIntegrationProfileRequestSchema = Type.Object({
   type: integrationProfileTypeEnum,
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   destinationService: Type.Optional(destinationServiceEnum),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
@@ -61,7 +59,6 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
   type: Type.Optional(integrationProfileTypeEnum),
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  credentials: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   destinationService: Type.Optional(destinationServiceEnum),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),

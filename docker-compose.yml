@@ -522,11 +522,14 @@ services:
       sh -c "
       corepack enable &&
       corepack prepare pnpm@latest --activate &&
+      rm -rf node_modules/.pnpm &&
       pnpm install --frozen-lockfile &&
       pnpm serve:etl-svc
       "
     volumes:
       - ${HOST_PROJECT_PATH:-.}:/app:cached
+      - /app/node_modules
+      - /app/services/etl-svc/node_modules
       - pnpm-store:/root/.local/share/pnpm/store
     networks:
       - horizon

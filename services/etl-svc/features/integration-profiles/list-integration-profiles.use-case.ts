@@ -1,7 +1,9 @@
+import { Effect, pipe } from 'effect';
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export const key = 'integration-profile.list' as const;
 
@@ -18,7 +20,6 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    credentials: Record<string, unknown>;
     destinationService: string | null;
     // Cloud Pull fields
     profileName: string | null;
@@ -42,6 +43,45 @@ export type Deps = {
   authorizationService: IAuthorizationService;
 };
 
+/**
+ * Helper: Find profiles with pagination
+ */
+const findProfilesEffect = (
+  repository: IIntegrationProfileRepository,
+  request: Request,
+  tenantId: UUID,
+) =>
+  Effect.tryPromise({
+    try: () => repository.findMany(request, tenantId),
+    catch: (error) => new Error(`Failed to fetch profiles: ${error}`),
+  });
+
+/**
+ * Helper: Format profiles response
+ */
+const formatProfilesResponse = (result: any): Response => ({
+  profiles: result.data.map((profile: any) => ({
+    id: profile.id.attributes.value,
+    tenantId: profile.attributes.tenantId.attributes.value,
+    type: profile.attributes.type,
+    isActive: profile.attributes.isActive,
+    destinationService: profile.attributes.destinationService ?? null,
+    profileName: profile.attributes.profileName ?? null,
+    dataSourceType: profile.attributes.dataSourceType ?? null,
+    dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
+    webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
+    esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
+    fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
+    scheduleType: profile.attributes.scheduleType ?? null,
+    scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
+    createdAt: profile.createdAt.toISOString(),
+    updatedAt: profile.updatedAt.toISOString(),
+  })),
+  total: result.total,
+  page: result.page,
+  limit: result.limit,
+});
+
 export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
@@ -54,31 +94,11 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
     // TODO: Add authorization check
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:list', resource);
 
-    const result = await integrationProfileRepository.findMany(request, resolvedTenantId);
+    const program = pipe(
+      findProfilesEffect(integrationProfileRepository, request, resolvedTenantId),
+      Effect.map(formatProfilesResponse),
+    );
 
-    return {
-      profiles: result.data.map((profile) => ({
-        id: profile.id.attributes.value,
-        tenantId: profile.attributes.tenantId.attributes.value,
-        type: profile.attributes.type,
-        isActive: profile.attributes.isActive,
-        credentials: profile.attributes.credentials,
-        destinationService: profile.attributes.destinationService ?? null,
-        // Cloud Pull fields
-        profileName: profile.attributes.profileName ?? null,
-        dataSourceType: profile.attributes.dataSourceType ?? null,
-        dbConfig: profile.attributes.dbConfig as Record<string, unknown> | null ?? null,
-        webServiceConfig: profile.attributes.webServiceConfig as Record<string, unknown> | null ?? null,
-        esriConfig: profile.attributes.esriConfig as Record<string, unknown> | null ?? null,
-        fileLocationConfig: profile.attributes.fileLocationConfig as Record<string, unknown> | null ?? null,
-        scheduleType: profile.attributes.scheduleType ?? null,
-        scheduleConfig: profile.attributes.scheduleConfig as Record<string, unknown> | null ?? null,
-        createdAt: profile.createdAt.toISOString(),
-        updatedAt: profile.updatedAt.toISOString(),
-      })),
-      total: result.total,
-      page: result.page,
-      limit: result.limit,
-    };
+    return Effect.runPromise(program);
   };
 }

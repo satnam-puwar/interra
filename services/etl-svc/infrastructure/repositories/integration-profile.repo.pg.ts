@@ -9,7 +9,7 @@ import {
   ScheduleType,
   type DatabaseConfig,
   type WebServiceConfig,
-  type ESRIServiceConfig,
+  type ESRIConfig,
   type FileLocationConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
@@ -19,9 +19,18 @@ import type {
   IntegrationProfileSearchCriteria,
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { ETLDatabase, IntegrationProfileRow } from '../database/database';
+import {
+  encryptConfigCredentialsSync,
+  decryptConfigCredentialsSync,
+  encryptDatabaseConfigSync,
+  decryptDatabaseConfigSync,
+} from '../utils/encryption';
 
 export class PgIntegrationProfileRepository implements IIntegrationProfileRepository {
-  constructor(private readonly db: Kysely<ETLDatabase>) {}
+  constructor(
+    private readonly db: Kysely<ETLDatabase>,
+    private readonly encryptionKey: string,
+  ) {}
 
   async save(entity: IntegrationProfile): Promise<IntegrationProfile> {
     const existing = await this.db
@@ -40,14 +49,21 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .set({
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          credentials: JSON.stringify(entity.attributes.credentials),
           destinationService: entity.attributes.destinationService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: entity.attributes.dbConfig ? JSON.stringify(entity.attributes.dbConfig) : null,
-          webServiceConfig: entity.attributes.webServiceConfig ? JSON.stringify(entity.attributes.webServiceConfig) : null,
-          esriConfig: entity.attributes.esriConfig ? JSON.stringify(entity.attributes.esriConfig) : null,
-          fileLocationConfig: entity.attributes.fileLocationConfig ? JSON.stringify(entity.attributes.fileLocationConfig) : null,
+          dbConfig: entity.attributes.dbConfig 
+            ? JSON.stringify(encryptDatabaseConfigSync(entity.attributes.dbConfig, this.encryptionKey))
+            : null,
+          webServiceConfig: entity.attributes.webServiceConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.webServiceConfig, this.encryptionKey))
+            : null,
+          esriConfig: entity.attributes.esriConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.esriConfig, this.encryptionKey))
+            : null,
+          fileLocationConfig: entity.attributes.fileLocationConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.fileLocationConfig, this.encryptionKey))
+            : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
@@ -70,14 +86,21 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           tenantId: entity.attributes.tenantId.attributes.value,
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          credentials: JSON.stringify(entity.attributes.credentials),
           destinationService: entity.attributes.destinationService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: entity.attributes.dbConfig ? JSON.stringify(entity.attributes.dbConfig) : null,
-          webServiceConfig: entity.attributes.webServiceConfig ? JSON.stringify(entity.attributes.webServiceConfig) : null,
-          esriConfig: entity.attributes.esriConfig ? JSON.stringify(entity.attributes.esriConfig) : null,
-          fileLocationConfig: entity.attributes.fileLocationConfig ? JSON.stringify(entity.attributes.fileLocationConfig) : null,
+          dbConfig: entity.attributes.dbConfig 
+            ? JSON.stringify(encryptDatabaseConfigSync(entity.attributes.dbConfig, this.encryptionKey))
+            : null,
+          webServiceConfig: entity.attributes.webServiceConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.webServiceConfig, this.encryptionKey))
+            : null,
+          esriConfig: entity.attributes.esriConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.esriConfig, this.encryptionKey))
+            : null,
+          fileLocationConfig: entity.attributes.fileLocationConfig 
+            ? JSON.stringify(encryptConfigCredentialsSync(entity.attributes.fileLocationConfig, this.encryptionKey))
+            : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
@@ -165,14 +188,21 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         tenantId: new UUID(row.tenantId),
         type: row.type as IntegrationProfileType,
         isActive: row.isActive,
-        credentials: (row.credentials as Record<string, unknown>) ?? {},
         destinationService: row.destinationService ? (row.destinationService as DestinationService) : null,
         profileName: row.profileName ?? null,
         dataSourceType: row.dataSourceType as DataSourceType | null ?? null,
-        dbConfig: row.dbConfig as DatabaseConfig | null ?? null,
-        webServiceConfig: row.webServiceConfig as WebServiceConfig | null ?? null,
-        esriConfig: row.esriConfig as ESRIServiceConfig | null ?? null,
-        fileLocationConfig: row.fileLocationConfig as FileLocationConfig | null ?? null,
+        dbConfig: row.dbConfig 
+          ? decryptDatabaseConfigSync(row.dbConfig as DatabaseConfig, this.encryptionKey)
+          : null,
+        webServiceConfig: row.webServiceConfig
+          ? decryptConfigCredentialsSync(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
+          : null,
+        esriConfig: row.esriConfig 
+          ? decryptConfigCredentialsSync(row.esriConfig as ESRIConfig, this.encryptionKey)
+          : null,
+        fileLocationConfig: row.fileLocationConfig 
+          ? decryptConfigCredentialsSync(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
+          : null,
         scheduleType: row.scheduleType as ScheduleType | null ?? null,
         scheduleConfig: row.scheduleConfig as ScheduleConfig | null ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,

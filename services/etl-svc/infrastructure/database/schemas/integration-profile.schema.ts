@@ -1,4 +1,12 @@
+import type { ColumnType } from 'kysely';
 import type { EntityTable } from './base-entity-table';
+import type {
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+} from '@domain/schemas/configuration.schemas';
 
 /**
  * Integration Profile table schema
@@ -13,10 +21,7 @@ export interface IntegrationProfilesTable extends EntityTable {
   
   /** Whether this integration profile is actively running */
   isActive: boolean;
-  
-  /** Authentication credentials (API keys, tokens, passwords) stored as encrypted JSONB */
-  credentials: unknown;
-  
+
   /** Target service where synced entities should be sent */
   destinationService: 'attachment' | 'cad' | 'incident' | null;
   
@@ -29,22 +34,22 @@ export interface IntegrationProfilesTable extends EntityTable {
   dataSourceType: 'database' | 'web_service' | 'esri_service' | 'file_location' | null;
   
   /** Database connection configuration (host, port, credentials, query) */
-  dbConfig: unknown | null;
+  dbConfig: ColumnType<DatabaseConfig | null, string | null, string | null>;
   
   /** Web service configuration (endpoint, auth, params) */
-  webServiceConfig: unknown | null;
+  webServiceConfig: ColumnType<WebServiceConfig | null, string | null, string | null>;
   
   /** ESRI ArcGIS service configuration (endpoint, auth, paging) */
-  esriConfig: unknown | null;
+  esriConfig: ColumnType<ESRIConfig | null, string | null, string | null>;
   
   /** File storage location configuration (SFTP, S3, Azure) */
-  fileLocationConfig: unknown | null;
+  fileLocationConfig: ColumnType<FileLocationConfig | null, string | null, string | null>;
   
   /** How often/when to run the integration */
   scheduleType: 'interval' | 'specific_time' | 'one_time' | null;
   
   /** Schedule details (interval value, time, frequency) */
-  scheduleConfig: unknown | null;
+  scheduleConfig: ColumnType<ScheduleConfig | null, string | null, string | null>;
   
   // ===== Temporal Workflow Integration =====
   
