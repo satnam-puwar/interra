@@ -24,7 +24,7 @@ All core requirements have been implemented and are ready for production deploym
 
 ### 2. Per-Service Export Scripts ✅
 
-**Locations**: `services/*/scripts/export-openapi.ts`
+**Locations**: `services/*/adapters/export-openapi.ts`
 
 Implemented for all 6 services:
 - ✅ attachment-svc → `attachment-v1.json`
@@ -219,13 +219,13 @@ GitHub Actions Detects Changes
 - `lib/http/openapi/export-spec.ts` - Export utility
 - `lib/http/openapi/index.ts` - Module exports
 
-**Service Scripts:** (6 files)
-- `services/attachment-svc/scripts/export-openapi.ts`
-- `services/event-log-svc/scripts/export-openapi.ts`
-- `services/identity-svc/scripts/export-openapi.ts`
-- `services/incident-svc/scripts/export-openapi.ts`
-- `services/public-users/scripts/export-openapi.ts`
-- `services/cad-svc/scripts/export-openapi.ts`
+**Service Export Adapters:** (6 files)
+- `services/attachment-svc/adapters/export-openapi.ts`
+- `services/event-log-svc/adapters/export-openapi.ts`
+- `services/identity-svc/adapters/export-openapi.ts`
+- `services/incident-svc/adapters/export-openapi.ts`
+- `services/public-users/adapters/export-openapi.ts`
+- `services/cad-svc/adapters/export-openapi.ts`
 
 **Docs App:** (9 files)
 - `apps/docs/package.json`

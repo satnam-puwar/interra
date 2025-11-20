@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Export OpenAPI specification for the Identity Service.
+ * Export OpenAPI specification for the Incident Service.
  * 
  * This script builds the Fastify server (without starting it) and exports
  * the OpenAPI spec to a JSON file in the openapi/ directory.
@@ -10,9 +10,9 @@
  * the environment is properly configured before running this script.
  * 
  * Usage:
- *   pnpm --filter @intterra/identity-svc openapi:export
+ *   pnpm --filter @intterra/incident-svc openapi:export
  *   OR
- *   tsx services/identity-svc/scripts/export-openapi.ts
+ *   tsx services/incident-svc/adapters/export-openapi.ts
  */
 
 import { buildServer } from '../adapters/http/server';
@@ -31,17 +31,17 @@ async function main(): Promise<void> {
   let app: Awaited<ReturnType<typeof buildServer>> | undefined;
 
   try {
-    console.log('Building Identity Service application...');
+    console.log('Building Incident Service application...');
 
     // Build the Fastify server (without starting it)
     app = await buildServer();
 
     console.log('Exporting OpenAPI specification...');
 
-    // Export the spec to openapi/identity-v1.json
+    // Export the spec to openapi/incident-v1.json
     await exportOpenAPISpec({
       app,
-      fileName: 'identity-v1',
+      fileName: 'incident-v1',
       outputDir: path.join(process.cwd(), 'openapi'),
     });
 

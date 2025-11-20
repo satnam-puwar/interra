@@ -227,9 +227,9 @@ The app detects its environment:
 
 To add OpenAPI docs for a new service:
 
-1. **Create export script** in `services/{new-service}/scripts/export-openapi.ts`
+1. **Create export adapter** in `services/{new-service}/adapters/export-openapi.ts`
    ```typescript
-   import { buildServer } from '../adapters/http/server';
+   import { buildServer } from './http/server';
    import { exportOpenAPISpec } from '@intterra/http/openapi';
    
    // ... implement export logic (see existing services for reference)
@@ -239,7 +239,7 @@ To add OpenAPI docs for a new service:
    ```json
    {
      "scripts": {
-       "openapi:export": "tsx --tsconfig ./tsconfig.json scripts/export-openapi.ts"
+       "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/export-openapi.ts"
      }
    }
    ```

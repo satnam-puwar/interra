@@ -26,7 +26,7 @@ pnpm docs:preview
 | Item | Location |
 |------|----------|
 | Export utility | `lib/http/openapi/export-spec.ts` |
-| Service export scripts | `services/{service}/scripts/export-openapi.ts` |
+| Service export adapters | `services/{service}/adapters/export-openapi.ts` |
 | Generated specs | `openapi/*.json` (git-ignored) |
 | Docs app | `apps/docs/` |
 | CI workflow | `.github/workflows/deploy-openapi-docs.yml` |

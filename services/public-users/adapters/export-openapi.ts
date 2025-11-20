@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Export OpenAPI specification for the Cad Service.
+ * Export OpenAPI specification for the Public Users Service.
  * 
  * This script builds the Fastify server (without starting it) and exports
  * the OpenAPI spec to a JSON file in the openapi/ directory.
@@ -10,15 +10,13 @@
  * the environment is properly configured before running this script.
  * 
  * Usage:
- *   pnpm --filter @intterra/cad-svc openapi:export
+ *   pnpm --filter @intterra/public-users openapi:export
  *   OR
- *   tsx services/cad-svc/scripts/export-openapi.ts
+ *   tsx services/public-users/adapters/export-openapi.ts
  */
 
-import { buildServer } from '@adapters/http/server';
+import { buildServer } from '../adapters/http/server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import { getConfigFromEnvironment } from '@src/config';
-import { buildMediator, createCadServiceContainer } from '@src/bootstrap';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -30,32 +28,20 @@ const serviceRoot = path.resolve(currentDirname, '..');
 dotenv.config({ path: path.join(serviceRoot, '.env') });
 
 async function main(): Promise<void> {
-  let container: Awaited<ReturnType<typeof createCadServiceContainer>> | undefined;
   let app: Awaited<ReturnType<typeof buildServer>> | undefined;
 
   try {
-    console.log('Building Cad Service application...');
-
-    // Load configuration
-    const config = getConfigFromEnvironment();
-
-    // Create DI container and mediator
-    container = await createCadServiceContainer({ config });
-    const mediator = buildMediator(container);
+    console.log('Building Public Users Service application...');
 
     // Build the Fastify server (without starting it)
-    app = await buildServer({
-      config,
-      diContainer: container,
-      mediator,
-    });
+    app = await buildServer();
 
     console.log('Exporting OpenAPI specification...');
 
-    // Export the spec to openapi/cad-v1.json
+    // Export the spec to openapi/public-users-v1.json
     await exportOpenAPISpec({
       app,
-      fileName: 'cad-v1',
+      fileName: 'public-users-v1',
       outputDir: path.join(process.cwd(), 'openapi'),
     });
 
@@ -69,9 +55,6 @@ async function main(): Promise<void> {
     try {
       if (app) {
         await app.close();
-      }
-      if (container?.dbService) {
-        await container.dbService.close();
       }
     } catch (cleanupError) {
       console.error('Error during cleanup:', cleanupError);
