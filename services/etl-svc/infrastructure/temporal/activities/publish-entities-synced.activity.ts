@@ -48,7 +48,7 @@ export async function publishEntitiesSynced(
 
   try {
     const event = {
-      eventType: 'warehouse.entities.synced',
+      eventType: 'ods.entities.synced',
       service: 'etl-svc',
       tenantId: config.tenantId,
       occurredAt: new Date().toISOString(),

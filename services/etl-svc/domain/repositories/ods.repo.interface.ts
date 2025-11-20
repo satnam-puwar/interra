@@ -1,8 +1,8 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { WarehouseEntity, WarehouseEntityType } from '../entities/warehouse-entity.entity';
+import type { ODSEntity, ODSEntityType } from '../entities/ods-entity.entity';
 
 export interface EntitySearchCriteria {
-  entityType?: WarehouseEntityType | undefined;
+  entityType?: ODSEntityType | undefined;
   integrationId?: UUID | undefined;
   externalSource?: string | undefined;
   synced?: boolean | undefined;
@@ -12,27 +12,27 @@ export interface EntitySearchCriteria {
 }
 
 export interface EntityListResult {
-  entities: WarehouseEntity[];
+  entities: ODSEntity[];
   total: number;
   limit: number;
   offset: number;
 }
 
-export interface IWarehouseRepository {
+export interface IODSRepository {
   /**
-   * Save a single entity to the warehouse (insert or update)
+   * Save a single entity to the ODS (insert or update)
    */
-  save(entity: WarehouseEntity): Promise<WarehouseEntity>;
+  save(entity: ODSEntity): Promise<ODSEntity>;
 
   /**
-   * Save multiple entities to the warehouse (bulk insert/update)
+   * Save multiple entities to the ODS (bulk insert/update)
    */
-  bulkSave(entities: WarehouseEntity[]): Promise<WarehouseEntity[]>;
+  bulkSave(entities: ODSEntity[]): Promise<ODSEntity[]>;
 
   /**
    * Find entity by ID
    */
-  findById(id: UUID, tenantId: UUID): Promise<WarehouseEntity | null>;
+  findById(id: UUID, tenantId: UUID): Promise<ODSEntity | null>;
 
   /**
    * Find entity by external ID and source
@@ -40,10 +40,10 @@ export interface IWarehouseRepository {
   findByExternalId(
     externalId: string,
     externalSource: string,
-    entityType: WarehouseEntityType,
+    entityType: ODSEntityType,
     integrationId: UUID,
     tenantId: UUID,
-  ): Promise<WarehouseEntity | null>;
+  ): Promise<ODSEntity | null>;
 
   /**
    * List entities with filtering and pagination
@@ -58,5 +58,5 @@ export interface IWarehouseRepository {
   /**
    * Get count of unsynced entities by type
    */
-  countUnsynced(tenantId: UUID, entityType?: WarehouseEntityType): Promise<number>;
+  countUnsynced(tenantId: UUID, entityType?: ODSEntityType): Promise<number>;
 }

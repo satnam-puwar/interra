@@ -51,7 +51,7 @@ async function main() {
       config,
       {
         db: diContainer.db,
-        warehouseRepository: diContainer.warehouseRepository,
+        odsRepository: diContainer.odsRepository,
         eventPublisher: diContainer.entitiesSyncedPublisher,
       },
       logger,

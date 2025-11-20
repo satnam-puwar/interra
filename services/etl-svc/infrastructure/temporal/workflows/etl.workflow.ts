@@ -95,7 +95,7 @@ export async function etlWorkflow(input: ETLWorkflowInput): Promise<ETLWorkflowR
 
       itemsProcessed = fetchResult.data.length;
 
-      // Store data in warehouse
+      // Store data in ODS
       // Note: The activity context (db) is bound in the worker configuration,
       // so we only pass the config parameter even though TypeScript sees 2 params
       const storeResult = await (storeCloudPullData as any)({
@@ -110,7 +110,7 @@ export async function etlWorkflow(input: ETLWorkflowInput): Promise<ETLWorkflowR
         return {
           success: false,
           itemsProcessed,
-          errors: [storeResult.error || 'Failed to store data in warehouse'],
+          errors: [storeResult.error || 'Failed to store data in ODS'],
           completedAt: new Date().toISOString(),
         };
       }

@@ -3,7 +3,7 @@ import type { FastifyPluginCallback } from 'fastify';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { WarehouseEntityType } from '@domain/entities/warehouse-entity.entity';
+import type { ODSEntityType } from '@domain/entities/ods-entity.entity';
 
 const listEntitiesQuerySchema = Type.Object({
   entityType: Type.Optional(Type.String()),
@@ -46,7 +46,7 @@ export const listEntitiesRoute: FastifyPluginCallback<ListEntitiesRouteOptions> 
     url: '/',
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      tags: ['Warehouse'],
+      tags: ['ODS'],
       summary: 'List entities from warehouse',
       description: 'Retrieves transformed entity data from the warehouse for consumption by other services',
       security: [{ bearerAuth: [] }],
@@ -66,9 +66,9 @@ export const listEntitiesRoute: FastifyPluginCallback<ListEntitiesRouteOptions> 
         offset?: number;
       };
 
-      const result = await mediator.execute('warehouse.entities.list', ctx, {
+      const result = await mediator.execute('ods.entities.list', ctx, {
         tenantId: ctx.resolvedTenantId,
-        entityType: query.entityType as WarehouseEntityType | undefined,
+        entityType: query.entityType as ODSEntityType | undefined,
         externalSource: query.externalSource,
         synced: query.synced,
         since: query.since ? new Date(query.since) : undefined,

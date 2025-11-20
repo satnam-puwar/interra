@@ -43,7 +43,7 @@ export const markEntitiesSyncedRoute: FastifyPluginCallback<MarkEntitiesSyncedRo
         entityIds: string[];
       };
 
-      const result = await mediator.execute('warehouse.entities.markSynced', ctx, {
+      const result = await mediator.execute('ods.entities.markSynced', ctx, {
         entityIds: body.entityIds,
       });
 

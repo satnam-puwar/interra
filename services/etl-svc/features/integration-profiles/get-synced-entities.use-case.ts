@@ -54,7 +54,7 @@ export class GetSyncedEntities implements KeyedUseCase<Ctx, typeof key, Request,
     const externalSource = `profile-${profile.id.attributes.value}`;
 
     const entities = await db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .select([
         'id',
         'entity_type as entityType',

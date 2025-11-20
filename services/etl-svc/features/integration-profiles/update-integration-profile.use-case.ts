@@ -107,7 +107,6 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         // If deactivated, pause the schedule
         if (wasActive && !isActive) {
           await temporalClient.pauseSchedule(oldScheduleId);
-          savedProfile.setWorkflowStatus('paused', principal.userId);
           await integrationProfileRepository.save(savedProfile);
           scheduleAction = 'paused';
           logger.info('Paused Temporal schedule', { scheduleId: oldScheduleId, profileId: savedProfile.id.attributes.value });
@@ -115,7 +114,6 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         // If reactivated, unpause the schedule
         else if (!wasActive && isActive && hasSchedule) {
           await temporalClient.unpauseSchedule(oldScheduleId);
-          savedProfile.setWorkflowStatus('active', principal.userId);
           await integrationProfileRepository.save(savedProfile);
           scheduleAction = 'unpaused';
           logger.info('Unpaused Temporal schedule', { scheduleId: oldScheduleId, profileId: savedProfile.id.attributes.value });
@@ -126,7 +124,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           scheduleId: oldScheduleId,
           profileId: savedProfile.id.attributes.value,
         });
-        savedProfile.setWorkflowStatus('failed', principal.userId);
+        // Note: Workflow failure status is tracked in Temporal
         await integrationProfileRepository.save(savedProfile);
       }
     }
@@ -143,7 +141,6 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         savedProfile.setTemporalWorkflowId(workflowId, principal.userId);
       }
       savedProfile.setTemporalScheduleId(scheduleId, principal.userId);
-      savedProfile.setWorkflowStatus('active', principal.userId);
       
       try {
         await temporalClient.createSchedule({
@@ -162,7 +159,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           scheduleId,
           profileId: savedProfile.id.attributes.value,
         });
-        savedProfile.setWorkflowStatus('failed', principal.userId);
+        // Note: Workflow failure status is tracked in Temporal
         await integrationProfileRepository.save(savedProfile);
       }
     }

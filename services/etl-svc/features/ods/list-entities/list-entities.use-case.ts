@@ -1,14 +1,14 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
-import type { WarehouseEntityType } from '@domain/entities/warehouse-entity.entity';
+import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
+import type { ODSEntityType } from '@domain/entities/ods-entity.entity';
 
-export const key = 'warehouse.entities.list' as const;
+export const key = 'ods.entities.list' as const;
 
 export type Request = {
   tenantId: UUID;
-  entityType?: WarehouseEntityType | undefined;
+  entityType?: ODSEntityType | undefined;
   externalSource?: string | undefined;
   synced?: boolean | undefined;
   since?: Date | undefined;
@@ -35,18 +35,18 @@ export type Response = {
 };
 
 export type Deps = {
-  warehouseRepository: IWarehouseRepository;
+  odsRepository: IODSRepository;
 };
 
-export class ListWarehouseEntities implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+export class ListODSEntities implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (_ctx, request) => {
-    const { warehouseRepository } = this.deps;
+    const { odsRepository } = this.deps;
 
-    const result = await warehouseRepository.findMany(
+    const result = await odsRepository.findMany(
       {
         entityType: request.entityType,
         externalSource: request.externalSource,
@@ -78,5 +78,5 @@ export class ListWarehouseEntities implements KeyedUseCase<Ctx, typeof key, Requ
   };
 }
 
-export const makeListWarehouseEntities = (deps: Deps): ListWarehouseEntities =>
-  new ListWarehouseEntities(deps);
+export const makeListODSEntities = (deps: Deps): ListODSEntities =>
+  new ListODSEntities(deps);

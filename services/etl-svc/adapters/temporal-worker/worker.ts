@@ -3,13 +3,13 @@ import * as activities from '@infrastructure/temporal/activities';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
 import type { ServiceBusPublisher } from '@infrastructure/messaging/service-bus-publisher';
-import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
+import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import type { Kysely } from 'kysely';
 import type { ETLDatabase } from '@infrastructure/database/database';
 
 export interface TemporalWorkerDependencies {
   db?: Kysely<ETLDatabase> | undefined;
-  warehouseRepository?: IWarehouseRepository | undefined;
+  odsRepository?: IODSRepository | undefined;
   eventPublisher?: ServiceBusPublisher<unknown> | undefined;
 }
 

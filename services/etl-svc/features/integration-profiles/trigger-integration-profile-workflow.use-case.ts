@@ -79,8 +79,7 @@ export class TriggerIntegrationProfileWorkflow
     try {
       const runId = await temporalClient.startWorkflow(workflowId, 'etlWorkflow', workflowInput);
 
-      // Mark workflow run in profile
-      profile.markWorkflowRun(principal.userId);
+      // Note: Workflow run time is tracked in event-log-svc
       await integrationProfileRepository.save(profile);
 
       logger.info('Workflow triggered successfully', {
@@ -114,8 +113,7 @@ export class TriggerIntegrationProfileWorkflow
         workflowId,
       });
       
-      // Mark workflow as failed
-      profile.setWorkflowStatus('failed', principal.userId);
+      // Note: Workflow failure status is tracked in Temporal
       await integrationProfileRepository.save(profile);
       
       throw new Error(`Failed to trigger workflow: ${error instanceof Error ? error.message : 'Unknown error'}`);

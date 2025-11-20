@@ -52,41 +52,13 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
-          workflowStatus: entity.attributes.workflowStatus ?? null,
-          lastRunAt: entity.attributes.lastRunAt ?? null,
-          nextRunAt: entity.attributes.nextRunAt ?? null,
           updatedAt: entity.updatedAt,
           updatedBy: entity.updatedBy.attributes.value,
           isDeleted: entity.isDeleted,
         })
         .where('id', '=', entity.id.attributes.value)
         .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
-        .returning([
-          'id',
-          'tenantId',
-          'type',
-          'isActive',
-          'credentials',
-          'destinationService',
-          'profileName',
-          'dataSourceType',
-          'dbConfig',
-          'webServiceConfig',
-          'esriConfig',
-          'fileLocationConfig',
-          'scheduleType',
-          'scheduleConfig',
-          'temporalWorkflowId',
-          'temporalScheduleId',
-          'workflowStatus',
-          'lastRunAt',
-          'nextRunAt',
-          'createdAt',
-          'updatedAt',
-          'createdBy',
-          'updatedBy',
-          'isDeleted',
-        ])
+        .returningAll()
         .executeTakeFirstOrThrow();
 
       return this.mapToEntity(result);
@@ -110,41 +82,13 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
-          workflowStatus: entity.attributes.workflowStatus ?? null,
-          lastRunAt: entity.attributes.lastRunAt ?? null,
-          nextRunAt: entity.attributes.nextRunAt ?? null,
           createdAt: entity.createdAt,
           updatedAt: entity.updatedAt,
           createdBy: entity.createdBy.attributes.value,
           updatedBy: entity.updatedBy.attributes.value,
           isDeleted: entity.isDeleted,
         })
-        .returning([
-          'id',
-          'tenantId',
-          'type',
-          'isActive',
-          'credentials',
-          'destinationService',
-          'profileName',
-          'dataSourceType',
-          'dbConfig',
-          'webServiceConfig',
-          'esriConfig',
-          'fileLocationConfig',
-          'scheduleType',
-          'scheduleConfig',
-          'temporalWorkflowId',
-          'temporalScheduleId',
-          'workflowStatus',
-          'lastRunAt',
-          'nextRunAt',
-          'createdAt',
-          'updatedAt',
-          'createdBy',
-          'updatedBy',
-          'isDeleted',
-        ])
+        .returningAll()
         .executeTakeFirstOrThrow();
 
       return this.mapToEntity(result);
@@ -233,9 +177,6 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         scheduleConfig: row.scheduleConfig as ScheduleConfig | null ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,
         temporalScheduleId: row.temporalScheduleId ?? null,
-        workflowStatus: row.workflowStatus as 'active' | 'paused' | 'failed' | null ?? null,
-        lastRunAt: row.lastRunAt ?? null,
-        nextRunAt: row.nextRunAt ?? null,
       },
       {
         id: new UUID(row.id),

@@ -1,6 +1,6 @@
 import type { ETLDatabase } from '@infrastructure/database/database';
-import { PgWarehouseRepository } from '@infrastructure/repositories/warehouse.repo.pg';
-import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
+import { PgODSRepository } from '@infrastructure/repositories/ods.repo.pg';
+import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import { PgIntegrationProfileRepository } from '@infrastructure/repositories/integration-profile.repo.pg';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import { ServiceBusPublisher } from '@infrastructure/messaging/service-bus-publisher';
@@ -49,7 +49,7 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
 
 export interface ETLServiceDIContainer extends Deps {
   db: Kysely<ETLDatabase>;
-  warehouseRepository: IWarehouseRepository;
+  odsRepository: IODSRepository;
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
   eventLogPublisher: IEventLogPublisher;
@@ -80,7 +80,7 @@ async function createServiceBusPublishers(
     // Create Service Bus client
     const client = new ServiceBusClient(serviceBus.connectionString);
 
-    // Create publisher for warehouse entities synced events
+    // Create publisher for ODS entities synced events
     const entitiesSyncedPublisher = serviceBus.entitiesSyncedTopic
       ? new ServiceBusPublisher(client, client.createSender(serviceBus.entitiesSyncedTopic), {
           maxRetries: 3,
@@ -138,7 +138,7 @@ export async function createETLServiceContainer({
   const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
 
   // Create repositories
-  const warehouseRepository = new PgWarehouseRepository(db);
+  const odsRepository = new PgODSRepository(db);
   const integrationProfileRepository = new PgIntegrationProfileRepository(db);
 
   // Create authorization service
@@ -168,7 +168,7 @@ export async function createETLServiceContainer({
 
   return {
     db,
-    warehouseRepository,
+    odsRepository,
     integrationProfileRepository,
     authorizationService,
     eventLogPublisher,

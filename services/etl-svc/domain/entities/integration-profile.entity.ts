@@ -7,7 +7,9 @@ export enum IntegrationProfileType {
 }
 
 export enum DestinationService {
-  Cad = 'cad',
+    Cad = 'cad',
+    Attachment = 'attachment',
+    Incident = 'incident',
 }
 
 export enum DataSourceType {
@@ -108,8 +110,6 @@ export interface ScheduleConfig {
   scheduledAt?: Date;
 }
 
-export type WorkflowStatus = 'active' | 'paused' | 'failed';
-
 export interface IntegrationProfileAttributes {
   tenantId: UUID;
   type: IntegrationProfileType;
@@ -125,12 +125,9 @@ export interface IntegrationProfileAttributes {
   fileLocationConfig?: FileLocationConfig | null;
   scheduleType?: ScheduleType | null;
   scheduleConfig?: ScheduleConfig | null;
-  // Workflow tracking (replaces WorkflowConfig entity)
+  // Workflow tracking - only store IDs, query status from Temporal
   temporalWorkflowId?: string | null;
   temporalScheduleId?: string | null;
-  workflowStatus?: WorkflowStatus | null;
-  lastRunAt?: Date | null;
-  nextRunAt?: Date | null;
 }
 
 export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
@@ -158,16 +155,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   setTemporalScheduleId(scheduleId: string, userId: UUID): void {
     this.attributes.temporalScheduleId = scheduleId;
-    this.touch(userId);
-  }
-
-  setWorkflowStatus(status: WorkflowStatus, userId: UUID): void {
-    this.attributes.workflowStatus = status;
-    this.touch(userId);
-  }
-
-  markWorkflowRun(userId: UUID): void {
-    this.attributes.lastRunAt = new Date();
     this.touch(userId);
   }
 
@@ -224,7 +211,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       destinationService: this.attributes.destinationService,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
-      entityType, // Entity type for warehouse storage
+      entityType, // Entity type for ODS storage
       dbConfig: this.attributes.dbConfig,
       webServiceConfig: this.attributes.webServiceConfig,
       esriConfig: this.attributes.esriConfig,

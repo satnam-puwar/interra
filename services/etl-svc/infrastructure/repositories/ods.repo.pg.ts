@@ -3,17 +3,17 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 import type { ETLDatabase } from '../database/database';
 import type {
-  IWarehouseRepository,
+  IODSRepository,
   EntitySearchCriteria,
   EntityListResult,
-} from '@src/domain/repositories/warehouse.repo.interface';
-import { WarehouseEntity, type WarehouseEntityType } from '@src/domain/entities/warehouse-entity.entity';
+} from '@src/domain/repositories/ods.repo.interface';
+import { ODSEntity, type ODSEntityType } from '@src/domain/entities/ods-entity.entity';
 
-interface WarehouseEntityRow {
+interface ODSEntityRow {
   id: string;
   tenantId: string;
   integrationId: string;
-  entityType: WarehouseEntityType;
+  entityType: ODSEntityType;
   externalId: string;
   externalSource: string;
   entityData: unknown;
@@ -27,13 +27,13 @@ interface WarehouseEntityRow {
   isDeleted: boolean;
 }
 
-export class PgWarehouseRepository implements IWarehouseRepository {
+export class PgODSRepository implements IODSRepository {
   constructor(private readonly db: Kysely<ETLDatabase>) {}
 
-  async save(entity: WarehouseEntity): Promise<WarehouseEntity> {
+  async save(entity: ODSEntity): Promise<ODSEntity> {
     // Check if entity exists
     const existing = await this.db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .select(['id', 'tenantId'])
       .where('id', '=', entity.id.attributes.value)
       .executeTakeFirst();
@@ -46,7 +46,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
 
       // Update existing
       const result = await this.db
-        .updateTable('warehouse.entities')
+        .updateTable('ods.entities')
         .set({
           integrationId: entity.attributes.integrationId.attributes.value,
           entityType: entity.attributes.entityType,
@@ -69,7 +69,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     } else {
       // Insert new
       const result = await this.db
-        .insertInto('warehouse.entities')
+        .insertInto('ods.entities')
         .values({
           id: entity.id.attributes.value,
           tenantId: entity.attributes.tenantId.attributes.value,
@@ -94,7 +94,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     }
   }
 
-  async bulkSave(entities: WarehouseEntity[]): Promise<WarehouseEntity[]> {
+  async bulkSave(entities: ODSEntity[]): Promise<ODSEntity[]> {
     if (entities.length === 0) {
       return [];
     }
@@ -119,7 +119,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     }));
 
     const results = await this.db
-      .insertInto('warehouse.entities')
+      .insertInto('ods.entities')
       .values(values)
       .onConflict(oc =>
         oc.columns(['tenantId', 'integrationId', 'entityType', 'externalSource', 'externalId']).doUpdateSet(eb => ({
@@ -138,9 +138,9 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     return results.map(row => this.mapToEntity(row));
   }
 
-  async findById(id: UUID, tenantId: UUID): Promise<WarehouseEntity | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<ODSEntity | null> {
     const result = await this.db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .selectAll()
       .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
@@ -153,12 +153,12 @@ export class PgWarehouseRepository implements IWarehouseRepository {
   async findByExternalId(
     externalId: string,
     externalSource: string,
-    entityType: WarehouseEntityType,
+    entityType: ODSEntityType,
     integrationId: UUID,
     tenantId: UUID,
-  ): Promise<WarehouseEntity | null> {
+  ): Promise<ODSEntity | null> {
     const result = await this.db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .selectAll()
       .where('externalId', '=', externalId)
       .where('externalSource', '=', externalSource)
@@ -175,7 +175,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     const { limit = 100, offset = 0, entityType, integrationId, externalSource, synced, since } = criteria;
 
     let query = this.db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false);
@@ -203,7 +203,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     const [results, countResult] = await Promise.all([
       query.orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
       this.db
-        .selectFrom('warehouse.entities')
+        .selectFrom('ods.entities')
         .select((eb) => eb.fn.countAll<number>().as('count'))
         .where('tenantId', '=', tenantId.attributes.value)
         .where('isDeleted', '=', false)
@@ -225,7 +225,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
 
   async markAsSynced(entityIds: UUID[], tenantId: UUID, principal: UUID): Promise<number> {
     const result = await this.db
-      .updateTable('warehouse.entities')
+      .updateTable('ods.entities')
       .set({
         syncedToTargetSvc: true,
         syncedAt: new Date(),
@@ -243,9 +243,9 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     return Number(result[0]?.numUpdatedRows ?? 0);
   }
 
-  async countUnsynced(tenantId: UUID, entityType?: WarehouseEntityType): Promise<number> {
+  async countUnsynced(tenantId: UUID, entityType?: ODSEntityType): Promise<number> {
     let query = this.db
-      .selectFrom('warehouse.entities')
+      .selectFrom('ods.entities')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .where('tenantId', '=', tenantId.attributes.value)
       .where('syncedToTargetSvc', '=', false)
@@ -260,7 +260,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
     return result.count;
   }
 
-  private mapToEntity(row: WarehouseEntityRow): WarehouseEntity {
+  private mapToEntity(row: ODSEntityRow): ODSEntity {
     // Parse JSON fields
     let entityData: Record<string, unknown> = {};
     if (typeof row.entityData === 'string') {
@@ -284,7 +284,7 @@ export class PgWarehouseRepository implements IWarehouseRepository {
       syncMetadata = row.syncMetadata as Record<string, unknown>;
     }
 
-    return WarehouseEntity.create(
+    return ODSEntity.create(
       {
         tenantId: new UUID(row.tenantId),
         integrationId: new UUID(row.integrationId),

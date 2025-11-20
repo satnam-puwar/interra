@@ -1,12 +1,12 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-export type WarehouseEntityType = 'perimeter' | 'map_object' | 'fire_hydrant' | 'building';
+export type ODSEntityType = 'perimeter' | 'map_object' | 'fire_hydrant' | 'building';
 
-export interface WarehouseEntityAttributes {
+export interface ODSEntityAttributes {
   tenantId: UUID;
   integrationId: UUID;
-  entityType: WarehouseEntityType;
+  entityType: ODSEntityType;
   externalId: string;
   externalSource: string;
   entityData: Record<string, unknown>;
@@ -15,11 +15,11 @@ export interface WarehouseEntityAttributes {
   syncedAt: Date | null;
 }
 
-export class WarehouseEntity extends Entity<WarehouseEntityAttributes> {
+export class ODSEntity extends Entity<ODSEntityAttributes> {
   static create(
-    attributes: WarehouseEntityAttributes,
+    attributes: ODSEntityAttributes,
     entityMetadata?: Partial<EntityMetadata>,
-  ): WarehouseEntity {
+  ): ODSEntity {
     const metadata: EntityMetadata = {
       id: entityMetadata?.id ?? new UUID(crypto.randomUUID()),
       createdAt: entityMetadata?.createdAt ?? new Date(),
@@ -29,7 +29,7 @@ export class WarehouseEntity extends Entity<WarehouseEntityAttributes> {
       isDeleted: entityMetadata?.isDeleted ?? false,
     };
 
-    return new WarehouseEntity(attributes, metadata);
+    return new ODSEntity(attributes, metadata);
   }
 
   markAsSynced(principal: UUID): void {
@@ -50,7 +50,7 @@ export class WarehouseEntity extends Entity<WarehouseEntityAttributes> {
     return this.attributes.syncedToTargetSvc;
   }
 
-  get entityType(): WarehouseEntityType {
+  get entityType(): ODSEntityType {
     return this.attributes.entityType;
   }
 }

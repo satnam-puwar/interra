@@ -45,7 +45,7 @@ export async function storeCloudPullData(
       const entityId = crypto.randomUUID();
       
       await context.db
-        .insertInto('warehouse.entities')
+        .insertInto('ods.entities')
         .values({
           id: entityId,
           tenantId: config.tenantId,

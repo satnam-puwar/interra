@@ -95,7 +95,7 @@ export async function cloudPullWorkflow(input: CloudPullWorkflowInput): Promise<
       };
     }
 
-    // Step 2: Store data in warehouse
+    // Step 2: Store data in ODS
     const storeResult = await storeCloudPullData({
       profileId: input.profileId,
       profileName: input.profileName,
@@ -106,7 +106,7 @@ export async function cloudPullWorkflow(input: CloudPullWorkflowInput): Promise<
     });
 
     if (!storeResult.success) {
-      throw new Error(storeResult.error || 'Failed to store data in warehouse');
+      throw new Error(storeResult.error || 'Failed to store data in ODS');
     }
 
     recordsStored = storeResult.storedCount;

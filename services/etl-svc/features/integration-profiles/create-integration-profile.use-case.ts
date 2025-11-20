@@ -176,7 +176,6 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         // Update profile with workflow tracking info
         savedProfile.setTemporalWorkflowId(workflowId, principal.userId);
         savedProfile.setTemporalScheduleId(scheduleId, principal.userId);
-        savedProfile.setWorkflowStatus('active', principal.userId);
 
         // Convert Cloud Pull schedule to Temporal format
         let intervalSeconds: number | undefined;
@@ -248,8 +247,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
             workflowId,
             profileId: savedProfile.id.attributes.value,
           });
-          // Set workflow status to failed
-          savedProfile.setWorkflowStatus('failed', principal.userId);
+          // Note: Workflow status should be queried from Temporal
           await integrationProfileRepository.save(savedProfile);
         }
       } else {

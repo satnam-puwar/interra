@@ -1,9 +1,9 @@
 import * as activity from '@temporalio/activity';
-import type { IWarehouseRepository } from '@domain/repositories/warehouse.repo.interface';
-import { WarehouseEntity, type WarehouseEntityType } from '@domain/entities/warehouse-entity.entity';
+import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
+import { ODSEntity, type ODSEntityType } from '@domain/entities/ods-entity.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-export interface IngestEntitiesToWarehouseConfig {
+export interface IngestEntitiesToODSConfig {
   entities: Array<{
     externalId: string;
     externalSource: string;
@@ -16,7 +16,7 @@ export interface IngestEntitiesToWarehouseConfig {
   createdBy: string; // UUID string for audit
 }
 
-export interface IngestEntitiesToWarehouseResult {
+export interface IngestEntitiesToODSResult {
   storedCount: number;
   failed: number;
   storedEntityIds: string[];
@@ -25,24 +25,24 @@ export interface IngestEntitiesToWarehouseResult {
 
 // Activity context with injected dependencies
 export interface ActivityContext {
-  warehouseRepository?: IWarehouseRepository | undefined;
+  odsRepository?: IODSRepository | undefined;
 }
 
 /**
  * Activity: Ingest generic entities to the data warehouse
  * Data will be available for target services to pull via warehouse API or event subscription
  */
-export async function ingestEntitiesToWarehouse(
-  config: IngestEntitiesToWarehouseConfig,
+export async function ingestEntitiesToODS(
+  config: IngestEntitiesToODSConfig,
   context?: ActivityContext,
-): Promise<IngestEntitiesToWarehouseResult> {
+): Promise<IngestEntitiesToODSResult> {
   activity.log.info('Ingesting entities to warehouse', {
     count: config.entities.length,
     tenantId: config.tenantId,
     integrationId: config.integrationId,
   });
 
-  if (!context?.warehouseRepository) {
+  if (!context?.odsRepository) {
     activity.log.error('Warehouse repository not configured - cannot store entities');
     return {
       storedCount: 0,
@@ -61,11 +61,11 @@ export async function ingestEntitiesToWarehouse(
   try {
     // Map entities to warehouse entities
     const warehouseEntities = config.entities.map(entity => {
-      return WarehouseEntity.create(
+      return ODSEntity.create(
         {
           tenantId: tenantUUID,
           integrationId: integrationUUID,
-          entityType: entity.entityType as WarehouseEntityType,
+          entityType: entity.entityType as ODSEntityType,
           externalId: entity.externalId,
           externalSource: entity.externalSource,
           entityData: entity.entityData,
@@ -83,7 +83,7 @@ export async function ingestEntitiesToWarehouse(
     // Save all entities in a batch
     for (const entity of warehouseEntities) {
       try {
-        const savedEntity = await context.warehouseRepository.save(entity);
+        const savedEntity = await context.odsRepository.save(entity);
         storedEntityIds.push(savedEntity.id.attributes.value);
       } catch (error) {
         const errorMsg = error instanceof Error ? error.message : 'Unknown error';
