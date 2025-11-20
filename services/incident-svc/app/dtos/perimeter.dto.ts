@@ -12,5 +12,7 @@ export interface PerimeterDTO {
     affectedArea?: number | undefined;
     affectedAreaUnitOfMeasure?: string | undefined;
     geom?: Polygon | undefined;
+    name?: string | undefined;
+    description?: string | undefined;
   };
 }

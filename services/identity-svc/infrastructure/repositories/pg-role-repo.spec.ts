@@ -531,6 +531,219 @@ describe('PgRoleRepo', async () => {
       expect(foundRole).toBeNull();
     });
   });
+
+  describe('getRolesByIds', () => {
+    it('returns multiple roles by their IDs when they are accessible to the tenant', async () => {
+      const roleId1 = new UUID();
+      const roleId2 = new UUID();
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: roleId1.attributes.value,
+            name: 'Role One',
+            description: 'First role',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: roleId2.attributes.value,
+            name: 'Role Two',
+            description: 'Second role',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [roleId1, roleId2]);
+
+      expect(roles).toHaveLength(2);
+      const names = roles.map((r: { attributes: { name: string } }) => r.attributes.name);
+      expect(names).toEqual(expect.arrayContaining(['Role One', 'Role Two']));
+    });
+
+    it('returns empty array when no role IDs are provided', async () => {
+      const roles = await roleRepo.getRolesByIds(tenantId, []);
+      expect(roles).toEqual([]);
+    });
+
+    it('filters out inactive roles', async () => {
+      const activeRoleId = new UUID();
+      const inactiveRoleId = new UUID();
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: activeRoleId.attributes.value,
+            name: 'Active Role',
+            description: 'Active role',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: inactiveRoleId.attributes.value,
+            name: 'Inactive Role',
+            description: 'Inactive role',
+            moduleId: moduleId.attributes.value,
+            isActive: false,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [activeRoleId, inactiveRoleId]);
+
+      expect(roles).toHaveLength(1);
+      expect(roles[0].attributes.name).toBe('Active Role');
+    });
+
+    it('returns only roles belonging to modules enabled for the tenant', async () => {
+      const otherTenantId = new UUID();
+      const otherModuleId = new UUID();
+
+      // Set up another tenant with different module
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Other Tenant',
+          contactEmail: 'other@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await db
+        .insertInto('identity.modules')
+        .values({
+          id: otherModuleId.attributes.value,
+          name: 'Other Module',
+          description: 'Module for other tenant',
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await db
+        .insertInto('identity.tenant_modules')
+        .values({
+          tenantId: otherTenantId.attributes.value,
+          moduleId: otherModuleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const accessibleRoleId = new UUID();
+      const inaccessibleRoleId = new UUID();
+
+      await db
+        .insertInto('identity.roles')
+        .values([
+          {
+            id: accessibleRoleId.attributes.value,
+            name: 'Accessible Role',
+            description: 'Role in tenant module',
+            moduleId: moduleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+          {
+            id: inaccessibleRoleId.attributes.value,
+            name: 'Inaccessible Role',
+            description: 'Role in other tenant module',
+            moduleId: otherModuleId.attributes.value,
+            isActive: true,
+            createdBy: systemUserId.attributes.value,
+            updatedBy: systemUserId.attributes.value,
+          },
+        ])
+        .execute();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [accessibleRoleId, inaccessibleRoleId]);
+
+      expect(roles).toHaveLength(1);
+      expect(roles[0].attributes.name).toBe('Accessible Role');
+    });
+
+    it('returns empty array when tenant module is inactive', async () => {
+      const roleId = new UUID();
+
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: roleId.attributes.value,
+          name: 'Test Role',
+          description: 'Test role',
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Deactivate the tenant module
+      await db
+        .updateTable('identity.tenant_modules')
+        .set({ isActive: false })
+        .where('tenantId', '=', tenantId.attributes.value)
+        .where('moduleId', '=', moduleId.attributes.value)
+        .execute();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [roleId]);
+
+      expect(roles).toEqual([]);
+    });
+
+    it('returns empty array when none of the provided role IDs exist', async () => {
+      const nonExistentId1 = new UUID();
+      const nonExistentId2 = new UUID();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [nonExistentId1, nonExistentId2]);
+
+      expect(roles).toEqual([]);
+    });
+
+    it('returns only found roles when some IDs do not exist', async () => {
+      const existingRoleId = new UUID();
+      const nonExistentId = new UUID();
+
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: existingRoleId.attributes.value,
+          name: 'Existing Role',
+          description: 'This role exists',
+          moduleId: moduleId.attributes.value,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const roles = await roleRepo.getRolesByIds(tenantId, [existingRoleId, nonExistentId]);
+
+      expect(roles).toHaveLength(1);
+      expect(roles[0].attributes.name).toBe('Existing Role');
+    });
+  });
+
   describe('getRolesByModules', () => {
     it('returns only active roles for modules linked to the tenant', async () => {
       // Create another module linked to the same tenant

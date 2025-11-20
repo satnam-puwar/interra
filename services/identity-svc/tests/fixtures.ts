@@ -6,6 +6,7 @@ import type {
   IEntraService,
   IGroupRepository,
   IGroupService,
+  IInvitationNotifier,
   IInvitationRepository,
   IInvitationService,
   IModuleService,
@@ -99,6 +100,7 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     delete: vi.fn(),
     getUsers: vi.fn(),
     getUsersByIds: vi.fn(),
+    savePasswordResetRequest: vi.fn(),
   };
 }
 
@@ -123,6 +125,7 @@ export function createMockRoleRepository(): MockedObject<IRoleRepository> {
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByIds: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
   };
@@ -220,7 +223,7 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     getInvitationWithUsages: vi.fn(),
     revokeGuestInvitation: vi.fn(),
     saveMany: vi.fn(),
-    deleteGuestInvitation: vi.fn(),
+    deleteGuestInvitations: vi.fn(),
     getGuestInvitationsById: vi.fn(),
   };
 }
@@ -268,6 +271,7 @@ export function createMockUserService(): MockedObject<IUserService> {
     getUserByEmail: vi.fn(),
     setUserStatus: vi.fn(),
     extendAccountExpiry: vi.fn(),
+    adminInitiatePasswordReset: vi.fn(),
   };
 }
 
@@ -349,7 +353,7 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     acceptGuestInvitation: vi.fn(),
     revokeGuestInvitation: vi.fn(),
     extendGuestInvitationExpiry: vi.fn(),
-    deleteGuestInvitation: vi.fn(),
+    deleteGuestInvitations: vi.fn(),
   };
 }
 
@@ -410,6 +414,13 @@ export function createMockPasswordValidationService(): MockedObject<PasswordVali
     validatePassword: vi.fn(),
     validatePasswordOrThrow: vi.fn(),
   } as unknown as MockedObject<PasswordValidationService>;
+}
+
+export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier> {
+  return {
+    sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
+    sendGuestUserEmailVerification: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
