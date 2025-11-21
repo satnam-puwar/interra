@@ -6,7 +6,11 @@ const plugin: FastifyPluginAsync<IntterraOpenAPIOptions> = async (fastify, optio
   const {
     info,
     ui: {
-      swaggerUI: { enabled: swaggerUIEnabled = true, routePrefix: swaggerUIRoutePrefix = '/docs' } = {},
+      swaggerUI: {
+        enabled: swaggerUIEnabled = true,
+        routePrefix: swaggerUIRoutePrefix = '/docs',
+        baseDir: swaggerUIBaseDir = '/',
+      } = {},
       scalar: { enabled: scalarEnabled = true, routePrefix: scalarRoutePrefix = '/api-reference' } = {},
     } = {},
     security,
@@ -33,6 +37,7 @@ const plugin: FastifyPluginAsync<IntterraOpenAPIOptions> = async (fastify, optio
 
   if (swaggerUIEnabled) {
     await fastify.register(import('@fastify/swagger-ui'), {
+      ...(swaggerUIBaseDir != null && { baseDir: swaggerUIBaseDir }),
       routePrefix: swaggerUIRoutePrefix,
       uiConfig: {
         docExpansion: 'list',
