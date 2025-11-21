@@ -7,28 +7,38 @@
 
 // Re-export data source schemas
 export {
-  DataSourceTypeSchema,
+  dataSourceTypeSchema as DataSourceTypeSchema,
   type DataSourceType,
-  DatabaseConfigSchema,
+  databaseConfigSchema as DatabaseConfigSchema,
   type DatabaseConfig,
-  WebServiceCredentialsSchema,
+  webServiceCredentialsSchema as WebServiceCredentialsSchema,
   type WebServiceCredentials,
-  WebServiceConfigSchema,
+  webServiceConfigSchema as WebServiceConfigSchema,
   type WebServiceConfig,
-  ESRICredentialsSchema,
+  esriCredentialsSchema as ESRICredentialsSchema,
   type ESRICredentials,
-  ESRIPagingConfigSchema,
+  esriPagingConfigSchema as ESRIPagingConfigSchema,
   type ESRIPagingConfig,
-  ESRIConfigSchema,
+  esriConfigSchema as ESRIConfigSchema,
   type ESRIConfig,
-  FileLocationCredentialsSchema,
+  fileLocationCredentialsSchema as FileLocationCredentialsSchema,
   type FileLocationCredentials,
-  FileLocationConfigSchema,
+  fileLocationConfigSchema as FileLocationConfigSchema,
   type FileLocationConfig,
 } from './data-source.schemas';
 
 // Re-export schedule schemas
-export { ScheduleTypeSchema, type ScheduleType, ScheduleConfigSchema, type ScheduleConfig } from './schedule.schemas';
+export {
+  scheduleTypeSchema as ScheduleTypeSchema,
+  type ScheduleType,
+  scheduleConfigSchema as ScheduleConfigSchema,
+  type ScheduleConfig,
+} from './schedule.schemas';
 
 // Re-export entity schemas
-export { RawEntitySchema, type RawEntity, TransformedEntitySchema, type TransformedEntity } from './entity.schemas';
+export {
+  rawEntitySchema as RawEntitySchema,
+  type RawEntity,
+  transformedEntitySchema as TransformedEntitySchema,
+  type TransformedEntity,
+} from './entity.schemas';

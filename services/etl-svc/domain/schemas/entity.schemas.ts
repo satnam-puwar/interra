@@ -5,8 +5,6 @@
  * These schemas are used for validation at the repository level.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention */
-
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
@@ -16,9 +14,9 @@ import { Type } from '@sinclair/typebox';
  * Raw entity schema - flexible structure from external sources.
  * We store data as-is without enforcing specific entity type schemas.
  */
-export const RawEntitySchema = Type.Record(Type.String(), Type.Unknown());
+export const rawEntitySchema = Type.Record(Type.String(), Type.Unknown());
 
-export type RawEntity = Static<typeof RawEntitySchema>;
+export type RawEntity = Static<typeof rawEntitySchema>;
 
 // ===== Transformed Entity Schema =====
 
@@ -26,6 +24,6 @@ export type RawEntity = Static<typeof RawEntitySchema>;
  * Transformed entity schema - data after applying mappings/transformations.
  * Also flexible to accommodate various entity structures.
  */
-export const TransformedEntitySchema = Type.Record(Type.String(), Type.Unknown());
+export const transformedEntitySchema = Type.Record(Type.String(), Type.Unknown());
 
-export type TransformedEntity = Static<typeof TransformedEntitySchema>;
+export type TransformedEntity = Static<typeof transformedEntitySchema>;

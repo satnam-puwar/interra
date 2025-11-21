@@ -4,24 +4,22 @@
  * TypeBox schemas for scheduling integration profile executions.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention */
-
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
 // ===== Schedule Type Enum =====
 
-export const ScheduleTypeSchema = Type.Union([
+export const scheduleTypeSchema = Type.Union([
   Type.Literal('interval'),
   Type.Literal('specific_time'),
   Type.Literal('one_time'),
 ]);
 
-export type ScheduleType = Static<typeof ScheduleTypeSchema>;
+export type ScheduleType = Static<typeof scheduleTypeSchema>;
 
 // ===== Schedule Configuration Schema =====
 
-export const ScheduleConfigSchema = Type.Object({
+export const scheduleConfigSchema = Type.Object({
   // For interval type
   intervalValue: Type.Optional(Type.Number({ minimum: 1 })),
   intervalUnit: Type.Optional(Type.Union([Type.Literal('minutes'), Type.Literal('hours'), Type.Literal('days')])),
@@ -34,4 +32,4 @@ export const ScheduleConfigSchema = Type.Object({
   scheduledAt: Type.Optional(Type.String({ format: 'date-time' })),
 });
 
-export type ScheduleConfig = Static<typeof ScheduleConfigSchema>;
+export type ScheduleConfig = Static<typeof scheduleConfigSchema>;

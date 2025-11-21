@@ -122,6 +122,7 @@ export class PgTransformationRepository implements ITransformationRepository {
       .execute();
   }
 
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
   private mapToEntity(row: TransformationRow): TransformationEntity {
     return TransformationEntity.create(
       {

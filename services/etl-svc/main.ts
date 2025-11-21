@@ -2,7 +2,9 @@ import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 import pino from 'pino';
 import { loadConfig } from './config';
+import type { ServiceConfig } from './config';
 import { createServiceLayers, buildMediator } from './bootstrap';
+import type { ETLServiceDIContainer, ETLServiceMediator } from './bootstrap';
 import { buildServer } from '@adapters/http/server';
 import { createTemporalWorker, runTemporalWorker } from '@adapters/temporal-worker/worker';
 import { SERVICE_NAME } from './service-name';
@@ -12,13 +14,17 @@ loadDotenv({ path: resolve(__dirname, '.env') });
 
 const logger = pino({
   name: SERVICE_NAME,
-  level: process.env.LOG_LEVEL || 'info',
+  level: process.env.LOG_LEVEL ?? 'info',
 });
 
 /**
  * Start HTTP Server
  */
-async function startHttpServer(config: any, mediator: any, authorizationService: any) {
+async function startHttpServer(
+  config: ServiceConfig,
+  mediator: ETLServiceMediator,
+  authorizationService: ETLServiceDIContainer['authorizationService'],
+): Promise<void> {
   const server = await buildServer({
     config,
     mediator,
@@ -29,13 +35,12 @@ async function startHttpServer(config: any, mediator: any, authorizationService:
     host: config.server.host,
   });
   logger.info(`HTTP server listening on ${config.server.host}:${config.server.port}`);
-  return server;
 }
 
 /**
  * Start Temporal Worker
  */
-async function startTemporalWorker(config: any, diContainer: any) {
+async function startTemporalWorker(config: ServiceConfig, diContainer: ETLServiceDIContainer): Promise<void> {
   const worker = await createTemporalWorker(
     config,
     {
@@ -51,7 +56,7 @@ async function startTemporalWorker(config: any, diContainer: any) {
 /**
  * Main Program
  */
-async function main() {
+async function main(): Promise<void> {
   try {
     // Step 1: Load configuration
     logger.info(`Starting ${SERVICE_NAME}...`);
@@ -87,4 +92,4 @@ async function main() {
   }
 }
 
-main();
+void main();

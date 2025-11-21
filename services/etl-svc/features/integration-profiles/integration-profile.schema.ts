@@ -8,6 +8,11 @@ import {
   esriConfigSchema,
   fileLocationConfigSchema,
   scheduleConfigSchema,
+  // Response schemas for lenient serialization
+  databaseConfigResponseSchema,
+  webServiceConfigResponseSchema,
+  esriConfigResponseSchema,
+  fileLocationConfigResponseSchema,
 } from './cloud-pull.schema';
 
 export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
@@ -18,24 +23,27 @@ export const destinationServiceEnum = Type.Union([
   Type.Literal('incident'),
 ]);
 
-export const integrationProfileSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  tenantId: Type.String({ format: 'uuid' }),
-  type: integrationProfileTypeEnum,
-  isActive: Type.Boolean(),
-  destinationService: Type.Union([destinationServiceEnum, Type.Null()]),
-  // Cloud Pull fields
-  profileName: Type.Union([Type.String(), Type.Null()]),
-  dataSourceType: Type.Union([dataSourceTypeEnum, Type.Null()]),
-  dbConfig: Type.Union([databaseConfigSchema, Type.Null()]),
-  webServiceConfig: Type.Union([webServiceConfigSchema, Type.Null()]),
-  esriConfig: Type.Union([esriConfigSchema, Type.Null()]),
-  fileLocationConfig: Type.Union([fileLocationConfigSchema, Type.Null()]),
-  scheduleType: Type.Union([scheduleTypeEnum, Type.Null()]),
-  scheduleConfig: Type.Union([scheduleConfigSchema, Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
+export const integrationProfileSchema = Type.Object(
+  {
+    id: Type.String({ format: 'uuid' }),
+    tenantId: Type.String({ format: 'uuid' }),
+    type: integrationProfileTypeEnum,
+    isActive: Type.Boolean(),
+    destinationService: Type.Union([destinationServiceEnum, Type.Null()]),
+    // Cloud Pull fields
+    profileName: Type.Union([Type.String(), Type.Null()]),
+    dataSourceType: Type.Union([dataSourceTypeEnum, Type.Null()]),
+    dbConfig: Type.Union([databaseConfigResponseSchema, Type.Null()]),
+    webServiceConfig: Type.Union([webServiceConfigResponseSchema, Type.Null()]),
+    esriConfig: Type.Union([esriConfigResponseSchema, Type.Null()]),
+    fileLocationConfig: Type.Union([fileLocationConfigResponseSchema, Type.Null()]),
+    scheduleType: Type.Union([scheduleTypeEnum, Type.Null()]),
+    scheduleConfig: Type.Union([scheduleConfigSchema, Type.Null()]),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+  },
+  { additionalProperties: false },
+);
 
 export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
   integrationProfileSchema,

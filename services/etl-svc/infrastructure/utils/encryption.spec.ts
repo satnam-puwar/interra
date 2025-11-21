@@ -98,7 +98,7 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.username).toBe('testuser');
       expect(encrypted.other).toBe('data');
@@ -116,7 +116,7 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.username).toBe('testuser');
       expect(encrypted.other).toBe('data');
@@ -132,7 +132,7 @@ describe('Encryption Utils', () => {
         role: 'admin',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toEqual(credentials);
     });
@@ -143,7 +143,7 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toEqual(credentials);
     });
@@ -154,7 +154,7 @@ describe('Encryption Utils', () => {
         password: 12345 as unknown as string, // Testing runtime behavior
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.password).toBe(12345);
     });
@@ -172,7 +172,7 @@ describe('Encryption Utils', () => {
         privateKey: 'priv',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.password).not.toBe('pass');
       expect(encrypted.token).not.toBe('tok');
@@ -194,8 +194,8 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(credentials);
     });
@@ -209,8 +209,8 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(credentials);
     });
@@ -221,7 +221,7 @@ describe('Encryption Utils', () => {
         password: 'plaintext-password-without-colons',
       };
 
-      const decrypted = await decryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(decrypted.password).toBe('plaintext-password-without-colons');
     });
@@ -232,7 +232,7 @@ describe('Encryption Utils', () => {
         other: 'data',
       };
 
-      const decrypted = await decryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptCredentials(credentials, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(credentials);
     });
@@ -249,7 +249,7 @@ describe('Encryption Utils', () => {
         },
       };
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.host).toBe('example.com');
       expect(encrypted.port).toBe(443);
@@ -263,7 +263,7 @@ describe('Encryption Utils', () => {
         port: 443,
       };
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toEqual(config);
     });
@@ -271,7 +271,7 @@ describe('Encryption Utils', () => {
     it('should handle null config', async () => {
       const config = null;
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toBeNull();
     });
@@ -279,7 +279,7 @@ describe('Encryption Utils', () => {
     it('should handle undefined config', async () => {
       const config = undefined;
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toBeUndefined();
     });
@@ -290,7 +290,7 @@ describe('Encryption Utils', () => {
         credentials: {},
       };
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toEqual(config);
     });
@@ -307,8 +307,8 @@ describe('Encryption Utils', () => {
         },
       };
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptConfigCredentials(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptConfigCredentials(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(config);
     });
@@ -319,7 +319,7 @@ describe('Encryption Utils', () => {
         port: 443,
       };
 
-      const decrypted = await decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(config);
     });
@@ -327,7 +327,7 @@ describe('Encryption Utils', () => {
     it('should handle null config', async () => {
       const config = null;
 
-      const decrypted = await decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toBeNull();
     });
@@ -335,7 +335,7 @@ describe('Encryption Utils', () => {
     it('should handle undefined config', async () => {
       const config = undefined;
 
-      const decrypted = await decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toBeUndefined();
     });
@@ -351,7 +351,7 @@ describe('Encryption Utils', () => {
         password: 'dbpassword123',
       };
 
-      const encrypted = await encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted.host).toBe('localhost');
       expect(encrypted.port).toBe(5432);
@@ -368,7 +368,7 @@ describe('Encryption Utils', () => {
         database: 'testdb',
       };
 
-      const encrypted = await encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toEqual(config);
     });
@@ -376,7 +376,7 @@ describe('Encryption Utils', () => {
     it('should handle null config', async () => {
       const config = null;
 
-      const encrypted = await encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toBeNull();
     });
@@ -384,7 +384,7 @@ describe('Encryption Utils', () => {
     it('should handle undefined config', async () => {
       const config = undefined;
 
-      const encrypted = await encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(encrypted).toBeUndefined();
     });
@@ -400,8 +400,8 @@ describe('Encryption Utils', () => {
         password: 'dbpassword123',
       };
 
-      const encrypted = await encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptDatabaseConfig(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptDatabaseConfig(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(config);
     });
@@ -412,7 +412,7 @@ describe('Encryption Utils', () => {
         password: 'plaintextpassword',
       };
 
-      const decrypted = await decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted.password).toBe('plaintextpassword');
     });
@@ -423,7 +423,7 @@ describe('Encryption Utils', () => {
         port: 5432,
       };
 
-      const decrypted = await decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(config);
     });
@@ -431,7 +431,7 @@ describe('Encryption Utils', () => {
     it('should handle null config', async () => {
       const config = null;
 
-      const decrypted = await decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toBeNull();
     });
@@ -439,7 +439,7 @@ describe('Encryption Utils', () => {
     it('should handle undefined config', async () => {
       const config = undefined;
 
-      const decrypted = await decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toBeUndefined();
     });
@@ -497,8 +497,8 @@ describe('Encryption Utils', () => {
         email: 'user@example.com',
       };
 
-      const encrypted = await encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptCredentials(credentials, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptCredentials(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(credentials);
     });
@@ -520,8 +520,8 @@ describe('Encryption Utils', () => {
         },
       };
 
-      const encrypted = await encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
-      const decrypted = await decryptConfigCredentials(encrypted, TEST_ENCRYPTION_KEY);
+      const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
+      const decrypted = decryptConfigCredentials(encrypted, TEST_ENCRYPTION_KEY);
 
       expect(decrypted).toEqual(config);
     });

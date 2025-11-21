@@ -4,72 +4,70 @@
  * TypeBox schemas for API request and response validation.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention */
-
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
-import { DataSourceTypeSchema } from '@src/domain/schemas/data-source.schemas';
-import { ScheduleTypeSchema } from '@src/domain/schemas/schedule.schemas';
+import { dataSourceTypeSchema } from '@src/domain/schemas/data-source.schemas';
+import { scheduleTypeSchema } from '@src/domain/schemas/schedule.schemas';
 import {
-  DatabaseConfigSchema,
-  WebServiceConfigSchema,
-  ESRIConfigSchema,
-  FileLocationConfigSchema,
+  databaseConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
+  fileLocationConfigSchema,
 } from '@src/domain/schemas/data-source.schemas';
-import { ScheduleConfigSchema } from '@src/domain/schemas/schedule.schemas';
+import { scheduleConfigSchema } from '@src/domain/schemas/schedule.schemas';
 
 // ===== Integration Profile Request Schemas =====
 
-export const CreateIntegrationProfileRequestSchema = Type.Object({
+export const createIntegrationProfileRequestSchema = Type.Object({
   profileName: Type.String({ minLength: 1, maxLength: 255 }),
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
-  dataSourceType: DataSourceTypeSchema,
+  dataSourceType: dataSourceTypeSchema,
   isActive: Type.Optional(Type.Boolean()),
   // Conditional data source configs (only one should be provided based on dataSourceType)
-  dbConfig: Type.Optional(DatabaseConfigSchema),
-  webServiceConfig: Type.Optional(WebServiceConfigSchema),
-  esriConfig: Type.Optional(ESRIConfigSchema),
-  fileLocationConfig: Type.Optional(FileLocationConfigSchema),
+  dbConfig: Type.Optional(databaseConfigSchema),
+  webServiceConfig: Type.Optional(webServiceConfigSchema),
+  esriConfig: Type.Optional(esriConfigSchema),
+  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
   // Schedule configuration
-  scheduleType: Type.Optional(ScheduleTypeSchema),
-  scheduleConfig: Type.Optional(ScheduleConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeSchema),
+  scheduleConfig: Type.Optional(scheduleConfigSchema),
   // Optional destination for data transformation
   destination: Type.Optional(Type.String()),
 });
 
-export type CreateIntegrationProfileRequest = Static<typeof CreateIntegrationProfileRequestSchema>;
+export type CreateIntegrationProfileRequest = Static<typeof createIntegrationProfileRequestSchema>;
 
-export const UpdateIntegrationProfileRequestSchema = Type.Object({
+export const updateIntegrationProfileRequestSchema = Type.Object({
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
-  dataSourceType: Type.Optional(DataSourceTypeSchema),
+  dataSourceType: Type.Optional(dataSourceTypeSchema),
   isActive: Type.Optional(Type.Boolean()),
-  dbConfig: Type.Optional(DatabaseConfigSchema),
-  webServiceConfig: Type.Optional(WebServiceConfigSchema),
-  esriConfig: Type.Optional(ESRIConfigSchema),
-  fileLocationConfig: Type.Optional(FileLocationConfigSchema),
-  scheduleType: Type.Optional(ScheduleTypeSchema),
-  scheduleConfig: Type.Optional(ScheduleConfigSchema),
+  dbConfig: Type.Optional(databaseConfigSchema),
+  webServiceConfig: Type.Optional(webServiceConfigSchema),
+  esriConfig: Type.Optional(esriConfigSchema),
+  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeSchema),
+  scheduleConfig: Type.Optional(scheduleConfigSchema),
   destination: Type.Optional(Type.String()),
 });
 
-export type UpdateIntegrationProfileRequest = Static<typeof UpdateIntegrationProfileRequestSchema>;
+export type UpdateIntegrationProfileRequest = Static<typeof updateIntegrationProfileRequestSchema>;
 
 // ===== Test Run Request/Response Schemas =====
 
-export const TestRunRequestSchema = Type.Object({
+export const testRunRequestSchema = Type.Object({
   profileId: Type.Optional(Type.String({ format: 'uuid' })), // For testing existing profile
   // Or inline config for new profile test
-  dataSourceType: Type.Optional(DataSourceTypeSchema),
-  dbConfig: Type.Optional(DatabaseConfigSchema),
-  webServiceConfig: Type.Optional(WebServiceConfigSchema),
-  esriConfig: Type.Optional(ESRIConfigSchema),
-  fileLocationConfig: Type.Optional(FileLocationConfigSchema),
+  dataSourceType: Type.Optional(dataSourceTypeSchema),
+  dbConfig: Type.Optional(databaseConfigSchema),
+  webServiceConfig: Type.Optional(webServiceConfigSchema),
+  esriConfig: Type.Optional(esriConfigSchema),
+  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
   previewRecordCount: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 10 })),
 });
 
-export type TestRunRequest = Static<typeof TestRunRequestSchema>;
+export type TestRunRequest = Static<typeof testRunRequestSchema>;
 
-export const TestRunResponseSchema = Type.Object({
+export const testRunResponseSchema = Type.Object({
   success: Type.Boolean(),
   message: Type.String(),
   previewData: Type.Optional(Type.Array(Type.Record(Type.String(), Type.Unknown()))),
@@ -78,4 +76,4 @@ export const TestRunResponseSchema = Type.Object({
   executionTime: Type.Number(), // milliseconds
 });
 
-export type TestRunResponse = Static<typeof TestRunResponseSchema>;
+export type TestRunResponse = Static<typeof testRunResponseSchema>;

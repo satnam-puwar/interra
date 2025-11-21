@@ -5,26 +5,24 @@
  * These schemas are used for validation and type inference across the application.
  */
 
-/* eslint-disable @typescript-eslint/naming-convention */
-
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
 // ===== Data Source Type Enum =====
 
-export const DataSourceTypeSchema = Type.Union([
+export const dataSourceTypeSchema = Type.Union([
   Type.Literal('database'),
   Type.Literal('web_service'),
   Type.Literal('esri_service'),
   Type.Literal('file_location'),
 ]);
 
-export type DataSourceType = Static<typeof DataSourceTypeSchema>;
+export type DataSourceType = Static<typeof dataSourceTypeSchema>;
 
 // ===== Database Configuration Schema =====
 // NOTE: Either 'query' OR 'storedProcedure' MUST be provided (validated in use case logic)
 
-export const DatabaseConfigSchema = Type.Object({
+export const databaseConfigSchema = Type.Object({
   dbType: Type.Union([
     Type.Literal('postgresql'),
     Type.Literal('mysql'),
@@ -42,11 +40,11 @@ export const DatabaseConfigSchema = Type.Object({
   ssl: Type.Optional(Type.Boolean()),
 });
 
-export type DatabaseConfig = Static<typeof DatabaseConfigSchema>;
+export type DatabaseConfig = Static<typeof databaseConfigSchema>;
 
 // ===== Web Service Configuration Schema =====
 
-export const WebServiceCredentialsSchema = Type.Object({
+export const webServiceCredentialsSchema = Type.Object({
   username: Type.Optional(Type.String()),
   password: Type.Optional(Type.String()),
   token: Type.Optional(Type.String()),
@@ -54,23 +52,23 @@ export const WebServiceCredentialsSchema = Type.Object({
   apiKeyHeader: Type.Optional(Type.String()),
 });
 
-export type WebServiceCredentials = Static<typeof WebServiceCredentialsSchema>;
+export type WebServiceCredentials = Static<typeof webServiceCredentialsSchema>;
 
-export const WebServiceConfigSchema = Type.Object({
+export const webServiceConfigSchema = Type.Object({
   endpointUrl: Type.String({ format: 'uri' }),
   serviceType: Type.Union([Type.Literal('soap'), Type.Literal('rest')]),
   authMethod: Type.Union([Type.Literal('none'), Type.Literal('basic'), Type.Literal('bearer'), Type.Literal('apiKey')]),
-  credentials: Type.Optional(WebServiceCredentialsSchema),
+  credentials: Type.Optional(webServiceCredentialsSchema),
   queryParams: Type.Optional(Type.Record(Type.String(), Type.String())),
   requestBody: Type.Optional(Type.String()),
   timeout: Type.Optional(Type.Number({ minimum: 1000 })),
 });
 
-export type WebServiceConfig = Static<typeof WebServiceConfigSchema>;
+export type WebServiceConfig = Static<typeof webServiceConfigSchema>;
 
 // ===== ESRI Service Configuration Schema =====
 
-export const ESRICredentialsSchema = Type.Object({
+export const esriCredentialsSchema = Type.Object({
   username: Type.Optional(Type.String()),
   password: Type.Optional(Type.String()),
   clientId: Type.Optional(Type.String()),
@@ -79,30 +77,30 @@ export const ESRICredentialsSchema = Type.Object({
   tokenUrl: Type.Optional(Type.String({ format: 'uri' })),
 });
 
-export type ESRICredentials = Static<typeof ESRICredentialsSchema>;
+export type ESRICredentials = Static<typeof esriCredentialsSchema>;
 
-export const ESRIPagingConfigSchema = Type.Object({
+export const esriPagingConfigSchema = Type.Object({
   pageSize: Type.Number({ minimum: 1, maximum: 2000, default: 1000 }),
   maxPages: Type.Optional(Type.Number({ minimum: 1 })),
 });
 
-export type ESRIPagingConfig = Static<typeof ESRIPagingConfigSchema>;
+export type ESRIPagingConfig = Static<typeof esriPagingConfigSchema>;
 
-export const ESRIConfigSchema = Type.Object({
+export const esriConfigSchema = Type.Object({
   serviceUrl: Type.String({ format: 'uri' }),
   layerId: Type.Optional(Type.Number({ minimum: 0 })),
   whereClause: Type.Optional(Type.String()),
   outFields: Type.Optional(Type.Array(Type.String())),
   spatialReference: Type.Optional(Type.Number()),
-  credentials: Type.Optional(ESRICredentialsSchema),
-  pagingConfig: Type.Optional(ESRIPagingConfigSchema),
+  credentials: Type.Optional(esriCredentialsSchema),
+  pagingConfig: Type.Optional(esriPagingConfigSchema),
 });
 
-export type ESRIConfig = Static<typeof ESRIConfigSchema>;
+export type ESRIConfig = Static<typeof esriConfigSchema>;
 
 // ===== File Location Configuration Schema =====
 
-export const FileLocationCredentialsSchema = Type.Object({
+export const fileLocationCredentialsSchema = Type.Object({
   // SFTP
   username: Type.Optional(Type.String()),
   password: Type.Optional(Type.String()),
@@ -118,9 +116,9 @@ export const FileLocationCredentialsSchema = Type.Object({
   connectionString: Type.Optional(Type.String()),
 });
 
-export type FileLocationCredentials = Static<typeof FileLocationCredentialsSchema>;
+export type FileLocationCredentials = Static<typeof fileLocationCredentialsSchema>;
 
-export const FileLocationConfigSchema = Type.Object({
+export const fileLocationConfigSchema = Type.Object({
   locationType: Type.Union([
     Type.Literal('sftp'),
     Type.Literal('s3'),
@@ -134,7 +132,72 @@ export const FileLocationConfigSchema = Type.Object({
   container: Type.Optional(Type.String()), // Required for Azure Storage
   filePattern: Type.String({ minLength: 1 }), // File naming pattern/convention (REQUIRED) - e.g., '*.csv', 'data_*.json'
   fileNamingPattern: Type.Optional(Type.String()), // Deprecated - use filePattern instead
-  credentials: FileLocationCredentialsSchema, // Securely stored via encryption
+  credentials: Type.Optional(fileLocationCredentialsSchema), // Securely stored via encryption
 });
 
-export type FileLocationConfig = Static<typeof FileLocationConfigSchema>;
+export type FileLocationConfig = Static<typeof fileLocationConfigSchema>;
+
+// ===== Response Schemas (More Lenient for Serialization) =====
+// These schemas are used in API responses to handle incomplete or legacy data
+// while the above schemas remain strict for validation during creation/updates
+
+export const databaseConfigResponseSchema = Type.Object({
+  dbType: Type.Optional(
+    Type.Union([
+      Type.Literal('postgresql'),
+      Type.Literal('mysql'),
+      Type.Literal('mssql'),
+      Type.Literal('oracle'),
+    ]),
+  ),
+  host: Type.Optional(Type.String()),
+  port: Type.Optional(Type.Number()),
+  database: Type.Optional(Type.String()),
+  username: Type.Optional(Type.String()),
+  password: Type.Optional(Type.String()),
+  query: Type.Optional(Type.String()),
+  storedProcedure: Type.Optional(Type.String()),
+  schema: Type.Optional(Type.String()),
+  ssl: Type.Optional(Type.Boolean()),
+});
+
+export const webServiceConfigResponseSchema = Type.Object({
+  endpointUrl: Type.Optional(Type.String()),
+  serviceType: Type.Optional(Type.Union([Type.Literal('soap'), Type.Literal('rest')])),
+  authMethod: Type.Optional(
+    Type.Union([Type.Literal('none'), Type.Literal('basic'), Type.Literal('bearer'), Type.Literal('apiKey')]),
+  ),
+  credentials: Type.Optional(webServiceCredentialsSchema),
+  queryParams: Type.Optional(Type.Record(Type.String(), Type.String())),
+  requestBody: Type.Optional(Type.String()),
+  timeout: Type.Optional(Type.Number()),
+});
+
+export const esriConfigResponseSchema = Type.Object({
+  serviceUrl: Type.Optional(Type.String()),
+  layerId: Type.Optional(Type.Number()),
+  whereClause: Type.Optional(Type.String()),
+  outFields: Type.Optional(Type.Array(Type.String())),
+  spatialReference: Type.Optional(Type.Number()),
+  credentials: Type.Optional(esriCredentialsSchema),
+  pagingConfig: Type.Optional(esriPagingConfigSchema),
+});
+
+export const fileLocationConfigResponseSchema = Type.Object({
+  locationType: Type.Optional(
+    Type.Union([
+      Type.Literal('sftp'),
+      Type.Literal('s3'),
+      Type.Literal('azure_storage'),
+      Type.Literal('azure_blob'),
+    ]),
+  ),
+  host: Type.Optional(Type.String()),
+  port: Type.Optional(Type.Number()),
+  path: Type.Optional(Type.String()),
+  bucket: Type.Optional(Type.String()),
+  container: Type.Optional(Type.String()),
+  filePattern: Type.Optional(Type.String()),
+  fileNamingPattern: Type.Optional(Type.String()),
+  credentials: Type.Optional(fileLocationCredentialsSchema),
+});

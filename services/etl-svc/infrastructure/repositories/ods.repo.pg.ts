@@ -166,6 +166,7 @@ export class PgODSRepository implements IODSRepository {
     };
   }
 
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
   private mapToEntity(row: ODSEntityRow): ODSEntity {
     // Parse JSON fields
     let rawEntity: RawEntity = {};

@@ -95,7 +95,7 @@ async function createAuthorizationService(config: ServiceConfig, logger: BaseLog
     logger.info('✅ Authorization service enabled (Casbin)');
     return authService;
   } catch (error) {
-    throw new Error(`Failed to build authorization service: ${error}`);
+    throw new Error(`Failed to build authorization service: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 
@@ -107,7 +107,7 @@ async function createEventPublisher(): Promise<IEventLogPublisher> {
     const config = getEventLogClientConfig();
     return await createEventLogPublisher(config);
   } catch (error) {
-    throw new Error(`Failed to create event publisher: ${error}`);
+    throw new Error(`Failed to create event publisher: ${error instanceof Error ? error.message : String(error)}`);
   }
 }
 

@@ -7,23 +7,25 @@
 
 // Re-export data source schemas
 export {
-  DataSourceTypeSchema as dataSourceTypeEnum,
-  DatabaseConfigSchema as databaseConfigSchema,
-  WebServiceConfigSchema as webServiceConfigSchema,
-  ESRIConfigSchema as esriConfigSchema,
-  FileLocationConfigSchema as fileLocationConfigSchema,
+  dataSourceTypeSchema as dataSourceTypeEnum,
+  databaseConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
+  fileLocationConfigSchema,
+  // Response schemas for lenient serialization
+  databaseConfigResponseSchema,
+  webServiceConfigResponseSchema,
+  esriConfigResponseSchema,
+  fileLocationConfigResponseSchema,
 } from '@src/domain/schemas/data-source.schemas';
 
 // Re-export schedule schemas
-export {
-  ScheduleTypeSchema as scheduleTypeEnum,
-  ScheduleConfigSchema as scheduleConfigSchema,
-} from '@src/domain/schemas/schedule.schemas';
+export { scheduleTypeSchema as scheduleTypeEnum, scheduleConfigSchema } from '@src/domain/schemas/schedule.schemas';
 
 // Re-export request/response schemas
 export {
-  CreateIntegrationProfileRequestSchema as createCloudPullProfileRequestSchema,
-  UpdateIntegrationProfileRequestSchema as updateCloudPullProfileRequestSchema,
-  TestRunRequestSchema as testRunRequestSchema,
-  TestRunResponseSchema as testRunResponseSchema,
+  createIntegrationProfileRequestSchema as createCloudPullProfileRequestSchema,
+  updateIntegrationProfileRequestSchema as updateCloudPullProfileRequestSchema,
+  testRunRequestSchema,
+  testRunResponseSchema,
 } from './request.schemas';

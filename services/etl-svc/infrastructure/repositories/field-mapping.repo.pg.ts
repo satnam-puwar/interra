@@ -117,6 +117,7 @@ export class PgFieldMappingRepository implements IFieldMappingRepository {
       .execute();
   }
 
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this
   private mapToEntity(row: FieldMappingRow): FieldMapping {
     return FieldMapping.create(
       {

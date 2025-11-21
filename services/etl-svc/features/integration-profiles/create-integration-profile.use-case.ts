@@ -80,7 +80,12 @@ export type Deps = {
 /**
  * Add version to config objects
  */
-const addVersionToConfigs = (request: Request) => ({
+const addVersionToConfigs = (request: Request): {
+  dbConfig: (typeof request.dbConfig & { version: 1 }) | null;
+  webServiceConfig: (typeof request.webServiceConfig & { version: 1 }) | null;
+  esriConfig: (typeof request.esriConfig & { version: 1 }) | null;
+  fileLocationConfig: (typeof request.fileLocationConfig & { version: 1 }) | null;
+} => ({
   dbConfig: request.dbConfig ? { ...request.dbConfig, version: 1 as const } : null,
   webServiceConfig: request.webServiceConfig
     ? {

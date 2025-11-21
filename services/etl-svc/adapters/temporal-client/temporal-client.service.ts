@@ -49,7 +49,7 @@ export class TemporalClientService {
     const scheduleHandle = this.client.schedule;
 
     // For now, only support interval-based schedules
-    if (!config.intervalSeconds) {
+    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
       throw new Error('Only interval-based schedules are currently supported');
     }
 
@@ -90,7 +90,7 @@ export class TemporalClientService {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    if (!config.intervalSeconds) {
+    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
       throw new Error('Only interval-based schedules are currently supported');
     }
 

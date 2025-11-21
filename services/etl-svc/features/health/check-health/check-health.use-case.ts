@@ -16,8 +16,10 @@ export type Deps = {};
 export class HealthCheck implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
+  // eslint-disable-next-line @typescript-eslint/no-useless-constructor, @typescript-eslint/no-empty-function
   constructor(_deps: Deps) {}
 
+  // eslint-disable-next-line @typescript-eslint/require-await, @typescript-eslint/class-methods-use-this
   handle: Handler<Ctx, Request, Response> = async () => {
     return {
       status: 'ok',
