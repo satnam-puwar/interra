@@ -1,7 +1,7 @@
 /* v8 ignore start */
 
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import { getConfigFromEnvironment } from 'config';
+import { getOpenApiInfo, type ServiceConfig } from 'config';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     console.log('Building Incident Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -93,5 +93,31 @@ function createContainerStub(): IncidentServiceDIContainer {
     wildfireMetadataRepository: createServiceStub('wildfireMetadataRepository'),
     resourceUrlRepository: createServiceStub('resourceUrlRepository'),
     eventPublisher: createServiceStub('eventPublisher'),
+  };
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
   };
 }

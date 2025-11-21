@@ -1,12 +1,11 @@
 /* v8 ignore start */
-
 import { createOpenApiServer, decorateWithContainer, registerIdentityRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
 import type { IdentityServiceDIContainer } from '../../di';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { getConfigFromEnvironment } from '@src/config';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config';
 
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
@@ -22,7 +21,7 @@ async function main(): Promise<void> {
     console.log('Building Identity Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -97,5 +96,36 @@ function createContainerStub(): IdentityServiceDIContainer {
     user2FaService: createServiceStub('user2FaService'),
     eventLogPublisher: createServiceStub('eventLogPublisher'),
     passwordValidationService: createServiceStub('passwordValidationService'),
+  };
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
+    nodeMailer: {
+      service: 'stub',
+      email: '',
+      password: '',
+    },
   };
 }

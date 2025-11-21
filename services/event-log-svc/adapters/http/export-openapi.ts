@@ -2,8 +2,8 @@
 
 import { createOpenApiServer, registerEventLogHttpRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import { getConfigFromEnvironment } from '../../config/environment';
-import type { EventLogServiceDIContainer } from '../../di';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config/environment';
+import type { EventLogServiceDIContainer } from '@src/di';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     console.log('Building Event Log Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -90,5 +90,43 @@ function createContainerStub(): EventLogServiceDIContainer {
     piiAccessLogService: createServiceStub('piiAccessLogService'),
     piiClassificationService: createServiceStub('piiClassificationService'),
     serviceBusConsumer: undefined,
+  };
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    serviceBus: {
+      connectionString: 'stub-connection-string',
+      topicName: 'stub-topic',
+      subscriptionName: 'stub-subscription',
+      maxConcurrentCalls: 0,
+      maxAutoLockRenewalDurationMs: 0,
+      autoCreateEntities: false,
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
+    systemUser: {
+      userId: 'system',
+      tenantId: 'system',
+    },
   };
 }

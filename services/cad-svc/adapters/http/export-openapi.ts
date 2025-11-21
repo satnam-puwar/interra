@@ -4,7 +4,7 @@ import { createOpenApiServer, registerCadRoutes } from '@adapters/http/server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
 import { Mediator } from '@intterra/mediator';
 import type { CadServiceMediator } from '@src/bootstrap';
-import { getConfigFromEnvironment } from '@src/config';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config';
 import type { Ctx, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import * as dotenv from 'dotenv';
 import path from 'path';
@@ -24,7 +24,7 @@ async function main(): Promise<void> {
     console.log('Building Cad Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -67,4 +67,30 @@ function createMediatorStub(): CadServiceMediator {
   return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
     useCases: [],
   });
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
+  };
 }
