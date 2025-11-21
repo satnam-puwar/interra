@@ -139,7 +139,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
     );
 
     const saved = await stationRepository.save(stationEntity);
-    // Construct the durisdiction details
+    // Construct the jurisdiction details
     const jurisdictionDetails = await jurisdictionRepository.getJurisdictionByIds(jurisdictionIds, resolvedTenantId);
     return { station: saved, jurisdictionDetails };
   };

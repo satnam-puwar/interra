@@ -22,7 +22,7 @@ export type StationAttributes = {
   staffingLevel?: number;
   version: number;
   active: boolean;
-  status: string;
+  status: StationStatus;
   startDate?: Date;
   endDate?: Date;
 };
