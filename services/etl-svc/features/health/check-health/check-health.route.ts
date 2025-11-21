@@ -1,12 +1,8 @@
 import type { FastifyPluginCallback } from 'fastify';
-import type { ETLServiceMediator } from '@src/bootstrap';
+import { SERVICE_NAME } from '@src/service-name';
 import { healthResponseSchema } from './check-health.schema';
 
-export interface CheckHealthRouteOptions {
-  mediator: ETLServiceMediator;
-}
-
-export const checkHealthRoute: FastifyPluginCallback<CheckHealthRouteOptions> = (fastify, _opts, done) => {
+export const checkHealthRoute: FastifyPluginCallback = (fastify, _opts, done) => {
   fastify.route({
     method: 'GET',
     url: '/',
@@ -20,7 +16,11 @@ export const checkHealthRoute: FastifyPluginCallback<CheckHealthRouteOptions> = 
     },
     handler: async (_req, reply) => {
       // Health check doesn't need full context, just return status directly
-      const result = { status: 'ok', service: 'etl-svc', timestamp: new Date().toISOString() };
+      const result = {
+        status: 'ok',
+        service: SERVICE_NAME,
+        timestamp: new Date().toISOString(),
+      };
       return reply.send(result);
     },
   });

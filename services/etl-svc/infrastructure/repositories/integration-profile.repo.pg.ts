@@ -136,32 +136,33 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     }
   }
 
-  async findById(id: UUID, tenantId: UUID): Promise<IntegrationProfile | null> {
-    const result = await this.db
+  async findById(id: UUID, tenantId?: UUID): Promise<IntegrationProfile | null> {
+    let query = this.db
       .selectFrom('etl.integration_profiles')
       .selectAll()
       .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .executeTakeFirst();
+      .where('isDeleted', '=', false);
+
+    if (tenantId) {
+      query = query.where('tenantId', '=', tenantId.attributes.value);
+    }
+
+    const result = await query.executeTakeFirst();
 
     return result ? await this.mapToEntity(result) : null;
   }
 
-  async findMany(
-    criteria: IntegrationProfileSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedResult<IntegrationProfile>> {
-    const { page = 1, limit = 10, type, isActive } = criteria;
+  async findMany(criteria: IntegrationProfileSearchCriteria): Promise<PaginatedResult<IntegrationProfile>> {
+    const { page = 1, limit = 10, type, isActive, tenantId } = criteria;
     const offset = (page - 1) * limit;
 
-    let query = this.db
-      .selectFrom('etl.integration_profiles')
-      .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false);
+    let query = this.db.selectFrom('etl.integration_profiles').selectAll().where('isDeleted', '=', false);
 
-    if (type) {
+    if (tenantId !== undefined) {
+      query = query.where('tenantId', '=', tenantId.attributes.value);
+    }
+
+    if (type !== undefined && type.length > 0) {
       query = query.where('type', '=', type as IntegrationProfile['attributes']['type']);
     }
 
@@ -171,12 +172,26 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
 
     const [results, countResult] = await Promise.all([
       query.orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
-      this.db
-        .selectFrom('etl.integration_profiles')
-        .select(eb => eb.fn.countAll<number>().as('count'))
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('isDeleted', '=', false)
-        .executeTakeFirstOrThrow(),
+      (async (): Promise<{ count: number }> => {
+        let countQuery = this.db
+          .selectFrom('etl.integration_profiles')
+          .select(eb => eb.fn.countAll<number>().as('count'))
+          .where('isDeleted', '=', false);
+
+        if (tenantId !== undefined) {
+          countQuery = countQuery.where('tenantId', '=', tenantId.attributes.value);
+        }
+
+        if (type !== undefined && type.length > 0) {
+          countQuery = countQuery.where('type', '=', type as IntegrationProfile['attributes']['type']);
+        }
+
+        if (isActive !== undefined) {
+          countQuery = countQuery.where('isActive', '=', isActive);
+        }
+
+        return countQuery.executeTakeFirstOrThrow();
+      })(),
     ]);
 
     return {

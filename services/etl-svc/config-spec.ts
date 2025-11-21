@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { getConfigFromEnvironment } from './config';
+import { loadConfig } from './config';
 
-describe('getConfigFromEnvironment', () => {
+describe('loadConfig', () => {
   const originalEnv = process.env;
 
   beforeEach(() => {
@@ -15,8 +15,8 @@ describe('getConfigFromEnvironment', () => {
   it('should return default configuration when no environment variables are set', () => {
     // Note: NODE_ENV is set to 'test' by vitest
     delete process.env.NODE_ENV;
-    
-    const config = getConfigFromEnvironment();
+
+    const config = loadConfig();
 
     expect(config.server.port).toBe(3000);
     expect(config.server.nodeEnv).toBe('development');
@@ -33,7 +33,7 @@ describe('getConfigFromEnvironment', () => {
     process.env.TEMPORAL_NAMESPACE = 'production';
     process.env.AUTH_ENABLED = 'true';
 
-    const config = getConfigFromEnvironment();
+    const config = loadConfig();
 
     expect(config.server.port).toBe(4000);
     expect(config.server.nodeEnv).toBe('production');

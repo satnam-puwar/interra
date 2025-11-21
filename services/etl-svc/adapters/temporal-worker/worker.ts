@@ -1,5 +1,4 @@
 import { NativeConnection, Worker } from '@temporalio/worker';
-import * as activities from '@infrastructure/temporal/activities';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
 import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
@@ -13,7 +12,7 @@ export interface TemporalWorkerDependencies {
 
 export async function createTemporalWorker(
   config: ServiceConfig,
-  deps: TemporalWorkerDependencies,
+  _deps: TemporalWorkerDependencies,
   logger: BaseLogger,
 ): Promise<Worker> {
   logger.info('Connecting to Temporal server...', { address: config.temporal.address });
@@ -28,23 +27,13 @@ export async function createTemporalWorker(
     taskQueue: config.temporal.taskQueue,
     workflowsPath: require.resolve('@infrastructure/temporal/workflows'),
     activities: {
-      ...activities,
-      // Bind activities with context
-      ingestEntitiesToODS: async (config: unknown) => {
-        if (!deps.odsRepository) {
-          throw new Error('ODS repository is required for ingestEntitiesToODS activity');
-        }
-        return activities.ingestEntitiesToODS(config as activities.IngestEntitiesToODSConfig, {
-          odsRepository: deps.odsRepository,
-        });
-      },
+      // Activities will be registered in PR #3
     },
   });
 
   logger.info('Temporal worker created', {
     namespace: config.temporal.namespace,
     taskQueue: config.temporal.taskQueue,
-    activitiesCount: Object.keys(activities).length,
   });
 
   return worker;

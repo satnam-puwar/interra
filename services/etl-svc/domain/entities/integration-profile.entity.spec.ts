@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   IntegrationProfile,
@@ -8,12 +8,13 @@ import {
   ScheduleType,
   type DatabaseConfig,
   type ScheduleConfig,
+  type WebServiceConfig,
 } from './integration-profile.entity';
 
 describe('IntegrationProfile Entity', () => {
   const mockUserId = new UUID();
   const mockTenantId = new UUID();
-  
+
   const mockDatabaseConfig: DatabaseConfig = {
     host: 'localhost',
     port: 5432,
@@ -22,12 +23,11 @@ describe('IntegrationProfile Entity', () => {
     password: 'test_password',
     dbType: 'postgresql',
     query: 'SELECT * FROM incidents',
-    version: 1,
   };
 
   const mockScheduleConfig: ScheduleConfig = {
-    intervalMinutes: 5,
-    version: 1,
+    intervalValue: 5,
+    intervalUnit: 'minutes',
   };
 
   describe('create', () => {
@@ -108,7 +108,7 @@ describe('IntegrationProfile Entity', () => {
 
       const beforeUpdate = profile.updatedAt;
       // Small delay to ensure timestamp difference
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      await new Promise(resolve => setTimeout(resolve, 10));
       profile.activate(mockUserId);
 
       expect(profile.attributes.isActive).toBe(true);
@@ -217,8 +217,8 @@ describe('IntegrationProfile Entity', () => {
       );
 
       const newScheduleConfig: ScheduleConfig = {
-        intervalMinutes: 10,
-        version: 1,
+        intervalValue: 10,
+        intervalUnit: 'minutes',
       };
 
       profile.updateCloudPullSchedule(ScheduleType.Interval, newScheduleConfig, mockUserId);
@@ -278,10 +278,10 @@ describe('IntegrationProfile Entity', () => {
         },
       );
 
-      const webServiceConfig = {
-        endpoint: 'https://api.example.com/data',
-        method: 'GET' as const,
-        version: 1,
+      const webServiceConfig: WebServiceConfig = {
+        endpointUrl: 'https://api.example.com/data',
+        serviceType: 'rest',
+        authMethod: 'none',
       };
 
       profile.updateDataSourceConfig(DataSourceType.WebService, webServiceConfig, mockUserId);
@@ -352,7 +352,6 @@ describe('IntegrationProfile Entity', () => {
         const dbConfigWithQuery = {
           ...mockDatabaseConfig,
           query: 'SELECT * FROM incidents',
-          storedProcedure: undefined,
         };
 
         expect(() => {
@@ -381,7 +380,6 @@ describe('IntegrationProfile Entity', () => {
 
         const dbConfigWithStoredProc = {
           ...mockDatabaseConfig,
-          query: undefined,
           storedProcedure: 'sp_get_incidents',
         };
 
@@ -411,9 +409,9 @@ describe('IntegrationProfile Entity', () => {
 
         const invalidDbConfig = {
           ...mockDatabaseConfig,
-          query: undefined,
-          storedProcedure: undefined,
+          // Omit query and storedProcedure to test validation
         };
+        delete (invalidDbConfig as any).query;
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
@@ -441,7 +439,6 @@ describe('IntegrationProfile Entity', () => {
         const invalidDbConfig = {
           ...mockDatabaseConfig,
           query: '   ', // Empty/whitespace only
-          storedProcedure: undefined,
         };
 
         expect(() => {
@@ -478,9 +475,7 @@ describe('IntegrationProfile Entity', () => {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
             region: 'us-west-2',
-            version: 1,
           },
-          version: 1,
         };
 
         expect(() => {
@@ -516,9 +511,7 @@ describe('IntegrationProfile Entity', () => {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
             region: 'us-west-2',
-            version: 1,
           },
-          version: 1,
         };
 
         expect(() => {
@@ -553,9 +546,7 @@ describe('IntegrationProfile Entity', () => {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
             region: 'us-west-2',
-            version: 1,
           },
-          version: 1,
         };
 
         expect(() => {

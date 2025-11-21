@@ -143,12 +143,7 @@ export type FileLocationConfig = Static<typeof fileLocationConfigSchema>;
 
 export const databaseConfigResponseSchema = Type.Object({
   dbType: Type.Optional(
-    Type.Union([
-      Type.Literal('postgresql'),
-      Type.Literal('mysql'),
-      Type.Literal('mssql'),
-      Type.Literal('oracle'),
-    ]),
+    Type.Union([Type.Literal('postgresql'), Type.Literal('mysql'), Type.Literal('mssql'), Type.Literal('oracle')]),
   ),
   host: Type.Optional(Type.String()),
   port: Type.Optional(Type.Number()),
@@ -185,12 +180,7 @@ export const esriConfigResponseSchema = Type.Object({
 
 export const fileLocationConfigResponseSchema = Type.Object({
   locationType: Type.Optional(
-    Type.Union([
-      Type.Literal('sftp'),
-      Type.Literal('s3'),
-      Type.Literal('azure_storage'),
-      Type.Literal('azure_blob'),
-    ]),
+    Type.Union([Type.Literal('sftp'), Type.Literal('s3'), Type.Literal('azure_storage'), Type.Literal('azure_blob')]),
   ),
   host: Type.Optional(Type.String()),
   port: Type.Optional(Type.Number()),
