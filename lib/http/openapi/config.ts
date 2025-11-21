@@ -6,7 +6,7 @@ export interface EnvironmentVariables {
   /** Custom route prefix for Swagger UI (default: /docs) */
   OPEN_API_UI_SWAGGER_ROUTE_PREFIX?: string;
   /** Base path for API requests in Swagger UI (e.g., /attachments for sub-path deployments, default: undefined) */
-  OPEN_API_UI_SWAGGER_BASE_DIR?: string;
+  OPEN_API_UI_SWAGGER_INDEX_PREFIX?: string;
   /** Enable or disable Scalar reference UI (default: true) */
   OPEN_API_UI_SCALAR_ENABLED?: string;
   /** Custom route prefix for Scalar reference UI (default: /api-reference) */
@@ -40,7 +40,7 @@ export interface IntterraOpenAPIOptions {
     swaggerUI?: {
       enabled?: boolean;
       routePrefix?: `/${string}`;
-      baseDir?: `/${string}`;
+      indexPrefix?: `/${string}`;
     };
     scalar?: {
       enabled?: boolean;
@@ -62,7 +62,9 @@ export function getOpenApiInfoFromEnv(): IntterraOpenAPIOptions {
       swaggerUI: {
         enabled: env.OPEN_API_UI_SWAGGER_ENABLED !== 'false',
         routePrefix: (env.OPEN_API_UI_SWAGGER_ROUTE_PREFIX as `/${string}`) ?? '/docs',
-        ...(env.OPEN_API_UI_SWAGGER_BASE_DIR != null && { baseDir: env.OPEN_API_UI_SWAGGER_BASE_DIR as `/${string}` }),
+        ...(env.OPEN_API_UI_SWAGGER_INDEX_PREFIX != null && {
+          indexPrefix: env.OPEN_API_UI_SWAGGER_INDEX_PREFIX as `/${string}`,
+        }),
       },
       scalar: {
         enabled: env.OPEN_API_UI_SCALAR_ENABLED !== 'false',
