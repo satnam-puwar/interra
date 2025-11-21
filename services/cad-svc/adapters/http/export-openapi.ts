@@ -4,7 +4,7 @@ import { createOpenApiServer, registerCadRoutes } from '@adapters/http/server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
 import { Mediator } from '@intterra/mediator';
 import type { CadServiceMediator } from '@src/bootstrap';
-import type { ServiceConfig } from '@src/config';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config';
 import type { Ctx, UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import * as dotenv from 'dotenv';
 import path from 'path';
@@ -91,12 +91,6 @@ function createServiceConfigStub(): ServiceConfig {
     logging: {
       logLevel: '',
     },
-    openApi: {
-      info: {
-        title: 'Event Log Service API',
-        version: '1.0.0',
-        description: 'API documentation for the Event Log Service',
-      },
-    },
+    openApi: getOpenApiInfo(),
   };
 }
