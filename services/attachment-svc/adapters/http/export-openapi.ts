@@ -1,12 +1,13 @@
 /* v8 ignore start */
 
+import { createOpenApiServer } from '@adapters/http/server';
 import type { IUrlGenerator } from '@domain/interfaces';
-import { createOpenApiServer, registerAttachmentRoutes } from '@adapters/http/server';
-import { exportOpenAPISpec } from '@intterra/http/openapi';
 import type { Ctx } from '@intterra/event-log';
+import { exportOpenAPISpec } from '@intterra/http/openapi';
 import { Mediator } from '@intterra/mediator';
-import { getConfigFromEnvironment } from '@src/config';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
+import { getConfigFromEnvironment } from '@src/config';
+import { attachmentServiceRoutes } from '@src/features/routes';
 import type { UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import * as dotenv from 'dotenv';
 import path from 'path';
@@ -28,12 +29,17 @@ async function main(): Promise<void> {
     // Load configuration
     const config = getConfigFromEnvironment();
 
-    const mediator = createMediatorStub();
-    const urlGenerator = createUrlGeneratorStub();
-
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
-    await registerAttachmentRoutes(app, { mediator, urlGenerator });
+
+    // Register routes with mocked dependencies
+    const mediator = createMediatorStub();
+    const urlGenerator = createUrlGeneratorStub();
+    app.register(attachmentServiceRoutes, {
+      mediator,
+      urlGenerator,
+    });
+
     await app.ready();
 
     console.log('Exporting OpenAPI specification...');

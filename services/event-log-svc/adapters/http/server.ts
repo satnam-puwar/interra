@@ -3,6 +3,7 @@ import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import intterraOpenApi from '@intterra/http/openapi';
 import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
@@ -21,71 +22,8 @@ export async function createOpenApiServer({ config }: { config: ServiceConfig })
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Horizon Event Log API',
-        version: '1.0.0',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-      servers: [
-        {
-          url: 'https://{environment}.horizon.intterra.io/event-log',
-          description: 'Horizon Platform API',
-          variables: {
-            environment: {
-              default: 'api',
-              enum: ['api', 'api.dev'],
-              description: 'Environment',
-            },
-          },
-        },
-        ...(config.server.nodeEnv !== 'production'
-          ? [
-              {
-                url: `http://localhost:${config.server.port}`,
-                description: 'Local development',
-              },
-            ]
-          : []),
-      ],
-    },
-  });
-
-  if (config.server.nodeEnv !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
 }
@@ -126,7 +64,27 @@ async function registerEventLogPlugins(
   }
 
   fastify.register(fastifyAuthn, {
-    ignoreRoute: (request: FastifyRequest) => request.url.startsWith('/docs') || request.url.startsWith('/health'),
+    ignoreRoute: (request: FastifyRequest) => {
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
+    },
   });
 
   fastify.register(fastifyAuthz, {

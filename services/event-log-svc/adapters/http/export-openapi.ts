@@ -24,11 +24,13 @@ async function main(): Promise<void> {
     // Load configuration
     const config = getConfigFromEnvironment();
 
-    const container = createContainerStub();
-
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
+
+    // Register routes with mocked dependencies
+    const container = createContainerStub();
     await registerEventLogHttpRoutes(app, { container });
+
     await app.ready();
 
     console.log('Exporting OpenAPI specification...');

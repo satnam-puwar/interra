@@ -5,11 +5,12 @@ import { UnauthorizedError } from '@intterra/errors';
 import { type AppTokenPayload, DEFAULT_UUID, errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import intterraOpenApi from '@intterra/http/openapi';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { getConfigFromEnvironment, type ServiceConfig } from 'config';
+import { type PublicUsersAPIDIContainer } from '@src/di';
+import { type ServiceConfig } from 'config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createPublicUsersAPIContainer, type PublicUsersAPIDIContainer } from '../../di';
 import androidAssetLinksRoutes from './routes/android-assetlinks';
 import appleAppSiteAssociationRoutes from './routes/apple-app-site-association';
 import authRoutes from './routes/auth';
@@ -22,76 +23,13 @@ import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
 import { validateToken } from './validate-token';
 
-export async function createOpenApiServer(): Promise<FastifyInstance> {
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Horizon Public Users API',
-        version: '1.0.0',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-      servers: [
-        {
-          url: 'https://{environment}.public.intterra.io/users',
-          description: 'Horizon Platform API',
-          variables: {
-            environment: {
-              default: 'api',
-              enum: ['api', 'api.dev'],
-              description: 'Environment',
-            },
-          },
-        },
-        ...(process.env.NODE_ENV !== 'production'
-          ? [
-              {
-                url: `http://localhost:${process.env.PORT ?? 3000}`,
-                description: 'Local development',
-              },
-            ]
-          : []),
-      ],
-    },
-  });
-
-  if (process.env.NODE_ENV !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
 }
@@ -121,32 +59,50 @@ export async function registerPublicUserRoutes(fastify: FastifyInstance, config:
 
 async function registerPublicUserPlugins(
   fastify: FastifyInstance,
-  diContainer: PublicUsersAPIDIContainer,
+  {
+    config,
+    diContainer,
+  }: {
+    config: ServiceConfig;
+    diContainer: PublicUsersAPIDIContainer;
+  },
 ): Promise<void> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
-  await fastify.register(import('@fastify/cors'), {
-    origin: ((): true | string[] => {
-      const raw = process.env.ALLOWED_ORIGINS;
-      if (raw == null || raw.trim() === '') return ['http://localhost:3000'];
-      const list = raw
-        .split(',')
-        .map(o => o.trim())
-        .filter(Boolean);
-      if (list.length === 1 && (list[0] === '*' || list[0].toLowerCase() === 'true')) return true;
-      return list;
-    })(),
-    credentials: true,
-  });
+  if (config.cors.allowedOrigins.length === 0) {
+    console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
+    await fastify.register(import('@fastify/cors'), {
+      origin: true,
+      credentials: true,
+    });
+  } else {
+    await fastify.register(import('@fastify/cors'), {
+      origin: config.cors.allowedOrigins,
+      credentials: true,
+    });
+  }
 
   fastify.register(fastifyAuthn, {
     ignoreRoute: (request: FastifyRequest) => {
-      return (
-        request.url.startsWith('/docs') ||
-        request.url.startsWith('/favicon.ico') ||
-        request.url.startsWith('/robots.txt') ||
-        request.url.startsWith('/.well-known')
-      );
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health', '/favicon.ico', '/robots.txt', '/.well-known'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
     },
     validateToken,
     mapPayload: mapTokenPayload,
@@ -173,17 +129,19 @@ function mapTokenPayload(raw: unknown): AppTokenPayload {
 }
 
 // Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  const fastify = await createOpenApiServer();
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: PublicUsersAPIDIContainer;
+}): Promise<FastifyInstance> {
+  const { config, diContainer } = opts;
+  const fastify = await createOpenApiServer({ config });
 
-  const diContainer = await createPublicUsersAPIContainer(fastify.log);
   decorateWithContainer(fastify, diContainer);
 
-  await registerPublicUserPlugins(fastify, diContainer);
-  const config = getConfigFromEnvironment();
+  await registerPublicUserPlugins(fastify, { config, diContainer });
   await registerPublicUserRoutes(fastify, config);
 
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

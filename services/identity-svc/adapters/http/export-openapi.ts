@@ -6,6 +6,7 @@ import type { IdentityServiceDIContainer } from '../../di';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { getConfigFromEnvironment } from '@src/config';
 
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
@@ -20,10 +21,15 @@ async function main(): Promise<void> {
   try {
     console.log('Building Identity Service application...');
 
+    // Load configuration
+    const config = getConfigFromEnvironment();
+
     // Build the Fastify server (without starting it)
-    app = await createOpenApiServer();
+    app = await createOpenApiServer({ config });
+
     const diContainer = createContainerStub();
     decorateWithContainer(app, diContainer);
+
     await registerIdentityRoutes(app);
     await app.ready();
 

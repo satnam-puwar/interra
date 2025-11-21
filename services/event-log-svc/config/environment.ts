@@ -1,4 +1,6 @@
 import { ConfigurationError } from '@intterra/errors';
+import type { IntterraOpenAPIOptions } from '@intterra/http';
+import { getOpenApiInfoFromEnv } from '@intterra/http';
 
 /**
  * Environment configuration module for Attachment Service.
@@ -121,6 +123,9 @@ export interface ServiceConfig {
   // Logging
   logging: LoggingConfiguration;
 
+  // OpenAPI Configuration
+  openApi: IntterraOpenAPIOptions;
+
   // System User Details
   systemUser: SystemUserConfig;
 
@@ -168,6 +173,19 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv = 'development';
   }
 
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'Horizon Event Log',
+    description: 'Manages event logs and metadata for the Horizon Platform',
+  };
+
+  openApi.servers;
+
   return {
     // Server Configuration
     server: {
@@ -204,6 +222,9 @@ export function loadEnvironment(): ServiceConfig {
     systemUser: getSystemUserConfig(),
 
     serviceBus: getServiceBusConfig(),
+
+    // OpenAPI Configuration
+    openApi,
   };
 }
 

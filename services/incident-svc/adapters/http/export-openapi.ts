@@ -1,11 +1,12 @@
 /* v8 ignore start */
 
-import { createOpenApiServer, decorateWithContainer, registerIncidentRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import type { IncidentServiceDIContainer } from '../../di';
+import { getConfigFromEnvironment } from 'config';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import type { IncidentServiceDIContainer } from '../../di';
+import { createOpenApiServer, decorateWithContainer, registerIncidentRoutes } from './server';
 
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
@@ -20,8 +21,11 @@ async function main(): Promise<void> {
   try {
     console.log('Building Incident Service application...');
 
+    // Load configuration
+    const config = getConfigFromEnvironment();
+
     // Build the Fastify server (without starting it)
-    app = await createOpenApiServer();
+    app = await createOpenApiServer({ config });
     const diContainer = createContainerStub();
     decorateWithContainer(app, diContainer);
     await registerIncidentRoutes(app);

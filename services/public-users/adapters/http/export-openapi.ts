@@ -21,12 +21,17 @@ async function main(): Promise<void> {
   try {
     console.log('Building Public Users Service application...');
 
+    // Load configuration
+    const config = getConfigFromEnvironment();
+
     // Build the Fastify server (without starting it)
-    app = await createOpenApiServer();
+    app = await createOpenApiServer({ config });
+
+    // Register routes with mocked dependencies
     const diContainer = createContainerStub();
     decorateWithContainer(app, diContainer);
-    const config = getConfigFromEnvironment();
     await registerPublicUserRoutes(app, config);
+
     await app.ready();
 
     console.log('Exporting OpenAPI specification...');

@@ -1,4 +1,6 @@
 import { ConfigurationError } from '@intterra/errors';
+import type { IntterraOpenAPIOptions } from '@intterra/http';
+import { getOpenApiInfoFromEnv } from '@intterra/http';
 
 /**
  * Environment configuration module for Cad Service.
@@ -90,6 +92,9 @@ export interface ServiceConfig {
 
   // Logging
   logging: LoggingConfiguration;
+
+  // OpenAPI Configuration
+  openApi: IntterraOpenAPIOptions;
 }
 
 /**
@@ -132,6 +137,17 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv = 'development';
   }
 
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'CAD Service API',
+    description: 'Manages CAD data and operations for the Horizon Platform',
+  };
+
   return {
     // Server Configuration
     server: {
@@ -164,6 +180,9 @@ export function loadEnvironment(): ServiceConfig {
     logging: {
       logLevel: env.LOG_LEVEL?.trim() != null ? env.LOG_LEVEL.trim() : 'info',
     },
+
+    // OpenAPI Configuration
+    openApi,
   };
 }
 

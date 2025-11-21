@@ -26,11 +26,13 @@ async function main(): Promise<void> {
     // Load configuration
     const config = getConfigFromEnvironment();
 
-    const mediator = createMediatorStub();
-
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
+
+    // Register routes with mocked dependencies
+    const mediator = createMediatorStub();
     await registerCadRoutes(app, { mediator });
+
     await app.ready();
 
     console.log('Exporting OpenAPI specification...');

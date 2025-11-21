@@ -1,22 +1,14 @@
-import type { IUrlGenerator } from '@domain/interfaces';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import fastifyEvents from '@intterra/http/middleware/event-log/fastify-events';
+import intterraOpenApi from '@intterra/http/openapi';
 import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
-import { buildAttachmentRoutes } from '@src/features/attachments';
-import { entityRoutes } from '@src/features/entities/routes';
-import { healthRoutes } from '@src/features/health/routes';
 import type { ServiceConfig } from '@src/config';
+import { attachmentServiceRoutes } from '@src/features/routes';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-
-export interface AttachmentRouteRegistrationOptions {
-  mediator: AttachmentServiceMediator;
-  urlGenerator: IUrlGenerator;
-}
 
 /**
  * Create the base Fastify instance with Swagger configured. This instance is safe to use for
@@ -27,102 +19,10 @@ export async function createOpenApiServer({ config }: { config: ServiceConfig })
     logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Attachment Service API',
-        version: '1.0.0',
-        description: 'Manages file attachments and metadata for the Horizon Platform',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-      servers: [
-        {
-          url: 'https://{environment}.horizon.intterra.io/attachments',
-          description: 'Horizon Platform API',
-          variables: {
-            environment: {
-              default: 'api',
-              enum: ['api', 'api.dev'],
-              description: 'Environment',
-            },
-          },
-        },
-        ...(config.server.nodeEnv !== 'production'
-          ? [
-              {
-                url: `http://localhost:${config.server.port}`,
-                description: 'Local development',
-              },
-            ]
-          : []),
-      ],
-    },
-  });
-
-  if (config.server.nodeEnv !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
-}
-
-/** Register only the HTTP routes so they can be reused when exporting OpenAPI docs. */
-export async function registerAttachmentRoutes(
-  fastify: FastifyInstance,
-  { mediator, urlGenerator }: AttachmentRouteRegistrationOptions,
-): Promise<void> {
-  await fastify.register(healthRoutes, {
-    mediator,
-    prefix: '/health',
-  });
-
-  await fastify.register(attachmentLinkRoutes, {
-    mediator,
-    prefix: '/attachments/:attachmentId/links',
-  });
-
-  await fastify.register(buildAttachmentRoutes, {
-    mediator,
-    urlGenerator,
-    prefix: '/attachments',
-  });
-
-  await fastify.register(entityRoutes, {
-    mediator,
-    urlGenerator,
-    prefix: '/entities',
-  });
 }
 
 async function registerAttachmentPlugins(
@@ -158,7 +58,27 @@ async function registerAttachmentPlugins(
   }
 
   fastify.register(fastifyAuthn, {
-    ignoreRoute: (request: FastifyRequest) => request.url.startsWith('/docs') || request.url.startsWith('/health'),
+    ignoreRoute: (request: FastifyRequest) => {
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
+    },
   });
 
   fastify.register(fastifyAuthz, {
@@ -186,7 +106,7 @@ export async function buildServer(opts: {
     diContainer: opts.diContainer,
   });
 
-  await registerAttachmentRoutes(fastify, {
+  fastify.register(attachmentServiceRoutes, {
     mediator: opts.mediator,
     urlGenerator: opts.diContainer.urlGenerator,
   });

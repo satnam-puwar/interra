@@ -1,99 +1,37 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { ConfigurationError } from '@intterra/errors';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import intterraOpenApi from '@intterra/http/openapi';
+import type { ServiceConfig } from '@src/config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createIdentityServiceContainer, type IdentityServiceDIContainer } from '../../di';
+import { type IdentityServiceDIContainer } from '../../di';
+import defaultPasswordPolicyRoutes from './routes/default-password-policy.route';
 import groupRoutes from './routes/groups';
+import guestInvitationRoutes from './routes/guest-invitations.route';
 import healthRoutes from './routes/health';
+import invitationRoutes from './routes/invitations.route';
 import moduleRoutes from './routes/modules';
+import notificationRoutes from './routes/notifications';
 import oauth2Routes from './routes/oauth2';
+import passwordPolicyRoutes from './routes/password-policy';
 import roleRoutes from './routes/roles';
 import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
-import userRoutes from './routes/users';
-import passwordPolicyRoutes from './routes/password-policy';
-import defaultPasswordPolicyRoutes from './routes/default-password-policy.route';
-import userMfaRoutes from './routes/user-mfa';
-import notificationRoutes from './routes/notifications';
 import user2FaRoutes from './routes/user-2fa.route';
-import invitationRoutes from './routes/invitations.route';
-import guestInvitationRoutes from './routes/guest-invitations.route';
+import userMfaRoutes from './routes/user-mfa';
+import userRoutes from './routes/users';
 
-export async function createOpenApiServer(): Promise<FastifyInstance> {
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Horizon Core API',
-        version: '1.0.0',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-      servers: [
-        {
-          url: 'https://{environment}.horizon.intterra.io/identity',
-          description: 'Horizon Platform API',
-          variables: {
-            environment: {
-              default: 'api',
-              enum: ['api', 'api.dev'],
-              description: 'Environment',
-            },
-          },
-        },
-        ...(process.env.NODE_ENV !== 'production'
-          ? [
-              {
-                url: `http://localhost:${process.env.PORT ?? 3000}`,
-                description: 'Local development',
-              },
-            ]
-          : []),
-      ],
-    },
-  });
-
-  if (process.env.NODE_ENV !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
 }
@@ -130,25 +68,45 @@ export async function registerIdentityRoutes(fastify: FastifyInstance): Promise<
 async function registerIdentityPlugins(
   fastify: FastifyInstance,
   diContainer: IdentityServiceDIContainer,
+  config: ServiceConfig,
 ): Promise<void> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
-  const rawOrigins = process.env.ALLOWED_ORIGINS ?? '';
-  const corsOrigins = rawOrigins
-    .split(',')
-    .map(o => o.trim())
-    .filter(Boolean);
-  if (corsOrigins.length === 0) {
-    throw new ConfigurationError('ALLOWED_ORIGINS must be set');
+  if (config.cors.allowedOrigins.length === 0) {
+    console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
+    await fastify.register(import('@fastify/cors'), {
+      origin: true,
+      credentials: true,
+    });
+  } else {
+    await fastify.register(import('@fastify/cors'), {
+      origin: config.cors.allowedOrigins,
+      credentials: true,
+    });
   }
 
-  await fastify.register(import('@fastify/cors'), {
-    origin: corsOrigins,
-    credentials: true,
-  });
-
   fastify.register(fastifyAuthn, {
-    ignoreRoute: (request: FastifyRequest) => request.url.startsWith('/docs'),
+    ignoreRoute: (request: FastifyRequest) => {
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
+    },
   });
 
   fastify.register(fastifyAuthz, {
@@ -156,22 +114,18 @@ async function registerIdentityPlugins(
   });
 }
 
-function ensureJwtSecret(): void {
-  const jwtSecret = process.env.JWT_SECRET?.trim();
-  if (jwtSecret == null) {
-    throw new ConfigurationError('JWT_SECRET must be set');
-  }
-}
-
 // Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  ensureJwtSecret();
-  const fastify = await createOpenApiServer();
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: IdentityServiceDIContainer;
+}): Promise<FastifyInstance> {
+  const { diContainer, config } = opts;
 
-  const diContainer = await createIdentityServiceContainer();
+  const fastify = await createOpenApiServer({ config });
+
   decorateWithContainer(fastify, diContainer);
 
-  await registerIdentityPlugins(fastify, diContainer);
+  await registerIdentityPlugins(fastify, diContainer, config);
   await registerIdentityRoutes(fastify);
 
   fastify.addHook('onClose', async () => {
