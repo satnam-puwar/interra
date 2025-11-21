@@ -173,19 +173,6 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv = 'development';
   }
 
-  // Open Api Configuration
-  const openApi = {
-    ...getOpenApiInfoFromEnv(),
-  };
-
-  openApi.info = {
-    ...openApi.info,
-    title: 'Horizon Event Log',
-    description: 'Manages event logs and metadata for the Horizon Platform',
-  };
-
-  openApi.servers;
-
   return {
     // Server Configuration
     server: {
@@ -224,7 +211,7 @@ export function loadEnvironment(): ServiceConfig {
     serviceBus: getServiceBusConfig(),
 
     // OpenAPI Configuration
-    openApi,
+    openApi: getOpenApiInfo(),
   };
 }
 
@@ -286,4 +273,19 @@ function getSystemUserConfig(): SystemUserConfig {
     userId,
     tenantId,
   };
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'Horizon Event Log',
+    description: 'Manages event logs and metadata for the Horizon Platform',
+  };
+
+  return openApi;
 }

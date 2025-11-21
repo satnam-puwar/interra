@@ -7,6 +7,7 @@
     "baseUrl": ".",
     "types": ["@fastify/swagger"],
     "paths": {
+      "@src/*": ["./*"],
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],
       "@infrastructure/*": ["./infrastructure/*"],

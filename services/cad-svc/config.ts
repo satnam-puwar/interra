@@ -137,17 +137,6 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv = 'development';
   }
 
-  // Open Api Configuration
-  const openApi = {
-    ...getOpenApiInfoFromEnv(),
-  };
-
-  openApi.info = {
-    ...openApi.info,
-    title: 'CAD Service API',
-    description: 'Manages CAD data and operations for the Horizon Platform',
-  };
-
   return {
     // Server Configuration
     server: {
@@ -182,7 +171,7 @@ export function loadEnvironment(): ServiceConfig {
     },
 
     // OpenAPI Configuration
-    openApi,
+    openApi: getOpenApiInfo(),
   };
 }
 
@@ -204,4 +193,19 @@ export function getConfigFromEnvironment(): ServiceConfig {
  */
 export function resetEnvironment(): void {
   environmentInstance = null;
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'CAD Service API',
+    description: 'Manages CAD data and operations for the Horizon Platform',
+  };
+
+  return openApi;
 }

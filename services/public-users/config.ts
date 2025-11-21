@@ -180,19 +180,6 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv,
   };
 
-  // Open Api Configuration
-  const openApi = {
-    ...getOpenApiInfoFromEnv(),
-  };
-
-  openApi.info = {
-    ...openApi.info,
-    title: 'Attachment Service API',
-    description: 'Manages file attachments and metadata for the Horizon Platform',
-  };
-
-  openApi.servers;
-
   return {
     // Server Configuration
     server,
@@ -224,7 +211,7 @@ export function loadEnvironment(): ServiceConfig {
     },
 
     // OpenAPI Configuration
-    openApi,
+    openApi: getOpenApiInfo(),
 
     // Mobile App Configuration
     androidAssetLinks: getAndroidAssetLinksConfig(),
@@ -250,4 +237,19 @@ export function getConfigFromEnvironment(): ServiceConfig {
  */
 export function resetEnvironment(): void {
   environmentInstance = null;
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'Public Users Service API',
+    description: 'Managed public users and metadata for the Horizon Platform',
+  };
+
+  return openApi;
 }

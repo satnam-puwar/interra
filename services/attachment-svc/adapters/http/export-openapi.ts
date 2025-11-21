@@ -6,7 +6,7 @@ import type { Ctx } from '@intterra/event-log';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
 import { Mediator } from '@intterra/mediator';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
-import { getConfigFromEnvironment } from '@src/config';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config';
 import { attachmentServiceRoutes } from '@src/features/routes';
 import type { UseCaseKey, UseCaseMap } from '@src/features/use-cases';
 import * as dotenv from 'dotenv';
@@ -27,7 +27,7 @@ async function main(): Promise<void> {
     console.log('Building Attachment Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -83,6 +83,47 @@ function createUrlGeneratorStub(): IUrlGenerator {
     ): Promise<never> {
       await Promise.resolve();
       throw new Error('URL generation is not available when exporting OpenAPI specs.');
+    },
+  };
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
+    storage: {
+      mock: {
+        isMock: true,
+      },
+    },
+
+    fileUploads: {
+      maxFileSize: 0,
+      allowedFileTypes: [],
+      allowedFileExtensions: [],
+    },
+    downloadUrls: {
+      defaultDownloadUrlExpiry: 0,
+      maxDownloadUrlExpiry: 0,
     },
   };
 }

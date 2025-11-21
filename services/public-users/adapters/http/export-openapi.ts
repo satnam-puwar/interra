@@ -1,12 +1,12 @@
 /* v8 ignore start */
 
-import { createOpenApiServer, decorateWithContainer, registerPublicUserRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
-import { getConfigFromEnvironment } from '../../config';
-import type { PublicUsersAPIDIContainer } from '../../di';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { getOpenApiInfo, type ServiceConfig } from '@src/config';
+import type { PublicUsersAPIDIContainer } from '@src/di';
+import { createOpenApiServer, decorateWithContainer, registerPublicUserRoutes } from './server';
 
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
@@ -22,7 +22,7 @@ async function main(): Promise<void> {
     console.log('Building Public Users Service application...');
 
     // Load configuration
-    const config = getConfigFromEnvironment();
+    const config = createServiceConfigStub();
 
     // Build the Fastify server (without starting it)
     app = await createOpenApiServer({ config });
@@ -90,5 +90,38 @@ function createContainerStub(): PublicUsersAPIDIContainer {
     authorizationService: createServiceStub('authorizationService'),
     locationEventPublisher: createServiceStub('locationEventPublisher'),
     locationUpdateService: createServiceStub('locationUpdateService'),
+  };
+}
+
+function createServiceConfigStub(): ServiceConfig {
+  return {
+    server: {
+      port: 3000,
+      nodeEnv: 'development',
+    },
+    db: {
+      pgConnectionString: 'postgresql://stub:stub@localhost:5432/stub',
+    },
+    jwt: {
+      jwtSecret: '',
+    },
+    auth: {
+      casbinIgnoreAuthorization: false,
+      casbinRedis: undefined,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    logging: {
+      logLevel: '',
+    },
+    openApi: getOpenApiInfo(),
+    androidAssetLinks: {
+      packageName: '',
+      sha256CertFingerprints: [],
+    },
+    appleAppSiteAssociation: {
+      appIDs: [],
+    },
   };
 }
