@@ -4,7 +4,7 @@ import pino from 'pino';
 import { loadConfig } from './config';
 import type { ServiceConfig } from './config';
 import { createServiceLayers, buildMediator } from './bootstrap';
-import type { ETLServiceDIContainer, ETLServiceMediator } from './bootstrap';
+import type { ETLServiceDIContainer } from './bootstrap';
 import { buildServer } from '@adapters/http/server';
 import { createTemporalWorker, runTemporalWorker } from '@adapters/temporal-worker/worker';
 import { SERVICE_NAME } from './service-name';
@@ -22,12 +22,10 @@ const logger = pino({
  */
 async function startHttpServer(
   config: ServiceConfig,
-  mediator: ETLServiceMediator,
   authorizationService: ETLServiceDIContainer['authorizationService'],
 ): Promise<void> {
   const server = await buildServer({
     config,
-    mediator,
     authorizationService,
   });
   await server.listen({
@@ -74,12 +72,12 @@ async function main(): Promise<void> {
     const diContainer = await createServiceLayers(config, logger);
     logger.info('✅ DI Container created successfully');
 
-    // Step 3: Build mediator
-    const mediator = buildMediator(diContainer);
+    // Step 3: Build mediator (will be used in PR #3)
+    buildMediator(diContainer);
     logger.info('✅ Mediator built successfully');
 
     // Step 4: Start HTTP server
-    await startHttpServer(config, mediator, diContainer.authorizationService);
+    await startHttpServer(config, diContainer.authorizationService);
 
     // Step 5: Start Temporal worker (blocks)
     await startTemporalWorker(config, diContainer);

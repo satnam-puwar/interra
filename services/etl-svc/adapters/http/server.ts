@@ -25,7 +25,20 @@ export async function buildServer(opts: {
 
   // Register CORS
   await fastify.register(cors, {
-    origin: true,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g., mobile apps, curl, Postman)
+      if (origin === null || origin === undefined) {
+        callback(null, true);
+        return;
+      }
+
+      // Check if origin is in whitelist
+      if (config.server.corsOrigins.length === 0 || config.server.corsOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error('Not allowed by CORS'), false);
+      }
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });

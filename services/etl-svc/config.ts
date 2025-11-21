@@ -3,6 +3,7 @@ export interface ServiceConfig {
     readonly port: number;
     readonly nodeEnv: string;
     readonly host: string;
+    readonly corsOrigins: readonly string[];
   };
   readonly db: {
     readonly pgConnectionString: string;
@@ -36,6 +37,7 @@ export function loadConfig(): ServiceConfig {
       port: parseInt(process.env.PORT ?? '3000', 10),
       nodeEnv: process.env.NODE_ENV ?? 'development',
       host: process.env.HOST ?? '0.0.0.0',
+      corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').filter(url => url.trim() !== ''),
     },
     db: {
       pgConnectionString: process.env.DATABASE_URL ?? '',
