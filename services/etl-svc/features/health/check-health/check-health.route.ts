@@ -1,6 +1,12 @@
+import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
-import { healthResponseSchema } from './check-health.schema';
+
+const healthResponseSchema = Type.Object({
+  status: Type.Literal('ok'),
+  service: Type.String(),
+  timestamp: Type.String({ format: 'date-time' }),
+});
 
 export const checkHealthRoute: FastifyPluginCallback = (fastify, _opts, done) => {
   fastify.route({
