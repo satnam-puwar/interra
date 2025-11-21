@@ -32,12 +32,26 @@ export interface ServiceConfig {
  * Returns a ServiceConfig object with all required settings
  */
 export function loadConfig(): ServiceConfig {
+  const nodeEnv = process.env.NODE_ENV ?? 'development';
+
+  // Validate encryption key in production
+  const encryptionKey = process.env.ENCRYPTION_KEY ?? 'default-key-change-in-production';
+  if (nodeEnv === 'production' && process.env.ENCRYPTION_KEY === undefined) {
+    throw new Error('ENCRYPTION_KEY environment variable is required in production');
+  }
+
+  // Parse CORS origins: trim each entry and filter out empty strings
+  const corsOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map(url => url.trim())
+    .filter(url => url !== '');
+
   return {
     server: {
       port: parseInt(process.env.PORT ?? '3000', 10),
-      nodeEnv: process.env.NODE_ENV ?? 'development',
+      nodeEnv,
       host: process.env.HOST ?? '0.0.0.0',
-      corsOrigins: (process.env.CORS_ORIGINS ?? '').split(',').filter(url => url.trim() !== ''),
+      corsOrigins,
     },
     db: {
       pgConnectionString: process.env.DATABASE_URL ?? '',
@@ -57,7 +71,7 @@ export function loadConfig(): ServiceConfig {
       },
     },
     encryption: {
-      key: process.env.ENCRYPTION_KEY ?? 'default-key-change-in-production',
+      key: encryptionKey,
     },
   };
 }
