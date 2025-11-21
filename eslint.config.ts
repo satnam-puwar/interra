@@ -115,7 +115,7 @@ export default [
           capture: ['service'],
         },
         {
-          // Application barrel exportgs (features/routes.ts)
+          // Application barrel exports (features/routes.ts)
           type: 'application-route-index',
           pattern: 'services/*/features/routes.ts',
           mode: 'file',
