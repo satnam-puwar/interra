@@ -365,6 +365,9 @@ importers:
         specifier: ^11.1.0
         version: 11.1.0
     devDependencies:
+      '@fastify/swagger':
+        specifier: ^9.5.1
+        version: 9.5.1
       '@testcontainers/postgresql':
         specifier: ^11.5.1
         version: 11.5.1
