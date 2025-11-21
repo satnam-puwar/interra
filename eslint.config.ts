@@ -114,6 +114,13 @@ export default [
           mode: 'file',
           capture: ['service'],
         },
+        {
+          // Application barrel exports (features/routes.ts)
+          type: 'application-route-index',
+          pattern: 'services/*/features/routes.ts',
+          mode: 'file',
+          capture: ['service'],
+        },
         // Broader 'features' folder pattern comes LAST to catch any remaining files
         { type: 'features', pattern: 'services/*/features', mode: 'folder', capture: ['service'] },
       ],
@@ -272,6 +279,18 @@ export default [
               // still disallow infra even if allowed list broader later
               disallow: ['infrastructure'],
               message: 'Adapters must not depend directly on infrastructure layer',
+            },
+            {
+              from: ['feature-index'],
+              allow: ['application-route-index', 'routes'],
+              disallow: ['infrastructure', 'use-case', 'adapters'],
+              message: 'Application index files can only import routes from a feature-index or routes files',
+            },
+            {
+              from: ['application-route-index'],
+              allow: ['feature-index', 'routes'],
+              disallow: ['infrastructure', 'use-case', 'adapters'],
+              message: 'Application route index files can only import routes from a feature-index or routes files',
             },
             {
               from: ['infrastructure'],

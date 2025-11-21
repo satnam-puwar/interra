@@ -6,7 +6,8 @@
   "scripts": {
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "test:coverage": "vitest --config vitest.config.ts --coverage"
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
   "author": "",
@@ -29,6 +30,7 @@
     "kysely": "^0.28.5",
     "nodemailer": "^7.0.5",
     "pg": "^8.16.3",
+    "pino": "^9.5.0",
     "redis": "^5.8.1"
   },
   "devDependencies": {

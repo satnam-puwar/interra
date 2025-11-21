@@ -5,6 +5,7 @@
     "rootDir": ".",
     "outDir": "./dist",
     "baseUrl": ".",
+    "types": ["@fastify/swagger"],
     "paths": {
       "@domain/*": ["./domain/*"],
       "@app/*": ["./app/*"],

@@ -69,6 +69,7 @@ import {
 import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
+import type { ServiceConfig } from './config';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -100,20 +101,18 @@ export interface IdentityServiceDIContainer {
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
-  // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO_MIGRATE === 'true') {
-  //   console.log('🔄 Auto-migration enabled, running migrations...');
-  //   await runMigrations();
-  // }
-
+export async function createIdentityServiceContainer({
+  config,
+}: {
+  config: ServiceConfig;
+}): Promise<IdentityServiceDIContainer> {
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
 
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING,
+        connectionString: config.db.pgConnectionString,
       }),
     }),
     plugins: [
@@ -152,11 +151,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
 
   // Create services
 
-  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-
   let authorizationService: IAuthorizationService;
   let authorizationManagementService: IAuthorizationManagementService;
-  if (ignoreAuthorization) {
+  if (config.auth.casbinIgnoreAuthorization === true) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
     authorizationManagementService = buildNoOptAuthorizationManagementService();
@@ -164,9 +161,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrlRaw = config.auth.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+    if (redisUrl !== '') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
@@ -232,24 +229,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const notificationService = new NotificationService(notificationRepo, authorizationService);
   const user2FaService = new User2FaService(authorizationService, user2FaRepo);
 
-  // Get nodemailer configuration from environment
-  const nodemailerService = process.env.NODEMAILER_SERVICE;
-  const nodemailerEmail = process.env.NODEMAILER_EMAIL;
-  const nodemailerPassword = process.env.NODEMAILER_PASSWORD;
-
-  if (
-    nodemailerService == null ||
-    nodemailerService === '' ||
-    nodemailerEmail == null ||
-    nodemailerEmail === '' ||
-    nodemailerPassword == null ||
-    nodemailerPassword === ''
-  ) {
-    throw new Error(
-      'Nodemailer environment variables (NODEMAILER_SERVICE, NODEMAILER_EMAIL, NODEMAILER_PASSWORD) are required',
-    );
-  }
-
+  const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
   const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(

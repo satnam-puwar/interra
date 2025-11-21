@@ -1,16 +1,97 @@
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { attachmentLinkRoutes } from '@features/attachment-links';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import fastifyEvents from '@intterra/http/middleware/event-log/fastify-events';
+import intterraOpenApi from '@intterra/http/openapi';
 import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
-import { buildAttachmentRoutes } from '@src/features/attachments';
-import { entityRoutes } from '@src/features/entities/routes';
-import { healthRoutes } from '@src/features/health/routes';
+import type { ServiceConfig } from '@src/config';
+import { attachmentServiceRoutes } from '@src/features/routes';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { ServiceConfig } from '@src/config';
+
+/**
+ * Create the base Fastify instance with Swagger configured. This instance is safe to use for
+ * generating OpenAPI specs because no infrastructure plugins are registered yet.
+ */
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
+  const fastify = Fastify({
+    logger: true,
+  }).withTypeProvider<TypeBoxTypeProvider>();
+
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
+
+  return fastify;
+}
+
+async function registerAttachmentPlugins(
+  fastify: FastifyInstance,
+  {
+    config,
+    diContainer,
+  }: {
+    config: ServiceConfig;
+    diContainer: AttachmentServiceDIContainer;
+  },
+): Promise<void> {
+  await fastify.register(import('@fastify/multipart'), {
+    limits: {
+      fileSize: config.fileUploads.maxFileSize,
+      files: 1,
+    },
+  });
+
+  fastify.setErrorHandler(errorHandlerPlugin);
+
+  if (config.cors.allowedOrigins.length === 0) {
+    console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
+    await fastify.register(import('@fastify/cors'), {
+      origin: true,
+      credentials: true,
+    });
+  } else {
+    await fastify.register(import('@fastify/cors'), {
+      origin: config.cors.allowedOrigins,
+      credentials: true,
+    });
+  }
+
+  fastify.register(fastifyAuthn, {
+    ignoreRoute: (request: FastifyRequest) => {
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
+    },
+  });
+
+  fastify.register(fastifyAuthz, {
+    authorizationService: diContainer.authorizationService,
+  });
+
+  await fastify.register(fastifyEvents, {
+    publisher: diContainer.eventLogPublisher,
+    serviceName: 'identity-svc',
+    logPublishErrors: true,
+    throwOnPublishError: false,
+  });
+}
 
 // Function to build and configure the Fastify server
 export async function buildServer(opts: {
@@ -18,145 +99,24 @@ export async function buildServer(opts: {
   diContainer: AttachmentServiceDIContainer;
   mediator: AttachmentServiceMediator;
 }): Promise<FastifyInstance> {
-  const { config: env } = opts;
+  const fastify = await createOpenApiServer({ config: opts.config });
 
-  // Create Fastify instance with TypeBox for schema validation
-  const fastify = Fastify({
-    logger: true, // Enable logging for debugging and monitoring
-  }).withTypeProvider<TypeBoxTypeProvider>();
-
-  // Register Swagger and Swagger-UI with Bearer authentication
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Attachment Service API',
-        version: '1.0.0',
-        description: 'Manages file attachments and metadata for the Horizon Platform',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-    },
+  await registerAttachmentPlugins(fastify, {
+    config: opts.config,
+    diContainer: opts.diContainer,
   });
 
-  if (env.server.nodeEnv !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        // control model display in the request/response examples
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        // control the model display in the schema section
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
-
-  // Register multipart for file uploads
-  await fastify.register(import('@fastify/multipart'), {
-    limits: {
-      fileSize: env.fileUploads.maxFileSize,
-      files: 1, // One file at a time
-    },
-  });
-
-  // Set custom error handler plugin for handling errors
-  fastify.setErrorHandler(errorHandlerPlugin);
-
-  // Register CORS plugin to handle cross-origin requests
-  if (env.cors.allowedOrigins.length === 0) {
-    console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
-    // For development, allow all origins
-    await fastify.register(import('@fastify/cors'), {
-      origin: true,
-      credentials: true,
-    });
-  } else {
-    await fastify.register(import('@fastify/cors'), {
-      origin: env.cors.allowedOrigins,
-      credentials: true,
-    });
-  }
-
-  const { diContainer, mediator } = opts;
-
-  // Apply authentication middleware
-  fastify.register(fastifyAuthn, {
-    // Skip auth for docs and health routes
-    ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/docs') || request.url.startsWith('/health');
-    },
-  });
-
-  // Apply authorization middleware
-  fastify.register(fastifyAuthz, {
-    authorizationService: diContainer.authorizationService,
-  });
-
-  // Register event publishing plugin
-  // This allows routes to declaratively publish events on request attempt, success, or failure
-  await fastify.register(fastifyEvents, {
-    publisher: diContainer.eventLogPublisher,
-    serviceName: 'identity-svc',
-    logPublishErrors: true,
-    throwOnPublishError: false,
-  });
-
-  // Register health routes
-  fastify.register(healthRoutes, {
-    mediator,
-    prefix: '/health',
-  });
-
-  // Register attachment link routes
-  fastify.register(attachmentLinkRoutes, {
-    mediator,
-    prefix: '/attachments/:attachmentId/links',
-  });
-
-  // Register attachment routes
-  fastify.register(buildAttachmentRoutes, {
-    mediator,
-    urlGenerator: diContainer.urlGenerator,
-    prefix: '/attachments',
-  });
-
-  // Register entity routes
-  fastify.register(entityRoutes, {
-    mediator,
-    urlGenerator: diContainer.urlGenerator,
-    prefix: '/entities',
+  fastify.register(attachmentServiceRoutes, {
+    mediator: opts.mediator,
+    urlGenerator: opts.diContainer.urlGenerator,
   });
 
   fastify.addHook('onClose', async () => {
-    await diContainer.dbService?.close();
-    await diContainer.eventLogPublisher?.close();
+    await opts.diContainer.dbService?.close();
+    await opts.diContainer.eventLogPublisher?.close();
   });
 
-  // Ensure the server is fully ready before returning
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }
