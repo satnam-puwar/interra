@@ -338,9 +338,7 @@ export default [
     languageOptions: {
       parser: tseslint.parser,
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ['*.spec.ts'],
-        },
+        projectService: './tsconfig.json',
         sourceType: 'module',
       },
     },
