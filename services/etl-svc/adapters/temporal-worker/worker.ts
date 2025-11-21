@@ -1,6 +1,6 @@
 /**
  * Temporal Worker Setup
- * 
+ *
  * This file creates and configures the Temporal worker for executing workflows and activities.
  * Currently provides minimal skeleton setup.
  */
@@ -9,6 +9,7 @@ import { NativeConnection, Worker } from '@temporalio/worker';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
 
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface TemporalWorkerDependencies {
   // Will be populated in next PR:
   // db?: Kysely<ETLDatabase>;

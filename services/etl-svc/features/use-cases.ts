@@ -1,17 +1,17 @@
 /**
  * Use Cases Registry
- * 
+ *
  * This file registers all use cases for the ETL service.
  * Currently only includes health check use cases.
  * Additional use cases will be added in PR #3.
- * 
+ *
  * Planned use case groups for PR #3:
  * - Integration Profile management
  * - ETL workflow triggers
  * - ODS entity management
  * - Field mapping configuration
  * - Transformation rules
- * 
+ *
  * Use cases follow the mediator pattern for:
  * - Consistent request/response handling
  * - Centralized middleware (logging, timing, authorization)

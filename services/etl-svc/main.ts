@@ -39,7 +39,7 @@ async function startHttpServer(
 
 /**
  * Start Temporal Worker
- * 
+ *
  * Database dependencies will be added in next PR
  */
 async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServiceDIContainer): Promise<void> {

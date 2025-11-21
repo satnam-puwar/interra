@@ -1,6 +1,6 @@
 /**
  * Bootstrap & Dependency Injection
- * 
+ *
  * This file creates and wires up all service dependencies.
  * Currently provides minimal setup for skeleton (PR #1).
  * Will be extended in PR #2 with database and repositories.
@@ -115,7 +115,7 @@ async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): 
 
 /**
  * Create all services and compose them into DI container
- * 
+ *
  * PR #2 will add database connection and repository creation
  * PR #3 will add full use case dependency wiring
  */
