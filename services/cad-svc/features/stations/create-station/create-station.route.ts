@@ -116,7 +116,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         identifier: body.identifier ?? null,
         agencyId: new UUID(body.agencyId),
         version: 1,
-        ...(body.jurisdictions !== undefined && { jurisdictions: body.jurisdictions.map(j => new UUID(j.id)) }),
+        ...(body.jurisdictions !== undefined && { jurisdictions: body.jurisdictions.map(j => new UUID(j)) }),
         ...(body.description !== undefined && { description: body.description }),
         ...(body.status !== undefined && { status: body.status }),
         ...(formattedStartDate !== null && { startDate: formattedStartDate as Date }),
@@ -132,7 +132,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
       });
 
       // Return 201 with created station (assume mediator returns an object with id and fields)
-      return reply.code(201).send(mapStationResponseToDTO(result));
+      return reply.code(201).send(mapStationResponseToDTO(result.station, result.jurisdictionDetails));
     },
   });
 

@@ -53,7 +53,8 @@ describe('CreateStationUseCase', () => {
 
     expect(repo.agencyExists).toHaveBeenCalledWith(request.agencyId, tenant1Id);
     expect(repo.save).toHaveBeenCalled();
-    expect(result).toBe(station);
+    // use-case now returns { station, jurisdictionDetails }
+    expect((result as any).station).toBe(station);
   });
 
   it('throws NotFoundError when agency does not exist', async () => {
@@ -122,7 +123,7 @@ describe('CreateStationUseCase', () => {
     } as any;
 
     const result = await useCase.handle(ctx, request);
-    expect(result).toBe(station);
+    expect((result as any).station).toBe(station);
     expect(repo.save).toHaveBeenCalled();
   });
 
@@ -154,7 +155,8 @@ describe('CreateStationUseCase', () => {
     } as any;
 
     const result = await useCase.handle(ctx, request);
-    expect(result).toBe(station);
+    // use-case returns wrapper
+    expect((result as any).station).toBe(station);
     expect(repo.agencyExists).toHaveBeenCalledWith(request.agencyId, tenant1Id);
     expect(repo.save).toHaveBeenCalled();
   });
@@ -178,7 +180,7 @@ describe('CreateStationUseCase', () => {
     repo.regionExists.mockResolvedValue(true);
 
     const result = await useCase.handle(ctx, request);
-    expect(result).toBe(station);
+    expect((result as any).station).toBe(station);
     // jurisdiction repository should have been invoked for both entries
     expect(repo.regionExists).toHaveBeenCalledTimes(2);
     expect(repo.save).toHaveBeenCalled();
@@ -288,6 +290,6 @@ describe('CreateStationUseCase', () => {
     // stateExists should be called with a UUID instance
     expect(repo.stateExists).toHaveBeenCalled();
     expect(repo.save).toHaveBeenCalled();
-    expect(result).toBe(station);
+    expect((result as any).station).toBe(station);
   });
 });

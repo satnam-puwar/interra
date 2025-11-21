@@ -1,6 +1,7 @@
 import { Type } from '@sinclair/typebox';
 import type { Static } from '@sinclair/typebox';
 import type { Station } from '@domain/entities/station.entity';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 // Request schema for creating a station
 export const createStationRequestSchema = Type.Object({
@@ -10,12 +11,7 @@ export const createStationRequestSchema = Type.Object({
   status: Type.Optional(Type.String({ enum: ['Operational', 'Under Construction', 'Out of Service'] })),
   agencyId: Type.String({ format: 'uuid' }),
   jurisdictions: Type.Optional(
-    Type.Array(
-      Type.Object({
-        level: Type.Number({ minimum: 1, maximum: 4 }),
-        id: Type.String({ format: 'uuid' }),
-      }),
-    ),
+    Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, maxItems: 4, uniqueItems: true }),
   ),
   startDate: Type.Optional(Type.String({ format: 'date-time' })),
   endDate: Type.Optional(Type.String({ format: 'date-time' })),
@@ -42,7 +38,14 @@ export const stationResponseSchema = Type.Object({
     description: Type.Optional(Type.String()),
     identifier: Type.String(),
     agencyId: Type.String({ format: 'uuid' }),
-    jurisdictions: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    jurisdictions: Type.Optional(
+      Type.Array(
+        Type.Object({
+          id: Type.String({ format: 'uuid' }),
+          parentId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+        }),
+      ),
+    ),
     status: Type.Optional(Type.String({ enum: ['Operational', 'Under Construction', 'Out of Service'] })),
     startDate: Type.Optional(Type.String({ format: 'date-time' })),
     endDate: Type.Optional(Type.String({ format: 'date-time' })),
@@ -66,15 +69,21 @@ export type JurisdictionPayload = {
   id: string;
 }[];
 
-export function mapStationResponseToDTO(station: Station): StationResponseDto {
+export function mapStationResponseToDTO(
+  station: Station,
+  jurisdictionData: { id: UUID; parentId: UUID | null }[],
+): StationResponseDto {
   const attrs: StationResponseDto['attributes'] = {
     tenantId: station.attributes.tenantId.attributes.value,
     name: station.attributes.title,
     identifier: station.attributes.identifier ?? '',
     agencyId: station.attributes.agencyId.attributes.value,
-    jurisdictions: station.attributes.jurisdictions
-      ? station.attributes.jurisdictions.map(id => id.attributes.value)
-      : [],
+    jurisdictions:
+      jurisdictionData.length > 0
+        ? jurisdictionData.map(j => {
+            return { id: j.id.attributes.value, parentId: j.parentId !== null ? j.parentId.attributes.value : null };
+          })
+        : [],
   };
 
   if (station.attributes.description != null) attrs.description = station.attributes.description;

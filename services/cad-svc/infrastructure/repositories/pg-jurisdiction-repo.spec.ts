@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, afterAll, afterEach, describe, it, expect } from 'vitest';
+import { beforeAll, beforeEach, afterAll, afterEach, describe, it, expect, vi } from 'vitest';
 import { Kysely, PostgresDialect, CamelCasePlugin } from 'kysely';
 import { Pool } from 'pg';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -105,5 +105,63 @@ describe('PgJurisdictionRepository', () => {
     // and a different tenant should still be false
     const otherTenant = new UUID();
     expect(await repo.jurisdictionExists(jurisdictionId, otherTenant)).toBe(false);
+  });
+
+  describe('PgJurisdictionRepository.getJurisdictionByIds', () => {
+    it('maps rows to UUID ids and parentIds (including null parent)', async () => {
+      const id1 = new UUID();
+      const id2 = new UUID();
+      const parent1 = new UUID();
+
+      const rows = [
+        { id: id1.attributes.value, jurisdictionTypeParent: parent1.attributes.value },
+        { id: id2.attributes.value, jurisdictionTypeParent: null },
+      ];
+
+      const execute = vi.fn().mockResolvedValue(rows);
+      const whereSecond = vi.fn().mockReturnValue({ execute });
+      const whereFirst = vi.fn().mockReturnValue({ where: whereSecond });
+      const selectAll = vi.fn().mockReturnValue({ where: whereFirst });
+      const innerJoin = vi.fn().mockReturnValue({ selectAll });
+      const selectFrom = vi.fn().mockReturnValue({ innerJoin });
+
+      const db: any = { selectFrom };
+      const repo = new PgJurisdictionRepository(db);
+
+      const ids = [id1, id2];
+      const tenant = new UUID();
+
+      const result = await repo.getJurisdictionByIds(ids, tenant);
+
+      // ensure the DB query chain was invoked with expected table and join
+      expect(selectFrom).toHaveBeenCalledWith('cad_core.jurisdictions as j');
+      expect(innerJoin).toHaveBeenCalledWith('cad_core.jurisdiction_type as jt', 'j.jurisdictionType', 'jt.id');
+
+      expect(result).toHaveLength(2);
+      expect(result[0].id.attributes.value).toBe(id1.attributes.value);
+      expect(result[0].parentId).not.toBeNull();
+      expect(result[0].parentId!.attributes.value).toBe(parent1.attributes.value);
+
+      expect(result[1].id.attributes.value).toBe(id2.attributes.value);
+      expect(result[1].parentId).toBeNull();
+    });
+
+    it('returns empty array when no rows found', async () => {
+      const execute = vi.fn().mockResolvedValue([]);
+      const whereSecond = vi.fn().mockReturnValue({ execute });
+      const whereFirst = vi.fn().mockReturnValue({ where: whereSecond });
+      const selectAll = vi.fn().mockReturnValue({ where: whereFirst });
+      const innerJoin = vi.fn().mockReturnValue({ selectAll });
+      const selectFrom = vi.fn().mockReturnValue({ innerJoin });
+
+      const db: any = { selectFrom };
+      const repo = new PgJurisdictionRepository(db);
+
+      const ids = [new UUID(), new UUID()];
+      const tenant = new UUID();
+
+      const result = await repo.getJurisdictionByIds(ids, tenant);
+      expect(result).toEqual([]);
+    });
   });
 });

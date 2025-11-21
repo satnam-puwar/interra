@@ -441,10 +441,8 @@ describe('Create Station Route', () => {
 
     const payload = {
       ...validPayloadWithAddress,
-      jurisdictions: [
-        { level: 1, id: j1.attributes.value },
-        { level: 2, id: j2.attributes.value },
-      ],
+      // new schema expects an array of jurisdiction id strings
+      jurisdictions: [j1.attributes.value, j2.attributes.value],
     } as any;
 
     await fastify.inject({

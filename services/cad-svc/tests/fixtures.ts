@@ -43,8 +43,17 @@ export function createMockStation(overrides: Partial<Parameters<typeof Station.c
 }
 
 export function buildMockMediator(returnValue: unknown = undefined): CadServiceMediator {
+  function wrap(val: unknown): unknown {
+    if (val !== null && typeof val !== 'object') return val;
+    const asObj = val as Record<string, unknown>;
+    // detect Station-like by presence of attributes property
+    if (asObj.attributes !== null && asObj.attributes !== undefined) return { station: val, jurisdictionDetails: [] };
+    if ('station' in asObj) return val;
+    return val;
+  }
+
   const mediator = {
-    execute: vi.fn().mockResolvedValue(returnValue),
+    execute: vi.fn().mockResolvedValue(wrap(returnValue)),
   } as unknown as CadServiceMediator;
 
   return mediator;
@@ -55,12 +64,16 @@ export function createMockStationRepository(): {
   agencyExists: ReturnType<typeof vi.fn>;
   regionExists: ReturnType<typeof vi.fn>;
   stateExists: ReturnType<typeof vi.fn>;
+  jurisdictionExists: ReturnType<typeof vi.fn>;
+  getJurisdictionByIds: ReturnType<typeof vi.fn>;
 } {
   return {
     save: vi.fn(),
     agencyExists: vi.fn().mockResolvedValue(true),
     regionExists: vi.fn().mockResolvedValue(true),
     stateExists: vi.fn().mockResolvedValue(true),
+    jurisdictionExists: vi.fn().mockResolvedValue(true),
+    getJurisdictionByIds: vi.fn().mockResolvedValue([]),
   };
 }
 

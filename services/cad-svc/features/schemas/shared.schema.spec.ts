@@ -19,7 +19,7 @@ describe('mapStationResponseToDTO', () => {
       status: 'Operational',
     });
 
-    const dto = mapStationResponseToDTO(station);
+    const dto = mapStationResponseToDTO(station, []);
 
     expect(dto).toBeDefined();
     expect(dto.id).toBe(station.id.attributes.value);
@@ -64,9 +64,15 @@ describe('mapStationResponseToDTO', () => {
       status: 'Under Construction',
     });
 
-    const jurisdictionsPayload = [j1.attributes.value, j2.attributes.value];
+    const jurisdictionsPayload = [
+      { id: j1.attributes.value, parentId: null },
+      { id: j2.attributes.value, parentId: null },
+    ];
 
-    const dto = mapStationResponseToDTO(station);
+    const dto = mapStationResponseToDTO(station, [
+      { id: j1, parentId: null },
+      { id: j2, parentId: null },
+    ]);
 
     expect(dto).toBeDefined();
     expect(dto.id).toBe(station.id.attributes.value);
@@ -114,7 +120,7 @@ describe('mapStationResponseToDTO', () => {
       },
     );
 
-    const dto = mapStationResponseToDTO(station);
+    const dto = mapStationResponseToDTO(station, []);
 
     expect(dto).toBeDefined();
     // Optional fields should be undefined when not set on the entity
@@ -131,7 +137,7 @@ describe('mapStationResponseToDTO', () => {
 
   it('maps an empty identifier to an empty string in the DTO', () => {
     const station = createMockStation({ identifier: '' });
-    const dto = mapStationResponseToDTO(station);
+    const dto = mapStationResponseToDTO(station, []);
     expect(dto.attributes.identifier).toBe('');
   });
 
@@ -141,7 +147,7 @@ describe('mapStationResponseToDTO', () => {
     // (mutate for test only)
     (station as any).attributes.jurisdictions = null;
 
-    const dto = mapStationResponseToDTO(station);
+    const dto = mapStationResponseToDTO(station, []);
     expect(dto.attributes.jurisdictions).toEqual([]);
   });
 });

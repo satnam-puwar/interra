@@ -37,7 +37,7 @@ export type Request = {
   longitude?: number;
 };
 
-export type Response = Station;
+export type Response = { station: Station; jurisdictionDetails: { id: UUID; parentId: UUID | null }[] };
 
 export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
@@ -139,7 +139,9 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
     );
 
     const saved = await stationRepository.save(stationEntity);
-    return saved;
+    // Construct the durisdiction details
+    const jurisdictionDetails = await jurisdictionRepository.getJurisdictionByIds(jurisdictionIds, resolvedTenantId);
+    return { station: saved, jurisdictionDetails };
   };
 }
 
