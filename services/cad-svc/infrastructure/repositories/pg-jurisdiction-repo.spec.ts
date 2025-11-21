@@ -114,15 +114,15 @@ describe('PgJurisdictionRepository', () => {
       const parent1 = new UUID();
 
       const rows = [
-        { id: id1.attributes.value, jurisdictionTypeParent: parent1.attributes.value },
-        { id: id2.attributes.value, jurisdictionTypeParent: null },
+        { jurisdictionId: id1.attributes.value, jurisdictionTypeParent: parent1.attributes.value },
+        { jurisdictionId: id2.attributes.value, jurisdictionTypeParent: null },
       ];
 
       const execute = vi.fn().mockResolvedValue(rows);
       const whereSecond = vi.fn().mockReturnValue({ execute });
       const whereFirst = vi.fn().mockReturnValue({ where: whereSecond });
-      const selectAll = vi.fn().mockReturnValue({ where: whereFirst });
-      const innerJoin = vi.fn().mockReturnValue({ selectAll });
+      const select = vi.fn().mockReturnValue({ where: whereFirst });
+      const innerJoin = vi.fn().mockReturnValue({ select });
       const selectFrom = vi.fn().mockReturnValue({ innerJoin });
 
       const db: any = { selectFrom };
@@ -136,6 +136,7 @@ describe('PgJurisdictionRepository', () => {
       // ensure the DB query chain was invoked with expected table and join
       expect(selectFrom).toHaveBeenCalledWith('cad_core.jurisdictions as j');
       expect(innerJoin).toHaveBeenCalledWith('cad_core.jurisdiction_type as jt', 'j.jurisdictionType', 'jt.id');
+      expect(select).toHaveBeenCalled();
 
       expect(result).toHaveLength(2);
       expect(result[0].id.attributes.value).toBe(id1.attributes.value);
@@ -150,8 +151,8 @@ describe('PgJurisdictionRepository', () => {
       const execute = vi.fn().mockResolvedValue([]);
       const whereSecond = vi.fn().mockReturnValue({ execute });
       const whereFirst = vi.fn().mockReturnValue({ where: whereSecond });
-      const selectAll = vi.fn().mockReturnValue({ where: whereFirst });
-      const innerJoin = vi.fn().mockReturnValue({ selectAll });
+      const select = vi.fn().mockReturnValue({ where: whereFirst });
+      const innerJoin = vi.fn().mockReturnValue({ select });
       const selectFrom = vi.fn().mockReturnValue({ innerJoin });
 
       const db: any = { selectFrom };
