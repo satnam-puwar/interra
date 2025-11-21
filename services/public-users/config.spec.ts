@@ -258,8 +258,8 @@ describe('Configuration', () => {
 
       it('should include OpenAPI configuration with overridden title and description', () => {
         const config = loadEnvironment();
-        expect(config.openApi.info.title).toBe('Attachment Service API');
-        expect(config.openApi.info.description).toBe('Manages file attachments and metadata for the Horizon Platform');
+        expect(config.openApi.info.title).toBe('Public Users Service API');
+        expect(config.openApi.info.description).toBe('Manages public users and metadata for the Horizon Platform');
       });
 
       it('should preserve version from environment or use default', () => {
@@ -341,7 +341,7 @@ describe('Configuration', () => {
         expect(config.logging).toEqual({
           logLevel: 'debug',
         });
-        expect(config.openApi.info.title).toBe('Attachment Service API');
+        expect(config.openApi.info.title).toBe('Public Users Service API');
         expect(config.openApi.info.version).toBe('2.5.0');
         expect(config.androidAssetLinks).toBeDefined();
         expect(config.appleAppSiteAssociation).toBeDefined();

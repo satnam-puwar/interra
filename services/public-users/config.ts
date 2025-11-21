@@ -248,7 +248,7 @@ export function getOpenApiInfo(): IntterraOpenAPIOptions {
   openApi.info = {
     ...openApi.info,
     title: 'Public Users Service API',
-    description: 'Managed public users and metadata for the Horizon Platform',
+    description: 'Manages public users and metadata for the Horizon Platform',
   };
 
   return openApi;
