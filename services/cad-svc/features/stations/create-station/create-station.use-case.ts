@@ -1,6 +1,7 @@
 import type { Ctx, Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IStationRepository } from '@domain/repositories/station.repo.interface';
 import { Station } from '@domain/entities/station.entity';
+import type { StationStatus } from '@domain/entities/station.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import type { IAgencyRepository } from '@domain/repositories/agency.repo.interface';
@@ -133,7 +134,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
         ...(request.endDate !== undefined && { endDate: request.endDate }),
         version: request.version ?? 1,
         active: true,
-        status: request.status ?? 'Operational',
+        status: (request.status ?? 'Operational') as StationStatus,
       },
       metadata,
     );
