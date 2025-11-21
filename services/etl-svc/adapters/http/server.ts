@@ -33,11 +33,15 @@ export async function buildServer(opts: {
       }
 
       // Check if origin is in whitelist
-      if (config.server.corsOrigins.length === 0 || config.server.corsOrigins.includes(origin)) {
+      const { corsOrigins } = config.server;
+
+      // Explicit wildcard support (e.g., CORS_ORIGINS="*") – recommended only for dev
+      if (corsOrigins.includes('*') || corsOrigins.includes(origin)) {
         callback(null, true);
-      } else {
-        callback(new Error('Not allowed by CORS'), false);
+        return;
       }
+
+      callback(new Error('Not allowed by CORS'), false);
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
