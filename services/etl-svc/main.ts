@@ -1,6 +1,8 @@
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 import pino from 'pino';
+import type { FastifyInstance } from 'fastify';
+import type { Worker } from '@temporalio/worker';
 import { loadConfig } from './config';
 import type { ServiceConfig } from './config';
 import { createServiceLayers, buildMediator } from './bootstrap';
@@ -17,13 +19,33 @@ const logger = pino({
   level: process.env.LOG_LEVEL ?? 'info',
 });
 
+type RunMode = 'server' | 'worker' | 'both';
+
+/**
+ * Parse command-line arguments to determine run mode
+ */
+function parseRunMode(): RunMode {
+  const args = process.argv.slice(2);
+  const modeArg = args.find(arg => arg.startsWith('--mode='));
+
+  if (modeArg != null) {
+    const mode = modeArg.split('=')[1] as RunMode;
+    if (['server', 'worker', 'both'].includes(mode)) {
+      return mode;
+    }
+    logger.warn(`Invalid mode "${mode}", defaulting to "both"`);
+  }
+
+  return 'both';
+}
+
 /**
  * Start HTTP Server
  */
 async function startHttpServer(
   config: ServiceConfig,
   authorizationService: ETLServiceDIContainer['authorizationService'],
-): Promise<void> {
+): Promise<FastifyInstance> {
   const server = await buildServer({
     config,
     authorizationService,
@@ -32,15 +54,16 @@ async function startHttpServer(
     port: config.server.port,
     host: config.server.host,
   });
-  logger.info(`HTTP server listening on ${config.server.host}:${config.server.port}`);
+  logger.info(`✅ HTTP server listening on ${config.server.host}:${config.server.port}`);
+  return server;
 }
 
 /**
- * Start Temporal Worker
+ * Start Temporal Worker (non-blocking)
  *
  * Database dependencies will be added in next PR
  */
-async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServiceDIContainer): Promise<void> {
+async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServiceDIContainer): Promise<Worker> {
   const worker = await createTemporalWorker(
     config,
     {
@@ -48,46 +71,287 @@ async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServi
     },
     logger,
   );
-  logger.info('Temporal worker ready');
-  await runTemporalWorker(worker, logger);
+  logger.info('✅ Temporal worker created');
+
+  // Start worker in background (non-blocking)
+  void runTemporalWorker(worker, logger).catch((error: unknown) => {
+    logger.error({ err: error }, 'Temporal worker failed');
+    process.exit(1);
+  });
+
+  return worker;
 }
 
 /**
- * Main Program
+ * Start Temporal Worker (blocking - for worker-only mode)
  */
-async function main(): Promise<void> {
+async function startTemporalWorkerBlocking(
+  config: ServiceConfig,
+  _diContainer: ETLServiceDIContainer,
+): Promise<Worker> {
+  const worker = await createTemporalWorker(
+    config,
+    {
+      // Dependencies will be passed here
+    },
+    logger,
+  );
+  logger.info('✅ Temporal worker created');
+  return worker;
+}
+
+/**
+ * Initialize common service layers
+ * Creates Temporal client in all modes (server may need to trigger workflows)
+ */
+async function initializeService(mode: RunMode): Promise<{
+  config: ServiceConfig;
+  diContainer: ETLServiceDIContainer;
+}> {
+  logger.info(`Starting ${SERVICE_NAME} in ${mode.toUpperCase()} mode...`);
+  const config = loadConfig();
+
+  const logData: Record<string, unknown> = {
+    nodeEnv: config.server.nodeEnv,
+    temporalAddress: config.temporal.address,
+    databaseUrl: config.db.pgConnectionString?.replace(/:[^:@]+@/, ':***@'),
+  };
+
+  if (mode === 'server' || mode === 'both') {
+    logData.port = config.server.port;
+  }
+
+  logger.info('Configuration loaded', logData);
+
+  // Create DI container (Temporal client created in all modes)
+  const diContainer = await createServiceLayers(config, logger);
+  logger.info('✅ DI Container created successfully');
+
+  // Build mediator
+  buildMediator(diContainer);
+  logger.info('✅ Mediator built successfully');
+
+  return { config, diContainer };
+}
+
+/**
+ * Close database connection (placeholder for PR #2)
+ */
+async function closeDatabaseConnection(_diContainer: ETLServiceDIContainer): Promise<void> {
+  // TODO: Close database connection when added in PR #2
+  // if (diContainer?.db != null) {
+  //   await diContainer.db.destroy();
+  //   logger.info('✅ Database connection closed');
+  // }
+}
+
+/**
+ * Cleanup resources on error
+ */
+async function cleanupOnError(
+  worker: Worker | undefined,
+  fastify: FastifyInstance | undefined,
+  diContainer: ETLServiceDIContainer | undefined,
+): Promise<void> {
+  if (worker != null) {
+    try {
+      worker.shutdown();
+    } catch (cleanupError) {
+      logger.error({ err: cleanupError }, 'Error shutting down worker');
+    }
+  }
+
+  if (fastify != null) {
+    try {
+      await fastify.close();
+    } catch (cleanupError) {
+      logger.error({ err: cleanupError }, 'Error closing server');
+    }
+  }
+
+  if (diContainer != null) {
+    try {
+      await closeDatabaseConnection(diContainer);
+    } catch (cleanupError) {
+      logger.error({ err: cleanupError }, 'Error closing database');
+    }
+  }
+}
+
+/**
+ * Run server only mode
+ */
+async function runServerOnly(): Promise<void> {
+  let fastify: FastifyInstance | undefined;
+  let diContainer: ETLServiceDIContainer | undefined;
+
   try {
-    // Step 1: Load configuration
-    logger.info(`Starting ${SERVICE_NAME}...`);
-    const config = loadConfig();
+    const { config, diContainer: container } = await initializeService('server');
+    diContainer = container;
 
-    logger.info('Configuration loaded', {
-      port: config.server.port,
-      nodeEnv: config.server.nodeEnv,
-      temporalAddress: config.temporal.address,
-      databaseUrl: config.db.pgConnectionString?.replace(/:[^:@]+@/, ':***@'), // Mask password
-    });
+    // Start HTTP server
+    fastify = await startHttpServer(config, diContainer.authorizationService);
 
-    // Step 2: Create DI container with all services
-    const diContainer = await createServiceLayers(config, logger);
-    logger.info('✅ DI Container created successfully');
+    // Graceful shutdown handling
+    const gracefulShutdown = async (signal: string): Promise<void> => {
+      logger.info(`Received ${signal}, shutting down server gracefully...`);
 
-    // Step 3: Build mediator (will be used in PR #3)
-    buildMediator(diContainer);
-    logger.info('✅ Mediator built successfully');
+      try {
+        if (fastify != null) {
+          await fastify.close();
+          logger.info('✅ Server closed');
+        }
 
-    // Step 4: Start HTTP server
-    await startHttpServer(config, diContainer.authorizationService);
+        await closeDatabaseConnection(diContainer!);
+        process.exit(0);
+      } catch (error) {
+        logger.error({ err: error }, 'Error during graceful shutdown');
+        process.exit(1);
+      }
+    };
 
-    // Step 5: Start Temporal worker (blocks)
-    await startTemporalWorker(config, diContainer);
+    // Register signal handlers
+    process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
+  } catch (error) {
+    logger.error({ err: error }, 'Failed to start server');
+    if (error instanceof Error) {
+      logger.error(`Error message: ${error.message}`);
+      logger.error(`Error stack: ${error.stack}`);
+    }
+
+    await cleanupOnError(undefined, fastify, diContainer);
+    process.exit(1);
+  }
+}
+
+/**
+ * Run worker only mode
+ */
+async function runWorkerOnly(): Promise<void> {
+  let worker: Worker | undefined;
+  let diContainer: ETLServiceDIContainer | undefined;
+
+  try {
+    const { config, diContainer: container } = await initializeService('worker');
+    diContainer = container;
+
+    // Start Temporal worker (blocking)
+    worker = await startTemporalWorkerBlocking(config, diContainer);
+
+    // Graceful shutdown handling
+    const gracefulShutdown = async (signal: string): Promise<void> => {
+      logger.info(`Received ${signal}, shutting down worker gracefully...`);
+
+      try {
+        if (worker != null) {
+          logger.info('Stopping Temporal worker...');
+          worker.shutdown();
+          logger.info('✅ Temporal worker stopped');
+        }
+
+        await closeDatabaseConnection(diContainer!);
+        process.exit(0);
+      } catch (error) {
+        logger.error({ err: error }, 'Error during graceful shutdown');
+        process.exit(1);
+      }
+    };
+
+    // Register signal handlers
+    process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
+
+    // Run worker (blocks)
+    await runTemporalWorker(worker, logger);
+  } catch (error) {
+    logger.error({ err: error }, 'Failed to start worker');
+    if (error instanceof Error) {
+      logger.error(`Error message: ${error.message}`);
+      logger.error(`Error stack: ${error.stack}`);
+    }
+
+    await cleanupOnError(worker, undefined, diContainer);
+    process.exit(1);
+  }
+}
+
+/**
+ * Run both server and worker
+ */
+async function runBoth(): Promise<void> {
+  let fastify: FastifyInstance | undefined;
+  let worker: Worker | undefined;
+  let diContainer: ETLServiceDIContainer | undefined;
+
+  try {
+    const { config, diContainer: container } = await initializeService('both');
+    diContainer = container;
+
+    // Start HTTP server
+    fastify = await startHttpServer(config, diContainer.authorizationService);
+
+    // Start Temporal worker (non-blocking)
+    worker = await startTemporalWorker(config, diContainer);
+
+    // Graceful shutdown handling
+    const gracefulShutdown = async (signal: string): Promise<void> => {
+      logger.info(`Received ${signal}, shutting down gracefully...`);
+
+      try {
+        // Shutdown Temporal worker first
+        if (worker != null) {
+          logger.info('Stopping Temporal worker...');
+          worker.shutdown();
+          logger.info('✅ Temporal worker stopped');
+        }
+
+        // Close Fastify server
+        if (fastify != null) {
+          await fastify.close();
+          logger.info('✅ Server closed');
+        }
+
+        await closeDatabaseConnection(diContainer!);
+        process.exit(0);
+      } catch (error) {
+        logger.error({ err: error }, 'Error during graceful shutdown');
+        process.exit(1);
+      }
+    };
+
+    // Register signal handlers
+    process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
   } catch (error) {
     logger.error({ err: error }, 'Failed to start service');
     if (error instanceof Error) {
       logger.error(`Error message: ${error.message}`);
       logger.error(`Error stack: ${error.stack}`);
     }
+
+    await cleanupOnError(worker, fastify, diContainer);
     process.exit(1);
+  }
+}
+
+/**
+ * Main Program
+ */
+async function main(): Promise<void> {
+  const mode = parseRunMode();
+  logger.info(`Run mode: ${mode}`);
+
+  switch (mode) {
+    case 'server':
+      await runServerOnly();
+      break;
+    case 'worker':
+      await runWorkerOnly();
+      break;
+    case 'both':
+      await runBoth();
+      break;
   }
 }
 

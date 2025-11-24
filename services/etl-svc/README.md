@@ -151,8 +151,8 @@ Request Body:
 {
   "name": "Fire Department CAD Integration",
   "dataSourceType": "cloud_pull",
-  "agencyId": "uuid",
-  "enabled": true,
+  "tenantId": "uuid",
+  "isEnabled": true,
   "schedule": {
     "type": "cron",
     "expression": "0 */15 * * * *"  // Every 15 minutes
@@ -169,8 +169,8 @@ Response: 201 Created
   "id": "uuid",
   "name": "Fire Department CAD Integration",
   "dataSourceType": "cloud_pull",
-  "agencyId": "uuid",
-  "enabled": true,
+  "tenantId": "uuid",
+  "isEnabled": true,
   "schedule": { ... },
   "configuration": { ... },
   "createdAt": "2025-11-21T12:00:00.000Z",
@@ -180,7 +180,7 @@ Response: 201 Created
 
 **List Integration Profiles**
 ```
-GET /integration-profiles?agencyId={uuid}&enabled={true|false}
+GET /integration-profiles?tenantId={uuid}&isEnabled={true|false}
 Authorization: Required
 
 Response: 200 OK
@@ -190,7 +190,7 @@ Response: 200 OK
       "id": "uuid",
       "name": "...",
       "dataSourceType": "cloud_pull",
-      "enabled": true,
+      "isEnabled": true,
       ...
     }
   ],
@@ -314,7 +314,7 @@ docker-compose up -d postgres temporal
 ### Running Locally
 
 ```bash
-# Development mode with auto-reload
+# Development mode with auto-reload (both server + worker)
 pnpm run dev
 
 # Production mode
@@ -327,6 +327,67 @@ pnpm test
 # Run tests in watch mode
 pnpm test:watch
 ```
+
+#### Run Modes
+
+The service supports three run modes to allow independent operation of the HTTP server and Temporal worker.
+
+**From service directory (`services/etl-svc`):**
+
+```bash
+# Run both HTTP server and Temporal worker (default)
+pnpm start
+# or explicitly:
+pnpm start:both
+
+# Run HTTP server only (no worker)
+pnpm start:server
+
+# Run Temporal worker only (no HTTP server)
+pnpm start:worker
+```
+
+**Development mode with auto-reload:**
+
+```bash
+# Watch mode - both server + worker
+pnpm dev
+
+# Watch mode - server only
+pnpm dev:server
+
+# Watch mode - worker only
+pnpm dev:worker
+```
+
+**From workspace root:**
+
+```bash
+# Run both (default)
+pnpm start:etl-svc
+
+# Run server only
+pnpm start:etl-svc -- --mode=server
+
+# Run worker only
+pnpm start:etl-svc -- --mode=worker
+```
+
+**Use Cases:**
+- **`--mode=both`** (default): Use for development and simple deployments where both components run in a single process
+- **`--mode=server`**: Run HTTP server only (no worker). Server can still trigger workflows via Temporal client
+- **`--mode=worker`**: Run Temporal worker only (no HTTP server). Processes workflows triggered by schedules or HTTP requests
+
+**Benefits:**
+- Independent failure domains (if worker fails, HTTP server continues serving requests and vice versa)
+- Independent scaling (scale HTTP servers and workers separately based on load)
+- Resource allocation (deploy workers on machines with different resources than HTTP servers)
+- Graceful shutdown handling for both modes
+
+**Important Notes:**
+- Temporal client is **always connected** in all modes (server needs it to trigger workflows)
+- The separation is about whether the **Temporal worker** runs or not
+- In server-only mode, you can still schedule and trigger workflows - they just execute on separate worker processes
 
 ### Testing
 
