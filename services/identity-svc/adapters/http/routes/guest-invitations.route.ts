@@ -3,6 +3,7 @@ import {
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
+  transformGuestInvitationExportToDTO,
 } from '@app/dtos/invitation';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
@@ -210,6 +211,24 @@ export const guestInvitationDetailsResponseSchema = Type.Object({
     ),
   }),
 });
+
+const exportGuestInvitationResponseSchema = Type.Array(
+  Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    email: Type.String({ format: 'email' }),
+    linkExpiresAt: Type.String({ format: 'date-time' }),
+    accountExpiresAt: Type.String({ format: 'date-time' }),
+    purpose: Type.Optional(Type.String()),
+    acceptedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    acceptedUserId: Type.Optional(Type.String({ format: 'uuid' })),
+    revokedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+    isDeleted: Type.Boolean(),
+    roles: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    groups: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  }),
+);
 
 //*****************************Routes start from here************ */
 const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -642,6 +661,51 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       );
 
       return reply.status(200).send({ message: `Guest invitation(s) deleted successfully` });
+    },
+  );
+
+  fastify.get<{
+    Querystring: {};
+    Reply: Static<typeof exportGuestInvitationResponseSchema>;
+  }>(
+    '/export',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Guest Invitations'],
+        summary: 'Export guest user invitations',
+        description:
+          'Export necessary details of guest user invitations for the tenant associated with the authenticated user. The exported data includes email addresses, expiration dates, acceptance status, and associated roles and groups.',
+        headers: tenantHeaderSchema,
+        response: {
+          200: exportGuestInvitationResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'guest-invitation:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { principal, resolvedTenantId } = req;
+
+      const response = await invitationService.exportGuestInvitations(resolvedTenantId, principal);
+
+      // Convert domain export items to DTOs that match the schema
+      const formattedResponse = response.map(item => transformGuestInvitationExportToDTO(item));
+
+      return reply.status(200).send(formattedResponse);
     },
   );
 };

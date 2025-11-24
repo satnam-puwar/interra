@@ -1,3 +1,4 @@
+import type { GuestInvitation, Invitation } from '@domain/entities';
 import type { InvitationData, GuestInvitationData } from '@domain/interfaces/invitation-repo';
 import type {
   InvitationTargetAudience,
@@ -423,5 +424,83 @@ export function transformGuestInvitationToDetailsDTO(guestInvitation: GuestInvit
         description: group.description,
       })),
     },
+  };
+}
+
+export interface ExportInvitationDTO {
+  id: string;
+  purpose?: string;
+  targetAudience: InvitationTargetAudience;
+  expiresAt: string;
+  revokedAt?: string;
+  lastUsedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  isDeleted: boolean;
+  roles?: string[];
+  groups?: string[];
+}
+
+export function transformInvitationExportToDTO(item: Invitation): ExportInvitationDTO {
+  return {
+    id: item.id.attributes.value,
+    ...(item.attributes.purpose != null ? { purpose: item.attributes.purpose } : {}),
+    targetAudience: item.attributes.targetAudience,
+    expiresAt: item.attributes.expiresAt.toISOString(),
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    isDeleted: Boolean(item.isDeleted),
+    ...(item.attributes.revokedAt != null ? { revokedAt: item.attributes.revokedAt.toISOString() } : {}),
+    ...(item.attributes.lastUsedAt != null ? { lastUsedAt: item.attributes.lastUsedAt.toISOString() } : {}),
+    ...(item.attributes.roleIds != null
+      ? { roles: item.attributes.roleIds.map(roleId => roleId.attributes.value) }
+      : {}),
+    ...(item.attributes.groupIds != null
+      ? { groups: item.attributes.groupIds.map(groupId => groupId.attributes.value) }
+      : {}),
+  };
+}
+
+export interface ExportGuestInvitationDTO {
+  id: string;
+  email: string;
+  linkExpiresAt: string;
+  accountExpiresAt: string;
+  purpose?: string;
+  acceptedAt?: string;
+  acceptedUserId?: string;
+  revokedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+  isDeleted: boolean;
+  roles?: string[];
+  groups?: string[];
+}
+
+export function transformGuestInvitationExportToDTO(item: GuestInvitation): ExportGuestInvitationDTO {
+  const base = {
+    id: item.id.attributes.value,
+    email: item.attributes.email,
+    linkExpiresAt: item.attributes.linkExpiresAt.toISOString(),
+    accountExpiresAt: item.attributes.accountExpiresAt.toISOString(),
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+    isDeleted: item.isDeleted,
+  };
+
+  return {
+    ...base,
+    ...(item.attributes.purpose != null ? { purpose: item.attributes.purpose } : {}),
+    ...(item.attributes.acceptedAt != null ? { acceptedAt: item.attributes.acceptedAt.toISOString() } : {}),
+    ...(item.attributes.acceptedUserId != null
+      ? { acceptedUserId: item.attributes.acceptedUserId.attributes.value }
+      : {}),
+    ...(item.attributes.revokedAt != null ? { revokedAt: item.attributes.revokedAt.toISOString() } : {}),
+    ...(item.attributes.roleIds != null
+      ? { roles: item.attributes.roleIds.map(roleId => roleId.attributes.value) }
+      : {}),
+    ...(item.attributes.groupIds != null
+      ? { groups: item.attributes.groupIds.map(groupId => groupId.attributes.value) }
+      : {}),
   };
 }

@@ -3,6 +3,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { InvitationTargetAudience, UserInvitationDetails } from './invitation-service';
 import type { Principal } from '@intterra/authz';
+import type { GuestInvitation, Invitation } from '@domain/entities/index';
 
 export interface CreateInvitationData {
   tenantId: UUID;
@@ -199,6 +200,10 @@ export interface IInvitationRepository {
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
   deleteGuestInvitations(ids: UUID[], deletedBy: UUID, tenantId: UUID): Promise<void>;
   extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
+  getUserInvitationByToken(token: string): Promise<Invitation | null>;
+  useInvitation(id: UUID, userId: UUID): Promise<void>;
+  getAllInvitationsForTenant(tenantId: UUID): Promise<Invitation[]>;
+  getAllGuestInvitationsForTenant(tenantId: UUID): Promise<GuestInvitation[]>;
   markGuestInvitationAsAccepted(
     id: UUID,
     userId: UUID,

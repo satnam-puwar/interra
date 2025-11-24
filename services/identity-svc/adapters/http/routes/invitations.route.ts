@@ -2,6 +2,7 @@ import {
   transformInvitationToDTO,
   transformUserInvitationListToDTO,
   transformIntoInvitationDetailsDTO,
+  transformInvitationExportToDTO,
 } from '@app/dtos/invitation';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { UserInvitationRepoQuery } from '@domain/interfaces';
@@ -166,6 +167,26 @@ export const createInvitationSchema = Type.Object({
   roleIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
   groupIds: Type.Array(Type.String({ format: 'uuid' }), { minItems: 1, uniqueItems: true }),
 });
+
+const exportInvitationResponseSchema = Type.Array(
+  Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    purpose: Type.Optional(Type.String()),
+    targetAudience: Type.Union([
+      Type.Literal('MY_AGENCY_USERS'),
+      Type.Literal('EXTERNAL_INTERRA_USERS'),
+      Type.Literal('ANY_AUTHENTICATED_USER'),
+    ]),
+    expiresAt: Type.String({ format: 'date-time' }),
+    revokedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    lastUsedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+    isDeleted: Type.Boolean(),
+    roles: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    groups: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  }),
+);
 
 //*****************************Routes start from here************ */
 const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -516,6 +537,88 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         throw new NotFoundError('Invitation not found');
       }
       return reply.status(200).send(transformIntoInvitationDetailsDTO(invitation));
+    },
+  );
+
+  // An API to accept the user invitation by token by authenticated user
+  fastify.post<{
+    Body: { token: string };
+    Reply: { message: string };
+  }>(
+    '/accept',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Invitations'],
+        summary: 'Accept a user invitation using its token',
+        description:
+          'Accept a user invitation by providing its unique token. This action registers the authenticated user as a member of the tenant associated with the invitation.',
+        headers: tenantHeaderSchema,
+        body: Type.Object({
+          token: Type.String(),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { token } = req.body;
+      const { principal, resolvedTenantId } = req;
+
+      await invitationService.acceptInvitation(token, principal, resolvedTenantId);
+
+      return reply.status(200).send({ message: 'Invitation accepted successfully' });
+    },
+  );
+
+  fastify.get<{
+    Querystring: {};
+    Reply: Static<typeof exportInvitationResponseSchema>;
+  }>(
+    '/export',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Invitations'],
+        summary: 'Export user invitations',
+        description: 'Export all user invitations along with their necessary details.',
+        headers: tenantHeaderSchema,
+        response: {
+          200: exportInvitationResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'invitations:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'invitations', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { principal, resolvedTenantId } = req;
+
+      const response = await invitationService.exportInvitations(resolvedTenantId, principal);
+
+      const transformed = response.map(item => transformInvitationExportToDTO(item));
+
+      reply.status(200).send(transformed);
     },
   );
 };

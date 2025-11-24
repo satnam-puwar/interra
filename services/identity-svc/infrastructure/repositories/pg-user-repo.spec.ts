@@ -333,6 +333,86 @@ describe('PgUserRepo', () => {
       expect(savedUser.roles.map(r => r.attributes.name)).toContain('User');
     });
 
+    it('assignRolesToUser and assignGroupsToUser persist mappings via repo methods', async () => {
+      // create role and group records
+      const role = createMockRole({ name: 'DirectAssignRole' });
+      const group = createMockGroup({ name: 'DirectAssignGroup' });
+
+      await db
+        .insertInto('identity.roles')
+        .values({
+          id: role.id.attributes.value,
+          name: role.attributes.name,
+          description: role.attributes.description,
+          moduleId: role.attributes.moduleId.attributes.value,
+          isActive: role.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      await db
+        .insertInto('identity.groups')
+        .values({
+          id: group.id.attributes.value,
+          name: group.attributes.name,
+          description: group.attributes.description,
+          tenantId: group.attributes.tenantId.attributes.value,
+          isActive: group.attributes.isActive,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const user = createMockUser();
+      const saved = await userRepo.save(user);
+
+      // call repo methods to assign
+      await userRepo.assignRolesToUser(saved.id, [role.id]);
+      await userRepo.assignGroupsToUser(saved.id, [group.id]);
+
+      const userRoles = await db
+        .selectFrom('identity.user_roles')
+        .where('userId', '=', saved.id.attributes.value)
+        .selectAll()
+        .execute();
+
+      expect(userRoles.some(r => r.roleId === role.id.attributes.value)).toBe(true);
+      expect(userRoles.some(r => r.isActive)).toBe(true);
+
+      const userGroups = await db
+        .selectFrom('identity.users_groups')
+        .where('userId', '=', saved.id.attributes.value)
+        .selectAll()
+        .execute();
+
+      expect(userGroups.some(g => g.groupId === group.id.attributes.value)).toBe(true);
+      expect(userGroups.some(g => g.isActive)).toBe(true);
+    });
+
+    it('assignRolesToUser and assignGroupsToUser no-op on empty arrays', async () => {
+      const user = createMockUser();
+      const saved = await userRepo.save(user);
+
+      // Ensure no error and no rows created
+      await expect(userRepo.assignRolesToUser(saved.id, [])).resolves.toBeUndefined();
+      await expect(userRepo.assignGroupsToUser(saved.id, [])).resolves.toBeUndefined();
+
+      const userRoles = await db
+        .selectFrom('identity.user_roles')
+        .where('userId', '=', saved.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(userRoles).toHaveLength(0);
+
+      const userGroups = await db
+        .selectFrom('identity.users_groups')
+        .where('userId', '=', saved.id.attributes.value)
+        .selectAll()
+        .execute();
+      expect(userGroups).toHaveLength(0);
+    });
+
     it('should throw error when adding user with duplicate email', async () => {
       const user1 = createMockUser();
       await userRepo.save(user1);
