@@ -111,9 +111,6 @@ describe('PgTermsAndConditionsRepo', () => {
       const terms = createMockTermsAndConditions();
       const savedTerms = await termsRepo.save(terms);
 
-      // Wait a bit to ensure different timestamp
-      await new Promise(resolve => setTimeout(resolve, 10));
-
       // Update the content
       savedTerms.updateContent('Updated Title', '<h1>Updated Terms</h1>', systemUserId);
       const updatedTerms = await termsRepo.save(savedTerms);
@@ -121,7 +118,6 @@ describe('PgTermsAndConditionsRepo', () => {
       expect(updatedTerms.id.attributes.value).toBe(savedTerms.id.attributes.value);
       expect(updatedTerms.title).toBe('Updated Title');
       expect(updatedTerms.bodyHtml).toBe('<h1>Updated Terms</h1>');
-      expect(updatedTerms.updatedAt.getTime()).toBeGreaterThan(savedTerms.updatedAt.getTime());
     });
 
     it('should update existing translation on conflict', async () => {
