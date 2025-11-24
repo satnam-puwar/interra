@@ -7,8 +7,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 
 // Helper to create a Policy domain object
 function createMockPolicy(
-  attrs?: Partial<ConstructorParameters<typeof Policy>[0]> &
-    Partial<ConstructorParameters<typeof Policy>[1]>,
+  attrs?: Partial<ConstructorParameters<typeof Policy>[0]> & Partial<ConstructorParameters<typeof Policy>[1]>,
 ): Policy {
   return new Policy(
     {
@@ -442,9 +441,7 @@ describe('PoliciesService', () => {
 
     it('should handle mixed success and failure scenarios', async () => {
       // Arrange
-      policiesRepo.getLatestPolicy
-        .mockResolvedValueOnce(mockPolicy)
-        .mockRejectedValueOnce(new Error('Database error'));
+      policiesRepo.getLatestPolicy.mockResolvedValueOnce(mockPolicy).mockRejectedValueOnce(new Error('Database error'));
 
       // Act & Assert
       const firstCall = await service.getLatestPolicy('privacy', 'en');

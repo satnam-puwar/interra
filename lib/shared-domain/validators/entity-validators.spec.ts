@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateIds } from './entity-validators';
 import { UUID } from '../value-objects';
-import { NotFoundError } from '../../errors';
+import { NotFoundError } from '@intterra/errors';
 
 describe('validateIds', () => {
   describe('when ids are empty or undefined', () => {
@@ -18,32 +18,23 @@ describe('validateIds', () => {
     it('should throw NotFoundError when entities is null', () => {
       const ids = [new UUID('123e4567-e89b-12d3-a456-426614174000')];
       expect(() => validateIds(ids, null as any, 'Test')).toThrow(NotFoundError);
-      expect(() => validateIds(ids, null as any, 'Test')).toThrow(
-        'Test entities are required for validation',
-      );
+      expect(() => validateIds(ids, null as any, 'Test')).toThrow('Test entities are required for validation');
     });
 
     it('should throw NotFoundError when entities is undefined', () => {
       const ids = [new UUID('123e4567-e89b-12d3-a456-426614174000')];
       expect(() => validateIds(ids, undefined as any, 'Test')).toThrow(NotFoundError);
-      expect(() => validateIds(ids, undefined as any, 'Test')).toThrow(
-        'Test entities are required for validation',
-      );
+      expect(() => validateIds(ids, undefined as any, 'Test')).toThrow('Test entities are required for validation');
     });
   });
 
   describe('when ids and entities count mismatch', () => {
     it('should throw NotFoundError when more ids than entities', () => {
-      const ids = [
-        new UUID('123e4567-e89b-12d3-a456-426614174000'),
-        new UUID('123e4567-e89b-12d3-a456-426614174001'),
-      ];
+      const ids = [new UUID('123e4567-e89b-12d3-a456-426614174000'), new UUID('123e4567-e89b-12d3-a456-426614174001')];
       const entities = [{ id: '1' }];
 
       expect(() => validateIds(ids, entities, 'Role')).toThrow(NotFoundError);
-      expect(() => validateIds(ids, entities, 'Role')).toThrow(
-        'Mismatch between Role IDs count and entities count',
-      );
+      expect(() => validateIds(ids, entities, 'Role')).toThrow('Mismatch between Role IDs count and entities count');
     });
 
     it('should throw NotFoundError when fewer ids than entities', () => {
@@ -51,9 +42,7 @@ describe('validateIds', () => {
       const entities = [{ id: '1' }, { id: '2' }];
 
       expect(() => validateIds(ids, entities, 'Group')).toThrow(NotFoundError);
-      expect(() => validateIds(ids, entities, 'Group')).toThrow(
-        'Mismatch between Group IDs count and entities count',
-      );
+      expect(() => validateIds(ids, entities, 'Group')).toThrow('Mismatch between Group IDs count and entities count');
     });
   });
 
@@ -63,9 +52,7 @@ describe('validateIds', () => {
       const entities = [null];
 
       expect(() => validateIds(ids, entities, 'Role')).toThrow(NotFoundError);
-      expect(() => validateIds(ids, entities, 'Role')).toThrow(
-        'Role not found: 123e4567-e89b-12d3-a456-426614174000',
-      );
+      expect(() => validateIds(ids, entities, 'Role')).toThrow('Role not found: 123e4567-e89b-12d3-a456-426614174000');
     });
 
     it('should throw NotFoundError with multiple missing entities', () => {
@@ -83,10 +70,7 @@ describe('validateIds', () => {
     });
 
     it('should throw NotFoundError with mixed valid and missing entities', () => {
-      const ids = [
-        new UUID('123e4567-e89b-12d3-a456-426614174000'),
-        new UUID('123e4567-e89b-12d3-a456-426614174001'),
-      ];
+      const ids = [new UUID('123e4567-e89b-12d3-a456-426614174000'), new UUID('123e4567-e89b-12d3-a456-426614174001')];
       const entities = [{ id: '1' }, null];
 
       expect(() => validateIds(ids, entities, 'Permission')).toThrow(NotFoundError);
@@ -98,10 +82,7 @@ describe('validateIds', () => {
 
   describe('when all entities are valid', () => {
     it('should not throw error when all entities exist', () => {
-      const ids = [
-        new UUID('123e4567-e89b-12d3-a456-426614174000'),
-        new UUID('123e4567-e89b-12d3-a456-426614174001'),
-      ];
+      const ids = [new UUID('123e4567-e89b-12d3-a456-426614174000'), new UUID('123e4567-e89b-12d3-a456-426614174001')];
       const entities = [{ id: '1' }, { id: '2' }];
 
       expect(() => validateIds(ids, entities, 'Role')).not.toThrow();

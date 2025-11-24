@@ -191,20 +191,12 @@ export class PgTermsAndConditionsRepo implements ITermsAndConditionsRepository {
   }
 
   // Private infrastructure-specific helper methods
-  private async getLatestTermsByTenantAndLocale(
-    tenantId: UUID,
-    locale: string,
-  ): Promise<TermsAndConditions | null> {
+  private async getLatestTermsByTenantAndLocale(tenantId: UUID, locale: string): Promise<TermsAndConditions | null> {
     const result = await this._client
       .selectFrom('identity.terms_and_conditions as tc')
-      .innerJoin(
-        'identity.terms_and_conditions_translations as tct',
-        'tc.id',
-        'tct.termsAndConditionsId',
-      )
+      .innerJoin('identity.terms_and_conditions_translations as tct', 'tc.id', 'tct.termsAndConditionsId')
       .where('tc.tenantId', '=', tenantId.attributes.value)
       .where('tct.locale', '=', locale.toLowerCase())
-      .where('tc.isActive', '=', true)
       .where('tc.isDeleted', '=', false)
       .where('tc.effectiveAt', '<=', new Date())
       .orderBy('tc.effectiveAt', 'desc')

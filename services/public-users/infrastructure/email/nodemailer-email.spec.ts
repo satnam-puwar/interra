@@ -9,9 +9,7 @@ beforeEach(() => {
   // Reset env vars relevant to this service before each test
   vi.restoreAllMocks();
   sendMailMock = vi.fn();
-  createTransportSpy = vi
-    .spyOn(nodemailer, 'createTransport')
-    .mockReturnValue({ sendMail: sendMailMock } as any);
+  createTransportSpy = vi.spyOn(nodemailer, 'createTransport').mockReturnValue({ sendMail: sendMailMock } as any);
 });
 
 afterEach(() => {
@@ -21,56 +19,42 @@ afterEach(() => {
 
 describe('NodemailerEmailService', () => {
   it('should throw if required environment variables are missing', () => {
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
   });
 
   it('should throw when service is set but email missing', () => {
     vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
     vi.stubEnv('NODEMAILER_PASSWORD', 'secret');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
   });
 
   it('should throw when email is set but service missing', () => {
     vi.stubEnv('NODEMAILER_EMAIL', 'user@example.com');
     vi.stubEnv('NODEMAILER_PASSWORD', 'secret');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
   });
 
   it('should throw when password is missing', () => {
     vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
     vi.stubEnv('NODEMAILER_EMAIL', 'user@example.com');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
   });
 
   it('should throw when any env var is empty string', () => {
     vi.stubEnv('NODEMAILER_SERVICE', '');
     vi.stubEnv('NODEMAILER_EMAIL', 'user@example.com');
     vi.stubEnv('NODEMAILER_PASSWORD', 'secret');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
 
     vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
     vi.stubEnv('NODEMAILER_EMAIL', '');
     vi.stubEnv('NODEMAILER_PASSWORD', 'secret');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
 
     vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
     vi.stubEnv('NODEMAILER_EMAIL', 'user@example.com');
     vi.stubEnv('NODEMAILER_PASSWORD', '');
-    expect(() => new NodemailerEmailService()).toThrow(
-      'Nodemailer environment variables are not set.',
-    );
+    expect(() => new NodemailerEmailService()).toThrow('Nodemailer environment variables are not set.');
   });
 
   it('should create a transporter with provided env vars', () => {
@@ -158,14 +142,8 @@ describe('NodemailerEmailService', () => {
     vi.stubEnv('NODEMAILER_EMAIL', 'second@example.com');
     await service.sendEmail({ to: 't@t.t', subject: 'Two', html: '<p>2</p>' });
 
-    expect(sendMailMock).toHaveBeenNthCalledWith(
-      1,
-      expect.objectContaining({ from: 'first@example.com' }),
-    );
-    expect(sendMailMock).toHaveBeenNthCalledWith(
-      2,
-      expect.objectContaining({ from: 'second@example.com' }),
-    );
+    expect(sendMailMock).toHaveBeenNthCalledWith(1, expect.objectContaining({ from: 'first@example.com' }));
+    expect(sendMailMock).toHaveBeenNthCalledWith(2, expect.objectContaining({ from: 'second@example.com' }));
   });
 
   it('should wrap errors thrown by transporter.sendMail', async () => {

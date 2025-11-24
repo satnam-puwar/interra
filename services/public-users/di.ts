@@ -1,27 +1,34 @@
 /* v8 ignore start */
-import { OtpService } from '@app/services';
-import { UserService } from '@app/services/user';
-import type { IFirebaseAuthService, IOtpService, IUserService } from '@domain/interfaces';
-import type { PublicUsersDB } from '@infrastructure/database/database';
-import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
-import { PgOtpRepository, PgUserRepo } from '@infrastructure/repositories';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import { FirebaseAuthService, GoogleAuthService } from '@app/services';
+import { FirebaseAuthService, GoogleAuthService, OtpService } from '@app/services';
 import { ExternalAuthService } from '@app/services/external-auth'; // Adjust path
-import { PoliciesService } from '@app/services/policies';
 import { LocationService } from '@app/services/location';
-import { LocationRepository } from '@infrastructure/repositories/location-repo';
-import { RegisterUserUseCase } from '@app/use-cases';
-import type { IExternalAuthService, IGoogleAuthService } from '@domain/interfaces';
-import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
-import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
-import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
+import { LocationUpdateService } from '@app/services/location-update.service';
 import { NotificationSettingsService } from '@app/services/notification-settings';
-import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
+import { PoliciesService } from '@app/services/policies';
+import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
+import { UserService } from '@app/services/user';
+import { RegisterUserUseCase } from '@app/use-cases';
+import type {
+  IEventPublisher,
+  IExternalAuthService,
+  IFirebaseAuthService,
+  IGoogleAuthService,
+  IOtpService,
+  IUserService,
+  LocationEvent,
+} from '@domain/interfaces';
 import type { INotificationSettingsService } from '@domain/interfaces/notification-settings-service.interface';
 import type { IPushNotificationDeviceService } from '@domain/interfaces/push-notification-devices-service.interface';
-import { PushNotificationDeviceServiceImpl } from '@app/services/push-notification-device';
+import { RedisCacheService } from '@infrastructure/cache/redis-cache-service';
+import type { PublicUsersDB } from '@infrastructure/database/database';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
+import { createEventHubPublisher } from '@infrastructure/event-publishers/event-hub-publisher.factory';
+import { PgOtpRepository, PgUserRepo } from '@infrastructure/repositories';
+import { LocationRepository } from '@infrastructure/repositories/location-repo';
+import { PgNotificationSettingsRepository } from '@infrastructure/repositories/pg-notification-settings-repo';
 import { PgPushNotificationDevicesRepository } from '@infrastructure/repositories/pg-push-notification-device-repo';
+import { PoliciesRepository } from '@infrastructure/repositories/policies-repo';
+import { RedisTokenStore } from '@infrastructure/stores/redis-token-store';
 import {
   addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
@@ -31,8 +38,10 @@ import {
   getDefaultPGEnforcerOptions,
   type IAuthorizationService,
 } from '@intterra/authz';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
-import { ConfigurationError } from '@intterra/errors';
+import type { BaseLogger } from 'pino';
+import type { ServiceConfig } from './config';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -44,28 +53,30 @@ export interface PublicUsersAPIDIContainer {
   externalAuthService: IExternalAuthService;
   policiesService: PoliciesService;
   locationService: LocationService;
-
   registerUserUseCase: RegisterUserUseCase;
   cacheService: RedisCacheService;
   notificationSettingsService: INotificationSettingsService;
   pushNotificationDeviceService: IPushNotificationDeviceService;
   authorizationService: IAuthorizationService;
+  locationEventPublisher: IEventPublisher<LocationEvent>;
+  locationUpdateService: LocationUpdateService;
 }
 
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIContainer> {
-  // Create database connection with PostgreSQL
-  const connectionString = process.env.PG_CONNECTION_STRING;
-  if (connectionString == null) {
-    throw new ConfigurationError('PG_CONNECTION_STRING must be set');
-  }
+export async function createPublicUsersAPIContainer({
+  config,
+  logger,
+}: {
+  config: ServiceConfig;
+  logger: BaseLogger;
+}): Promise<PublicUsersAPIDIContainer> {
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
   const db = new Kysely<PublicUsersDB>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: connectionString,
+        connectionString: config.db.pgConnectionString,
       }),
     }),
     plugins: [new CamelCasePlugin()],
@@ -100,27 +111,21 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
   const userService = new UserService(userRepo, tokenStore, emailService, otpService);
   const googleAuthService = new GoogleAuthService();
   const firebaseAuthService = new FirebaseAuthService();
-  const externalAuthService = new ExternalAuthService(
-    userRepo,
-    googleAuthService,
-    firebaseAuthService,
-    tokenStore,
-  );
+  const externalAuthService = new ExternalAuthService(userRepo, googleAuthService, firebaseAuthService, tokenStore);
   const policiesService = new PoliciesService(policiesRepo);
 
   // Initialize the authentication service and user service.
   let authorizationService: IAuthorizationService;
-  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-  if (ignoreAuthorization) {
+  if (config.auth.casbinIgnoreAuthorization === true) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrlRaw = config.auth.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+    if (redisUrl !== '') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         // Add the default watcher so this instance reloads policy
@@ -159,42 +164,79 @@ export async function createPublicUsersAPIContainer(): Promise<PublicUsersAPIDIC
 
   const locationService = new LocationService(locationRepo);
 
-  // Create use cases
-  const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+  // Initialize Azure Event Hub publisher for location updates
+  // Declare before initialization to enable cleanup in catch block
+  let locationEventPublisher: IEventPublisher<LocationEvent> | undefined;
 
-  // Initialize notification settings service
-  const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
-  const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
-  // Initialize push notification device service
-  const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
-  const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
-  const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
-    pushNotificationDevicesRepo,
-    pushNotificationSettingsRepository,
-  );
+  try {
+    // Use factory to create and initialize Event Hub publisher
+    // Pass Pino logger from Fastify for proper logging
+    locationEventPublisher = await createEventHubPublisher(logger);
 
-  // Return configured container
-  // Provide the initialized services in the DI container.
-  return {
-    userService,
-    otpService,
-    googleAuthService,
-    firebaseAuthService,
-    externalAuthService,
-    policiesService,
-    locationService,
+    // Create location update service
+    const locationUpdateService = new LocationUpdateService(locationEventPublisher);
 
-    registerUserUseCase,
-    cacheService,
-    notificationSettingsService,
-    pushNotificationDeviceService,
-    authorizationService,
-  };
+    // Create use cases
+    const registerUserUseCase = new RegisterUserUseCase(userService, otpService);
+
+    // Initialize notification settings service
+    const notificationSettingsRepo = new PgNotificationSettingsRepository(db);
+    const notificationSettingsService = new NotificationSettingsService(notificationSettingsRepo);
+    // Initialize push notification device service
+    const pushNotificationDevicesRepo = new PgPushNotificationDevicesRepository(db);
+    const pushNotificationSettingsRepository = new PgNotificationSettingsRepository(db);
+    const pushNotificationDeviceService = new PushNotificationDeviceServiceImpl(
+      pushNotificationDevicesRepo,
+      pushNotificationSettingsRepository,
+    );
+
+    // Return configured container only after successful initialization
+    // Provide the initialized services in the DI container.
+    return {
+      userService,
+      otpService,
+      googleAuthService,
+      firebaseAuthService,
+      externalAuthService,
+      policiesService,
+      locationService,
+
+      registerUserUseCase,
+      cacheService,
+      notificationSettingsService,
+      pushNotificationDeviceService,
+      authorizationService,
+      locationEventPublisher,
+      locationUpdateService,
+    };
+  } catch (error) {
+    // Cleanup partially-initialized resources on error
+    console.error('❌ DI container initialization failed, cleaning up resources...');
+
+    // Close long-lived resources in reverse order of creation
+    if (locationEventPublisher != null) {
+      try {
+        await locationEventPublisher.close();
+        console.log('✅ Event Hub publisher closed');
+      } catch (closeError) {
+        console.error('⚠️ Failed to close Event Hub publisher:', closeError);
+      }
+    }
+
+    try {
+      await cacheService.disconnect();
+      console.log('✅ Cache service disconnected');
+    } catch (closeError) {
+      console.error('⚠️ Failed to disconnect cache service:', closeError);
+    }
+
+    // Rethrow the original error after cleanup
+    throw error;
+  }
 }
 
 // Graceful shutdown function
-export async function closePublicUsersAPIContainer(
-  container: PublicUsersAPIDIContainer,
-): Promise<void> {
+export async function closePublicUsersAPIContainer(container: PublicUsersAPIDIContainer): Promise<void> {
   await container.cacheService.disconnect();
+  await container.locationEventPublisher.close();
 }

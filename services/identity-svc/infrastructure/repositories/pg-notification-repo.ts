@@ -17,9 +17,7 @@ export class PgNotificationRepo implements INotificationRepo {
     this._client = client;
   }
 
-  async getUserNotificationCategoryPrefs(
-    userId: UUID,
-  ): Promise<UserNotificationCategoryPrefs[] | null> {
+  async getUserNotificationCategoryPrefs(userId: UUID): Promise<UserNotificationCategoryPrefs[] | null> {
     const result = await this._client
       .selectFrom('identity.user_notification_category_prefs')
       .innerJoin(
@@ -50,9 +48,7 @@ export class PgNotificationRepo implements INotificationRepo {
     });
   }
 
-  private mapToCategoryPrefsData(
-    row: UserNotificationCategoryPrefs,
-  ): UserNotificationCategoryPrefs {
+  private mapToCategoryPrefsData(row: UserNotificationCategoryPrefs): UserNotificationCategoryPrefs {
     void this;
     return {
       categoryId: row.categoryId,

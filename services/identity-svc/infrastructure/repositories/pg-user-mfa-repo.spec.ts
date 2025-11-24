@@ -46,12 +46,7 @@ describe('PgUserMfaRepo', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    mockClient
-      .insertInto()
-      .values()
-      .onConflict()
-      .returningAll()
-      .executeTakeFirstOrThrow.mockResolvedValue(upserted);
+    mockClient.insertInto().values().onConflict().returningAll().executeTakeFirstOrThrow.mockResolvedValue(upserted);
 
     const result = await repo.save(mfa);
 
@@ -83,12 +78,7 @@ describe('PgUserMfaRepo', () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     };
-    mockClient
-      .insertInto()
-      .values()
-      .onConflict()
-      .returningAll()
-      .executeTakeFirstOrThrow.mockResolvedValue(upserted);
+    mockClient.insertInto().values().onConflict().returningAll().executeTakeFirstOrThrow.mockResolvedValue(upserted);
 
     const result = await repo.save(mfa);
 

@@ -3,7 +3,7 @@ import { describeResource, errorResponseSchemas } from '@intterra/http';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 import { countyListResponseSchema } from '../schemas/county.schema';
-import { serializeCountyListResponseDTO } from '@app/dtos/county.dto';
+import { transformCountyToDTO } from '@app/dtos/county.dto';
 
 const countyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { countyService } = fastify.diContainer;
@@ -29,8 +29,7 @@ const countyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'county:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'county', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'county', SERVICE_NAME),
             },
           ],
         },
@@ -41,7 +40,7 @@ const countyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       const result = await countyService.getCounties(principal);
 
-      return reply.code(200).send(serializeCountyListResponseDTO(result));
+      return reply.code(200).send(result.map(transformCountyToDTO));
     },
   );
 };

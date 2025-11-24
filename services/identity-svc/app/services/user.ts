@@ -5,7 +5,7 @@ import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type { IOauth2Repository } from '@domain/interfaces';
+import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
 import type {
   CreateUserPayload,
   UpdateUserPayload,
@@ -13,10 +13,17 @@ import type {
   UserListResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import {
+  BadValueError,
+  NotFoundError,
+  UniqueConstraintViolationError,
+  UnprocessableEntityError,
+} from '@intterra/errors';
 import type { Role, Group } from '@domain/entities';
 import type { UserListQueryData } from '@domain/interfaces/user-repo';
 import { validatePagination, validateUUIDs } from '@intterra/http/utils/utils';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
 
 export class UserService implements IUserService {
   constructor(
@@ -24,6 +31,8 @@ export class UserService implements IUserService {
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly authz: IAuthorizationService,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async createUser(payload: CreateUserPayload): Promise<User> {
@@ -36,17 +45,13 @@ export class UserService implements IUserService {
     // Check if user already exists by username
     const existingUsername = await this.userRepo.getByUsername(payload.username);
     if (existingUsername) {
-      throw new UniqueConstraintViolationError(
-        `User with username ${payload.username} already exists`,
-      );
+      throw new UniqueConstraintViolationError(`User with username ${payload.username} already exists`);
     }
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -67,9 +72,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -87,38 +90,62 @@ export class UserService implements IUserService {
       }
     }
 
-    const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
-      email: payload.email,
-      password: payload.password,
-      firstName: payload.firstName,
-      lastName: payload.lastName,
-    });
+    // Get from DB or from external auth after setting up tenant
+    const externalAuthTenantId = await this.tenantRepo.getById(payload.tenantId);
 
-    // CREATE entity in domain layer using the authId from external auth
-    const user = User.create(
-      {
-        authId: new UUID(externalAuthUser.authId),
-        tenantId: new UUID(payload.tenantId),
-        firstName: payload.firstName,
-        middleName: payload.middleName ?? null,
-        lastName: payload.lastName,
-        email: payload.email,
-        username: payload.username,
-        ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-        isActive: payload.isActive,
-      },
-      roles,
-      new UUID(payload.createdBy),
-      new UUID(payload.createdBy),
-    );
-
-    // Assign groups if any
-    if (groups.length > 0) {
-      user.setGroups(groups);
+    if (externalAuthTenantId === null) {
+      throw new NotFoundError(`Tenant not found in the system`);
     }
-    const savedUser = await this.userRepo.save(user);
 
-    return savedUser;
+    if (externalAuthTenantId.attributes.externalAuthId === null) {
+      throw new NotFoundError(`External Auth Tenant ID not found`);
+    }
+
+    let externalAuthUserId = null;
+    let internalUserId = null;
+    try {
+      // Create user in external auth system
+      const externalAuthUser = await this.externalAuthRepository.createAuthExternalUser({
+        email: payload.email,
+        password: payload.password,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        tenantId: externalAuthTenantId.attributes.externalAuthId,
+      });
+      externalAuthUserId = externalAuthUser.authId;
+
+      // CREATE entity in domain layer using the authId from external auth
+      const user = User.create(
+        {
+          authId: externalAuthUser.authId,
+          tenantId: payload.tenantId,
+          firstName: payload.firstName,
+          middleName: payload.middleName ?? null,
+          lastName: payload.lastName,
+          email: payload.email,
+          username: payload.username,
+          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
+          isActive: payload.isActive,
+        },
+        roles,
+        new UUID(payload.createdBy),
+        new UUID(payload.createdBy),
+      );
+
+      // Assign groups if any
+      if (groups.length > 0) {
+        user.setGroups(groups);
+      }
+      const savedUser = await this.userRepo.save(user);
+      internalUserId = savedUser.id;
+
+      return savedUser;
+    } catch (error) {
+      if (internalUserId === null && externalAuthUserId !== null) {
+        await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
+      }
+      throw error;
+    }
   }
 
   async getUserById(id: string): Promise<User | null> {
@@ -140,9 +167,7 @@ export class UserService implements IUserService {
 
     const roles: Role[] = [];
     if (payload.roleIds && payload.roleIds.length > 0) {
-      const rolePromises = payload.roleIds.map(async roleId =>
-        this.roleRepo.getById(new UUID(roleId)),
-      );
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getById(new UUID(roleId)));
       const roleResults = await Promise.all(rolePromises);
 
       // Check for missing roles
@@ -163,9 +188,7 @@ export class UserService implements IUserService {
     // Fetch groups if groupIds are provided
     const groups: Group[] = [];
     if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId =>
-        this.groupRepo.getById(new UUID(groupId)),
-      );
+      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(new UUID(groupId)));
       const groupResults = await Promise.all(groupPromises);
 
       // Check for missing groups
@@ -231,7 +254,15 @@ export class UserService implements IUserService {
       existingUser.deactivate(actorUuid);
     }
 
-    return this.userRepo.save(existingUser);
+    const persisted = await this.userRepo.save(existingUser);
+    // Send email notification if the account was re-enabled or disabled
+    try {
+      await this.externalAuthRepository.sendAccountStatusEmail(existingUser.attributes.authId, status);
+    } catch (err) {
+      console.error(`Failed to send account ${status ? 're-enabled' : 'disabled'} email`, err);
+    }
+
+    return persisted;
   }
 
   async getUsers(query: UserListQuery): Promise<UserListResponse> {
@@ -294,5 +325,78 @@ export class UserService implements IUserService {
     existingUser.delete(actorId);
 
     return await this.userRepo.save(existingUser);
+  }
+
+  async extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:update', {
+      kind: 'user',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/user/extend-account-expiry`,
+    });
+    const userAccounts = await this.userRepo.getUsersByIds(userIds, tenantId);
+    // Validate the user accounts
+    if (userAccounts.length !== userIds.length) {
+      throw new NotFoundError(`One or more users not found.`);
+    }
+
+    if (newExpiry <= new Date()) {
+      throw new UnprocessableEntityError('New expiry date must be in the future');
+    }
+
+    const updateUserPromises = [];
+    // Must restrict if any account's expiry is getting shortened
+    for (const user of userAccounts) {
+      if (
+        user.attributes.accountExpiry !== null &&
+        user.attributes.accountExpiry !== undefined &&
+        user.attributes.accountExpiry >= newExpiry
+      ) {
+        throw new UnprocessableEntityError(`Cannot shorten expiry for user ${user.attributes.username}`);
+      }
+      user.updateAccountExpiry(newExpiry, principal.userId);
+      updateUserPromises.push(this.userRepo.save(user));
+    }
+
+    await Promise.all(updateUserPromises);
+  }
+
+  /**
+   * Admin initiates password reset on behalf of a user
+   * Requires user:reset-password permission (User Admin or User Manager roles)
+   * Validates user is active, then sends password reset email via external auth
+   * Logs the attempt for audit purposes
+   */
+  async adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<void> {
+    await this.authz.enforceOrThrow(principal, 'user:reset-password', {
+      kind: 'user',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/users/${targetUserId.attributes.value}`,
+    });
+    // Fetch target user
+    const targetUser = await this.userRepo.getById(targetUserId);
+    if (!targetUser) {
+      throw new NotFoundError(`User not found`);
+    }
+
+    // Validate account is active
+    if (!targetUser.attributes.isActive) {
+      throw new BadValueError('Cannot process password reset for inactive accounts');
+    }
+
+    // Send forgot password link via OAuth2 repo FIRST
+    try {
+      await this.externalAuthRepository.sendForgotPasswordUrl({
+        email: targetUser.attributes.email,
+      });
+
+      // Log successful attempt AFTER API call succeeds
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'success');
+    } catch (error) {
+      // Log failed attempt AFTER API call fails
+      await this.userRepo.savePasswordResetRequest(targetUserId, principal.userId, 'failed');
+      throw error;
+    }
   }
 }

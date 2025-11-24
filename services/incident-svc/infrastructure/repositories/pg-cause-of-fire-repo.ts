@@ -4,14 +4,12 @@ import { CauseOfFire } from '@domain/entities';
 import type { IncidentDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
-function reconstructCauseOfFire(
-  causeOfFireData: Selectable<IncidentDatabase['core.cause_of_fire']>,
-): CauseOfFire {
+function reconstructCauseOfFire(causeOfFireData: Selectable<IncidentDatabase['core.cause_of_fire']>): CauseOfFire {
   return new CauseOfFire(
     {
       tenantId: new UUID(causeOfFireData.tenantId),
       value: causeOfFireData.value,
-      description: causeOfFireData.description,
+      description: causeOfFireData.description ?? undefined,
       active: causeOfFireData.active ?? true,
     },
     {

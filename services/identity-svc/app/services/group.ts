@@ -1,27 +1,32 @@
 import { Group } from '@domain/entities';
 import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type {
-  GroupPayload,
-  GroupUpdatePayload,
-  IGroupService,
-} from '@domain/interfaces/group-service';
+import type { GroupPayload, GroupUpdatePayload, IGroupService } from '@domain/interfaces/group-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import {
-  BadValueError,
-  NotFoundError,
-  UnauthorizedError,
-  UniqueConstraintViolationError,
-} from '@intterra/errors';
+import { BadValueError, NotFoundError, UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
 import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type { IUserRepository } from '@domain/interfaces';
+import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+import type { IRoleRepository } from '@domain/interfaces/role-repo';
+
+type GroupCreatedEvent = {
+  groupId: string;
+  name: string;
+  tenantId: string;
+  description?: string | null;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+};
 
 export class GroupService implements IGroupService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly groupRepo: IGroupRepository,
     private readonly userRepo: IUserRepository,
+    private readonly roleRepo: IRoleRepository,
+    private readonly eventLogPublisher: IEventLogPublisher,
   ) {}
 
   async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {
@@ -29,7 +34,7 @@ export class GroupService implements IGroupService {
     await this.authz.enforceOrThrow(principal, 'group:create', {
       kind: 'group',
       name: payload.name,
-      tenant: payload.tenantId.attributes.value,
+      tenant: payload.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${payload.tenantId.attributes.value}/group`,
     });
@@ -51,7 +56,32 @@ export class GroupService implements IGroupService {
       userId,
       userId,
     );
-    return this.groupRepo.save(group);
+
+    // save group
+    const savedGroup = await this.groupRepo.save(group);
+
+    // publish event
+    await logEvent({
+      publisher: this.eventLogPublisher,
+      ctx: {
+        service: SERVICE_NAME,
+        userId: principal.userId,
+        tenantId: group.attributes.tenantId,
+        occurredAt: savedGroup.createdAt.toISOString(),
+      },
+      eventType: 'group.created',
+      eventData: <GroupCreatedEvent>{
+        groupId: savedGroup.id.attributes.value,
+        name: savedGroup.attributes.name,
+        tenantId: savedGroup.attributes.tenantId.attributes.value,
+        description: savedGroup.attributes.description ?? null,
+        isActive: savedGroup.attributes.isActive,
+        createdBy: savedGroup.createdBy.attributes.value,
+        createdAt: savedGroup.createdAt.toISOString(),
+      },
+    });
+
+    return savedGroup;
   }
 
   async deleteGroup(id: UUID, principal: Principal): Promise<Group> {
@@ -65,12 +95,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:delete', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
     });
 
     group.deactivate(principal.userId);
@@ -89,12 +118,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:read', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
     });
 
     return group;
@@ -108,12 +136,11 @@ export class GroupService implements IGroupService {
     }
 
     const groupId = group.id.attributes.value;
-    const tenantId = group.attributes.tenantId.attributes.value;
     await this.authz.enforceOrThrow(principal, 'group:update', {
       kind: 'group',
-      tenant: tenantId,
+      tenant: group.attributes.tenantId,
       service: SERVICE_NAME,
-      uri: `tenant/${tenantId}/group/${groupId}`,
+      uri: `tenant/${group.attributes.tenantId.attributes.value}/group/${groupId}`,
       name: payload.name,
       description: payload.description,
     });
@@ -138,11 +165,22 @@ export class GroupService implements IGroupService {
       group.updateDescription(payload.description, userId);
     }
 
-    if (payload.roleIds !== undefined) {
-      group.assignRoles(
-        payload.roleIds.map(id => new UUID(id)),
-        principal.userId,
-      );
+    if (payload.roleIds !== undefined && payload.roleIds.length > 0) {
+      // Fetch all roles in a single query to avoid N+1 problem
+      const roleUUIDs = payload.roleIds.map(roleId => new UUID(roleId));
+      const roles = await this.roleRepo.getRolesByIds(group.attributes.tenantId, roleUUIDs);
+
+      // Map to the format expected by assignRoles
+      const roleInfos = roles.map(role => ({
+        id: role.id,
+        name: role.attributes.name,
+        description: role.attributes.description,
+      }));
+
+      group.assignRoles(roleInfos, principal.userId);
+    } else if (payload.roleIds !== undefined && payload.roleIds.length === 0) {
+      // Clear all roles if empty array is provided
+      group.assignRoles([], principal.userId);
     }
 
     return await this.groupRepo.save(group);
@@ -154,9 +192,7 @@ export class GroupService implements IGroupService {
 
     if (userRoles.roles === undefined || userRoles.roles.length === 0) return false;
 
-    const checkUserManagerRole = userRoles.roles.filter(
-      role => role.attributes.name === 'User Manager',
-    );
+    const checkUserManagerRole = userRoles.roles.filter(role => role.attributes.name === 'User Manager');
     if (checkUserManagerRole.length === 0) return false;
 
     return true;
@@ -171,8 +207,7 @@ export class GroupService implements IGroupService {
     pageSize = 20,
   ): Promise<GroupMembersDTO> {
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
@@ -180,27 +215,16 @@ export class GroupService implements IGroupService {
         `Group with id ${groupId.attributes.value} does not exist or does not belong to the same tenant as the user`,
       );
     }
-    const { members, total } = await this.groupRepo.getGroupMembers(
-      groupId,
-      search,
-      page,
-      pageSize,
-    );
+    const { members, total } = await this.groupRepo.getGroupMembers(groupId, search, page, pageSize);
 
     return { members, total, page, pageSize };
   }
 
-  async addUsersToGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userIds: string[],
-  ): Promise<void> {
+  async addUsersToGroup(principal: Principal, tenantId: UUID, groupId: UUID, userIds: string[]): Promise<void> {
     if (userIds.length === 0) throw new BadValueError('userIds required');
 
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {
@@ -217,24 +241,16 @@ export class GroupService implements IGroupService {
     );
 
     if (typeof validUserIds === 'boolean') {
-      throw new NotFoundError(
-        'One or more users do not exist or do not belong to the specified tenant',
-      );
+      throw new NotFoundError('One or more users do not exist or do not belong to the specified tenant');
     }
 
     const validUUIDs = validUserIds.map(id => new UUID(id));
     await this.groupRepo.addUsersToGroup(principal, group, validUUIDs);
   }
 
-  async removeUserFromGroup(
-    principal: Principal,
-    tenantId: UUID,
-    groupId: UUID,
-    userId: UUID,
-  ): Promise<void> {
+  async removeUserFromGroup(principal: Principal, tenantId: UUID, groupId: UUID, userId: UUID): Promise<void> {
     const isUserManager = await this.isUserManager(principal.userId);
-    if (!isUserManager)
-      throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
+    if (!isUserManager) throw new UnauthorizedError(`You don't have enough authorization to perform this action`);
 
     const group = await this.groupRepo.getGroupByIdAndTenant(groupId, tenantId);
     if (group === null) {

@@ -2,7 +2,6 @@
 
 import type { User } from '@domain/entities/user';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-// import type { UserListQueryData, UserListData } from './user-service';
 
 export type Status = 'active' | 'suspended' | 'disabled';
 export type SortDir = 'asc' | 'desc';
@@ -83,4 +82,8 @@ export interface IUserRepository {
   getByUsername(username: string): Promise<User | null>;
   delete(id: UUID): Promise<void>;
   getUsers(query: UserListQueryData): Promise<UserListData>;
+  getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]>;
+  savePasswordResetRequest(userId: UUID, initiatedBy: UUID, status: 'success' | 'failed'): Promise<void>;
+  assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void>;
+  assignGroupsToUser(userId: UUID, groupIds: UUID[]): Promise<void>;
 }

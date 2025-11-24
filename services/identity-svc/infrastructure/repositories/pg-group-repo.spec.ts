@@ -13,7 +13,7 @@ describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   // Increase the timeout to 60 seconds (60000ms)
   beforeAll(async () => {
@@ -25,14 +25,17 @@ describe('PgGroupRepo', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    await pgContainer?.stop();
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('pgContainer is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
@@ -83,7 +86,7 @@ describe('PgGroupRepo', () => {
         description: 'Test group description',
         tenantId: tenantId,
         isActive: true,
-        roleIds: [],
+        roles: [],
         ...overrides,
       },
       new UUID(systemUserId),
@@ -241,9 +244,7 @@ describe('PgGroupRepo', () => {
       const foundGroup = await groupRepo.getById(sameIdDifferentInstance);
 
       expect(foundGroup).not.toBeNull();
-      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(
-        savedGroup.id.attributes.value.toLowerCase(),
-      );
+      expect(foundGroup?.id.attributes.value.toLowerCase()).toBe(savedGroup.id.attributes.value.toLowerCase());
     });
   });
 
@@ -680,12 +681,8 @@ describe('PgGroupRepo', () => {
       const [returnedGroup] = allGroups;
 
       // Timestamps should match exactly what was saved
-      const createdDelta = Math.abs(
-        returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime(),
-      );
-      const updatedDelta = Math.abs(
-        returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime(),
-      );
+      const createdDelta = Math.abs(returnedGroup.createdAt.getTime() - savedGroup.createdAt.getTime());
+      const updatedDelta = Math.abs(returnedGroup.updatedAt.getTime() - savedGroup.updatedAt.getTime());
       expect(createdDelta).toBeLessThan(5);
       expect(updatedDelta).toBeLessThan(5);
     });
@@ -773,19 +770,14 @@ describe('PgGroupRepo', () => {
 
       // Verify the UUID was correctly converted to string for the query
       expect(typeof tenantId.attributes.value).toBe('string');
-      expect(tenantId.attributes.value).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(tenantId.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
   });
 
-  describe('roleIds functionality', () => {
+  describe('roles functionality', () => {
     beforeEach(async () => {
       // Clean up any existing test module first
-      await db
-        .deleteFrom('identity.modules')
-        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
+      await db.deleteFrom('identity.modules').where('id', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
 
       // Create a test module for roles to reference
       await db
@@ -803,17 +795,11 @@ describe('PgGroupRepo', () => {
 
     afterEach(async () => {
       // Clean up roles and module after each test
-      await db
-        .deleteFrom('identity.roles')
-        .where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
-      await db
-        .deleteFrom('identity.modules')
-        .where('id', '=', '123e4567-e89b-12d3-a456-426614174000')
-        .execute();
+      await db.deleteFrom('identity.roles').where('moduleId', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
+      await db.deleteFrom('identity.modules').where('id', '=', '123e4567-e89b-12d3-a456-426614174000').execute();
     });
 
-    it('should save and retrieve group with roleIds', async () => {
+    it('should save and retrieve group with roles', async () => {
       // Create test roles first
       const role1Id = '550e8400-e29b-41d4-a716-446655440005';
       const role2Id = '550e8400-e29b-41d4-a716-446655440006';
@@ -824,6 +810,7 @@ describe('PgGroupRepo', () => {
           {
             id: role1Id,
             name: 'Admin Role',
+            description: 'Administrator role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -831,6 +818,7 @@ describe('PgGroupRepo', () => {
           {
             id: role2Id,
             name: 'User Role',
+            description: 'Standard user role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -839,18 +827,23 @@ describe('PgGroupRepo', () => {
         .execute();
 
       // Create group with roles
-      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const roles = [
+        { id: new UUID(role1Id), name: 'Admin Role', description: 'Administrator role' },
+        { id: new UUID(role2Id), name: 'User Role', description: 'Standard user role' },
+      ];
       const group = createMockGroup({
         name: 'Group with Roles',
-        roleIds,
+        roles,
       });
 
       const savedGroup = await groupRepo.save(group);
 
       // Verify the group was saved with roles
-      expect(savedGroup.getRoleIds()).toHaveLength(2);
-      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
-      expect(savedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+      expect(savedGroup.getRoles()).toHaveLength(2);
+      expect(savedGroup.getRoles().map(r => r.id.attributes.value)).toContain(role1Id);
+      expect(savedGroup.getRoles().map(r => r.id.attributes.value)).toContain(role2Id);
+      expect(savedGroup.getRoles().find(r => r.id.attributes.value === role1Id)?.name).toBe('Admin Role');
+      expect(savedGroup.getRoles().find(r => r.id.attributes.value === role2Id)?.name).toBe('User Role');
 
       // Verify roles are in the database
       const dbRoles = await db
@@ -865,7 +858,7 @@ describe('PgGroupRepo', () => {
       expect(dbRoleIds).toContain(role2Id);
     });
 
-    it('should retrieve group with roleIds when fetching by ID', async () => {
+    it('should retrieve group with roles when fetching by ID', async () => {
       // Create test roles
       const role1Id = '550e8400-e29b-41d4-a716-446655440007';
       const role2Id = '550e8400-e29b-41d4-a716-446655440008';
@@ -876,6 +869,7 @@ describe('PgGroupRepo', () => {
           {
             id: role1Id,
             name: 'Manager Role',
+            description: 'Manager description',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -883,6 +877,7 @@ describe('PgGroupRepo', () => {
           {
             id: role2Id,
             name: 'Developer Role',
+            description: 'Developer description',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -891,36 +886,39 @@ describe('PgGroupRepo', () => {
         .execute();
 
       // Create and save group with roles
-      const roleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const roles = [
+        { id: new UUID(role1Id), name: 'Manager Role', description: 'Manager description' },
+        { id: new UUID(role2Id), name: 'Developer Role', description: 'Developer description' },
+      ];
       const group = createMockGroup({
         name: 'Fetch Test Group',
-        roleIds,
+        roles,
       });
       const savedGroup = await groupRepo.save(group);
 
-      // Fetch the group and verify roleIds
+      // Fetch the group and verify roles
       const fetchedGroup = await groupRepo.getById(savedGroup.id);
 
       expect(fetchedGroup).not.toBeNull();
-      expect(fetchedGroup!.getRoleIds()).toHaveLength(2);
-      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role1Id);
-      expect(fetchedGroup!.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
+      expect(fetchedGroup!.getRoles()).toHaveLength(2);
+      expect(fetchedGroup!.getRoles().map(r => r.id.attributes.value)).toContain(role1Id);
+      expect(fetchedGroup!.getRoles().map(r => r.id.attributes.value)).toContain(role2Id);
     });
 
     it('should handle groups without roles', async () => {
       const group = createMockGroup({
         name: 'Group without Roles',
-        roleIds: [],
+        roles: [],
       });
 
       const savedGroup = await groupRepo.save(group);
-      expect(savedGroup.getRoleIds()).toHaveLength(0);
+      expect(savedGroup.getRoles()).toHaveLength(0);
 
       const fetchedGroup = await groupRepo.getById(savedGroup.id);
-      expect(fetchedGroup!.getRoleIds()).toHaveLength(0);
+      expect(fetchedGroup!.getRoles()).toHaveLength(0);
     });
 
-    it('should update roleIds when saving existing group', async () => {
+    it('should update roles when saving existing group', async () => {
       // Create test roles
       const role1Id = '550e8400-e29b-41d4-a716-446655440009';
       const role2Id = '550e8400-e29b-41d4-a716-446655440010';
@@ -932,6 +930,7 @@ describe('PgGroupRepo', () => {
           {
             id: role1Id,
             name: 'Role 1',
+            description: 'First role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -939,6 +938,7 @@ describe('PgGroupRepo', () => {
           {
             id: role2Id,
             name: 'Role 2',
+            description: 'Second role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -946,6 +946,7 @@ describe('PgGroupRepo', () => {
           {
             id: role3Id,
             name: 'Role 3',
+            description: 'Third role',
             createdBy: systemUserId,
             updatedBy: systemUserId,
             moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -954,25 +955,31 @@ describe('PgGroupRepo', () => {
         .execute();
 
       // Create group with initial roles
-      const initialRoleIds = [new UUID(role1Id), new UUID(role2Id)];
+      const initialRoles = [
+        { id: new UUID(role1Id), name: 'Role 1', description: 'First role' },
+        { id: new UUID(role2Id), name: 'Role 2', description: 'Second role' },
+      ];
       const group = createMockGroup({
         name: 'Update Roles Test',
-        roleIds: initialRoleIds,
+        roles: initialRoles,
       });
       const savedGroup = await groupRepo.save(group);
 
       // Update with different roles
-      const updatedRoleIds = [new UUID(role2Id), new UUID(role3Id)];
+      const updatedRoles = [
+        { id: new UUID(role2Id), name: 'Role 2', description: 'Second role' },
+        { id: new UUID(role3Id), name: 'Role 3', description: 'Third role' },
+      ];
       const fetchedGroup = await groupRepo.getById(savedGroup.id);
-      fetchedGroup!.assignRoles(updatedRoleIds, new UUID(systemUserId));
+      fetchedGroup!.assignRoles(updatedRoles, new UUID(systemUserId));
 
       const updatedGroup = await groupRepo.save(fetchedGroup!);
 
       // Verify roles were updated
-      expect(updatedGroup.getRoleIds()).toHaveLength(2);
-      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role2Id);
-      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).toContain(role3Id);
-      expect(updatedGroup.getRoleIds().map(r => r.attributes.value)).not.toContain(role1Id);
+      expect(updatedGroup.getRoles()).toHaveLength(2);
+      expect(updatedGroup.getRoles().map(r => r.id.attributes.value)).toContain(role2Id);
+      expect(updatedGroup.getRoles().map(r => r.id.attributes.value)).toContain(role3Id);
+      expect(updatedGroup.getRoles().map(r => r.id.attributes.value)).not.toContain(role1Id);
 
       // Verify in database
       const dbRoles = await db
@@ -987,7 +994,7 @@ describe('PgGroupRepo', () => {
       expect(dbRoleIds).toContain(role3Id);
       expect(dbRoleIds).not.toContain(role1Id);
     });
-    it('should clear all roleIds when saving existing group with empty set', async () => {
+    it('should clear all roles when saving existing group with empty set', async () => {
       // Arrange: create module roles
       const role1Id = '550e8400-e29b-41d4-a716-446655440012';
       await db
@@ -995,6 +1002,7 @@ describe('PgGroupRepo', () => {
         .values({
           id: role1Id,
           name: 'Temp Role',
+          description: 'Temporary role',
           createdBy: systemUserId,
           updatedBy: systemUserId,
           moduleId: '123e4567-e89b-12d3-a456-426614174000',
@@ -1004,7 +1012,7 @@ describe('PgGroupRepo', () => {
       // Create group with one role
       const group = createMockGroup({
         name: 'Clear Roles Test',
-        roleIds: [new UUID(role1Id)],
+        roles: [{ id: new UUID(role1Id), name: 'Temp Role', description: 'Temporary role' }],
       });
       const saved = await groupRepo.save(group);
 
@@ -1014,7 +1022,7 @@ describe('PgGroupRepo', () => {
       const updated = await groupRepo.save(fetched!);
 
       // Assert: in-memory and DB reflect zero roles
-      expect(updated.getRoleIds()).toHaveLength(0);
+      expect(updated.getRoles()).toHaveLength(0);
     });
   });
 
@@ -1113,9 +1121,7 @@ describe('PgGroupRepo', () => {
     });
 
     it('removes a user from a group', async () => {
-      await expect(
-        groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1)),
-      ).resolves.not.toThrow();
+      await expect(groupRepo.removeUserFromGroup(new UUID(testGroupId), new UUID(testUserId1))).resolves.not.toThrow();
     });
   });
 });

@@ -1,18 +1,18 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
-import user2FaRoutes from './user-2fa.route';
-import { buildFastifyTestServer } from '../tests/server-factory';
-import type { IdentityServiceDIContainer } from '../../../di';
 import type {
   IUser2FaService,
   User2FaRequest,
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
+import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
+import type { FastifyInstance } from 'fastify';
+import { createMockDiContainer, createMockUser2FaService } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import user2FaRoutes from './user-2fa.route';
 
 // Mock getAuthenticatedUser
 vi.mock('@intterra/http', async () => {
@@ -47,11 +47,7 @@ describe('user2Fa routes', () => {
   };
 
   beforeEach(async () => {
-    mockUser2FaService = {
-      send2FaCode: vi.fn(),
-      activate2Fa: vi.fn(),
-      deactivate2Fa: vi.fn(),
-    } as any;
+    mockUser2FaService = createMockUser2FaService();
 
     userPayload = {
       sessionId: 'session-123',
@@ -66,29 +62,10 @@ describe('user2Fa routes', () => {
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
     mockGetAuthenticatedUser.mockReturnValue(userPayload);
 
-    const di: IdentityServiceDIContainer = {
-      externalUserService: {} as any,
-      externalAuthRepo: {} as any,
-      tenantService: {} as any,
-      userService: {} as any,
-      groupService: {} as any,
-      roleService: {} as any,
-      moduleService: {} as any,
-      entraUserService: {} as any,
-      entraAuthRepo: {} as any,
-      authorizationManagementService: {} as any,
-      authorizationService: {} as any,
-      staffService: {} as any,
-      user2FaService: mockUser2FaService,
-      termsAndConditionsService: {} as any,
-      invitationService: {} as any,
-      passwordPolicy: {} as any,
-      notificationService: {} as any,
-      userMfaService: {} as any,
-    };
+    const diContainer = createMockDiContainer({ user2FaService: mockUser2FaService });
 
     fastify = buildFastifyTestServer();
-    fastify.decorate('diContainer', { getter: () => di });
+    fastify.decorate('diContainer', { getter: () => diContainer });
     fastify.register(user2FaRoutes, { prefix: '/user' });
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;
@@ -101,8 +78,7 @@ describe('user2Fa routes', () => {
     it('sends a 2FA activation code', async () => {
       mockUser2FaService.send2FaCode.mockResolvedValue('ok');
       const payload: User2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         email: 'user@example.com',
@@ -116,10 +92,7 @@ describe('user2Fa routes', () => {
       expect(JSON.parse(res.body)).toEqual({
         message: '2FA code sent successfully. Please check your email.',
       });
-      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining(payload),
-      );
+      expect(mockUser2FaService.send2FaCode).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
     });
   });
 
@@ -127,8 +100,7 @@ describe('user2Fa routes', () => {
     it('activates 2FA for user', async () => {
       mockUser2FaService.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
       const payload: UserActivate2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         email: 'user@example.com',
@@ -141,10 +113,7 @@ describe('user2Fa routes', () => {
       });
       expect(res.statusCode).toBe(200);
       expect(JSON.parse(res.body)).toEqual({ recoveryCodes: ['abc', 'def'] });
-      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining(payload),
-      );
+      expect(mockUser2FaService.activate2Fa).toHaveBeenCalledWith(expect.anything(), expect.objectContaining(payload));
     });
   });
 
@@ -152,8 +121,7 @@ describe('user2Fa routes', () => {
     it('deactivates 2FA for user', async () => {
       mockUser2FaService.deactivate2Fa.mockResolvedValue('Deactivated');
       const payload: UserDeactivate2FaRequest = {
-        tenantId: fixedTenantId.attributes
-          .value as `${string}-${string}-${string}-${string}-${string}`,
+        tenantId: fixedTenantId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         userId: fixedUserId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
         method: 'email',
         code: '123456',

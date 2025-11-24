@@ -1,8 +1,5 @@
-import type {
-  CauseOfFireListResponse,
-  ICauseOfFireRepository,
-  ICauseOfFireService,
-} from '@domain/interfaces';
+import type { CauseOfFire } from '@domain/entities';
+import type { ICauseOfFireRepository, ICauseOfFireService } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
@@ -13,23 +10,16 @@ export class CauseOfFireService implements ICauseOfFireService {
     private readonly causeOfFireRepo: ICauseOfFireRepository,
   ) {}
 
-  async getCauseOfFires(tenantId: UUID, principal: Principal): Promise<CauseOfFireListResponse> {
+  async getCauseOfFires(tenantId: UUID, principal: Principal): Promise<CauseOfFire[]> {
     await this.authz.enforceOrThrow(principal, 'cause-of-fire:read', {
       kind: 'cause-of-fire',
-      tenant: tenantId.attributes.value,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/cause-of-fire`,
     });
 
     const causeOfFires = await this.causeOfFireRepo.getByTenantId(tenantId);
 
-    return {
-      causeOfFires: causeOfFires.map(causeOfFire => ({
-        id: causeOfFire.id,
-        value: causeOfFire.attributes.value,
-        description: causeOfFire.attributes.description ?? null,
-        active: causeOfFire.attributes.active,
-      })),
-    };
+    return causeOfFires;
   }
 }

@@ -1,0 +1,32 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "rootDir": ".",
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "types": ["@fastify/swagger"],
+    "paths": {
+      "@src/*": ["./*"],
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"]
+    }
+  },
+  "include": [
+    "**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+  ],
+  "references": [
+    { "path": "../../lib/errors" },
+    { "path": "../../lib/shared-domain" },
+    { "path": "../../lib/authz" },
+    { "path": "../../lib/mediator" },
+    { "path": "../../lib/event-log" },
+    { "path": "../../lib/http" }
+  ]
+}

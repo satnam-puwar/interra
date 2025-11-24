@@ -1,4 +1,5 @@
 import type { Tenant } from '@domain/entities/tenant';
+import type { TenantListResponse, TenantResult, UserTenantListResponse } from '@domain/interfaces';
 
 export interface CreateTenantRequestDTO {
   name: string;
@@ -16,23 +17,7 @@ export interface CreateTenantRequestDTO {
   };
 }
 
-export interface TenantDTO {
-  id: string;
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
-  updatedBy: string;
-  attributes: {
-    name: string;
-    contactEmail: string;
-    contactNumber: string | null;
-    address: string | null;
-    isActive: boolean;
-    isPublic: boolean;
-  };
-}
-
-export function transformTenantToDTO(tenant: Tenant): TenantDTO {
+export function transformTenantToDTO(tenant: Tenant): TenantResult {
   return {
     id: tenant.id.attributes.value,
     createdAt: tenant.createdAt.toISOString(),
@@ -59,4 +44,112 @@ export interface TenantWithModulesDTO {
     description: string | null;
     isActive: boolean;
   }>;
+}
+
+/**
+ * Response DTO for tenant list endpoints
+ */
+export interface TenantListItemDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  attributes: {
+    name: string;
+    contactEmail: string;
+    contactNumber: string | null;
+    address: string | null;
+    isActive: boolean;
+    isPublic: boolean;
+    modules: Array<{
+      id: string;
+      name: string;
+      description: string | null;
+      isActive: boolean;
+    }>;
+  };
+}
+
+export interface TenantListResponseDTO {
+  tenants: TenantListItemDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Transforms a TenantListResponse from the service layer to a DTO for API responses.
+ * This ensures consistent response structure across multiple tenant list endpoints.
+ *
+ * @param response - The tenant list response from the service layer
+ * @returns Transformed DTO matching the API schema
+ */
+export function transformTenantListResponseToDTO(response: TenantListResponse): TenantListResponseDTO {
+  return {
+    tenants: response.tenants.map(tenant => ({
+      id: tenant.id,
+      createdAt: tenant.createdAt.toISOString(),
+      updatedAt: tenant.updatedAt.toISOString(),
+      attributes: {
+        name: tenant.name,
+        contactEmail: tenant.contactEmail,
+        contactNumber: tenant.contactNumber ?? null,
+        address: tenant.address ?? null,
+        isActive: tenant.isActive,
+        isPublic: tenant.isPublic,
+        modules: tenant.modules,
+      },
+    })),
+    pagination: response.pagination,
+  };
+}
+
+export interface UserTenantListItemDTO {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+  attributes: {
+    name: string;
+    contactEmail: string;
+    contactNumber: string | null;
+    address: string | null;
+    isActive: boolean;
+    isPublic: boolean;
+  };
+}
+
+export interface UserTenantListResponseDTO {
+  tenants: UserTenantListItemDTO[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
+/**
+ * Transforms a UserTenantListResponse to a UserTenantListResponseDTO (without modules).
+ * Used specifically for the /staff/:userId/tenants endpoint where module information is not needed.
+ *
+ * @param response - The user tenant list response from the service layer
+ * @returns Transformed DTO without modules field
+ */
+export function transformUserTenantListResponseToDTO(response: UserTenantListResponse): UserTenantListResponseDTO {
+  return {
+    tenants: response.tenants.map(tenant => ({
+      id: tenant.id,
+      createdAt: tenant.createdAt.toISOString(),
+      updatedAt: tenant.updatedAt.toISOString(),
+      attributes: {
+        name: tenant.name,
+        contactEmail: tenant.contactEmail,
+        contactNumber: tenant.contactNumber ?? null,
+        address: tenant.address ?? null,
+        isActive: tenant.isActive,
+        isPublic: tenant.isPublic,
+      },
+    })),
+    pagination: response.pagination,
+  };
 }

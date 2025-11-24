@@ -15,4 +15,6 @@ export interface UsersTable extends EntityTable {
   isActive: Generated<boolean>;
   twoFactorEnabled: Generated<boolean>;
   twoFactorMethod: Generated<UserTwoFactorMethod>;
+  isEmailVerified: Generated<boolean>;
+  accountExpiry: Date | null;
 }

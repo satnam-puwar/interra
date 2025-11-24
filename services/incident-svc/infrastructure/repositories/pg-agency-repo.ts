@@ -9,7 +9,7 @@ function reconstructAgency(agencyData: Selectable<IncidentDatabase['core.agencie
     {
       tenantId: new UUID(agencyData.tenantId),
       name: agencyData.name,
-      description: agencyData.description,
+      description: agencyData.description ?? undefined,
     },
     {
       id: new UUID(agencyData.id),
@@ -38,5 +38,18 @@ export class PgAgencyRepo implements IAgencyRepository {
       .execute();
 
     return agencies.map(reconstructAgency);
+  }
+
+  async getByIncidentId(incidentId: UUID, tenantId: UUID): Promise<Agency[]> {
+    const agencyDetails = await this._client
+      .selectFrom('core.incident_agencies as ia')
+      .innerJoin('core.agencies as a', 'a.id', 'ia.agencyId')
+      .selectAll('a')
+      .where('ia.incidentId', '=', incidentId.attributes.value)
+      .where('ia.tenantId', '=', tenantId.attributes.value)
+      .where('ia.deletedAt', 'is', null)
+      .execute();
+
+    return agencyDetails.map(reconstructAgency);
   }
 }

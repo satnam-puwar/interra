@@ -1,11 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { ForbiddenError, NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockTermsAndConditionsRepository } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { TermsAndConditionsService } from './terms-and-conditions';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TermsAndConditions } from '../../domain/entities/terms-and-conditions';
 import type { ITermsAndConditionsRepository } from '../../domain/interfaces/terms-and-conditions-repo';
 import type { UpsertTermsPayload } from '../../domain/interfaces/terms-and-conditions-service';
-import { TermsAndConditions } from '../../domain/entities/terms-and-conditions';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, ForbiddenError } from '@intterra/errors';
+import { TermsAndConditionsService } from './terms-and-conditions';
 
 describe('TermsAndConditionsService', () => {
   let service: TermsAndConditionsService;
@@ -30,12 +31,7 @@ describe('TermsAndConditionsService', () => {
   );
 
   beforeEach(() => {
-    mockRepository = {
-      getByTenantId: vi.fn(),
-      save: vi.fn(),
-      getById: vi.fn(),
-      getTenantSettings: vi.fn(),
-    } as MockedObject<ITermsAndConditionsRepository>;
+    mockRepository = createMockTermsAndConditionsRepository();
 
     service = new TermsAndConditionsService(mockRepository);
   });
@@ -284,9 +280,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.getById.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database connection failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -303,9 +297,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.save.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
+      await expect(service.enableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database save failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);
@@ -377,9 +369,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.getById.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database connection failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -396,9 +386,7 @@ describe('TermsAndConditionsService', () => {
       mockRepository.save.mockRejectedValue(error);
 
       // Act & Assert
-      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow(
-        'Database save failed',
-      );
+      await expect(service.disableTerms(termsId, tenantId, actorId)).rejects.toThrow('Database save failed');
 
       expect(mockRepository.getById).toHaveBeenCalledWith(new UUID(termsId));
       expect(mockRepository.save).toHaveBeenCalledWith(mockTermsAndConditions);

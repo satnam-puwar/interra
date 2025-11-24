@@ -1,38 +1,73 @@
 /* v8 ignore start */
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { getConfigFromEnvironment } from './config';
+import { buildServer } from './adapters/http/server';
+import { createIdentityServiceContainer } from './di';
 
 // Load environment variables from the .env file located in the current directory.
 dotenv.config({ path: path.resolve(__dirname, './.env') });
 
-import { buildServer } from './adapters/http/server';
-
 // Main function to start the server.
 async function startServer(): Promise<void> {
   try {
+    // Load and validate environment configuration
+    const config = getConfigFromEnvironment();
+
+    const container = await createIdentityServiceContainer({ config });
+
     // Build the Fastify server instance using the buildServer function.
-    const fastify = await buildServer();
+    const fastify = await buildServer({ config, diContainer: container });
+
+    // Graceful shutdown handling
+    const gracefulShutdown = async (signal: string): Promise<void> => {
+      fastify.log.info(`Received ${signal}, shutting down gracefully...`);
+
+      try {
+        // Close Fastify server
+        await fastify.close();
+        fastify.log.info('Server closed');
+
+        // Close the event log publisher
+        if (container?.eventLogPublisher != null) {
+          await container.eventLogPublisher?.close();
+          fastify.log.info('Event log publisher connection closed');
+        }
+
+        process.exit(0);
+      } catch (error) {
+        fastify.log.error('Error during graceful shutdown:', error);
+        process.exit(1);
+      }
+    };
+
+    // Register signal handlers
+    process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
 
     // Start the server and listen on the specified port and host.
-    fastify.listen(
+    void fastify.listen(
       {
-        port: parseInt(process.env.PORT ?? '3001'), // Port is retrieved from environment variables or defaults to 3001.
+        port: config.server.port,
         host: '0.0.0.0', // Host is set to allow connections from all network interfaces.
       },
-      (err, address) => {
+      (err: Error | null, address: string) => {
         // Handle errors during server startup.
         if (err != null) {
           fastify.log.error(err); // Log the error using Fastify's logger.
           process.exit(1); // Exit the process with a failure code.
         }
         // Log the server's listening address.
-        fastify.log.info(`Intterra Commercial API is now listening on ${address}`);
+        fastify.log.info(`Identity Service is now listening on ${address}`);
       },
     );
   } catch (error) {
     // Handle unexpected errors during server initialization.
-    console.error('Error starting server:', error); // Log the error to the console.
-    process.exit(1); // Exit the process with a failure code.
+    // Log the error to the console.
+    console.error('Error starting server:', error);
+
+    // Exit the process with a failure code.
+    process.exit(1);
   }
 }
 

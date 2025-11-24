@@ -12,7 +12,7 @@ describe('PgIncidentTypeRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let incidentTypeRepo: PgIncidentTypeRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   // Increase the timeout to 60 seconds (60000ms)
   beforeAll(async () => {
@@ -24,14 +24,19 @@ describe('PgIncidentTypeRepo', () => {
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({
@@ -50,7 +55,6 @@ describe('PgIncidentTypeRepo', () => {
       {
         tenantId: tenantId,
         value: 'Test Incident Type',
-        description: 'Test incident type description',
         active: true,
         ...overrides,
       },
@@ -228,7 +232,6 @@ describe('PgIncidentTypeRepo', () => {
 
       const typeWithoutDescription = createMockIncidentType({
         value: 'Type Without Description',
-        description: null,
       });
 
       await db
@@ -267,7 +270,7 @@ describe('PgIncidentTypeRepo', () => {
       const withoutDesc = result.find(it => it.attributes.value === 'Type Without Description');
 
       expect(withDesc?.attributes.description).toBe('This has a description');
-      expect(withoutDesc?.attributes.description).toBeNull();
+      expect(withoutDesc?.attributes.description).toBeUndefined();
     });
 
     it('should not return incident types from other tenants', async () => {
@@ -533,6 +536,13 @@ describe('PgIncidentTypeRepo', () => {
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
+    });
+  });
+
+  describe('getById', () => {
+    it('should return null for non-existent id', async () => {
+      const notFound = await incidentTypeRepo.getById(new UUID('00000000-0000-0000-0000-000000000000'));
+      expect(notFound).toBeNull();
     });
   });
 

@@ -6,3 +6,5 @@ dist
 .env
 .env.test
 /.pnpm-store/
+local.settings.json
+**/dist/

@@ -1,11 +1,12 @@
+import { createEntitySchema } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 
-const commandTeamItemSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
+export const commandTeamAttributes = Type.Object({
   name: Type.String(),
-  description: Type.Union([Type.String(), Type.Null()]),
+  description: Type.Optional(Type.String()),
+  tenantId: Type.String({ format: 'uuid' }),
 });
 
-export const commandTeamListResponseSchema = Type.Object({
-  commandTeams: Type.Array(commandTeamItemSchema),
-});
+export const commandTeamSchema = createEntitySchema(commandTeamAttributes);
+
+export const commandTeamListResponseSchema = Type.Array(commandTeamSchema);

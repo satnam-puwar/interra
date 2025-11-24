@@ -1,13 +1,13 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import type { FastifyInstance } from 'fastify';
-import userMfaRoutes from './user-mfa'; // adjust import path
-import { buildFastifyTestServer } from '../tests/server-factory';
-import type { IdentityServiceDIContainer } from '../../../di';
 import type { IUserMfaService } from '@domain/interfaces/user-mfa-service';
+import type { Principal } from '@intterra/authz';
 import type { AppTokenPayload } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { Principal } from '@intterra/authz';
+import type { FastifyInstance } from 'fastify';
+import { createMockDiContainer, createMockUserMfaService } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildFastifyTestServer } from '../tests/server-factory';
+import userMfaRoutes from './user-mfa'; // adjust import path
 
 // Mock getAuthenticatedUser
 vi.mock('@intterra/http', async () => {
@@ -58,10 +58,7 @@ describe('userMfa routes', () => {
   }
 
   beforeEach(async () => {
-    mockUserMfaService = {
-      addMfa: vi.fn(),
-      getMfaByUserId: vi.fn(),
-    };
+    mockUserMfaService = createMockUserMfaService();
 
     userPayload = {
       sessionId: 'session-123',
@@ -76,26 +73,7 @@ describe('userMfa routes', () => {
     mockGetAuthenticatedUser = getAuthenticatedUser as any;
     mockGetAuthenticatedUser.mockReturnValue(userPayload);
 
-    const di: IdentityServiceDIContainer = {
-      externalUserService: {} as any,
-      externalAuthRepo: {} as any,
-      tenantService: {} as any,
-      userService: {} as any,
-      groupService: {} as any,
-      roleService: {} as any,
-      moduleService: {} as any,
-      entraUserService: {} as any,
-      entraAuthRepo: {} as any,
-      authorizationManagementService: {} as any,
-      authorizationService: {} as any,
-      staffService: {} as any,
-      userMfaService: mockUserMfaService,
-      user2FaService: {} as any,
-      termsAndConditionsService: {} as any,
-      invitationService: {} as any,
-      passwordPolicy: {} as any,
-      notificationService: {} as any,
-    };
+    const di = createMockDiContainer({ userMfaService: mockUserMfaService });
 
     fastify = buildFastifyTestServer();
     fastify.decorate('diContainer', di);
@@ -165,10 +143,7 @@ describe('userMfa routes', () => {
         isEnabled: false,
       });
 
-      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(
-        fixedUserId.attributes.value,
-        expect.anything(),
-      );
+      expect(mockUserMfaService.getMfaByUserId).toHaveBeenCalledWith(fixedUserId.attributes.value, expect.anything());
     });
   });
 });

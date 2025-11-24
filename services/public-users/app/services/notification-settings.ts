@@ -11,11 +11,7 @@ export class NotificationSettingsService implements INotificationSettingsService
     return this.notificationSettingsRepo.getByUserId(userId);
   }
 
-  async updateNotificationSetting(
-    id: UUID,
-    enabled: boolean,
-    userId: UUID,
-  ): Promise<NotificationSetting> {
+  async updateNotificationSetting(id: UUID, enabled: boolean, userId: UUID): Promise<NotificationSetting> {
     const setting = await this.notificationSettingsRepo.getById(id);
     if (!setting) {
       throw new NotFoundError(`Notification setting with ID ${id.attributes.value} not found`);
@@ -35,11 +31,7 @@ export class NotificationSettingsService implements INotificationSettingsService
     return setting;
   }
 
-  async createNotificationSetting(
-    userId: UUID,
-    methodId: UUID,
-    triggerId: UUID,
-  ): Promise<NotificationSetting> {
+  async createNotificationSetting(userId: UUID, methodId: UUID, triggerId: UUID): Promise<NotificationSetting> {
     const setting = NotificationSetting.create({
       userId,
       methodId,

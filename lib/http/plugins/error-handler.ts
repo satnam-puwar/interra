@@ -8,6 +8,7 @@ import {
   BadValueError,
   UnprocessableEntityError,
   IncorrectCurrentPasswordError,
+  GoneError,
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -90,6 +91,14 @@ function mapErrorToResponse(error: Error): ErrorResponse {
     };
   }
 
+  if (error instanceof GoneError) {
+    return {
+      statusCode: 410,
+      error: 'Gone',
+      message: error.message || 'The requested resource is no longer available',
+    };
+  }
+
   // Default to 500 Internal Server Error for unhandled errors
   return {
     statusCode: 500,
@@ -104,11 +113,7 @@ function mapErrorToResponse(error: Error): ErrorResponse {
 /**
  * Error handler middleware for Fastify
  */
-export function errorHandlerPlugin(
-  error: FastifyError,
-  request: FastifyRequest,
-  reply: FastifyReply,
-): void {
+export function errorHandlerPlugin(error: FastifyError, request: FastifyRequest, reply: FastifyReply): void {
   request.log.error(error);
 
   if (error.validation) {
@@ -131,5 +136,10 @@ export function errorHandlerPlugin(
   }
 
   const errorResponse = mapErrorToResponse(error);
-  reply.status(errorResponse.statusCode).send(errorResponse);
+  // Include stack details in non-production environments for easier debugging in tests
+  const payload: ErrorResponse & { details?: unknown } = { ...errorResponse };
+  if (errorResponse.statusCode === 500 && process.env.NODE_ENV !== 'production') {
+    payload.details = { stack: (error as Error).stack };
+  }
+  reply.status(errorResponse.statusCode).send(payload);
 }

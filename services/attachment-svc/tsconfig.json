@@ -1,0 +1,20 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "baseUrl": ".",
+    "paths": {
+      "@src/*": ["./../attachment-svc/*"],
+      "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@config/*": ["infrastructure/config/*"],
+      "@features/*": ["./features/*"],
+      "@services/*": ["./services/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"],
+      "@tests/*": ["./tests/*"]
+    }
+  },
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

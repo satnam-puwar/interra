@@ -67,14 +67,8 @@ describe('notificationSettingsRoutes', () => {
   });
 
   it('PATCH /settings/notifications should update enabled state', async () => {
-    const mockMethod = new NotificationMethod(
-      new UUID('550e8400-e29b-41d4-a716-446655440002'),
-      'Email',
-    );
-    const mockTrigger = new NotificationTrigger(
-      new UUID('550e8400-e29b-41d4-a716-446655440003'),
-      'OnLogin',
-    );
+    const mockMethod = new NotificationMethod(new UUID('550e8400-e29b-41d4-a716-446655440002'), 'Email');
+    const mockTrigger = new NotificationTrigger(new UUID('550e8400-e29b-41d4-a716-446655440003'), 'OnLogin');
     const mockSetting = new NotificationSetting({
       userId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
       methodId: mockMethod.id,
@@ -110,9 +104,7 @@ describe('notificationSettingsRoutes', () => {
       enabled: true,
       registeredAt: new Date(),
     });
-    notificationSettingsService.getUserNotificationSettings.mockResolvedValue([
-      { id: settingId, userId },
-    ]);
+    notificationSettingsService.getUserNotificationSettings.mockResolvedValue([{ id: settingId, userId }]);
     pushNotificationDeviceService.registerDevice.mockResolvedValue(device);
     const res = await fastify.inject({
       method: 'POST',

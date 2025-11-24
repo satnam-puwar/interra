@@ -5,8 +5,15 @@ export type * from './cause-of-fire-repo.interface';
 export type * from './cause-of-fire-service.interface';
 export type * from './command-team-repo.interface';
 export type * from './command-team-service.interface';
+export type * from './incident-status-repo.interface';
+export type * from './incident-status-service.interface';
 export type * from './county-repo.interface';
 export type * from './county-service.interface';
 export type * from './incident-type-repo.interface';
 export type * from './incident-type-service.interface';
+export type * from './incident-repo.interface';
+export type * from './incident-service.interface';
+export type * from './perimeter-repo.interface';
+export type * from './wildfire-metadata-repo.interface';
+export type * from './resource-url-repo.interface';
 /* v8 ignore end */

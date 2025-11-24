@@ -18,6 +18,7 @@ process.env.EXTERNALAUTH_CLIENT_ID = 'test-client-id';
 process.env.EXTERNALAUTH_CLIENT_SECRET = 'test-client-secret';
 process.env.EXTERNALAUTH_REDIRECT_URI = 'http://localhost:9000/callback';
 process.env.EXTERNALAUTH_API_KEY = 'test-api-key';
+process.env.EXTERNALAUTH_SUPER_KEY = 'test-super-key';
 
 // Mock fetch globally
 const fetchMock = vi.fn();
@@ -156,9 +157,7 @@ describe('PgUser2FaRepo', () => {
     });
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi
-        .fn()
-        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+      json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     fetchMock.mockResolvedValueOnce({ status: 200 });
     const body: UserDeactivate2FaRequest = {
@@ -206,9 +205,7 @@ describe('PgUser2FaRepo', () => {
   it('throws if requested method is not enabled for user', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi
-        .fn()
-        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'sms' }] } } }),
+      json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'sms' }] } } }),
     });
     const body: UserDeactivate2FaRequest = {
       tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
@@ -216,17 +213,13 @@ describe('PgUser2FaRepo', () => {
       method: 'email',
       code: '123456',
     };
-    await expect(repo.deactivate2Fa(body)).rejects.toThrow(
-      'Requested 2FA method "email" is not enabled for this user',
-    );
+    await expect(repo.deactivate2Fa(body)).rejects.toThrow('Requested 2FA method "email" is not enabled for this user');
   });
 
   it('throws if deactivate fetch fails', async () => {
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi
-        .fn()
-        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+      json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     fetchMock.mockResolvedValueOnce({ status: 400 });
     const body: UserDeactivate2FaRequest = {
@@ -259,9 +252,7 @@ describe('PgUser2FaRepo', () => {
       method: 'email',
       email: 'testuser@example.com',
     };
-    await expect(repo.send2FaCode(body)).rejects.toThrow(
-      'Failed to send 2FA code: 400 Bad Request',
-    );
+    await expect(repo.send2FaCode(body)).rejects.toThrow('Failed to send 2FA code: 400 Bad Request');
   });
 
   it('does not activate 2FA if FusionAuth returns error', async () => {
@@ -414,9 +405,7 @@ describe('PgUser2FaRepo', () => {
     // Now try to deactivate, but mock the external calls to fail at the right point
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi
-        .fn()
-        .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+      json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
     fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });

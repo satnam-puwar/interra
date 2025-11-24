@@ -11,8 +11,8 @@ const termsAndConditionsResponseSchema = Type.Object({
   id: Type.String(),
   createdAt: Type.String({ format: 'date-time' }),
   updatedAt: Type.String({ format: 'date-time' }),
-  createdBy: Type.String(),
-  updatedBy: Type.String(),
+  createdBy: Type.String({ format: 'uuid' }),
+  updatedBy: Type.String({ format: 'uuid' }),
   attributes: Type.Object({
     tenantId: Type.String({ format: 'uuid' }),
     version: Type.String(),
@@ -103,16 +103,12 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
         tenantId: new UUID(params.tenantId), // Use tenantId from URL parameter
         actorId: new UUID(authUser.userId.attributes.value),
         ...(body.isActive !== undefined && { isActive: body.isActive }),
-        ...(body.id !== undefined &&
-          body.id !== null &&
-          body.id !== '' && { id: new UUID(body.id) }),
+        ...(body.id !== undefined && body.id !== null && body.id !== '' && { id: new UUID(body.id) }),
       };
 
       const result = await request.diContainer.termsAndConditionsService.upsertTerms(payload);
 
-      return reply
-        .status(body.id !== undefined && body.id !== null ? 200 : 201)
-        .send(transformTermsToDTO(result));
+      return reply.status(body.id !== undefined && body.id !== null ? 200 : 201).send(transformTermsToDTO(result));
     },
   );
   interface GetTermsQuery {
