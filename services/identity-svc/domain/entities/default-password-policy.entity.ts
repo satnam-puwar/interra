@@ -112,9 +112,9 @@ export class DefaultPasswordPolicy extends Entity<DefaultPasswordAttributes> {
    * @throws {BadValueError} If validation fails
    */
   private static validateAttributes(attributes: DefaultPasswordAttributes): void {
-    // Validate minimum length
-    if (attributes.minLength < 1) {
-      throw new BadValueError('Minimum password length must be at least 1');
+    // Validate minimum length (enforce at least 8 characters)
+    if (attributes.minLength < 8) {
+      throw new BadValueError('Minimum password length must be at least 8');
     }
 
     // Validate maximum length is not less than minimum length

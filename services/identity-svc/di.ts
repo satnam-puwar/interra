@@ -203,6 +203,8 @@ export async function createIdentityServiceContainer({
     externalAuthRepository,
     roleRepo,
     passwordValidationService,
+    passwordPolicyRepo,
+    defaultPasswordPolicyRepo,
   );
   const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(

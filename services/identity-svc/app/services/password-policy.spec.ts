@@ -87,12 +87,12 @@ describe('PasswordPolicyService', () => {
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.minLength).toBe(payload.minLength);
       expect(savedAttrs.maxLength).toBe(payload.maxLength);
-      expect(savedAttrs.enforceHistory).toBe(true);
-      expect(savedAttrs.historyCount).toBe(5);
-      expect(savedAttrs.enableMaxAge).toBe(true);
-      expect(savedAttrs.maxAgeDays).toBe(90);
-      expect(savedAttrs.enableMinAge).toBe(true);
-      expect(savedAttrs.minAgeDays).toBe(30);
+      expect(savedAttrs.history.enabled).toBe(true);
+      expect(savedAttrs.history.count).toBe(5);
+      expect(savedAttrs.maxAge.enabled).toBe(true);
+      expect(savedAttrs.maxAge.days).toBe(90);
+      expect(savedAttrs.minAge.enabled).toBe(true);
+      expect(savedAttrs.minAge.days).toBe(30);
       expect(result.attributes.minLength).toBe(8);
     });
 
@@ -123,12 +123,12 @@ describe('PasswordPolicyService', () => {
       // maxLength should be Math.max(minLength + 1, 256)
       expect(savedAttrs.maxLength).toBeGreaterThan(payload.minLength);
       expect(savedAttrs.maxLength).toBe(Math.max(payload.minLength + 1, 256));
-      expect(savedAttrs.enforceHistory).toBe(false);
-      expect(savedAttrs.historyCount).toBe(null);
-      expect(savedAttrs.enableMaxAge).toBe(false);
-      expect(savedAttrs.maxAgeDays).toBe(null);
-      expect(savedAttrs.enableMinAge).toBe(false);
-      expect(savedAttrs.minAgeDays).toBe(null);
+      expect(savedAttrs.history.enabled).toBe(false);
+      expect(savedAttrs.history.count).toBeUndefined();
+      expect(savedAttrs.maxAge.enabled).toBe(false);
+      expect(savedAttrs.maxAge.days).toBeUndefined();
+      expect(savedAttrs.minAge.enabled).toBe(false);
+      expect(savedAttrs.minAge.days).toBeUndefined();
     });
 
     it('throws if maxLength < minLength', async () => {
