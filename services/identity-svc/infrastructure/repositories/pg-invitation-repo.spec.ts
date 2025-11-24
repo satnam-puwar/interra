@@ -803,6 +803,144 @@ describe('PgInvitationRepo', async () => {
     expect(usageRes?.analytics.totalUsage).toBeGreaterThanOrEqual(1);
   });
 
+  it('verifyEmailToken: returns true, nullifies token and sets user as verified', async () => {
+    // create a guest invitation
+    const created = await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'guest-verify-email@example.com',
+        token: 'email-verif-1',
+        linkExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const idUUID = created[0].id as UUID;
+
+    // create a user that will be associated with the acceptedUserId
+    const acceptedUserId = new UUID();
+    await db
+      .insertInto('identity.users')
+      .values({
+        id: acceptedUserId.attributes.value,
+        authId: acceptedUserId.attributes.value,
+        firstName: 'Accepted',
+        lastName: 'User',
+        email: 'accepted@example.com',
+        username: `accepted-${acceptedUserId.attributes.value}`,
+        phoneNumber: null,
+        isActive: true,
+        isEmailVerified: false,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+        tenantId: systemUserId,
+      })
+      .execute();
+
+    // mark the guest invitation as accepted and set the emailVerificationToken
+    await invitationRepo.markGuestInvitationAsAccepted(idUUID, acceptedUserId, new Date(), 'email-verif-1');
+
+    // verify
+    const ok = await invitationRepo.verifyEmailToken('email-verif-1');
+    expect(ok).toBe(true);
+
+    // token should be nulled
+    const row = await db
+      .selectFrom('identity.guest_invitations')
+      .where('id', '=', idUUID.attributes.value)
+      .selectAll()
+      .executeTakeFirstOrThrow();
+    expect(row.emailVerificationToken).toBeNull();
+
+    // user should be marked as email verified
+    const userRow = await db
+      .selectFrom('identity.users')
+      .where('id', '=', acceptedUserId.attributes.value)
+      .selectAll()
+      .executeTakeFirstOrThrow();
+    expect(userRow.isEmailVerified).toBe(true);
+  });
+
+  it('verifyEmailToken: returns false for missing token', async () => {
+    const res = await invitationRepo.verifyEmailToken('no-such-token');
+    expect(res).toBe(false);
+  });
+
+  it('verifyEmailToken: returns false when link expired or account expired or revoked', async () => {
+    // expired link
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'expired-link@example.com',
+        token: 'expired-link-token',
+        linkExpiresAt: new Date(Date.now() - 1000 * 60 * 60), // past
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const expiredRes = await invitationRepo.verifyEmailToken('expired-link-token');
+    expect(expiredRes).toBe(false);
+
+    // revoked
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'revoked@example.com',
+        token: 'revoked-token',
+        linkExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    // mark as revoked directly
+    await db
+      .updateTable('identity.guest_invitations')
+      .set({ revokedAt: new Date(), updatedAt: new Date() })
+      .where('token', '=', 'revoked-token')
+      .execute();
+
+    const revokedRes = await invitationRepo.verifyEmailToken('revoked-token');
+    expect(revokedRes).toBe(false);
+
+    // account expired (both link and account expirations in the past, link <= account to satisfy DB check)
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'acct-expired@example.com',
+        token: 'acct-expired-token',
+        linkExpiresAt: new Date(Date.now() - 1000 * 60 * 60 * 2), // past
+        accountExpiresAt: new Date(Date.now() - 1000 * 60 * 60), // past but >= linkExpiresAt
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const acctExpiredRes = await invitationRepo.verifyEmailToken('acct-expired-token');
+    expect(acctExpiredRes).toBe(false);
+  });
+
   it('createInvitation with roles and groups: persists associations and enrich returns them', async () => {
     // insert role and group to reference (roles require a module and tenant_modules link)
     const roleId = new UUID();

@@ -599,6 +599,27 @@ describe('InvitationService', () => {
     });
   });
 
+  describe('verifyGuestInvitationToken', () => {
+    it('returns true when repository verifies token as valid', async () => {
+      (invitationRepo.verifyEmailToken as any).mockResolvedValueOnce(true);
+      const res = await service.verifyGuestInvitationToken('valid-token');
+      expect(res).toBe(true);
+      expect(invitationRepo.verifyEmailToken).toHaveBeenCalledWith('valid-token');
+    });
+
+    it('returns false when repository verifies token as invalid', async () => {
+      (invitationRepo.verifyEmailToken as any).mockResolvedValueOnce(false);
+      const res = await service.verifyGuestInvitationToken('bad-token');
+      expect(res).toBe(false);
+      expect(invitationRepo.verifyEmailToken).toHaveBeenCalledWith('bad-token');
+    });
+
+    it('propagates errors thrown by the repository', async () => {
+      (invitationRepo.verifyEmailToken as any).mockRejectedValueOnce(new Error('db fail'));
+      await expect(service.verifyGuestInvitationToken('err-token')).rejects.toThrow('db fail');
+    });
+  });
+
   describe('acceptGuestInvitation', () => {
     const enrichedBase = (): any => ({
       id: new UUID(),
