@@ -3,7 +3,6 @@ import type { IDefaultPasswordRepository } from '@domain/interfaces/default-pass
 import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
 
 export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -38,13 +37,11 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
     );
   }
 
-  async get(): Promise<DefaultPasswordPolicy> {
+  async get(): Promise<DefaultPasswordPolicy | null> {
     // Get the single default password policy record
     const policy = await this._client.selectFrom('identity.default_password_policy').selectAll().executeTakeFirst();
 
-    if (!policy) {
-      throw new NotFoundError('Default password policy not found');
-    }
+    if (!policy) return null;
 
     return PgDefaultPasswordRepo.mapToDefaultPasswordPolicy(policy as DefaultPasswordPolicyRow);
   }

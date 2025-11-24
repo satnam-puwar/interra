@@ -19,8 +19,6 @@ import type { IOauth2Repository } from '@domain/interfaces';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import type { PasswordAttributes } from '@domain/entities/password-policy';
-import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
-import type { ExternalTenantPasswordPolicy } from '@domain/interfaces/oauth2-repo';
 import {
   BadValueError,
   ConfigurationError,
@@ -33,55 +31,6 @@ import { validatePagination } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { PasswordValidationService } from './password-validation.service';
-
-/**
- * Maps a DefaultPasswordPolicy to ExternalTenantPasswordPolicy for use with external auth.
- */
-function mapDefaultToExternalPasswordPolicy(globalDefault: DefaultPasswordPolicy): ExternalTenantPasswordPolicy {
-  return {
-    minLength: globalDefault.attributes.minLength,
-    maxLength: globalDefault.attributes.maxLength,
-    requireUppercase: globalDefault.attributes.requireUppercase,
-    requireLowercase: globalDefault.attributes.requireLowercase,
-    requireNumber: globalDefault.attributes.requireNumber,
-    requireSpecialChar: globalDefault.attributes.requireSpecialChar,
-    enforceHistory: globalDefault.attributes.history.enabled,
-    historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
-    enableMaxAge: globalDefault.attributes.maxAge.enabled,
-    maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
-    enableMinAge: globalDefault.attributes.minAge.enabled,
-    minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
-    requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
-  };
-}
-
-/**
- * Maps a DefaultPasswordPolicy to PasswordAttributes for creating per-tenant password policies.
- */
-function mapDefaultToPasswordAttributes(globalDefault: DefaultPasswordPolicy, tenantId: string): PasswordAttributes {
-  return {
-    tenantId,
-    minLength: globalDefault.attributes.minLength,
-    maxLength: globalDefault.attributes.maxLength,
-    requireUppercase: globalDefault.attributes.requireUppercase,
-    requireLowercase: globalDefault.attributes.requireLowercase,
-    requireNumber: globalDefault.attributes.requireNumber,
-    requireSpecialChar: globalDefault.attributes.requireSpecialChar,
-    history: {
-      enabled: globalDefault.attributes.history.enabled,
-      count: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
-    },
-    maxAge: {
-      enabled: globalDefault.attributes.maxAge.enabled,
-      days: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
-    },
-    minAge: {
-      enabled: globalDefault.attributes.minAge.enabled,
-      days: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
-    },
-    requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
-  };
-}
 
 export function transformToDTO(input: {
   id: UUID;
@@ -155,20 +104,27 @@ export class TenantService implements ITenantService {
     }
 
     // Fetch global/default password policy first - validate BEFORE creating external tenant
-    let globalDefault: DefaultPasswordPolicy | null = null;
-    try {
-      globalDefault = await this.defaultPasswordRepository.get();
-    } catch (error) {
-      if (error instanceof NotFoundError) {
-        // Allow tenant creation without global password policy
-        globalDefault = null;
-      } else {
-        throw error;
-      }
-    }
+    const globalDefault = await this.defaultPasswordRepository.get();
 
     // Map global default password policy to external tenant format
-    const passwordPolicy = globalDefault !== null ? mapDefaultToExternalPasswordPolicy(globalDefault) : undefined;
+    const passwordPolicy =
+      globalDefault !== null
+        ? {
+            minLength: globalDefault.attributes.minLength,
+            maxLength: globalDefault.attributes.maxLength,
+            requireUppercase: globalDefault.attributes.requireUppercase,
+            requireLowercase: globalDefault.attributes.requireLowercase,
+            requireNumber: globalDefault.attributes.requireNumber,
+            requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+            enforceHistory: globalDefault.attributes.history.enabled,
+            historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+            enableMaxAge: globalDefault.attributes.maxAge.enabled,
+            maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+            enableMinAge: globalDefault.attributes.minAge.enabled,
+            minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+            requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+          }
+        : undefined;
 
     let externalTenantId: UUID | null = null;
     let internalTenantId: UUID | null = null;
@@ -198,7 +154,28 @@ export class TenantService implements ITenantService {
 
       // Create per-tenant password policy from global default if it exists
       if (globalDefault !== null) {
-        const passwordAttrs = mapDefaultToPasswordAttributes(globalDefault, savedTenant.id.attributes.value);
+        const passwordAttrs: PasswordAttributes = {
+          tenantId: savedTenant.id.attributes.value,
+          minLength: globalDefault.attributes.minLength,
+          maxLength: globalDefault.attributes.maxLength,
+          requireUppercase: globalDefault.attributes.requireUppercase,
+          requireLowercase: globalDefault.attributes.requireLowercase,
+          requireNumber: globalDefault.attributes.requireNumber,
+          requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+          history: {
+            enabled: globalDefault.attributes.history.enabled,
+            count: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+          },
+          maxAge: {
+            enabled: globalDefault.attributes.maxAge.enabled,
+            days: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+          },
+          minAge: {
+            enabled: globalDefault.attributes.minAge.enabled,
+            days: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+          },
+          requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+        };
 
         const newPolicyId = new UUID();
         passwordPolicyId = newPolicyId;
