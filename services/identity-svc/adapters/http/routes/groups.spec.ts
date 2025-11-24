@@ -105,7 +105,6 @@ describe('group routes', () => {
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
-      userMfaService: {} as any,
       user2FaService: {} as any, // Added mock user2FaService to satisfy the DI container
       staffService: {} as any,
       passwordPolicy: {} as any,
@@ -113,6 +112,8 @@ describe('group routes', () => {
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
+      loginPolicyService: {} as any,
+      loginPolicyRepo: {} as any,
       eventLogPublisher: mockEventPublisher,
       passwordValidationService: createMockPasswordValidationService(),
     };
@@ -1861,7 +1862,6 @@ describe('group routes', () => {
         authorizationService: mockAuthz,
         authorizationManagementService: {} as any,
         moduleService: {} as any,
-        userMfaService: {} as any,
         user2FaService: {} as any,
         staffService: {} as any,
         passwordPolicy: {} as any,
@@ -1869,6 +1869,8 @@ describe('group routes', () => {
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,
+        loginPolicyService: {} as any,
+        loginPolicyRepo: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),
         passwordValidationService: createMockPasswordValidationService(),
       };

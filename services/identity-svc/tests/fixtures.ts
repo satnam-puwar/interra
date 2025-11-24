@@ -9,6 +9,7 @@ import type {
   IInvitationNotifier,
   IInvitationRepository,
   IInvitationService,
+  ILoginPolicyService,
   IModuleService,
   INotificationRepo,
   INotificationService,
@@ -24,8 +25,6 @@ import type {
   ITermsAndConditionsService,
   IUser2FaRepository,
   IUser2FaService,
-  IUserMfaRepository,
-  IUserMfaService,
   IUserRepository,
   IUserService,
 } from '@domain/interfaces';
@@ -165,6 +164,10 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     sendAccountStatusEmail: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
     updateExternalTenantPasswordPolicy: vi.fn(),
+    getUserActions: vi.fn(),
+    unlockAccount: vi.fn(),
+    createUserAction: vi.fn(),
+    updateFailedAuthConfig: vi.fn(),
   };
 }
 
@@ -187,13 +190,6 @@ export function createMockTermsAndConditionsRepository(): MockedObject<ITermsAnd
     save: vi.fn(),
     getByTenantId: vi.fn(),
     getById: vi.fn(),
-  };
-}
-
-export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> {
-  return {
-    save: vi.fn(),
-    getByUserId: vi.fn(),
   };
 }
 
@@ -330,13 +326,6 @@ export function createMockStaffService(): MockedObject<IStaffService> {
   };
 }
 
-export function createMockUserMfaService(): MockedObject<IUserMfaService> {
-  return {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-}
-
 export function createMockUser2FaService(): MockedObject<IUser2FaService> {
   return {
     send2FaCode: vi.fn(),
@@ -426,6 +415,13 @@ export function createMockPasswordValidationService(): MockedObject<PasswordVali
   } as unknown as MockedObject<PasswordValidationService>;
 }
 
+export function createMockLoginPolicyService(): MockedObject<ILoginPolicyService> {
+  return {
+    getLoginPolicy: vi.fn(),
+    setLoginPolicy: vi.fn(),
+  };
+}
+
 export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier> {
   return {
     sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
@@ -446,10 +442,10 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     authorizationService: createMockAuthorizationService(),
     authorizationManagementService: createMockAuthorizationManagementService(),
     moduleService: createMockModuleService(),
-    userMfaService: createMockUserMfaService(),
     user2FaService: createMockUser2FaService(),
     staffService: createMockStaffService(),
     passwordPolicy: createMockPasswordPolicyService(),
+    loginPolicyService: createMockLoginPolicyService(),
     termsAndConditionsService: createMockTermsAndConditionsService(),
     invitationService: createMockInvitationService(),
     notificationService: createMockNotificationService(),

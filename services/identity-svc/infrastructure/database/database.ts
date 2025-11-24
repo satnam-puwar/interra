@@ -16,7 +16,6 @@ import type {
   TermsAndConditionsTranslationsTable,
 } from './schemas/terms-and-conditions-table';
 import type { TenantTncSettingsTable } from './schemas/tenant-tnc-settings-table';
-import type { UserMfaTable } from './schemas/user-mfa-table';
 import type { InvitationsTable } from './schemas/invitations-table';
 import type { InvitationRolesTable } from './schemas/invitation-roles-table';
 import type { InvitationLinkGroupsTable } from './schemas/invitation-groups-table';
@@ -32,6 +31,7 @@ import type { GuestInvitationRolesTable } from './schemas/guest-invitation-roles
 import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-groups-table';
 import type { StaffTenantsTable } from './schemas/staff-tenants-table';
 import type { PasswordResetRequestsTable } from './schemas/password-reset-requests-table';
+import type { TenantLoginPolicyTable } from './schemas/tenant-login-policy-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -50,7 +50,6 @@ export interface IdentityDatabase {
   'identity.terms_and_conditions': TermsAndConditionsTable;
   'identity.terms_and_conditions_translations': TermsAndConditionsTranslationsTable;
   'identity.tenant_tnc_settings': TenantTncSettingsTable;
-  'identity.user_mfa': UserMfaTable;
   'identity.invitations': InvitationsTable;
   'identity.invitation_roles': InvitationRolesTable;
   'identity.invitation_groups': InvitationLinkGroupsTable;
@@ -66,4 +65,5 @@ export interface IdentityDatabase {
   'identity.guest_invitation_groups': GuestInvitationGroupsTable;
   'identity.staff_tenants': StaffTenantsTable;
   'identity.password_reset_requests': PasswordResetRequestsTable;
+  'identity.tenant_login_policy': TenantLoginPolicyTable;
 }

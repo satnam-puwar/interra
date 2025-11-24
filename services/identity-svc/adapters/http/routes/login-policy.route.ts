@@ -1,0 +1,109 @@
+import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import { Type, type Static } from '@sinclair/typebox';
+import { errorResponseSchemas, describeResource } from '@intterra/http';
+import type { Resource } from '@intterra/authz';
+import { SERVICE_NAME } from 'service-name';
+import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
+import { transformLoginPolicyToDTO } from '@app/dtos/login-policy';
+
+const loginPolicyRequestSchema = Type.Object({
+  maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
+  lockDuration: Type.Number({ minimum: 1 }),
+  lockDurationUnit: Type.String(),
+  loginPolicyName: Type.String(),
+  loginPolicyDescription: Type.Optional(Type.String()),
+});
+
+const loginPolicyResponseSchema = Type.Object({
+  maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
+  lockDuration: Type.Number({ minimum: 1 }),
+  lockDurationUnit: Type.String(),
+  userActionId: Type.Union([Type.String(), Type.Null()]),
+});
+
+const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+  const { loginPolicyService } = fastify.diContainer;
+
+  // === Get login policy ===
+
+  fastify.get(
+    '/',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Get Login Policy',
+        description: 'Tenant admin can get login policy for their tenant',
+        tags: ['login-policy'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        response: {
+          200: loginPolicyResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          409: errorResponseSchemas[409],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'login-policy:get',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:get', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const result = await loginPolicyService.getLoginPolicy(principal, resolvedTenantId);
+      return reply.code(200).send(transformLoginPolicyToDTO(result));
+    },
+  );
+
+  // === Set login policy ===
+  fastify.post<{ Body: Static<typeof loginPolicyRequestSchema> }>(
+    '/',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Set Login Policy',
+        description: 'Tenant admin can set login policy for their tenant',
+        tags: ['login-policy'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        body: loginPolicyRequestSchema,
+        response: {
+          200: loginPolicyResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          409: errorResponseSchemas[409],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'login-policy:create',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:create', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const result = await loginPolicyService.setLoginPolicy(principal, {
+        tenantId: resolvedTenantId,
+        ...request.body,
+      });
+      return reply.code(200).send(transformLoginPolicyToDTO(result));
+    },
+  );
+};
+
+export default loginPolicyRoutes;

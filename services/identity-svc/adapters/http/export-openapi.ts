@@ -85,7 +85,6 @@ function createContainerStub(): IdentityServiceDIContainer {
     authorizationService: createServiceStub('authorizationService'),
     authorizationManagementService: createServiceStub('authorizationManagementService'),
     moduleService: createServiceStub('moduleService'),
-    userMfaService: createServiceStub('userMfaService'),
     staffService: createServiceStub('staffService'),
     passwordPolicy: createServiceStub('passwordPolicy'),
     defaultPasswordPolicy: createServiceStub('defaultPasswordPolicy'),
@@ -94,6 +93,8 @@ function createContainerStub(): IdentityServiceDIContainer {
     notificationService: createServiceStub('notificationService'),
     staffTenantRepo: createServiceStub('staffTenantRepo'),
     user2FaService: createServiceStub('user2FaService'),
+    loginPolicyService: createServiceStub('loginPolicyService'),
+    loginPolicyRepo: createServiceStub('loginPolicyRepo'),
     eventLogPublisher: createServiceStub('eventLogPublisher'),
     passwordValidationService: createServiceStub('passwordValidationService'),
   };

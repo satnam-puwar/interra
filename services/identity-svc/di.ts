@@ -15,10 +15,11 @@ import type {
   ITenantService,
   ITermsAndConditionsService,
   IUser2FaService,
-  IUserMfaService,
   IUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
+import type { ILoginPolicyService } from '@domain/interfaces/login-policy-service';
+import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 
@@ -29,7 +30,6 @@ import {
   PasswordPolicyService,
   RoleService,
   TenantService,
-  UserMfaService,
   UserService,
 } from '@app/services';
 import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
@@ -41,12 +41,14 @@ import { StaffService } from '@app/services/staff';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PasswordValidationService } from '@app/services/password-validation.service';
+import { LoginPolicyService } from '@app/services/login-policy.service';
 import type { IEntraRepository, IEntraService } from '@domain/interfaces';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { PgGroupRepo, PgModuleRepo, PgPasswordRepo, PgUserRepo } from '@infrastructure/repositories';
 import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
+import { PgLoginPolicyRepo } from '@infrastructure/repositories/pg-login-policy.repo';
 import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
@@ -54,7 +56,6 @@ import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
-import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import {
   addWatcherToEnforcer,
@@ -85,7 +86,6 @@ export interface IdentityServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
-  userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
   defaultPasswordPolicy: IDefaultPasswordPolicyService;
@@ -94,6 +94,8 @@ export interface IdentityServiceDIContainer {
   notificationService: INotificationService;
   staffTenantRepo: IStaffTenantRepository;
   user2FaService: IUser2FaService;
+  loginPolicyService: ILoginPolicyService;
+  loginPolicyRepo?: ILoginPolicyRepo;
   eventLogPublisher: IEventLogPublisher;
   passwordValidationService: PasswordValidationService;
 }
@@ -143,11 +145,11 @@ export async function createIdentityServiceContainer({
   const passwordPolicyRepo = new PgPasswordRepo(db);
   const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
-  const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
+  const loginPolicyRepo = new PgLoginPolicyRepo(db);
 
   // Create services
 
@@ -206,7 +208,6 @@ export async function createIdentityServiceContainer({
     passwordPolicyRepo,
     defaultPasswordPolicyRepo,
   );
-  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
     authorizationService,
     userRepo,
@@ -230,6 +231,12 @@ export async function createIdentityServiceContainer({
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
   const user2FaService = new User2FaService(authorizationService, user2FaRepo);
+  const loginPolicyService = new LoginPolicyService(
+    authorizationService,
+    loginPolicyRepo,
+    tenantService,
+    externalAuthRepository,
+  );
 
   const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
   const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
@@ -259,7 +266,6 @@ export async function createIdentityServiceContainer({
     authorizationService,
     authorizationManagementService,
     moduleService,
-    userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
     defaultPasswordPolicy: defaultPasswordPolicyService,
@@ -268,6 +274,8 @@ export async function createIdentityServiceContainer({
     notificationService,
     staffTenantRepo,
     user2FaService,
+    loginPolicyService,
+    loginPolicyRepo,
     eventLogPublisher: eventLogPublisher,
     passwordValidationService,
   };
