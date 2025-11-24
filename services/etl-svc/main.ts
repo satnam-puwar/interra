@@ -62,8 +62,13 @@ async function startHttpServer(
  * Start Temporal Worker (non-blocking)
  *
  * Database dependencies will be added in next PR
+ * @param onFailure - Optional callback to handle worker failure (for coordinated shutdown in "both" mode)
  */
-async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServiceDIContainer): Promise<Worker> {
+async function startTemporalWorker(
+  config: ServiceConfig,
+  _diContainer: ETLServiceDIContainer,
+  onFailure?: (error: unknown) => void,
+): Promise<Worker> {
   const worker = await createTemporalWorker(
     config,
     {
@@ -76,7 +81,12 @@ async function startTemporalWorker(config: ServiceConfig, _diContainer: ETLServi
   // Start worker in background (non-blocking)
   void runTemporalWorker(worker, logger).catch((error: unknown) => {
     logger.error({ err: error }, 'Temporal worker failed');
-    process.exit(1);
+    if (onFailure != null) {
+      onFailure(error);
+    } else {
+      // Worker-only mode: exit immediately
+      process.exit(1);
+    }
   });
 
   return worker;
@@ -283,20 +293,23 @@ async function runBoth(): Promise<void> {
   let fastify: FastifyInstance | undefined;
   let worker: Worker | undefined;
   let diContainer: ETLServiceDIContainer | undefined;
+  let isShuttingDown = false;
 
   try {
     const { config, diContainer: container } = await initializeService('both');
     diContainer = container;
 
-    // Start HTTP server
-    fastify = await startHttpServer(config, diContainer.authorizationService);
+    // Graceful shutdown handling (defined before starting components)
+    const gracefulShutdown = async (signal: string, reason?: string): Promise<void> => {
+      // Prevent multiple shutdown calls
+      if (isShuttingDown) {
+        logger.warn('Shutdown already in progress, ignoring signal');
+        return;
+      }
+      isShuttingDown = true;
 
-    // Start Temporal worker (non-blocking)
-    worker = await startTemporalWorker(config, diContainer);
-
-    // Graceful shutdown handling
-    const gracefulShutdown = async (signal: string): Promise<void> => {
-      logger.info(`Received ${signal}, shutting down gracefully...`);
+      const shutdownReason = reason != null ? ` (${reason})` : '';
+      logger.info(`Received ${signal}, shutting down gracefully...${shutdownReason}`);
 
       try {
         // Shutdown Temporal worker first
@@ -320,9 +333,24 @@ async function runBoth(): Promise<void> {
       }
     };
 
+    // Start HTTP server
+    fastify = await startHttpServer(config, diContainer.authorizationService);
+
+    // Start Temporal worker with coordinated shutdown on failure
+    worker = await startTemporalWorker(config, diContainer, (error: unknown) => {
+      logger.error(
+        { err: error },
+        '🔴 Temporal worker failed - triggering coordinated shutdown of both server and worker',
+      );
+      // Trigger graceful shutdown of both components
+      void gracefulShutdown('WORKER_FAILURE', 'worker component failed');
+    });
+
     // Register signal handlers
     process.on('SIGTERM', async () => gracefulShutdown('SIGTERM'));
     process.on('SIGINT', async () => gracefulShutdown('SIGINT'));
+
+    logger.info('✅ Service running in BOTH mode - HTTP server and Temporal worker active');
   } catch (error) {
     logger.error({ err: error }, 'Failed to start service');
     if (error instanceof Error) {

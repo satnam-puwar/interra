@@ -389,6 +389,14 @@ pnpm start:etl-svc -- --mode=worker
 - The separation is about whether the **Temporal worker** runs or not
 - In server-only mode, you can still schedule and trigger workflows - they just execute on separate worker processes
 
+**Failure Handling:**
+- **Server-only mode (`--mode=server`)**: If HTTP server fails, process exits
+- **Worker-only mode (`--mode=worker`)**: If worker fails, process exits
+- **Both mode (`--mode=both`)**: If either component fails, **coordinated graceful shutdown** of both components occurs
+  - This ensures both components stay in sync and prevents partial failures
+  - The orchestrator (Kubernetes, Docker, systemd) should be configured to restart the process
+  - This design prioritizes consistency over partial availability
+
 ### Testing
 
 ```bash
@@ -440,6 +448,91 @@ etl-svc-api:
 ### Kubernetes (Production)
 
 Deployment manifests will be added in a separate infrastructure repository.
+
+#### Recommended Deployment Patterns
+
+**Pattern 1: Separate Server and Worker Deployments (Recommended for Production)**
+
+```yaml
+# etl-svc-server deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc-server
+spec:
+  replicas: 3  # Scale HTTP servers independently
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=server"]
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+---
+# etl-svc-worker deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc-worker
+spec:
+  replicas: 2  # Scale workers independently based on workflow load
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=worker"]
+        resources:
+          requests:
+            memory: "512Mi"  # Workers may need more resources
+            cpu: "500m"
+```
+
+**Benefits:**
+- Independent scaling based on HTTP vs workflow processing needs
+- Worker failures don't impact HTTP server availability
+- Can deploy workers on different node pools with appropriate resources
+- Easier to monitor and debug issues
+
+**Pattern 2: Combined Deployment (Simpler)**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=both"]  # or omit (default)
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+```
+
+**Benefits:**
+- Simpler deployment configuration
+- Fewer moving parts
+- Good for development/staging environments
+- Automatic restart on component failure
+
+**Restart Policies:**
+
+For all modes, configure appropriate restart policies:
+```yaml
+spec:
+  restartPolicy: Always  # Kubernetes will restart on failure
+  # Or for Docker:
+  restart: unless-stopped
+```
 
 ---
 
