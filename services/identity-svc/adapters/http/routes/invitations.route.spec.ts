@@ -409,4 +409,113 @@ describe('invitations routes', () => {
       expect(res.statusCode).toBe(400);
     });
   });
+
+  describe('POST /invitations/accept', () => {
+    it('accepts an invitation token and returns 200', async (context: InvitationsTestContext) => {
+      const { userPayload, token } = context;
+      invitationService.acceptInvitation.mockResolvedValueOnce();
+
+      const payload = { token: 'invite-token-123' };
+
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/accept',
+        payload,
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(invitationService.acceptInvitation).toHaveBeenCalledTimes(1);
+
+      const [[calledToken, calledPrincipal, calledResolvedTenantId]] = (invitationService.acceptInvitation as any).mock
+        .calls;
+
+      expect(calledToken).toBe(payload.token);
+      // principal should include tenantId from the test payload
+      expect(calledPrincipal).toEqual(expect.objectContaining({ tenantId: userPayload.tenantId }));
+      // resolved tenant id should be the tenant UUID object we decorate on the request
+      expect(calledResolvedTenantId).toEqual(userPayload.tenantId);
+    });
+
+    it('returns 400 when token is missing', async (context: InvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const res = await fastify.inject({
+        method: 'POST',
+        url: '/invitations/accept',
+        payload: {},
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('GET /invitations/export', () => {
+    it('returns transformed json array on success', async (context: InvitationsTestContext) => {
+      const { userPayload, token } = context;
+
+      // Build a minimal domain-shaped Invitation entity matching transformInvitationExportToDTO
+      const invEntity = {
+        id: { attributes: { value: new UUID().attributes.value } },
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-02T00:00:00.000Z'),
+        isDeleted: false,
+        attributes: {
+          purpose: 'Recruitment',
+          targetAudience: 'ANY_AUTHENTICATED_USER',
+          expiresAt: new Date('2025-01-10T00:00:00.000Z'),
+          revokedAt: null,
+          lastUsedAt: null,
+          // roleIds/groupIds are arrays of UUID-like objects with attributes.value
+          roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+          groupIds: [{ attributes: { value: new UUID().attributes.value } }],
+        },
+      };
+
+      (invitationService as any).exportInvitations = vi.fn().mockResolvedValueOnce([invEntity] as any);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/export',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(Array.isArray(body)).toBe(true);
+      expect(body[0]).toHaveProperty('purpose', 'Recruitment');
+      // roles/groups in exported DTO should be arrays of UUID strings
+      expect(Array.isArray(body[0].roles)).toBe(true);
+      expect(Array.isArray(body[0].groups)).toBe(true);
+      expect((invitationService as any).exportInvitations).toHaveBeenCalledWith(
+        userPayload.tenantId,
+        expect.objectContaining({ tenantId: userPayload.tenantId }),
+      );
+    });
+
+    it('returns 500 when export fails', async (context: InvitationsTestContext) => {
+      const { token, userPayload } = context;
+      (invitationService as any).exportInvitations = vi.fn().mockRejectedValueOnce(new Error('export failure'));
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/export',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBeGreaterThanOrEqual(500);
+    });
+  });
 });
