@@ -1462,49 +1462,55 @@ export class PgInvitationRepo implements IInvitationRepository {
   }
 
   async verifyEmailToken(token: string): Promise<boolean> {
-    // Check the users table for the email token
-    const invitation = await this._client
-      .selectFrom('identity.guest_invitations')
-      .where('emailVerificationToken', '=', token)
-      .where('isDeleted', '=', false)
-      .select(['accountExpiresAt', 'linkExpiresAt', 'revokedAt', 'acceptedUserId'])
-      .executeTakeFirst();
-
-    if (invitation !== undefined) {
+    return this._client.transaction().execute(async trx => {
       const now = new Date();
-      // Check if the invitation is still valid
+
+      const invitation = await trx
+        .selectFrom('identity.guest_invitations')
+        .where('emailVerificationToken', '=', token)
+        .where('isDeleted', '=', false)
+        .select(['accountExpiresAt', 'linkExpiresAt', 'revokedAt', 'acceptedUserId'])
+        .executeTakeFirst();
+
       if (
-        invitation.linkExpiresAt > now &&
-        (invitation.accountExpiresAt === null || invitation.accountExpiresAt > now) &&
-        invitation.revokedAt === null
+        !invitation ||
+        invitation.revokedAt !== null ||
+        invitation.linkExpiresAt <= now ||
+        (invitation.accountExpiresAt !== null && invitation.accountExpiresAt <= now) ||
+        invitation.acceptedUserId == null
       ) {
-        await this._client.transaction().execute(async trx => {
-          // Nullify the emailVerificationToken
-          await trx
-            .updateTable('identity.guest_invitations')
-            .set({
-              emailVerificationToken: null,
-              updatedAt: new Date(),
-            })
-            .where('emailVerificationToken', '=', token)
-            .where('isDeleted', '=', false)
-            .execute();
-
-          await trx
-            .updateTable('identity.users')
-            .set({
-              isEmailVerified: true,
-              updatedAt: new Date(),
-            })
-            .where('id', '=', invitation.acceptedUserId)
-            .where('isDeleted', '=', false)
-            .execute();
-        });
-
-        return true;
+        return false;
       }
-    }
 
-    return false;
+      const updatedInvitation = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          emailVerificationToken: null,
+          updatedAt: now,
+        })
+        .where('emailVerificationToken', '=', token)
+        .where('isDeleted', '=', false)
+        .where('revokedAt', 'is', null)
+        .where('linkExpiresAt', '>', now)
+        .where(eb => eb.or([eb('accountExpiresAt', 'is', null), eb('accountExpiresAt', '>', now)]))
+        .returning(['acceptedUserId'])
+        .executeTakeFirst();
+
+      if (updatedInvitation?.acceptedUserId == null) {
+        return false;
+      }
+
+      await trx
+        .updateTable('identity.users')
+        .set({
+          isEmailVerified: true,
+          updatedAt: now,
+        })
+        .where('id', '=', updatedInvitation.acceptedUserId)
+        .where('isDeleted', '=', false)
+        .execute();
+
+      return true;
+    });
   }
 }
