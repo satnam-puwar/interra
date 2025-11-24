@@ -325,9 +325,6 @@ importers:
 
   services/etl-svc:
     dependencies:
-      '@azure/service-bus':
-        specifier: ^7.9.5
-        version: 7.9.5
       '@fastify/cors':
         specifier: ^11.1.0
         version: 11.1.0
