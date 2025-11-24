@@ -8,13 +8,28 @@ import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 function reconstructLoginPolicy(
   policyData: Selectable<IdentityDatabase['identity.tenant_login_policy']>,
 ): TenantLoginPolicy {
+  const lockDurationUnit = policyData.lockDurationUnit ?? 'MINUTES';
+  // Validate it's one of the valid values
+  const validUnits: Array<'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS'> = [
+    'MINUTES',
+    'HOURS',
+    'DAYS',
+    'WEEKS',
+    'MONTHS',
+    'YEARS',
+  ] as const;
+
+  if (!validUnits.includes(lockDurationUnit)) {
+    throw new Error(`Invalid lockDurationUnit: ${lockDurationUnit}`);
+  }
+
   return TenantLoginPolicy.create(
     {
       tenantId: new UUID(policyData.tenantId),
       userActionId: policyData.userActionId,
       maxFailedAttempts: policyData.maxFailedAttempts,
       lockDuration: policyData.lockDuration,
-      lockDurationUnit: policyData.lockDurationUnit ?? 'MINUTES',
+      lockDurationUnit: lockDurationUnit as 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS',
       loginPolicyName: policyData.loginPolicyName,
       loginPolicyDescription: policyData.loginPolicyDescription,
     },

@@ -7,7 +7,7 @@ export interface TenantLoginPolicyAttributes {
   userActionId?: string | undefined;
   maxFailedAttempts?: number | undefined;
   lockDuration?: number | undefined;
-  lockDurationUnit: string;
+  lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
   loginPolicyName?: string | undefined;
   loginPolicyDescription?: string | undefined;
 }
@@ -42,7 +42,7 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
     return this.attributes.lockDuration;
   }
 
-  get lockDurationUnit(): string {
+  get lockDurationUnit(): 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS' {
     return this.attributes.lockDurationUnit;
   }
 
@@ -54,7 +54,12 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
     return this.attributes.loginPolicyDescription;
   }
 
-  updatePolicy(maxFailedAttempts: number, lockDuration: number, lockDurationUnit: string, actorId: UUID): void {
+  updatePolicy(
+    maxFailedAttempts: number,
+    lockDuration: number,
+    lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS',
+    actorId: UUID,
+  ): void {
     if (maxFailedAttempts < 1) {
       throw new BadValueError('maxFailedAttempts must be at least 1');
     }
@@ -63,7 +68,7 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
       throw new BadValueError('lockDuration must be at least 1');
     }
 
-    const validUnits = ['MINUTES', 'HOURS', 'DAYS'];
+    const validUnits = ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
     if (!validUnits.includes(lockDurationUnit)) {
       throw new BadValueError(`lockDurationUnit must be one of: ${validUnits.join(', ')}`);
     }

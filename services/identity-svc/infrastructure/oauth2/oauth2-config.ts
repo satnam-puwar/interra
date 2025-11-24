@@ -6,17 +6,17 @@ export interface ExternalauthConfig {
   clientSecret: string;
   redirectUri?: string;
   apiKey?: string;
-  magicLoginTemplateId?: string | null;
+  magicLoginTemplateId: string;
   loginNotificationTemplateId?: string | null;
   passwordResetTemplateId?: string | null;
   superKey: string;
   passwordChangeTemplateId?: string | null;
   accountReenabledTemplateId?: string | null;
   accountDisabledTemplateId?: string | null;
-  accountLockCancelEmailTemplateId?: string | null;
-  accountLockEndEmailTemplateId?: string | null;
-  accountLockModifyEmailTemplateId?: string | null;
-  accountLockStartEmailTemplateId?: string | null;
+  accountLockCancelEmailTemplateId: string;
+  accountLockEndEmailTemplateId: string;
+  accountLockModifyEmailTemplateId: string;
+  accountLockStartEmailTemplateId: string;
 }
 
 export function getExternalauthConfig(): ExternalauthConfig {
@@ -48,16 +48,16 @@ export function getExternalauthConfig(): ExternalauthConfig {
     clientSecret: process.env.EXTERNALAUTH_CLIENT_SECRET,
     redirectUri: process.env.EXTERNALAUTH_REDIRECT_URI,
     apiKey: process.env.EXTERNALAUTH_API_KEY,
-    magicLoginTemplateId: process.env.MAGIC_LOGIN_TEMPLATE_ID ?? null,
+    magicLoginTemplateId: process.env.MAGIC_LOGIN_TEMPLATE_ID,
     loginNotificationTemplateId: process.env.LOGIN_NOTIFICATION_TEMPLATE_ID ?? null,
     passwordResetTemplateId: process.env.PASSWORD_RESET_TEMPLATE_ID ?? null,
-    superKey: process.env.EXTERNALAUTH_SUPER_KEY ?? null,
+    superKey: process.env.EXTERNALAUTH_SUPER_KEY,
     accountReenabledTemplateId: process.env.ACCOUNT_REENABLED_TEMPLATE_ID ?? null,
     accountDisabledTemplateId: process.env.ACCOUNT_DISABLED_TEMPLATE_ID ?? null,
-    accountLockCancelEmailTemplateId: process.env.ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID ?? null,
-    accountLockEndEmailTemplateId: process.env.ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID ?? null,
-    accountLockModifyEmailTemplateId: process.env.ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID ?? null,
-    accountLockStartEmailTemplateId: process.env.ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID ?? null,
+    accountLockCancelEmailTemplateId: process.env.ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID,
+    accountLockEndEmailTemplateId: process.env.ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID,
+    accountLockModifyEmailTemplateId: process.env.ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID,
+    accountLockStartEmailTemplateId: process.env.ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID,
     passwordChangeTemplateId: process.env.PASSWORD_CHANGE_TEMPLATE_ID ?? null,
   };
 

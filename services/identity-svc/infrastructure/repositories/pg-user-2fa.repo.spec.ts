@@ -24,7 +24,6 @@ process.env.ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID = 'test-account-lock-cancel-te
 process.env.ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID = 'test-account-lock-end-template-id';
 process.env.ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID = 'test-account-lock-modify-template-id';
 process.env.ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID = 'test-account-lock-start-template-id';
-process.env.TWO_FACTOR_EMAIL_TEMPLATE_ID = 'test-2fa-template-id';
 
 // Mock fetch globally
 const fetchMock = vi.fn();

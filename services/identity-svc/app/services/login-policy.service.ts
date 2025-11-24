@@ -40,7 +40,10 @@ export class LoginPolicyService implements ILoginPolicyService {
     });
 
     // Verify no policy exists
-    const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch(() => null);
+    const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch((error: unknown) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
     if (existingPolicy !== null) {
       throw new UniqueConstraintViolationError('Login policy already exists for this tenant');
     }
@@ -71,7 +74,12 @@ export class LoginPolicyService implements ILoginPolicyService {
     );
 
     // Check if existing policy has userActionId (shouldn't happen due to check above, but handle edge case)
-    const existingPolicyWithAction = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch(() => null);
+    const existingPolicyWithAction = await this.loginPolicyRepo
+      .getLoginPolicy(payload.tenantId)
+      .catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
     const existingUserActionId = existingPolicyWithAction?.userActionId;
 
     let userActionId: string;
@@ -99,10 +107,10 @@ export class LoginPolicyService implements ILoginPolicyService {
         preventLogin: true,
         temporal: true,
         userEmailingEnabled: true,
-        cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId ?? '',
-        endEmailTemplateId: this.config.accountLockEndEmailTemplateId ?? '',
-        modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId ?? '',
-        startEmailTemplateId: this.config.accountLockStartEmailTemplateId ?? '',
+        cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
+        endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
+        modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
+        startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
         tenantExternalAuthId,
       });
 

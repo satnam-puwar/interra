@@ -191,10 +191,10 @@ export interface CreateUserActionPayload {
   preventLogin: boolean;
   temporal: boolean;
   userEmailingEnabled: boolean;
-  cancelEmailTemplateId: string;
-  endEmailTemplateId: string;
-  modifyEmailTemplateId: string;
-  startEmailTemplateId: string;
+  cancelEmailTemplateId?: string | null;
+  endEmailTemplateId?: string | null;
+  modifyEmailTemplateId?: string | null;
+  startEmailTemplateId?: string | null;
   tenantExternalAuthId: string;
 }
 
@@ -206,7 +206,7 @@ export interface UpdateFailedAuthConfigPayload {
   tenantExternalAuthId: string;
   userActionId: string;
   lockDuration: number;
-  lockDurationUnit: string;
+  lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
   maxFailedAttempts: number;
 }
 

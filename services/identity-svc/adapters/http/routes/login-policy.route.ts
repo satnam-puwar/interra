@@ -9,7 +9,17 @@ import { transformLoginPolicyToDTO } from '@app/dtos/login-policy';
 const loginPolicyRequestSchema = Type.Object({
   maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
   lockDuration: Type.Number({ minimum: 1 }),
-  lockDurationUnit: Type.String(),
+  lockDurationUnit: Type.Union(
+    [
+      Type.Literal('MINUTES'),
+      Type.Literal('HOURS'),
+      Type.Literal('DAYS'),
+      Type.Literal('WEEKS'),
+      Type.Literal('MONTHS'),
+      Type.Literal('YEARS'),
+    ],
+    { description: 'Time unit for lock duration' },
+  ),
   loginPolicyName: Type.String(),
   loginPolicyDescription: Type.Optional(Type.String()),
 });
@@ -17,7 +27,14 @@ const loginPolicyRequestSchema = Type.Object({
 const loginPolicyResponseSchema = Type.Object({
   maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
   lockDuration: Type.Number({ minimum: 1 }),
-  lockDurationUnit: Type.String(),
+  lockDurationUnit: Type.Union([
+    Type.Literal('MINUTES'),
+    Type.Literal('HOURS'),
+    Type.Literal('DAYS'),
+    Type.Literal('WEEKS'),
+    Type.Literal('MONTHS'),
+    Type.Literal('YEARS'),
+  ]),
   userActionId: Type.Union([Type.String(), Type.Null()]),
 });
 

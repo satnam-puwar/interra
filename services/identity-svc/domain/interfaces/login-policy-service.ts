@@ -5,7 +5,7 @@ export interface SetLoginPolicyRequest {
   tenantId: UUID;
   maxFailedAttempts: number;
   lockDuration: number;
-  lockDurationUnit: string;
+  lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
   loginPolicyName: string;
   loginPolicyDescription?: string | null | undefined;
 }

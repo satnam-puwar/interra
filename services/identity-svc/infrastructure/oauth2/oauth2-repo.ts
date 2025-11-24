@@ -854,7 +854,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async createUserAction(payload: CreateUserActionPayload): Promise<CreateUserActionResponse> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
+      throw new ConfigurationError('API key is not configured or is invalid');
     }
 
     const requestPayload = {
@@ -886,13 +886,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const error = await response.text();
       throw new UnauthorizedError(`Failed to create user action: ${response.status} ${error}`);
     }
-    if (response.status === 500) {
+    if (response.status === 400 || response.status === 422) {
       const error = await response.text();
       throw new BadValueError(`Failed to create user action: ${response.status} ${error}`);
     }
     if (response.status !== 200) {
       const error = await response.text();
-      throw new BadValueError(`Failed to create user action: ${response.status} ${error}`);
+      throw new UnprocessableEntityError(`Failed to create user action: ${response.status} ${error}`);
     }
 
     const { userAction } = await response.json();
@@ -901,7 +901,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async updateFailedAuthConfig(payload: UpdateFailedAuthConfigPayload): Promise<void> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
-      throw new UnauthorizedError('API key is not configured or is invalid');
+      throw new ConfigurationError('API key is not configured or is invalid');
     }
 
     const requestPayload = {
@@ -929,13 +929,17 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const error = await response.text();
       throw new UnauthorizedError(`Failed to update failed auth config: ${response.status} ${error}`);
     }
-    if (response.status === 500) {
+    if (response.status === 400 || response.status === 422) {
       const error = await response.text();
-      throw new ConfigurationError(`Failed to update failed auth config: ${response.status} ${error}`);
+      throw new BadValueError(`Failed to update failed auth config: ${response.status} ${error}`);
+    }
+    if (response.status === 404) {
+      const error = await response.text();
+      throw new NotFoundError(`Failed to update failed auth config: ${response.status} ${error}`);
     }
     if (response.status !== 200) {
       const error = await response.text();
-      throw new BadValueError(`Failed to update failed auth config: ${response.status} ${error}`);
+      throw new UnprocessableEntityError(`Failed to update failed auth config: ${response.status} ${error}`);
     }
   }
 }
