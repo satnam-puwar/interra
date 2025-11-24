@@ -91,7 +91,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('encryptCredentials', () => {
-    it('should encrypt password field in credentials object', () => {
+    it('should encrypt password field in credentials object', async () => {
       const credentials = {
         username: 'testuser',
         password: 'secret123',
@@ -107,7 +107,7 @@ describe('Encryption Utils', () => {
       expect((encrypted.password as string).split(':')).toHaveLength(3);
     });
 
-    it('should encrypt multiple sensitive fields', () => {
+    it('should encrypt multiple sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         password: 'secret123',
@@ -125,7 +125,7 @@ describe('Encryption Utils', () => {
       expect(encrypted.apiKey).not.toBe('api-key-abc');
     });
 
-    it('should not encrypt non-sensitive fields', () => {
+    it('should not encrypt non-sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         email: 'test@example.com',
@@ -137,7 +137,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toEqual(credentials);
     });
 
-    it('should handle credentials without sensitive fields', () => {
+    it('should handle credentials without sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         other: 'data',
@@ -148,7 +148,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toEqual(credentials);
     });
 
-    it('should not encrypt non-string sensitive fields', () => {
+    it('should not encrypt non-string sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         password: 12345 as unknown as string, // Testing runtime behavior
@@ -159,7 +159,7 @@ describe('Encryption Utils', () => {
       expect(encrypted.password).toBe(12345);
     });
 
-    it('should encrypt all predefined sensitive fields', () => {
+    it('should encrypt all predefined sensitive fields', async () => {
       const credentials = {
         password: 'pass',
         token: 'tok',
@@ -187,7 +187,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('decryptCredentials', () => {
-    it('should decrypt encrypted credentials', () => {
+    it('should decrypt encrypted credentials', async () => {
       const credentials = {
         username: 'testuser',
         password: 'secret123',
@@ -200,7 +200,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(credentials);
     });
 
-    it('should decrypt multiple sensitive fields', () => {
+    it('should decrypt multiple sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         password: 'secret123',
@@ -215,7 +215,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(credentials);
     });
 
-    it('should not attempt to decrypt non-encrypted string values', () => {
+    it('should not attempt to decrypt non-encrypted string values', async () => {
       const credentials = {
         username: 'testuser',
         password: 'plaintext-password-without-colons',
@@ -226,7 +226,7 @@ describe('Encryption Utils', () => {
       expect(decrypted.password).toBe('plaintext-password-without-colons');
     });
 
-    it('should handle credentials without sensitive fields', () => {
+    it('should handle credentials without sensitive fields', async () => {
       const credentials = {
         username: 'testuser',
         other: 'data',
@@ -239,7 +239,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('encryptConfigCredentials', () => {
-    it('should encrypt credentials in config object', () => {
+    it('should encrypt credentials in config object', async () => {
       const config = {
         host: 'example.com',
         port: 443,
@@ -257,7 +257,7 @@ describe('Encryption Utils', () => {
       expect(encrypted.credentials?.password).not.toBe('secret123');
     });
 
-    it('should handle config without credentials', () => {
+    it('should handle config without credentials', async () => {
       const config = {
         host: 'example.com',
         port: 443,
@@ -268,7 +268,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toEqual(config);
     });
 
-    it('should handle null config', () => {
+    it('should handle null config', async () => {
       const config = null;
 
       const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
@@ -276,7 +276,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toBeNull();
     });
 
-    it('should handle undefined config', () => {
+    it('should handle undefined config', async () => {
       const config = undefined;
 
       const encrypted = encryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
@@ -284,7 +284,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toBeUndefined();
     });
 
-    it('should handle config with empty credentials object', () => {
+    it('should handle config with empty credentials object', async () => {
       const config = {
         host: 'example.com',
         credentials: {},
@@ -297,7 +297,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('decryptConfigCredentials', () => {
-    it('should decrypt credentials in config object', () => {
+    it('should decrypt credentials in config object', async () => {
       const config = {
         host: 'example.com',
         port: 443,
@@ -313,7 +313,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(config);
     });
 
-    it('should handle config without credentials', () => {
+    it('should handle config without credentials', async () => {
       const config = {
         host: 'example.com',
         port: 443,
@@ -324,7 +324,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(config);
     });
 
-    it('should handle null config', () => {
+    it('should handle null config', async () => {
       const config = null;
 
       const decrypted = decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
@@ -332,7 +332,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toBeNull();
     });
 
-    it('should handle undefined config', () => {
+    it('should handle undefined config', async () => {
       const config = undefined;
 
       const decrypted = decryptConfigCredentials(config, TEST_ENCRYPTION_KEY);
@@ -342,7 +342,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('encryptDatabaseConfig', () => {
-    it('should encrypt password in database config', () => {
+    it('should encrypt password in database config', async () => {
       const config = {
         host: 'localhost',
         port: 5432,
@@ -361,7 +361,7 @@ describe('Encryption Utils', () => {
       expect((encrypted.password as string).split(':')).toHaveLength(3);
     });
 
-    it('should handle config without password', () => {
+    it('should handle config without password', async () => {
       const config = {
         host: 'localhost',
         port: 5432,
@@ -373,7 +373,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toEqual(config);
     });
 
-    it('should handle null config', () => {
+    it('should handle null config', async () => {
       const config = null;
 
       const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
@@ -381,7 +381,7 @@ describe('Encryption Utils', () => {
       expect(encrypted).toBeNull();
     });
 
-    it('should handle undefined config', () => {
+    it('should handle undefined config', async () => {
       const config = undefined;
 
       const encrypted = encryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
@@ -391,7 +391,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('decryptDatabaseConfig', () => {
-    it('should decrypt password in database config', () => {
+    it('should decrypt password in database config', async () => {
       const config = {
         host: 'localhost',
         port: 5432,
@@ -406,7 +406,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(config);
     });
 
-    it('should not decrypt plaintext password without colons', () => {
+    it('should not decrypt plaintext password without colons', async () => {
       const config = {
         host: 'localhost',
         password: 'plaintextpassword',
@@ -417,7 +417,7 @@ describe('Encryption Utils', () => {
       expect(decrypted.password).toBe('plaintextpassword');
     });
 
-    it('should handle config without password', () => {
+    it('should handle config without password', async () => {
       const config = {
         host: 'localhost',
         port: 5432,
@@ -428,7 +428,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(config);
     });
 
-    it('should handle null config', () => {
+    it('should handle null config', async () => {
       const config = null;
 
       const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
@@ -436,7 +436,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toBeNull();
     });
 
-    it('should handle undefined config', () => {
+    it('should handle undefined config', async () => {
       const config = undefined;
 
       const decrypted = decryptDatabaseConfig(config, TEST_ENCRYPTION_KEY);
@@ -481,7 +481,7 @@ describe('Encryption Utils', () => {
   });
 
   describe('round-trip encryption', () => {
-    it('should successfully encrypt and decrypt complex credentials object', () => {
+    it('should successfully encrypt and decrypt complex credentials object', async () => {
       const credentials = {
         username: 'admin',
         password: 'super-secret-password',
@@ -503,7 +503,7 @@ describe('Encryption Utils', () => {
       expect(decrypted).toEqual(credentials);
     });
 
-    it('should successfully encrypt and decrypt complex config object', () => {
+    it('should successfully encrypt and decrypt complex config object', async () => {
       const config = {
         type: 'database',
         host: 'localhost',

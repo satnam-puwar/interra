@@ -4,11 +4,16 @@ import {
   type BuiltUseCases as HealthBuiltUseCases,
   type Deps as HealthDeps,
 } from './health/use-cases';
+import {
+  runtimeUseCases as integrationProfilesRuntimeUseCases,
+  type BuiltUseCases as IntegrationProfilesBuiltUseCases,
+  type Deps as IntegrationProfilesDeps,
+} from './integration-profiles/use-cases';
 
 export type Ctx = CommonContext;
-export type Deps = HealthDeps;
+export type Deps = HealthDeps & IntegrationProfilesDeps;
 
-export type RuntimeUseCases = HealthBuiltUseCases[number];
+export type RuntimeUseCases = HealthBuiltUseCases[number] | IntegrationProfilesBuiltUseCases[number];
 
 type AllUseCases = RuntimeUseCases;
 
@@ -19,6 +24,5 @@ export type UseCaseMap = {
 };
 
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
-  return [...healthRuntimeUseCases(deps)];
-  // Integration profiles use cases will be added in PR #3
+  return [...healthRuntimeUseCases(deps), ...integrationProfilesRuntimeUseCases(deps)];
 }

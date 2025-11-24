@@ -1,14 +1,12 @@
-import { Type } from '@sinclair/typebox';
 import type { FastifyPluginCallback } from 'fastify';
-import { SERVICE_NAME } from '@src/service-name';
+import type { ETLServiceMediator } from '@src/bootstrap';
+import { healthResponseSchema } from './check-health.schema';
 
-const healthResponseSchema = Type.Object({
-  status: Type.Literal('ok'),
-  service: Type.String(),
-  timestamp: Type.String({ format: 'date-time' }),
-});
+export interface CheckHealthRouteOptions {
+  mediator: ETLServiceMediator;
+}
 
-export const checkHealthRoute: FastifyPluginCallback = (fastify, _opts, done) => {
+export const checkHealthRoute: FastifyPluginCallback<CheckHealthRouteOptions> = (fastify, _opts, done) => {
   fastify.route({
     method: 'GET',
     url: '/',
@@ -22,11 +20,7 @@ export const checkHealthRoute: FastifyPluginCallback = (fastify, _opts, done) =>
     },
     handler: async (_req, reply) => {
       // Health check doesn't need full context, just return status directly
-      const result = {
-        status: 'ok',
-        service: SERVICE_NAME,
-        timestamp: new Date().toISOString(),
-      };
+      const result = { status: 'ok', service: 'etl-svc', timestamp: new Date().toISOString() };
       return reply.send(result);
     },
   });

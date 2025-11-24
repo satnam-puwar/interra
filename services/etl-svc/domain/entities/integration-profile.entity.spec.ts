@@ -8,7 +8,6 @@ import {
   ScheduleType,
   type DatabaseConfig,
   type ScheduleConfig,
-  type WebServiceConfig,
 } from './integration-profile.entity';
 
 describe('IntegrationProfile Entity', () => {
@@ -278,10 +277,10 @@ describe('IntegrationProfile Entity', () => {
         },
       );
 
-      const webServiceConfig: WebServiceConfig = {
+      const webServiceConfig = {
         endpointUrl: 'https://api.example.com/data',
-        serviceType: 'rest',
-        authMethod: 'none',
+        serviceType: 'rest' as const,
+        authMethod: 'none' as const,
       };
 
       profile.updateDataSourceConfig(DataSourceType.WebService, webServiceConfig, mockUserId);
@@ -409,9 +408,9 @@ describe('IntegrationProfile Entity', () => {
 
         const invalidDbConfig = {
           ...mockDatabaseConfig,
-          // Omit query and storedProcedure to test validation
+          query: '',
+          storedProcedure: '',
         };
-        delete (invalidDbConfig as any).query;
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
@@ -448,7 +447,7 @@ describe('IntegrationProfile Entity', () => {
     });
 
     describe('File Location configuration', () => {
-      it('should accept file location config with filePattern', () => {
+      it('should accept file location config with fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
@@ -470,7 +469,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: '*.csv',
+          fileNamingPattern: '*.csv',
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -484,7 +483,7 @@ describe('IntegrationProfile Entity', () => {
         expect(profile.attributes.fileLocationConfig).toEqual(fileLocationConfig);
       });
 
-      it('should reject file location config without filePattern', () => {
+      it('should reject file location config without fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
@@ -506,7 +505,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: undefined as unknown as string,
+          fileNamingPattern: undefined as unknown as string,
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -516,10 +515,10 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
-        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
 
-      it('should reject file location config with empty filePattern', () => {
+      it('should reject file location config with empty fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
@@ -541,7 +540,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: '   ', // Empty/whitespace only
+          fileNamingPattern: '   ', // Empty/whitespace only
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -551,7 +550,7 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
-        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
     });
   });

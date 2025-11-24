@@ -48,9 +48,9 @@ export class TemporalClientService {
 
     const scheduleHandle = this.client.schedule;
 
-    // For now, only support interval-based schedules
-    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
-      throw new Error('Only interval-based schedules are currently supported');
+    // Validate that either intervalSeconds or cronSchedule is provided
+    if ((config.intervalSeconds == null || config.intervalSeconds === 0) && !config.cronSchedule) {
+      throw new Error('Either intervalSeconds or cronSchedule must be provided');
     }
 
     this.logger.info('Creating Temporal schedule', {
@@ -58,18 +58,25 @@ export class TemporalClientService {
       workflowId: config.workflowId,
       workflowType: config.workflowType,
       intervalSeconds: config.intervalSeconds,
+      cronSchedule: config.cronSchedule,
     });
+
+    // Build spec based on schedule type
+    const spec: any = {};
+    if (config.cronSchedule) {
+      spec.cronExpressions = [config.cronSchedule];
+    } else if (config.intervalSeconds) {
+      spec.intervals = [
+        {
+          every: config.intervalSeconds * 1000, // Convert seconds to milliseconds
+          offset: 0,
+        },
+      ];
+    }
 
     await scheduleHandle.create({
       scheduleId: config.scheduleId,
-      spec: {
-        intervals: [
-          {
-            every: config.intervalSeconds * 1000, // Convert seconds to milliseconds
-            offset: 0,
-          },
-        ],
-      },
+      spec,
       action: {
         type: 'startWorkflow',
         workflowType: config.workflowType,
@@ -90,8 +97,8 @@ export class TemporalClientService {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
-      throw new Error('Only interval-based schedules are currently supported');
+    if ((config.intervalSeconds == null || config.intervalSeconds === 0) && !config.cronSchedule) {
+      throw new Error('Either intervalSeconds or cronSchedule must be provided');
     }
 
     // Get the schedule handle
@@ -99,13 +106,22 @@ export class TemporalClientService {
 
     // Update the schedule
     await handle.update(schedule => {
-      schedule.spec.intervals = [
-        {
-          every: config.intervalSeconds! * 1000,
-          offset: 0,
-        },
-      ];
+      // Clear existing schedule types
+      schedule.spec.intervals = [];
       schedule.spec.calendars = [];
+      schedule.spec.cronExpressions = [];
+
+      // Set new schedule
+      if (config.cronSchedule) {
+        schedule.spec.cronExpressions = [config.cronSchedule];
+      } else if (config.intervalSeconds) {
+        schedule.spec.intervals = [
+          {
+            every: config.intervalSeconds * 1000,
+            offset: 0,
+          },
+        ];
+      }
 
       // Update workflow action
       schedule.action = {

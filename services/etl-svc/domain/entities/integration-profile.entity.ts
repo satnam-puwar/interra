@@ -102,14 +102,14 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   /**
    * Validate file location configuration
-   * Requirements: Must have filePattern
+   * Requirements: Must have fileNamingPattern
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
-    const hasFilePattern =
-      config.filePattern !== undefined && config.filePattern !== null && config.filePattern.trim().length > 0;
+    const hasfileNamingPattern =
+      config.fileNamingPattern !== undefined && config.fileNamingPattern !== null && config.fileNamingPattern.trim().length > 0;
 
-    if (!hasFilePattern) {
-      throw new Error('Invalid File Location configuration: "filePattern" is required (e.g., "*.csv", "data_*.json")');
+    if (!hasfileNamingPattern) {
+      throw new Error('Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")');
     }
   }
 
@@ -165,7 +165,32 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
         configFieldName = 'webServiceConfig';
         break;
       case DataSourceType.ESRIService:
-        dataSourceConfig = this.attributes.esriConfig;
+        // Map esriConfig fields to match activity expectations
+        if (this.attributes.esriConfig) {
+          const { serviceUrl, credentials, whereClause, outFields, pagingConfig, layerId } = this.attributes.esriConfig;
+          
+          // Build query params from ESRI-specific fields
+          const queryParams: Record<string, string> = {};
+          if (whereClause !== undefined && whereClause !== null && whereClause !== '') {
+            queryParams.where = whereClause;
+          }
+          if (outFields && outFields.length > 0) {
+            queryParams.outFields = outFields.join(',');
+          }
+          if (layerId !== undefined) {
+            queryParams.layerId = String(layerId);
+          }
+          
+          dataSourceConfig = {
+            endpointUrl: serviceUrl, // Map serviceUrl to endpointUrl
+            authMethod: credentials?.username !== undefined ? 'token' : 'none',
+            credentials: credentials ?? undefined,
+            queryParams: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+            pagingConfig: pagingConfig ?? undefined,
+          };
+        } else {
+          dataSourceConfig = null;
+        }
         configFieldName = 'esriConfig';
         break;
       case DataSourceType.FileLocation:
@@ -189,6 +214,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,
+      createdBy: this.updatedBy.attributes.value, // User who last updated the profile
       dbConfig: this.attributes.dbConfig ?? null,
       webServiceConfig: this.attributes.webServiceConfig ?? null,
       esriConfig: this.attributes.esriConfig ?? null,

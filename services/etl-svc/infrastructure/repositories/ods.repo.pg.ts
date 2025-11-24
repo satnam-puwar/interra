@@ -26,52 +26,34 @@ export class PgODSRepository implements IODSRepository {
   constructor(private readonly db: Kysely<ETLDatabase>) {}
 
   async save(entity: ODSEntity): Promise<ODSEntity> {
-    // Check if entity exists
-    const existing = await this.db
-      .selectFrom('ods.entities')
-      .select(['id'])
-      .where('id', '=', entity.id.attributes.value)
-      .executeTakeFirst();
+    // Use INSERT ... ON CONFLICT to handle upsert based on integrationId + externalId unique constraint
+    const result = await this.db
+      .insertInto('ods.entities')
+      .values({
+        id: entity.id.attributes.value,
+        integrationId: entity.attributes.integrationId.attributes.value,
+        externalId: entity.attributes.externalId,
+        rawEntity: entity.attributes.rawEntity,
+        transformedEntity: entity.attributes.transformedEntity,
+        createdAt: entity.createdAt,
+        updatedAt: entity.updatedAt,
+        createdBy: entity.createdBy.attributes.value,
+        updatedBy: entity.updatedBy.attributes.value,
+        isDeleted: entity.isDeleted,
+      })
+      .onConflict(oc =>
+        oc.columns(['integrationId', 'externalId']).doUpdateSet(eb => ({
+          rawEntity: eb.ref('excluded.rawEntity'),
+          transformedEntity: eb.ref('excluded.transformedEntity'),
+          updatedAt: eb.ref('excluded.updatedAt'),
+          updatedBy: eb.ref('excluded.updatedBy'),
+          isDeleted: eb.ref('excluded.isDeleted'),
+        })),
+      )
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-    if (existing) {
-      // Update existing
-      const result = await this.db
-        .updateTable('ods.entities')
-        .set({
-          integrationId: entity.attributes.integrationId.attributes.value,
-          externalId: entity.attributes.externalId,
-          rawEntity: entity.attributes.rawEntity,
-          transformedEntity: entity.attributes.transformedEntity,
-          updatedAt: entity.updatedAt,
-          updatedBy: entity.updatedBy.attributes.value,
-          isDeleted: entity.isDeleted,
-        })
-        .where('id', '=', entity.id.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return this.mapToEntity(result);
-    } else {
-      // Insert new
-      const result = await this.db
-        .insertInto('ods.entities')
-        .values({
-          id: entity.id.attributes.value,
-          integrationId: entity.attributes.integrationId.attributes.value,
-          externalId: entity.attributes.externalId,
-          rawEntity: entity.attributes.rawEntity,
-          transformedEntity: entity.attributes.transformedEntity,
-          createdAt: entity.createdAt,
-          updatedAt: entity.updatedAt,
-          createdBy: entity.createdBy.attributes.value,
-          updatedBy: entity.updatedBy.attributes.value,
-          isDeleted: entity.isDeleted,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return this.mapToEntity(result);
-    }
+    return this.mapToEntity(result);
   }
 
   async bulkSave(entities: ODSEntity[]): Promise<ODSEntity[]> {

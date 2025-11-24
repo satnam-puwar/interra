@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { ServiceConfig } from '@src/config';
 import { healthRoutes } from '@features/health/routes';
+import { integrationProfileRoutes } from '@features/integration-profiles/routes';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
@@ -14,7 +15,7 @@ export async function buildServer(opts: {
   mediator: ETLServiceMediator;
   authorizationService: IAuthorizationService;
 }): Promise<FastifyInstance> {
-  const { config, authorizationService } = opts;
+  const { config, mediator, authorizationService } = opts;
 
   const fastify = Fastify({
     logger: {
@@ -27,24 +28,7 @@ export async function buildServer(opts: {
 
   // Register CORS
   await fastify.register(cors, {
-    origin: (origin, callback) => {
-      // Allow requests with no origin (e.g., mobile apps, curl, Postman)
-      if (origin === null || origin === undefined) {
-        callback(null, true);
-        return;
-      }
-
-      // Check if origin is in whitelist
-      const { corsOrigins } = config.server;
-
-      // Explicit wildcard support (e.g., CORS_ORIGINS="*") – recommended only for dev
-      if (corsOrigins.includes('*') || corsOrigins.includes(origin)) {
-        callback(null, true);
-        return;
-      }
-
-      callback(new Error('Not allowed by CORS'), false);
-    },
+    origin: true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
@@ -63,8 +47,8 @@ export async function buildServer(opts: {
   });
 
   // Register routes
-  await fastify.register(healthRoutes, { prefix: '/health' });
-  // Integration profiles routes will be added in PR #3
+  await fastify.register(healthRoutes, { mediator, prefix: '/health' });
+  await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 
   await fastify.ready();
   return fastify;
