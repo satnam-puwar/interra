@@ -4,7 +4,7 @@ import type { IDefaultPasswordRepository } from '@domain/interfaces/default-pass
 import type { IAuthorizationService } from '@intterra/authz';
 import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 
 describe('DefaultPasswordPolicyService', () => {
   let service: DefaultPasswordPolicyService;
@@ -320,6 +320,33 @@ describe('DefaultPasswordPolicyService', () => {
       mockRepo.get = vi.fn().mockRejectedValue(new Error('Database error'));
 
       await expect(service.getDefaultPasswordPolicy(mockPrincipal)).rejects.toThrow('Database error');
+    });
+
+    it('should throw NotFoundError when default policy does not exist during update', async () => {
+      const mockPrincipal = {
+        userId: new UUID('550e8400-e29b-41d4-a716-446655440000'),
+        tenantId: new UUID('550e8400-e29b-41d4-a716-446655440001'),
+      } as any;
+
+      mockRepo.get = vi.fn().mockResolvedValue(null);
+
+      const payload = {
+        minLength: 8,
+        maxLength: 16,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        history: { enabled: false as const },
+        maxAge: { enabled: false as const },
+        minAge: { enabled: false as const },
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(NotFoundError);
+      await expect(service.updateDefaultPasswordPolicy(payload, mockPrincipal)).rejects.toThrow(
+        'Default password policy does not exist',
+      );
     });
   });
 });
