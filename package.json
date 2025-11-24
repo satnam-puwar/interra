@@ -34,7 +34,8 @@
     "build:af2-di": "tsx esbuild.config.ts --service=proximity-alerts-af2-di",
     "build:af2-func": "tsx esbuild.config.ts --service=proximity-alerts-af2-func",
     "build:af1-func": "tsx esbuild.config.ts --service=proximity-alerts-af1-func",
-    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts"
+    "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
+    "openapi:export:all": "pnpm -r openapi:export"
   },
   "keywords": [],
   "author": "",
@@ -42,7 +43,6 @@
   "engines": {
     "node": ">=22.0.0"
   },
-  "packageManager": "pnpm@10.11.0+sha512.6540583f41cc5f628eb3d9773ecee802f4f9ef9923cc45b69890fb47991d4b092964694ec3a4f738a420c918a333062c8b925d312f42e4f0c263eb603551f977",
   "devDependencies": {
     "@eslint/js": "^9.33.0",
     "@stylistic/eslint-plugin": "^5.2.3",
@@ -77,8 +77,6 @@
     ]
   },
   "dependencies": {
-    "@fastify/swagger": "^9.5.1",
-    "@fastify/swagger-ui": "^5.2.3",
     "@fastify/type-provider-typebox": "^5.2.0",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
@@ -87,5 +85,6 @@
     "kysely": "^0.28.5",
     "pg": "^8.16.3",
     "uuid": "^11.1.0"
-  }
+  },
+  "packageManager": "pnpm@10.23.0+sha512.21c4e5698002ade97e4efe8b8b4a89a8de3c85a37919f957e7a0f30f38fbc5bbdd05980ffe29179b2fb6e6e691242e098d945d1601772cad0fef5fb6411e2a4b"
 }

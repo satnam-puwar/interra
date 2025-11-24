@@ -22,17 +22,23 @@ export class PgPasswordRepo implements IPasswordRepository {
       {
         tenantId: data.tenantId,
         minLength: data.minLength,
-        maxLength: data.maxLength,
+        maxLength: data.maxLength ?? undefined,
         requireUppercase: data.requireUppercase,
         requireLowercase: data.requireLowercase,
         requireNumber: data.requireNumber,
         requireSpecialChar: data.requireSpecialChar,
-        enforceHistory: data.enforceHistory,
-        historyCount: data.historyCount,
-        enableMaxAge: data.enableMaxAge,
-        maxAgeDays: data.maxAgeDays,
-        enableMinAge: data.enableMinAge,
-        minAgeDays: data.minAgeDays,
+        history: {
+          enabled: data.enforceHistory,
+          count: data.historyCount ?? undefined,
+        },
+        maxAge: {
+          enabled: data.enableMaxAge,
+          days: data.maxAgeDays ?? undefined,
+        },
+        minAge: {
+          enabled: data.enableMinAge,
+          days: data.minAgeDays ?? undefined,
+        },
         requireChangeOnFirstLogin: data.requireChangeOnFirstLogin,
       },
       {
@@ -46,35 +52,65 @@ export class PgPasswordRepo implements IPasswordRepository {
   }
 
   async save(passwordPolicy: PasswordAttributes, userId: UUID, id: UUID): Promise<PasswordPolicy> {
-    const updatedPolicy = await this._client
-      .updateTable('identity.password_policies')
-      .set({
+    // Check if a policy with this ID exists and validate tenantId match
+    const existingPolicy = await this._client
+      .selectFrom('identity.password_policies')
+      .select(['id', 'tenantId'])
+      .where('id', '=', id.attributes.value)
+      .executeTakeFirst();
+
+    if (existingPolicy && existingPolicy.tenantId !== passwordPolicy.tenantId) {
+      throw new BadValueError('Tenant ID and Policy ID do not match.');
+    }
+
+    // Use a single upsert (INSERT ... ON CONFLICT DO UPDATE) to merge insert/update logic
+    const upserted = await this._client
+      .insertInto('identity.password_policies')
+      .values({
+        id: id.attributes.value,
+        tenantId: passwordPolicy.tenantId,
         minLength: passwordPolicy.minLength,
         maxLength: passwordPolicy.maxLength,
         requireUppercase: passwordPolicy.requireUppercase,
         requireLowercase: passwordPolicy.requireLowercase,
         requireNumber: passwordPolicy.requireNumber,
         requireSpecialChar: passwordPolicy.requireSpecialChar,
-        enforceHistory: passwordPolicy.enforceHistory,
-        historyCount: passwordPolicy.historyCount,
-        enableMaxAge: passwordPolicy.enableMaxAge,
-        maxAgeDays: passwordPolicy.maxAgeDays,
-        enableMinAge: passwordPolicy.enableMinAge,
-        minAgeDays: passwordPolicy.minAgeDays,
+        enforceHistory: passwordPolicy.history.enabled,
+        historyCount: passwordPolicy.history.count,
+        enableMaxAge: passwordPolicy.maxAge.enabled,
+        maxAgeDays: passwordPolicy.maxAge.days,
+        enableMinAge: passwordPolicy.minAge.enabled,
+        minAgeDays: passwordPolicy.minAge.days,
         requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
+        createdBy: userId.attributes.value,
         updatedBy: userId.attributes.value,
+        createdAt: sql`NOW()`,
         updatedAt: sql`NOW()`,
       })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', passwordPolicy.tenantId)
+      .onConflict(oc =>
+        oc.columns(['id']).doUpdateSet({
+          minLength: passwordPolicy.minLength,
+          maxLength: passwordPolicy.maxLength,
+          requireUppercase: passwordPolicy.requireUppercase,
+          requireLowercase: passwordPolicy.requireLowercase,
+          requireNumber: passwordPolicy.requireNumber,
+          requireSpecialChar: passwordPolicy.requireSpecialChar,
+          enforceHistory: passwordPolicy.history.enabled,
+          historyCount: passwordPolicy.history.count,
+          enableMaxAge: passwordPolicy.maxAge.enabled,
+          maxAgeDays: passwordPolicy.maxAge.days,
+          enableMinAge: passwordPolicy.minAge.enabled,
+          minAgeDays: passwordPolicy.minAge.days,
+          requireChangeOnFirstLogin: passwordPolicy.requireChangeOnFirstLogin,
+          // preserve original createdBy, only update updatedBy/updatedAt on conflict
+          updatedBy: userId.attributes.value,
+          updatedAt: sql`NOW()`,
+        }),
+      )
       .returningAll()
-      .executeTakeFirst();
+      .executeTakeFirstOrThrow();
 
-    // If no rows were updated, it means either the policy doesn't exist or tenant/ID don't match
-    if (!updatedPolicy) {
-      throw new BadValueError(`Tenant ID and Policy ID do not match.`);
-    }
-    return PgPasswordRepo.reconstructPasswordPolicy(updatedPolicy);
+    return PgPasswordRepo.reconstructPasswordPolicy(upserted);
   }
 
   async getByTenantId(tenantId: UUID): Promise<PasswordPolicy | null> {
@@ -89,5 +125,9 @@ export class PgPasswordRepo implements IPasswordRepository {
       return null;
     }
     return PgPasswordRepo.reconstructPasswordPolicy(policy);
+  }
+
+  async delete(id: UUID): Promise<void> {
+    await this._client.deleteFrom('identity.password_policies').where('id', '=', id.attributes.value).execute();
   }
 }

@@ -16,6 +16,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
+import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import {
   BadValueError,
   ConfigurationError,
@@ -57,6 +60,8 @@ export class TenantService implements ITenantService {
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
   private readonly passwordValidationService: PasswordValidationService;
+  private readonly passwordRepository: IPasswordRepository;
+  private readonly defaultPasswordRepository: IDefaultPasswordRepository;
 
   constructor(
     private readonly authz: IAuthorizationService,
@@ -66,12 +71,16 @@ export class TenantService implements ITenantService {
     externalAuthRepo: IOauth2Repository,
     roleRepo: IRoleRepository,
     passwordValidationService: PasswordValidationService,
+    passwordRepo: IPasswordRepository,
+    defaultPasswordRepo: IDefaultPasswordRepository,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
     this.passwordValidationService = passwordValidationService;
+    this.passwordRepository = passwordRepo;
+    this.defaultPasswordRepository = defaultPasswordRepo;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
@@ -94,12 +103,36 @@ export class TenantService implements ITenantService {
       throw new UnprocessableEntityError('Tenant name is required');
     }
 
-    let externalTenantId = null;
-    let internalTenantId = null;
-    let internalTenantAdminUser = null;
+    // Fetch global/default password policy first - validate BEFORE creating external tenant
+    const globalDefault = await this.defaultPasswordRepository.get();
+
+    // Map global default password policy to external tenant format
+    const passwordPolicy =
+      globalDefault !== null
+        ? {
+            minLength: globalDefault.attributes.minLength,
+            maxLength: globalDefault.attributes.maxLength,
+            requireUppercase: globalDefault.attributes.requireUppercase,
+            requireLowercase: globalDefault.attributes.requireLowercase,
+            requireNumber: globalDefault.attributes.requireNumber,
+            requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+            enforceHistory: globalDefault.attributes.history.enabled,
+            historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+            enableMaxAge: globalDefault.attributes.maxAge.enabled,
+            maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+            enableMinAge: globalDefault.attributes.minAge.enabled,
+            minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+            requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+          }
+        : undefined;
+
+    let externalTenantId: UUID | null = null;
+    let internalTenantId: UUID | null = null;
+    let internalTenantAdminUser: UUID | null = null;
+    let passwordPolicyId: UUID | null = null;
     try {
-      // Create the tenant in the external auth system
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name);
+      // Create the tenant in the external auth system (include password policy in the create request)
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name, passwordPolicy);
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer
@@ -119,7 +152,37 @@ export class TenantService implements ITenantService {
       const savedTenant = await this.tenantRepository.save(tenant);
       internalTenantId = savedTenant.id;
 
-      // Continue with module enabling and user creation logic...
+      // Create per-tenant password policy from global default if it exists
+      if (globalDefault !== null) {
+        const passwordAttrs: PasswordAttributes = {
+          tenantId: savedTenant.id.attributes.value,
+          minLength: globalDefault.attributes.minLength,
+          maxLength: globalDefault.attributes.maxLength,
+          requireUppercase: globalDefault.attributes.requireUppercase,
+          requireLowercase: globalDefault.attributes.requireLowercase,
+          requireNumber: globalDefault.attributes.requireNumber,
+          requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+          history: {
+            enabled: globalDefault.attributes.history.enabled,
+            count: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+          },
+          maxAge: {
+            enabled: globalDefault.attributes.maxAge.enabled,
+            days: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+          },
+          minAge: {
+            enabled: globalDefault.attributes.minAge.enabled,
+            days: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+          },
+          requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+        };
+
+        const newPolicyId = new UUID();
+        passwordPolicyId = newPolicyId;
+        await this.passwordRepository.save(passwordAttrs, new UUID(payload.createdBy), newPolicyId);
+      }
+
+      // Enable modules for tenant (validation already done above)
       if (payload.modules?.length > 0) {
         await Promise.all(
           payload.modules.map(async moduleId =>
@@ -133,10 +196,14 @@ export class TenantService implements ITenantService {
       }
 
       // Validate password against the tenant's password policy before creating external auth user
-      await this.passwordValidationService.validatePasswordOrThrow(
-        payload.initialAdmin.temporaryPassword,
-        savedTenant.id,
-      );
+      // Only validate if a password policy exists (either tenant-specific or global default)
+      const tenantPolicy = await this.passwordRepository.getByTenantId(savedTenant.id);
+      if (tenantPolicy) {
+        await this.passwordValidationService.validatePasswordOrThrow(
+          payload.initialAdmin.temporaryPassword,
+          savedTenant.id,
+        );
+      }
 
       // Create external auth user
       const externalauthUser = await this.externalAuthRepository.createAuthExternalUser({
@@ -195,6 +262,14 @@ export class TenantService implements ITenantService {
         }
         // Delete the tenant from our DB as well
         if (internalTenantId !== null) {
+          // Clean up password policy if it was created
+          if (passwordPolicyId !== null) {
+            try {
+              await this.passwordRepository.delete(passwordPolicyId);
+            } catch {
+              // Ignore errors during cleanup - tenant deletion will cascade if needed
+            }
+          }
           await this.tenantRepository.delete(internalTenantId);
         }
       }
