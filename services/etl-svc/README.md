@@ -139,109 +139,19 @@ Response: 200 OK
 }
 ```
 
-### Planned Endpoints
+### Planned Endpoints (PR #3)
 
-#### Integration Profiles
+The following endpoints will be implemented in PR #3:
 
-**Create Integration Profile**
-```
-POST /integration-profiles
-Authorization: Required
-Request Body:
-{
-  "name": "Fire Department CAD Integration",
-  "dataSourceType": "cloud_pull",
-  "tenantId": "uuid",
-  "isEnabled": true,
-  "schedule": {
-    "type": "cron",
-    "expression": "0 */15 * * * *"  // Every 15 minutes
-  },
-  "configuration": {
-    "apiUrl": "https://api.example.com/cad",
-    "apiKey": "encrypted_key",
-    "entityTypes": ["incidents", "units", "apparatus"]
-  }
-}
+#### Integration Profiles Management
+- `POST /integration-profiles` - Create new integration profile
+- `GET /integration-profiles` - List integration profiles (with filtering)
+- `GET /integration-profiles/:id` - Get specific integration profile
+- `PUT /integration-profiles/:id` - Update integration profile
+- `DELETE /integration-profiles/:id` - Delete integration profile
+- `POST /integration-profiles/:id/trigger` - Manually trigger ETL workflow
 
-Response: 201 Created
-{
-  "id": "uuid",
-  "name": "Fire Department CAD Integration",
-  "dataSourceType": "cloud_pull",
-  "tenantId": "uuid",
-  "isEnabled": true,
-  "schedule": { ... },
-  "configuration": { ... },
-  "createdAt": "2025-11-21T12:00:00.000Z",
-  "createdBy": "uuid"
-}
-```
-
-**List Integration Profiles**
-```
-GET /integration-profiles?tenantId={uuid}&isEnabled={true|false}
-Authorization: Required
-
-Response: 200 OK
-{
-  "data": [
-    {
-      "id": "uuid",
-      "name": "...",
-      "dataSourceType": "cloud_pull",
-      "isEnabled": true,
-      ...
-    }
-  ],
-  "total": 10,
-  "page": 1,
-  "pageSize": 20
-}
-```
-
-**Get Integration Profile**
-```
-GET /integration-profiles/:id
-Authorization: Required
-
-Response: 200 OK
-{
-  "id": "uuid",
-  "name": "...",
-  ...
-}
-```
-
-**Update Integration Profile**
-```
-PUT /integration-profiles/:id
-Authorization: Required
-Request Body: (same as create, all fields optional)
-
-Response: 200 OK
-```
-
-**Delete Integration Profile**
-```
-DELETE /integration-profiles/:id
-Authorization: Required
-
-Response: 204 No Content
-```
-
-**Trigger Manual ETL Run**
-```
-POST /integration-profiles/:id/trigger
-Authorization: Required
-
-Response: 202 Accepted
-{
-  "workflowId": "cloud-pull-workflow-abc123",
-  "runId": "run-xyz789",
-  "status": "started"
-}
-```
+All endpoints require authorization. Detailed request/response schemas will be added in PR #3.
 
 ---
 
@@ -384,11 +294,6 @@ pnpm start:etl-svc -- --mode=worker
 - Resource allocation (deploy workers on machines with different resources than HTTP servers)
 - Graceful shutdown handling for both modes
 
-**Important Notes:**
-- Temporal client is **always connected** in all modes (server needs it to trigger workflows)
-- The separation is about whether the **Temporal worker** runs or not
-- In server-only mode, you can still schedule and trigger workflows - they just execute on separate worker processes
-
 **Failure Handling:**
 - **Server-only mode (`--mode=server`)**: If HTTP server fails, process exits
 - **Worker-only mode (`--mode=worker`)**: If worker fails, process exits
@@ -402,15 +307,6 @@ pnpm start:etl-svc -- --mode=worker
 ```bash
 # Unit tests
 pnpm test
-
-# Integration tests (PR #3)
-pnpm test:integration
-
-# E2E tests (PR #3)
-pnpm test:e2e
-
-# Coverage report
-pnpm test:coverage
 ```
 
 ---
