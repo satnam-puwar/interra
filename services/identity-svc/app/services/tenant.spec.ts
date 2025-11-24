@@ -1,5 +1,11 @@
 import { Role, Tenant, User, type TenantAttributes } from '@domain/entities';
-import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type {
+  IDefaultPasswordRepository,
+  IOauth2Repository,
+  IPasswordRepository,
+  ITenantRepository,
+  IUserRepository,
+} from '@domain/interfaces';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { TenantListQuery, TenantPayload, UpdateTenantPayload } from '@domain/interfaces/tenant-service';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -14,7 +20,7 @@ import {
   createMockPasswordValidationService,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TenantService, transformToDTO } from './tenant';
 import type { PasswordValidationService } from './password-validation.service';
 
@@ -45,6 +51,8 @@ describe('TenantService', () => {
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
   let externalAuthRepo: MockedObject<IOauth2Repository>;
+  let passwordRepo: MockedObject<IPasswordRepository>;
+  let defaultPasswordRepo: MockedObject<IDefaultPasswordRepository>;
   let passwordValidationService: MockedObject<PasswordValidationService>;
   let service: TenantService;
 
@@ -54,8 +62,61 @@ describe('TenantService', () => {
     userRepo = createMockUserRepository();
     roleRepo = createMockRoleRepository();
     externalAuthRepo = createMockOauth2Repository();
+
+    // Provide simple mocks for the additional dependencies required by the current
+    // TenantService constructor (password repos and module service). Tests only
+    // require a few methods to be present; we default to sensible no-op mocks
+    // and allow individual tests to override behaviour via jest/vitest mocks.
+    passwordRepo = {
+      getByTenantId: vi.fn().mockResolvedValue(null),
+      save: vi.fn().mockResolvedValue({
+        id: new UUID(),
+        attributes: {
+          tenantId: new UUID(),
+          minLength: 8,
+          maxLength: undefined,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          history: { enabled: false, count: 0 },
+          maxAge: { enabled: false, days: undefined },
+          minAge: { enabled: false, days: undefined },
+          requireChangeOnFirstLogin: false,
+        },
+      }),
+      delete: vi.fn().mockResolvedValue(undefined),
+    } as any;
+
+    defaultPasswordRepo = {
+      get: vi.fn().mockResolvedValue({
+        attributes: {
+          minLength: 8,
+          maxLength: 256,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          history: { enabled: false, count: 0 },
+          maxAge: { enabled: false, days: undefined },
+          minAge: { enabled: false, days: undefined },
+          requireChangeOnFirstLogin: false,
+        },
+      }),
+    } as any;
+
     passwordValidationService = createMockPasswordValidationService();
-    service = new TenantService(authz, tenantRepo, userRepo, externalAuthRepo, roleRepo, passwordValidationService);
+
+    service = new TenantService(
+      authz,
+      tenantRepo,
+      userRepo,
+      externalAuthRepo,
+      roleRepo,
+      passwordValidationService,
+      passwordRepo,
+      defaultPasswordRepo,
+    );
   });
 
   describe('createTenant', () => {
@@ -177,7 +238,24 @@ describe('TenantService', () => {
       expect(tenantRepo.getByName).toHaveBeenCalledWith('New Tenant');
       expect(userRepo.getByEmail).toHaveBeenCalledWith('admin@newtenant.com');
       expect(userRepo.getByUsername).toHaveBeenCalledWith('admin');
-      expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith('New Tenant');
+      expect(externalAuthRepo.createExternalTenant).toHaveBeenCalledWith(
+        'New Tenant',
+        expect.objectContaining({
+          minLength: 8,
+          maxLength: 256,
+          requireUppercase: false,
+          requireLowercase: false,
+          requireNumber: false,
+          requireSpecialChar: false,
+          enforceHistory: false,
+          historyCount: undefined,
+          enableMaxAge: false,
+          maxAgeDays: undefined,
+          enableMinAge: false,
+          minAgeDays: undefined,
+          requireChangeOnFirstLogin: false,
+        }),
+      );
       expect(tenantRepo.save).toHaveBeenCalledTimes(1);
       // Ensure externalAuthId set from external tenant id
       const createdTenant: Tenant = tenantRepo.save.mock.calls[0][0];

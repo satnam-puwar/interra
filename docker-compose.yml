@@ -262,28 +262,6 @@ services:
       incident-svc-migrate:
         condition: service_completed_successfully
 
-  proximity-alerts-migrate:
-    container_name: horizon-platform-proximity-alerts-migrate
-    build:
-      context: ${HOST_PROJECT_PATH:-.}/services/proximity-alerts
-      dockerfile: Dockerfile.proximity-alerts-migrations
-    profiles: ['proximity-alerts', 'migrations']
-    environment:
-      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/proximity
-      - FLYWAY_USER=local-admin
-      - FLYWAY_PASSWORD=local-dev
-      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
-      - FLYWAY_SCHEMAS=proximity
-    volumes:
-      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
-      - ${HOST_PROJECT_PATH:-.}/services/proximity-alerts/infrastructure/database/migrations:/flyway/sql
-    networks:
-      - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
   event-log-svc-migrate:
     container_name: horizon-platform-event-log-svc-migrate
     build:
@@ -364,24 +342,6 @@ services:
       dev-pg-1-create-databases:
         condition: service_completed_successfully
 
-  proximity-alerts-af2:
-    container_name: horizon-platform-proximity-alerts-af2
-    platform: linux/amd64
-    build:
-      context: ${HOST_PROJECT_PATH:-.}
-      dockerfile: services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2
-    profiles: ['proximity-alerts']
-    env_file:
-      - ./services/proximity-alerts/adapters/azure-functions/af2-location-processor/.env
-    ports:
-      - '7071:80'
-    networks:
-      - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      proximity-alerts-migrate:
-        condition: service_completed_successfully
   attachment-svc-api:
     container_name: horizon-platform-attachment-svc-api
     image: node:22-alpine
@@ -393,6 +353,7 @@ services:
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: true
     env_file:
       - ./services/attachment-svc/.env
     # Expose app port + unique debug port
@@ -416,8 +377,6 @@ services:
         condition: service_healthy
       dev-redis-1:
         condition: service_started
-      proximity-alerts-migrate:
-        condition: service_completed_successfully
       attachment-svc-migrate:
         condition: service_completed_successfully
   cad-svc-migrate:
@@ -501,6 +460,29 @@ services:
       dev-pg-1-create-databases:
         condition: service_completed_successfully
 
+  proximity-alerts-migrate:
+    container_name: horizon-platform-proximity-alerts-migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/proximity-alerts
+      dockerfile: Dockerfile.proximity-alerts-migrations
+    profiles: ['proximity-alerts', 'migrations']
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/proximity
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=proximity
+    volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
+      - ${HOST_PROJECT_PATH:-.}/services/proximity-alerts/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
+        condition: service_completed_successfully
+
   etl-svc-api:
     container_name: horizon-platform-etl-svc-api
     image: node:22
@@ -540,6 +522,25 @@ services:
         condition: service_completed_successfully
       temporal:
         condition: service_healthy
+
+  proximity-alerts-af2:
+    container_name: horizon-platform-proximity-alerts-af2
+    platform: linux/amd64
+    build:
+      context: ${HOST_PROJECT_PATH:-.}
+      dockerfile: services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2
+    profiles: ['proximity-alerts']
+    env_file:
+      - ./services/proximity-alerts/adapters/azure-functions/af2-location-processor/.env
+    ports:
+      - '7071:80'
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      proximity-alerts-migrate:
+        condition: service_completed_successfully
 
   # Temporal Server with auto-setup
   temporal:
