@@ -171,7 +171,7 @@ export class InvitationService implements IInvitationService {
     const emailPromises: Array<Promise<unknown>> = [];
     for (const g of created) {
       // map created items to the service-level GuestInvitationDetails[] for the response
-      guestInvitations.push(g as unknown as GuestInvitationDetails);
+      guestInvitations.push(g);
 
       if (g.token && g.email) {
         const url = `${this.baseUrl}/guest-invite/${g.token}`;
@@ -624,15 +624,19 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('This invitation is not valid for your agency.');
     }
 
-    await this.invitationRepo.useInvitation(invitation.id, principal.userId);
+    const promises = [];
+
+    promises.push(this.invitationRepo.useInvitation(invitation.id, principal.userId));
 
     // Now we need to assign roles and groups to the user
     if (invitation.attributes.roleIds !== undefined && invitation.attributes.roleIds.length > 0) {
-      await this.userRepo.assignRolesToUser(principal.userId, invitation.attributes.roleIds);
+      promises.push(this.userRepo.assignRolesToUser(principal.userId, invitation.attributes.roleIds));
     }
     if (invitation.attributes.groupIds !== undefined && invitation.attributes.groupIds.length > 0) {
-      await this.userRepo.assignGroupsToUser(principal.userId, invitation.attributes.groupIds);
+      promises.push(this.userRepo.assignGroupsToUser(principal.userId, invitation.attributes.groupIds));
     }
+    // TODO: implement rollback capabilities
+    await Promise.all(promises);
   }
 
   async exportInvitations(tenantId: UUID, principal: Principal): Promise<Invitation[]> {
@@ -642,10 +646,8 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}/invitations`,
     });
+
     const invitationData = await this.invitationRepo.getAllInvitationsForTenant(tenantId);
-    if (invitationData.length === 0) {
-      return [];
-    }
     return invitationData;
   }
 
@@ -656,11 +658,8 @@ export class InvitationService implements IInvitationService {
       service: SERVICE_NAME,
       uri: `tenant/${resolvedTenantId.attributes.value}/invitations`,
     });
-    const invitationData = await this.invitationRepo.getAllGuestInvitationsForTenant(resolvedTenantId);
-    if (invitationData.length === 0) {
-      return [];
-    }
 
+    const invitationData = await this.invitationRepo.getAllGuestInvitationsForTenant(resolvedTenantId);
     return invitationData;
   }
 }
