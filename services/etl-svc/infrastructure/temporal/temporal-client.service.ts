@@ -20,18 +20,45 @@ export class TemporalClientService implements ITemporalClient {
 
     this.logger.info('Connecting to Temporal server...', { address: this.config.temporal.address });
 
-    this.connection = await Connection.connect({
-      address: this.config.temporal.address,
-    });
+    try {
+      this.connection = await Connection.connect({
+        address: this.config.temporal.address,
+      });
 
-    this.client = new Client({
-      connection: this.connection,
-      namespace: this.config.temporal.namespace,
-    });
+      this.client = new Client({
+        connection: this.connection,
+        namespace: this.config.temporal.namespace,
+      });
 
-    this.logger.info('Connected to Temporal server', {
-      namespace: this.config.temporal.namespace,
-    });
+      this.logger.info('Connected to Temporal server', {
+        namespace: this.config.temporal.namespace,
+      });
+    } catch (error) {
+      this.logger.error('Failed to connect to Temporal server', {
+        address: this.config.temporal.address,
+        namespace: this.config.temporal.namespace,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      // Clean up any partially-created connection
+      if (this.connection) {
+        try {
+          await this.connection.close();
+        } catch (closeError) {
+          this.logger.error('Error closing connection during cleanup', {
+            error: closeError instanceof Error ? closeError.message : String(closeError),
+          });
+        }
+      }
+
+      this.connection = null;
+      this.client = null;
+
+      throw new Error(
+        `Failed to connect to Temporal server at ${this.config.temporal.address}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async createSchedule(config: ScheduleConfig): Promise<void> {
@@ -42,7 +69,16 @@ export class TemporalClientService implements ITemporalClient {
     const scheduleHandle = this.client.schedule;
 
     // For now, only support interval-based schedules
-    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
+<<<<<<< HEAD
+    if (
+      config.intervalSeconds == null ||
+      typeof config.intervalSeconds !== 'number' ||
+      !Number.isFinite(config.intervalSeconds) ||
+      config.intervalSeconds <= 0
+    ) {
+=======
+    if (config.intervalSeconds == null || config.intervalSeconds <= 0) {
+>>>>>>> f06e93e8a61d6b248d1399b0d6e1f6cd76f76039
       throw new Error('Only interval-based schedules are currently supported');
     }
 
@@ -53,29 +89,43 @@ export class TemporalClientService implements ITemporalClient {
       intervalSeconds: config.intervalSeconds,
     });
 
-    await scheduleHandle.create({
-      scheduleId: config.scheduleId,
-      spec: {
-        intervals: [
-          {
-            every: config.intervalSeconds * 1000, // Convert seconds to milliseconds
-            offset: 0,
-          },
-        ],
-      },
-      action: {
-        type: 'startWorkflow',
-        workflowType: config.workflowType,
-        workflowId: config.workflowId,
-        taskQueue: TASK_QUEUES.etl,
-        args: [config.input],
-      },
-    });
+    try {
+      await scheduleHandle.create({
+        scheduleId: config.scheduleId,
+        spec: {
+          intervals: [
+            {
+              every: config.intervalSeconds * 1000, // Convert seconds to milliseconds
+              offset: 0,
+            },
+          ],
+        },
+        action: {
+          type: 'startWorkflow',
+          workflowType: config.workflowType,
+          workflowId: config.workflowId,
+          taskQueue: TASK_QUEUES.etl,
+          args: [config.input],
+        },
+      });
 
-    this.logger.info('Temporal schedule created', {
-      scheduleId: config.scheduleId,
-      workflowId: config.workflowId,
-    });
+      this.logger.info('Temporal schedule created', {
+        scheduleId: config.scheduleId,
+        workflowId: config.workflowId,
+      });
+    } catch (error) {
+      this.logger.error('Failed to create Temporal schedule', {
+        scheduleId: config.scheduleId,
+        workflowId: config.workflowId,
+        workflowType: config.workflowType,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      throw new Error(
+        `Failed to create schedule ${config.scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async updateSchedule(scheduleId: string, config: ScheduleConfig): Promise<void> {
@@ -83,39 +133,59 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
+    if (
+      config.intervalSeconds == null ||
+      typeof config.intervalSeconds !== 'number' ||
+      !Number.isFinite(config.intervalSeconds) ||
+      config.intervalSeconds <= 0
+    ) {
       throw new Error('Only interval-based schedules are currently supported');
     }
 
-    // Get the schedule handle
-    const handle = this.client.schedule.getHandle(scheduleId);
+    try {
+      // Get the schedule handle
+      const handle = this.client.schedule.getHandle(scheduleId);
 
-    // Update the schedule
-    await handle.update(schedule => {
-      schedule.spec.intervals = [
-        {
-          every: config.intervalSeconds! * 1000,
-          offset: 0,
-        },
-      ];
-      schedule.spec.calendars = [];
+      // Update the schedule
+      await handle.update(schedule => {
+        schedule.spec.intervals = [
+          {
+            every: config.intervalSeconds! * 1000,
+            offset: 0,
+          },
+        ];
+        schedule.spec.calendars = [];
 
-      // Update workflow action
-      schedule.action = {
-        type: 'startWorkflow',
-        workflowType: config.workflowType,
+        // Update workflow action
+        schedule.action = {
+          type: 'startWorkflow',
+          workflowType: config.workflowType,
+          workflowId: config.workflowId,
+          taskQueue: TASK_QUEUES.etl,
+          args: [config.input],
+        };
+
+        return schedule;
+      });
+
+      this.logger.info('Temporal schedule updated', {
+        scheduleId,
         workflowId: config.workflowId,
-        taskQueue: TASK_QUEUES.etl,
-        args: [config.input],
-      };
+      });
+    } catch (error) {
+      this.logger.error('Failed to update Temporal schedule', {
+        scheduleId,
+        workflowId: config.workflowId,
+        workflowType: config.workflowType,
+        intervalSeconds: config.intervalSeconds,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
 
-      return schedule;
-    });
-
-    this.logger.info('Temporal schedule updated', {
-      scheduleId,
-      workflowId: config.workflowId,
-    });
+      throw new Error(
+        `Failed to update schedule ${scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async pauseSchedule(scheduleId: string): Promise<void> {
@@ -123,10 +193,22 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    const handle = this.client.schedule.getHandle(scheduleId);
-    await handle.pause();
+    try {
+      const handle = this.client.schedule.getHandle(scheduleId);
+      await handle.pause();
 
-    this.logger.info('Temporal schedule paused', { scheduleId });
+      this.logger.info('Temporal schedule paused', { scheduleId });
+    } catch (error) {
+      this.logger.error('Failed to pause Temporal schedule', {
+        scheduleId,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      throw new Error(
+        `Failed to pause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async unpauseSchedule(scheduleId: string): Promise<void> {
@@ -134,10 +216,22 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    const handle = this.client.schedule.getHandle(scheduleId);
-    await handle.unpause();
+    try {
+      const handle = this.client.schedule.getHandle(scheduleId);
+      await handle.unpause();
 
-    this.logger.info('Temporal schedule unpaused', { scheduleId });
+      this.logger.info('Temporal schedule unpaused', { scheduleId });
+    } catch (error) {
+      this.logger.error('Failed to unpause Temporal schedule', {
+        scheduleId,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      throw new Error(
+        `Failed to unpause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async deleteSchedule(scheduleId: string): Promise<void> {
@@ -145,10 +239,22 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    const handle = this.client.schedule.getHandle(scheduleId);
-    await handle.delete();
+    try {
+      const handle = this.client.schedule.getHandle(scheduleId);
+      await handle.delete();
 
-    this.logger.info('Temporal schedule deleted', { scheduleId });
+      this.logger.info('Temporal schedule deleted', { scheduleId });
+    } catch (error) {
+      this.logger.error('Failed to delete Temporal schedule', {
+        scheduleId,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      throw new Error(
+        `Failed to delete schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async startWorkflow(workflowId: string, workflowType: string, input: unknown): Promise<string> {
@@ -161,18 +267,32 @@ export class TemporalClientService implements ITemporalClient {
       workflowType,
     });
 
-    const handle = await this.client.workflow.start(workflowType, {
-      workflowId,
-      taskQueue: TASK_QUEUES.etl,
-      args: [input],
-    });
+    try {
+      const handle = await this.client.workflow.start(workflowType, {
+        workflowId,
+        taskQueue: TASK_QUEUES.etl,
+        args: [input],
+      });
 
-    this.logger.info('Workflow started', {
-      workflowId,
-      runId: handle.firstExecutionRunId,
-    });
+      this.logger.info('Workflow started', {
+        workflowId,
+        runId: handle.firstExecutionRunId,
+      });
 
-    return handle.firstExecutionRunId;
+      return handle.firstExecutionRunId;
+    } catch (error) {
+      this.logger.error('Failed to start workflow', {
+        workflowId,
+        workflowType,
+        taskQueue: TASK_QUEUES.etl,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+      });
+
+      throw new Error(
+        `Failed to start workflow ${workflowType} (workflowId: ${workflowId}): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   async isHealthy(): Promise<boolean> {
