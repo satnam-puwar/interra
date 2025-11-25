@@ -16,10 +16,49 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
+  /**
+   * Parse a POINT WKT string into longitude/latitude components.
+   *
+   * Supports both:
+   * - "POINT(lon lat)"
+   * - "SRID=4326;POINT(lon lat)"
+   */
+  private static parsePointWkt(pointWkt: string): { lon: number; lat: number } {
+    const trimmed = pointWkt.trim();
+    const pointPart = trimmed.toUpperCase().startsWith('SRID=')
+      ? trimmed.substring(trimmed.toUpperCase().indexOf('POINT'))
+      : trimmed;
+
+    const match = /^POINT\(\s*([-+]?\d+(\.\d+)?)\s+([-+]?\d+(\.\d+)?)\s*\)$/i.exec(pointPart);
+    if (!match) {
+      throw new Error('Invalid LOI location format. Expected POINT(lon lat) or SRID=4326;POINT(lon lat)');
+    }
+
+    const lon = Number(match[1]);
+    const lat = Number(match[3]);
+
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+      throw new Error('Invalid LOI coordinates in point WKT');
+    }
+
+    return { lon, lat };
+  }
+
   async create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest> {
     const userIdValue = loi.userId.attributes.value;
     const actorIdValue = actorId.attributes.value;
-    const locationValue = loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
+    let locationValue: ReturnType<typeof sql<string>>;
+    if (loi.location != null) {
+      const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(loi.location);
+      locationValue = sql<string>`
+        ST_SetSRID(
+          ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+          4326
+        )
+      `;
+    } else {
+      locationValue = sql<string>`NULL`;
+    }
     const values = {
       userId: userIdValue,
       name: loi.name,
@@ -87,8 +126,19 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
     if ('location' in updates) {
-      updateData.location =
-        updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
+      let newLocation: ReturnType<typeof sql<string>>;
+      if (updates.location != null) {
+        const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(updates.location as string);
+        newLocation = sql<string>`
+          ST_SetSRID(
+            ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+            4326
+          )
+        `;
+      } else {
+        newLocation = sql<string>`NULL`;
+      }
+      updateData.location = newLocation;
     }
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
@@ -135,16 +185,39 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     pointWkt: string,
     maxDistanceMeters: number,
   ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>> {
+    const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(pointWkt);
+
     const rows = await this._client
       .selectFrom('proximity.locations_of_interest as loi')
       .select(_eb => [
         'loi.loiId',
         'loi.userId',
         'loi.radiusMeters',
-        sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
+        sql<number>`
+          ST_Distance(
+            loi.location,
+            ST_SetSRID(
+              ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+              4326
+            ),
+            true
+          )
+        `.as('distanceMeters'),
       ])
       .where('loi.enabled', '=', true)
-      .where(sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`)
+      .where(
+        sql<boolean>`
+          ST_DWithin(
+            loi.location,
+            ST_SetSRID(
+              ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+              4326
+            ),
+            ${maxDistanceMeters},
+            true
+          )
+        `,
+      )
       .execute();
 
     return rows.map(r => ({

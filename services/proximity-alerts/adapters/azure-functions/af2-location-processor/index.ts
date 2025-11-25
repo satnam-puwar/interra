@@ -139,10 +139,56 @@ const sbTrigger = trigger.generic({
 app.generic('locationProcessor', {
   trigger: sbTrigger,
   handler: async (eventOrEvents: unknown | unknown[], context: InvocationContext) => {
+    logger.info(
+      {
+        functionName: 'locationProcessor',
+        eventCount: Array.isArray(eventOrEvents) ? eventOrEvents.length : 1,
+        invocationId: context.invocationId,
+        timestamp: new Date().toISOString(),
+      },
+      'Function triggered - received Service Bus message(s)',
+    );
     const batch = Array.isArray(eventOrEvents) ? eventOrEvents : [eventOrEvents];
     await processLocationEventsHandler(batch, context);
   },
 });
+
+// Log function registration on startup with detailed diagnostics
+const envQueueName = process.env.SB_LOCATIONS_QUEUE;
+const resolvedQueueName = envQueueName ?? '%SB_LOCATIONS_QUEUE%';
+const sbConn = process.env.SB_CONN;
+const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
+const sbConnPreview = hasConnectionString ? `${sbConn.substring(0, 30)}...` : 'NOT SET';
+
+logger.info(
+  {
+    functionName: 'locationProcessor',
+    triggerType: 'serviceBusTrigger',
+    queueName: resolvedQueueName,
+    connectionName: 'SB_CONN',
+    hasConnectionString,
+    connectionStringPreview: sbConnPreview,
+    allEnvVars: {
+      SB_LOCATIONS_QUEUE: envQueueName,
+      SB_CONN: hasConnectionString ? 'SET (hidden)' : 'NOT SET',
+      SB_NOTIFICATIONS_QUEUE: process.env.SB_NOTIFICATIONS_QUEUE ?? null,
+    },
+  },
+  'Azure Function registered - Service Bus trigger configuration',
+);
+
+// Additional diagnostic: Log after a short delay to see if trigger connects
+setTimeout(() => {
+  logger.info(
+    {
+      functionName: 'locationProcessor',
+      queueName: resolvedQueueName,
+      hasConnectionString,
+      timeSinceStartup: '5s',
+    },
+    'Service Bus trigger diagnostic check (5s after startup)',
+  );
+}, 5000);
 
 // Cleanup on process termination (Azure Functions may not always invoke this)
 process.on('SIGTERM', async () => {
