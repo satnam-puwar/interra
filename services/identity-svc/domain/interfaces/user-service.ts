@@ -94,6 +94,16 @@ export interface CreateUserPayload {
 
 export type UpdateUserPayload = Partial<Omit<CreateUserPayload, 'authId' | 'email' | 'username' | 'tenantId'>>;
 
+export interface UnlockAccountRequest {
+  tenantId: UUID;
+  userId: UUID;
+}
+
+export interface UnlockAccountResponse {
+  isLocked: boolean;
+  message: string;
+}
+
 export interface IUserService {
   createUser(payload: CreateUserPayload): Promise<User>;
   getUserById(id: string): Promise<User | null>;
@@ -103,5 +113,6 @@ export interface IUserService {
   getUsers(query: UserListQuery): Promise<UserListResponse>;
   deleteUser(id: UUID, actorId: UUID): Promise<User>;
   extendAccountExpiry(userIds: UUID[], newExpiry: Date, principal: Principal, tenantId: UUID): Promise<void>;
+  unlockAccount(principal: Principal, payload: UnlockAccountRequest): Promise<UnlockAccountResponse>;
   adminInitiatePasswordReset(targetUserId: UUID, principal: Principal): Promise<void>;
 }

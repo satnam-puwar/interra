@@ -11,6 +11,8 @@ import type {
   UpdateUserPayload,
   UserListQuery,
   UserListResponse,
+  UnlockAccountRequest,
+  UnlockAccountResponse,
 } from '@domain/interfaces/user-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
@@ -359,6 +361,75 @@ export class UserService implements IUserService {
     }
 
     await Promise.all(updateUserPromises);
+  }
+
+  async unlockAccount(principal: Principal, payload: UnlockAccountRequest): Promise<UnlockAccountResponse> {
+    await this.authz.enforceOrThrow(principal, 'user:unlock', {
+      kind: 'user:unlock',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${payload.tenantId.attributes.value}/users/${payload.userId.attributes.value}`,
+    });
+
+    const principalUser = await this.userRepo.getById(principal.userId);
+    if (!principalUser) {
+      throw new NotFoundError(`Principal user with ID ${principal.userId.attributes.value} not found`);
+    }
+
+    // Fetch the user entity
+    const user = await this.userRepo.getById(payload.userId);
+    if (!user) {
+      throw new NotFoundError(`User with ID ${payload.userId.attributes.value} not found`);
+    }
+
+    // Get tenant external auth ID for FusionAuth API calls
+    const tenant = await this.tenantRepo.getById(payload.tenantId);
+    if (!tenant) {
+      throw new NotFoundError(`Tenant with ID ${payload.tenantId.attributes.value} not found`);
+    }
+    if (!tenant.attributes.externalAuthId) {
+      throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
+    }
+
+    // Fetch active lock actions from FusionAuth
+    const { actions } = await this.externalAuthRepository.getUserActions({
+      authId: user.attributes.authId,
+      tenantExternalAuthId: tenant.attributes.externalAuthId.attributes.value,
+    });
+
+    // Find any active lock action
+    const matchingAction = actions.find(action => action.active === true && action.preventingLogin === true);
+
+    // If no matching active action found, account is already unlocked
+    if (matchingAction === undefined || matchingAction === null) {
+      // Update entity state to unlock the account
+      user.updateLockStatus(false, principal.userId);
+      user.updatedBy = principal.userId;
+      await this.userRepo.save(user);
+
+      return {
+        isLocked: false,
+        message: 'Account unlocked successfully',
+      };
+    }
+
+    // Unlock account in FusionAuth using the matching action's ID
+    await this.externalAuthRepository.unlockAccount({
+      authId: principalUser.attributes.authId,
+      tenantExternalAuthId: tenant.attributes.externalAuthId.attributes.value,
+      actionId: matchingAction.id,
+    });
+
+    // Update entity state to unlock the account
+    user.updateLockStatus(false, principal.userId);
+
+    // Save the entity
+    await this.userRepo.save(user);
+
+    return {
+      isLocked: false,
+      message: 'Account unlocked successfully',
+    };
   }
 
   /**

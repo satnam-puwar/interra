@@ -1,0 +1,6 @@
+ALTER TABLE "identity"."users"
+ADD COLUMN IF NOT EXISTS is_locked BOOLEAN NOT NULL DEFAULT FALSE;
+
+ALTER TABLE "identity"."users"
+ADD COLUMN IF NOT EXISTS lock_reason TEXT NULL;
+

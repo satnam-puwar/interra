@@ -150,6 +150,12 @@ const userListResponseSchema = Type.Object({
   }),
 });
 
+// Unlock account response schema
+const unlockAccountResponseSchema = Type.Object({
+  isLocked: Type.Boolean(),
+  message: Type.String(),
+});
+
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { userService, externalAuthRepo, passwordValidationService } = fastify.diContainer;
@@ -553,6 +559,55 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         resolvedTenantId,
       );
       return reply.status(200).send({ message: 'Account expiry extended successfully.' });
+    },
+  );
+
+  // === Unlock Account ===
+  fastify.post<{
+    Params: { id: string };
+    Reply: Static<typeof unlockAccountResponseSchema>;
+  }>(
+    '/:id/unlock-account',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        summary: 'Unlock User Account',
+        description: 'Unlock user account',
+        tags: ['Users', 'Admin'],
+        security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: unlockAccountResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
+          500: errorResponseSchemas[500],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'user:unlock',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'user', SERVICE_NAME),
+            },
+          ],
+        },
+      },
+    },
+    async (request, reply) => {
+      const { principal, resolvedTenantId } = request;
+      const { id } = request.params;
+      const result = await userService.unlockAccount(principal, {
+        tenantId: resolvedTenantId,
+        userId: new UUID(id),
+      });
+      return reply.code(200).send(result);
     },
   );
 };

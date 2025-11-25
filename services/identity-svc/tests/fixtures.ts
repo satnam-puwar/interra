@@ -165,6 +165,8 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     sendAccountStatusEmail: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
     updateExternalTenantPasswordPolicy: vi.fn(),
+    getUserActions: vi.fn(),
+    unlockAccount: vi.fn(),
   };
 }
 
@@ -279,6 +281,7 @@ export function createMockUserService(): MockedObject<IUserService> {
     setUserStatus: vi.fn(),
     extendAccountExpiry: vi.fn(),
     adminInitiatePasswordReset: vi.fn(),
+    unlockAccount: vi.fn(),
   };
 }
 

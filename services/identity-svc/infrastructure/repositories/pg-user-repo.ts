@@ -24,6 +24,8 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
       isActive: userData.isActive,
       emailVerified: userData.isEmailVerified,
       ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
+      ...(userData.isLocked != null && { isLocked: userData.isLocked }),
+      ...(userData.lockReason != null && { lockReason: userData.lockReason }),
     },
     {
       id: new UUID(userData.id),
@@ -62,6 +64,8 @@ export class PgUserRepo implements IUserRepository {
           isActive: user.attributes.isActive,
           isEmailVerified: user.attributes.emailVerified,
           accountExpiry: user.attributes.accountExpiry ?? null,
+          isLocked: user.attributes.isLocked ?? false,
+          lockReason: user.attributes.lockReason ?? null,
           isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
           updatedBy: user.updatedBy.attributes.value,
@@ -78,6 +82,8 @@ export class PgUserRepo implements IUserRepository {
             isDeleted: user.isDeleted,
             accountExpiry: user.attributes.accountExpiry,
             isEmailVerified: user.attributes.emailVerified,
+            isLocked: user.attributes.isLocked ?? false,
+            lockReason: user.attributes.lockReason ?? null,
             // preserve original createdBy, only update updatedBy/updatedAt on conflict
             updatedBy: user.updatedBy.attributes.value,
             updatedAt: new Date(),
@@ -331,6 +337,9 @@ export class PgUserRepo implements IUserRepository {
         ...(userData.phoneNumber != null && { phoneNumber: userData.phoneNumber }),
         isActive: userData.isActive,
         emailVerified: userData.isEmailVerified,
+        ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
+        ...(userData.isLocked != null && { isLocked: userData.isLocked }),
+        ...(userData.lockReason != null && { lockReason: userData.lockReason }),
         // isDeleted: userData.isDeleted,
       },
       {

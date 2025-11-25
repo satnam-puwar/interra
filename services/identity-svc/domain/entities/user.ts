@@ -18,6 +18,8 @@ export interface UserAttributes {
   isActive: boolean;
   emailVerified: boolean;
   accountExpiry?: Date | null;
+  isLocked?: boolean;
+  lockReason?: string | undefined;
 }
 
 export class User extends Entity<UserAttributes> {
@@ -235,6 +237,16 @@ export class User extends Entity<UserAttributes> {
 
   updateAccountExpiry(accountExpiry: Date, actorId: UUID): void {
     this.attributes.accountExpiry = accountExpiry;
+    this.touch(actorId);
+  }
+
+  updateLockStatus(isLocked: boolean, actorId: UUID): void {
+    // Update lock status without affecting user's active status
+    this.attributes.isLocked = isLocked;
+    if (!isLocked) {
+      // Clear lock reason when unlocking
+      this.attributes.lockReason = undefined;
+    }
     this.touch(actorId);
   }
 }

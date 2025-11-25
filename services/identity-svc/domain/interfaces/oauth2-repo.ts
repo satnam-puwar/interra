@@ -161,6 +161,29 @@ export interface ExternalTenantUpdatePayload {
   };
 }
 
+export interface GetUserActionsPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+}
+
+export interface UserAction {
+  id: string;
+  name: string;
+  active: boolean;
+  preventingLogin: boolean;
+  userActionId: string;
+}
+
+export interface GetUserActionsResponse {
+  actions: UserAction[];
+}
+
+export interface UnlockAccountPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+  actionId: string;
+}
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
   getLogoutUrl(): string;
@@ -177,4 +200,6 @@ export interface IOauth2Repository {
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: UUID): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
+  getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse>;
+  unlockAccount(payload: UnlockAccountPayload): Promise<void>;
 }

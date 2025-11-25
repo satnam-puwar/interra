@@ -15,6 +15,9 @@ import type {
   ExternalTenantUpdatePayload,
   ExternalTenantPasswordPolicy,
   ExternalAuthPasswordPolicy,
+  GetUserActionsPayload,
+  GetUserActionsResponse,
+  UnlockAccountPayload,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import {
@@ -800,6 +803,95 @@ export class ExternalAuthRepository implements IOauth2Repository {
       // For other errors (network issues, etc.), log and wrap
       console.error(`Error sending magic login email`, error);
       throw new ConfigurationError('Failed to send magic login email');
+    }
+  }
+
+  async getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
+
+    try {
+      const queryParams = new URLSearchParams({
+        userId: payload.authId.attributes.value,
+        active: 'true',
+        preventingLogin: 'true',
+      }).toString();
+
+      const getActionsResponse = await fetch(`${this.config.baseUrl}/api/user/action?${queryParams}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantExternalAuthId,
+          Authorization: this.config.apiKey,
+        },
+      });
+
+      if (getActionsResponse.status === 401) {
+        const error = await getActionsResponse.text();
+        throw new UnauthorizedError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+      if (getActionsResponse.status === 500) {
+        const error = await getActionsResponse.text();
+        throw new NotFoundError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+      if (getActionsResponse.status !== 200) {
+        const error = await getActionsResponse.text();
+        throw new NotFoundError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+
+      const { actions } = await getActionsResponse.json();
+      return {
+        actions: actions ?? [],
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error instanceof ConfigurationError) {
+        throw error;
+      }
+      throw new NotFoundError(`Failed to get user actions: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async unlockAccount(payload: UnlockAccountPayload): Promise<void> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
+
+    try {
+      // Deactivate the preventingLogin action (unlock the account)
+      const unlockPayload = {
+        action: {
+          actionerUserId: payload.authId.attributes.value,
+        },
+      };
+
+      const deleteActionResponse = await fetch(`${this.config.baseUrl}/api/user/action/${payload.actionId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantExternalAuthId,
+          Authorization: this.config.apiKey,
+        },
+        body: JSON.stringify(unlockPayload),
+      });
+
+      if (deleteActionResponse.status === 401) {
+        const error = await deleteActionResponse.text();
+        throw new UnauthorizedError(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+      }
+      if (deleteActionResponse.status === 500) {
+        const error = await deleteActionResponse.text();
+        throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+      }
+      if (deleteActionResponse.status !== 200) {
+        const error = await deleteActionResponse.text();
+        throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+      }
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error instanceof ConfigurationError) {
+        throw error;
+      }
+      throw new Error(`Failed to unlock account: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 }
