@@ -42,7 +42,7 @@ export class TemporalClientService implements ITemporalClient {
     const scheduleHandle = this.client.schedule;
 
     // For now, only support interval-based schedules
-    if (config.intervalSeconds == null || config.intervalSeconds === 0) {
+    if (config.intervalSeconds == null || config.intervalSeconds <= 0) {
       throw new Error('Only interval-based schedules are currently supported');
     }
 
