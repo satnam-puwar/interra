@@ -5,13 +5,7 @@
  * This provides discoverability and helps prevent activity name collisions.
  */
 
-import {
-  FETCH_FROM_DATABASE_ACTIVITY,
-  FETCH_FROM_WEB_SERVICE_ACTIVITY,
-  FETCH_FROM_ESRI_SERVICE_ACTIVITY,
-  FETCH_FROM_FILE_LOCATION_ACTIVITY,
-  INGEST_ENTITIES_TO_ODS_ACTIVITY,
-} from './etl';
+import { EXTRACT_ACTIVITY, TRANSFORM_ACTIVITY } from './etl';
 
 import { LOAD_CALLS_FOR_SERVICE_ACTIVITY } from './cad';
 
@@ -20,11 +14,8 @@ import { LOAD_CALLS_FOR_SERVICE_ACTIVITY } from './cad';
  */
 export const ACTIVITY_REGISTRY = {
   etl: {
-    fetchFromDatabase: FETCH_FROM_DATABASE_ACTIVITY,
-    fetchFromWebService: FETCH_FROM_WEB_SERVICE_ACTIVITY,
-    fetchFromESRIService: FETCH_FROM_ESRI_SERVICE_ACTIVITY,
-    fetchFromFileLocation: FETCH_FROM_FILE_LOCATION_ACTIVITY,
-    ingestEntitiesToODS: INGEST_ENTITIES_TO_ODS_ACTIVITY,
+    extract: EXTRACT_ACTIVITY,
+    transform: TRANSFORM_ACTIVITY,
   },
   cad: {
     loadCallsForService: LOAD_CALLS_FOR_SERVICE_ACTIVITY,

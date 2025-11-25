@@ -4,14 +4,6 @@
   "description": "CAD Service for Horizon Platform",
   "main": "index.js",
   "scripts": {
-    "start": "tsx main.ts",
-    "start:server": "tsx main.ts --mode=server",
-    "start:worker": "tsx main.ts --mode=worker",
-    "start:both": "tsx main.ts --mode=both",
-    "dev": "tsx watch main.ts",
-    "dev:server": "tsx watch main.ts --mode=server",
-    "dev:worker": "tsx watch main.ts --mode=worker",
-    "dev:both": "tsx watch main.ts --mode=both",
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
@@ -27,15 +19,11 @@
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
-    "@intterra/temporal-contracts": "workspace:*",
     "@sinclair/typebox": "^0.34.40",
-    "@temporalio/activity": "^1.10.2",
-    "@temporalio/worker": "^1.10.2",
     "dotenv": "^17.2.1",
     "fastify": "^5.5.0",
     "kysely": "^0.28.5",
-    "pg": "^8.16.3",
-    "pino": "^9.5.0"
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/dotenv": "^8.2.3"

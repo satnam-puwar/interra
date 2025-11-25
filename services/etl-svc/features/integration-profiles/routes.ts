@@ -24,6 +24,5 @@ export const integrationProfileRoutes: FastifyPluginCallback<IntegrationProfileR
   fastify.register(updateIntegrationProfileRoute, { mediator });
   fastify.register(deleteIntegrationProfileRoute, { mediator });
   fastify.register(triggerIntegrationProfileWorkflowRoute, { mediator });
-  fastify.register(testRunIntegrationProfileRoute, { mediator });
   done();
 };

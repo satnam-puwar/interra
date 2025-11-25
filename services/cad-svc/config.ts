@@ -39,12 +39,6 @@ export interface EnvironmentVariables {
   // Logging
   /** Log level: error, warn, info, debug, trace (default: info) */
   LOG_LEVEL?: string;
-
-  // Temporal Configuration (optional - only needed if running as worker)
-  /** Temporal server address (default: localhost:7233) */
-  TEMPORAL_ADDRESS?: string;
-  /** Temporal namespace (default: default) */
-  TEMPORAL_NAMESPACE?: string;
 }
 
 export type ServerConfiguration = {
@@ -77,11 +71,6 @@ export type LoggingConfiguration = {
   logLevel: string;
 };
 
-export type TemporalConfiguration = {
-  address: string;
-  namespace: string;
-};
-
 /**
  * Parsed and validated environment configuration used throughout the application.
  */
@@ -103,9 +92,6 @@ export interface ServiceConfig {
 
   // Logging
   logging: LoggingConfiguration;
-
-  // Temporal Configuration
-  temporal: TemporalConfiguration;
 
   // OpenAPI Configuration
   openApi: IntterraOpenAPIOptions;
@@ -182,12 +168,6 @@ export function loadEnvironment(): ServiceConfig {
     // Logging
     logging: {
       logLevel: env.LOG_LEVEL?.trim() != null ? env.LOG_LEVEL.trim() : 'info',
-    },
-
-    // Temporal Configuration
-    temporal: {
-      address: env.TEMPORAL_ADDRESS?.trim() ?? 'localhost:7233',
-      namespace: env.TEMPORAL_NAMESPACE?.trim() ?? 'default',
     },
 
     // OpenAPI Configuration
