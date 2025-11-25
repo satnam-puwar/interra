@@ -11,10 +11,17 @@ interface CoordinateAttributes extends ValueObjectAttributes {
   wkid: Wkid;
 }
 
-type XYInput = { x: number; y: number };
-type LatLonInput = { lat: number; lon: number };
-type CoordinateInput = XYInput | LatLonInput;
+export type XYInput = {
+  wkid: 3857;
+  coordinate: { x: number; y: number };
+};
 
+export type LatLonInput = {
+  wkid: 4326;
+  coordinate: { lat: number; lon: number };
+};
+
+export type CoordinateInput = XYInput | LatLonInput;
 /**
  * Coordinate value object supporting EPSG:4326 (lat/lon) and EPSG:3857 (Web Mercator x/y)
  *
@@ -25,28 +32,21 @@ type CoordinateInput = XYInput | LatLonInput;
  * The instance stores both representations and provides helpers to retrieve either form.
  */
 export class Coordinate extends ValueObject<CoordinateAttributes> {
-  constructor(input: CoordinateInput, wkid: Wkid = 4326) {
+  constructor(input: CoordinateInput) {
     let attrs: CoordinateAttributes;
 
-    if (wkid === 4326) {
-      if (!('lat' in input && 'lon' in input)) {
-        throw new Error('WKID 4326 requires { lat, lon } input');
-      }
-      const { lat, lon } = input as LatLonInput;
+    if (input.wkid === 4326) {
+      const { lat, lon } = input.coordinate;
       Coordinate.assertLatLon(lat, lon);
       const { x, y } = Coordinate.latLonToWebMercator(lon, lat);
-      attrs = { x, y, lat, lon, wkid };
+      attrs = { x, y, lat, lon, wkid: 4326 };
     } else {
-      // wkid === 3857
-      if (!('x' in input && 'y' in input)) {
-        throw new Error('WKID 3857 requires { x, y } input');
-      }
-      const { x, y } = input as XYInput;
+      const { x, y } = input.coordinate;
       // no strict range check for meters, but ensure numbers
       if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid x/y values');
       const { lon, lat } = Coordinate.webMercatorToLatLon(x, y);
       Coordinate.assertLatLon(lat, lon);
-      attrs = { x, y, lat, lon, wkid };
+      attrs = { x, y, lat, lon, wkid: 3857 };
     }
 
     super(attrs);
