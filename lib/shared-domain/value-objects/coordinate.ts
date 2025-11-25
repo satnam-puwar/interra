@@ -69,10 +69,6 @@ export class Coordinate extends ValueObject<CoordinateAttributes> {
     return this.attributes.lon;
   }
 
-  get wkid(): Wkid {
-    return this.attributes.wkid;
-  }
-
   /**
    * Return lat/lon in EPSG:4326 degrees
    */

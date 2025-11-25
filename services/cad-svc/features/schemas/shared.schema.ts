@@ -21,8 +21,24 @@ export const createStationRequestSchema = Type.Object({
   state: Type.Optional(Type.String({ format: 'uuid' })),
   postalCode: Type.Optional(Type.String()),
   country: Type.Optional(Type.String({ format: 'uuid' })),
-  latitude: Type.Optional(Type.Number({ minimum: -90, maximum: 90 })),
-  longitude: Type.Optional(Type.Number({ minimum: -180, maximum: 180 })),
+  coordinate: Type.Optional(
+    Type.Union([
+      Type.Object({
+        wkid: Type.Literal(4326),
+        coordinate: Type.Object({
+          lat: Type.Number({ minimum: -90, maximum: 90 }),
+          lon: Type.Number({ minimum: -180, maximum: 180 }),
+        }),
+      }),
+      Type.Object({
+        wkid: Type.Literal(3857),
+        coordinate: Type.Object({
+          x: Type.Number(),
+          y: Type.Number(),
+        }),
+      }),
+    ]),
+  ),
 });
 
 // DTO: separate root metadata and attributes (domain data) per entity pattern

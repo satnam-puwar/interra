@@ -4,6 +4,7 @@ import { NotFoundError } from '@intterra/errors';
 import type { CreateStationUseCase } from './create-station.use-case';
 import { makeCreateStationUseCase, type Deps } from './create-station.use-case';
 import { createMockStation, createMockStationRepository, tenant1Id, user1Id } from '../../../tests/fixtures';
+import { Address } from '@intterra/shared-domain/value-objects/address';
 import type { Ctx } from '@intterra/mediator';
 
 describe('CreateStationUseCase', () => {
@@ -98,7 +99,7 @@ describe('CreateStationUseCase', () => {
       agencyId: new UUID(),
       identifier: 'T-4',
       version: 1,
-      state: new UUID().attributes.value,
+      address: new Address({ state: new UUID() }),
     } as any;
 
     await expect(useCase.handle(ctx, request)).rejects.toBeInstanceOf(NotFoundError);
@@ -118,8 +119,7 @@ describe('CreateStationUseCase', () => {
       agencyId: station.attributes.agencyId,
       identifier: 'T-STATE-1',
       version: 1,
-      state: new UUID().attributes.value,
-      country: new UUID().attributes.value,
+      address: new Address({ state: new UUID(), country: new UUID() }),
     } as any;
 
     const result = await useCase.handle(ctx, request);
@@ -214,7 +214,7 @@ describe('CreateStationUseCase', () => {
       agencyId: new UUID(),
       identifier: 'T-SERR',
       version: 1,
-      state: new UUID().attributes.value,
+      address: new Address({ state: new UUID() }),
     } as any;
 
     await expect(useCase.handle(ctx, request)).rejects.toThrow('state-db-fail');
@@ -239,7 +239,7 @@ describe('CreateStationUseCase', () => {
     expect(repo.save).not.toHaveBeenCalled();
   });
 
-  it('saves station when all optional fields are provided (addresses, coords, dates, country, jurisdictions)', async () => {
+  it('saves station when all optional fields are provided (address, coords, dates, country, jurisdictions)', async () => {
     // prepare repository to report all referenced ids exist
     repo.agencyExists.mockResolvedValue(true);
     repo.regionExists.mockResolvedValue(true);
@@ -269,15 +269,16 @@ describe('CreateStationUseCase', () => {
       agencyId: station.attributes.agencyId,
       identifier: 'T-ALL',
       version: 1,
-      address1: '100 Test Blvd',
-      address2: 'Suite 10',
-      city: 'Testville',
-      state: new UUID().attributes.value,
-      postalCode: '12345',
-      country: new UUID().attributes.value,
+      address: new Address({
+        address1: '100 Test Blvd',
+        address2: 'Suite 10',
+        city: 'Testville',
+        state: new UUID(),
+        postalCode: '12345',
+        country: new UUID(),
+      }),
       jurisdictions: [j1, j2.attributes.value],
-      latitude: 12.34,
-      longitude: 56.78,
+      coordinate: { wkid: 4326 as const, coordinate: { lat: 12.34, lon: 56.78 } },
       startDate: new Date('2020-01-01T00:00:00Z'),
       endDate: new Date('2020-12-31T23:59:59Z'),
     } as any;

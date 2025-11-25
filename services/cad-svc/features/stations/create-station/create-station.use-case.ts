@@ -2,7 +2,9 @@ import type { Ctx, Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IStationRepository } from '@domain/repositories/station.repo.interface';
 import { Station } from '@domain/entities/station.entity';
 import type { StationStatus } from '@domain/entities/station.entity';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { Coordinate } from '@intterra/shared-domain/value-objects';
+import type { Address } from '@intterra/shared-domain/value-objects/address';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import type { IAgencyRepository } from '@domain/repositories/agency.repo.interface';
 import type { IJurisdictionRepository } from '@src/domain/repositories/jurisdiction.repo.interface';
@@ -24,18 +26,12 @@ export type Request = {
   identifier: string;
   agencyId: UUID;
   version: number;
-  address1?: string;
-  address2?: string;
-  city?: string;
-  state?: string;
-  postalCode?: string;
-  country?: string;
+  address?: Address;
   jurisdictions?: UUID[];
-  status?: string;
+  status?: StationStatus;
   startDate?: Date;
   endDate?: Date;
-  latitude?: number;
-  longitude?: number;
+  coordinate?: Coordinate;
 };
 
 export type Response = { station: Station; jurisdictionDetails: { id: UUID; parentId: UUID | null }[] };
@@ -46,7 +42,7 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { stationRepository, agencyRepository, jurisdictionRepository, stateRepository } = this.deps;
+    const { stationRepository, jurisdictionRepository } = this.deps;
     const { principal, resolvedTenantId } = ctx;
 
     // Build entity metadata with the creating actor
@@ -55,63 +51,16 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
       updatedBy: principal.userId,
     };
 
-    // Run existence checks in parallel but keep labels so we can report which
-    // related record was not found. Treat `false` or `null` as missing.
-    const checks: Array<{ label: string; id: string | undefined; promise: Promise<boolean> }> = [];
+    // Validate related resources exist
+    await this.validateRelatedResources(request, resolvedTenantId);
 
-    const extractId = (val: unknown): string | undefined => {
-      if (val == null) return undefined;
-      if (typeof val === 'string') return val;
-      const asObj = val as { attributes?: { value?: string } };
-      if (asObj.attributes && typeof asObj.attributes.value === 'string') return asObj.attributes.value;
-      return undefined;
-    };
+    // Prepare jurisdiction IDs array
+    const jurisdictionIds: UUID[] = request.jurisdictions ?? [];
 
-    checks.push({
-      label: 'Agency',
-      id: extractId(request.agencyId),
-      promise: agencyRepository.agencyExists(request.agencyId, resolvedTenantId),
-    });
-
-    const jurisdictionIds = request.jurisdictions ?? [];
-    for (const rid of jurisdictionIds) {
-      checks.push({
-        label: 'Jurisdiction',
-        id: extractId(rid),
-        promise: jurisdictionRepository.jurisdictionExists(rid, resolvedTenantId),
-      });
-    }
-
+    // Format state ID if provided
     let formattedState: UUID | null = null;
-    if (request.state !== undefined && request.state !== null) {
-      formattedState = new UUID(request.state);
-      checks.push({
-        label: 'State',
-        id: formattedState.attributes.value,
-        promise: stateRepository.stateExists(formattedState),
-      });
-    }
-
-    const promises: Promise<boolean>[] = [];
-    for (const c of checks) {
-      promises.push(c.promise);
-    }
-    const settled = await Promise.allSettled(promises);
-
-    for (let i = 0; i < settled.length; i++) {
-      const res = settled[i];
-      const meta = checks[i];
-      if (res.status === 'rejected') {
-        // Bubble up repository errors
-        throw res.reason;
-      }
-
-      const value = res.status === 'fulfilled' ? res.value : null;
-      // Consider false or null as missing resource
-      if (value === null || value === false) {
-        const idPart = meta.id !== undefined && meta.id !== null ? ` with id ${meta.id}` : '';
-        throw new NotFoundError(`${meta.label}${idPart} not found`);
-      }
+    if (request.address?.attributes.state) {
+      formattedState = request.address.attributes.state;
     }
 
     const stationEntity = Station.create(
@@ -122,14 +71,24 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
         agencyId: request.agencyId,
         tenantId: resolvedTenantId,
         jurisdictions: jurisdictionIds,
-        ...(request.address1 !== undefined && { address1: request.address1 }),
-        ...(request.address2 !== undefined && { address2: request.address2 }),
-        ...(request.city !== undefined && { city: request.city }),
+        ...(request.address?.attributes.address1 !== undefined && {
+          address1: request.address.attributes.address1,
+        }),
+        ...(request.address?.attributes.address2 !== undefined && {
+          address2: request.address.attributes.address2,
+        }),
+        ...(request.address?.attributes.city !== undefined && { city: request.address.attributes.city }),
         ...(formattedState !== null && { state: formattedState }),
-        ...(request.postalCode !== undefined && { postalCode: request.postalCode }),
-        ...(request.country !== undefined && { country: new UUID(request.country) }),
-        ...(request.latitude !== undefined && { latitude: request.latitude }),
-        ...(request.longitude !== undefined && { longitude: request.longitude }),
+        ...(request.address?.attributes.postalCode !== undefined && {
+          postalCode: request.address.attributes.postalCode,
+        }),
+        ...(request.address?.attributes.country !== undefined && {
+          country: request.address.attributes.country,
+        }),
+        ...(request.coordinate !== undefined && {
+          latitude: request.coordinate.lat,
+          longitude: request.coordinate.lon,
+        }),
         ...(request.startDate !== undefined && { startDate: request.startDate }),
         ...(request.endDate !== undefined && { endDate: request.endDate }),
         version: request.version ?? 1,
@@ -141,20 +100,51 @@ export class CreateStationUseCase implements KeyedUseCase<Ctx, typeof key, Reque
 
     const saved = await stationRepository.save(stationEntity);
     // Construct the jurisdiction details
-    const jurisdictionDetails = await jurisdictionRepository.getJurisdictionByIds(jurisdictionIds, resolvedTenantId);
+    const jurisdictionEntities = await jurisdictionRepository.getJurisdictionByIds(jurisdictionIds, resolvedTenantId);
+    const jurisdictionDetails = jurisdictionEntities.map(j => ({ id: j.id, parentId: j.attributes.parentId ?? null }));
     return { station: saved, jurisdictionDetails };
   };
+
+  private async validateRelatedResources(request: Request, tenantId: UUID): Promise<void> {
+    const { agencyRepository, stateRepository, jurisdictionRepository } = this.deps;
+    type Validation = { name: string; id: UUID; check: () => Promise<boolean> };
+    const validations: Validation[] = [
+      {
+        name: 'Agency',
+        id: request.agencyId,
+        check: async () => await agencyRepository.agencyExists(request.agencyId, tenantId),
+      },
+    ];
+
+    const stateId = request.address?.attributes.state;
+    if (stateId) {
+      validations.push({
+        name: 'State',
+        id: stateId,
+        check: async () => await stateRepository.stateExists(stateId),
+      });
+    }
+
+    if ((request.jurisdictions?.length ?? 0) > 0) {
+      for (const jurisdictionId of request.jurisdictions!) {
+        validations.push({
+          name: 'Jurisdiction',
+          id: jurisdictionId,
+          check: async () => await jurisdictionRepository.jurisdictionExists(jurisdictionId, tenantId),
+        });
+      }
+    }
+
+    const results = await Promise.allSettled(validations.map(async v => await v.check()));
+    for (let i = 0; i < results.length; i++) {
+      const result = results[i];
+      const validation = validations[i];
+      if (result.status === 'rejected') throw result.reason;
+      if (!result.value) {
+        throw new NotFoundError(`${validation.name} with id ${validation.id.attributes.value} not found`);
+      }
+    }
+  }
 }
 
 export const makeCreateStationUseCase = (deps: Deps): CreateStationUseCase => new CreateStationUseCase(deps);
-
-// Runtime exporter for this feature (tuple form to preserve literal keys)
-export type BuiltUseCases = readonly [ReturnType<typeof makeCreateStationUseCase>];
-
-function buildUseCases(deps: Deps): BuiltUseCases {
-  return [makeCreateStationUseCase(deps)] as const;
-}
-
-export function runtimeUseCases(deps: Deps): ReadonlyArray<BuiltUseCases[number]> {
-  return buildUseCases(deps);
-}

@@ -112,10 +112,51 @@ describe('PgJurisdictionRepository', () => {
       const id1 = new UUID();
       const id2 = new UUID();
       const parent1 = new UUID();
+      const tenantId = new UUID();
+      const jurisdictionType1 = new UUID();
+      const jurisdictionType2 = new UUID();
+      const geometryStyle1 = new UUID();
+      const geometryStyle2 = new UUID();
+      const createdBy = user1Id; // reuse fixture user id
+      const updatedBy = user1Id;
+      const createdAt = new Date('2024-01-01T00:00:00Z');
+      const updatedAt = new Date('2024-01-02T00:00:00Z');
 
       const rows = [
-        { jurisdictionId: id1.attributes.value, jurisdictionTypeParent: parent1.attributes.value },
-        { jurisdictionId: id2.attributes.value, jurisdictionTypeParent: null },
+        {
+          jurisdictionId: id1.attributes.value,
+          jurisdictionTypeParent: parent1.attributes.value,
+          tenantId: tenantId.attributes.value,
+          value: 'J-ROW-1',
+          description: 'desc-1',
+          version: 1,
+          status: true,
+          jurisdictionType: jurisdictionType1.attributes.value,
+          geometryStyle: geometryStyle1.attributes.value,
+          geom: null,
+          createdBy: createdBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+          createdAt,
+          updatedAt,
+          isDeleted: false,
+        },
+        {
+          jurisdictionId: id2.attributes.value,
+          jurisdictionTypeParent: null,
+          tenantId: tenantId.attributes.value,
+          value: 'J-ROW-2',
+          description: null,
+          version: 2,
+          status: false,
+          jurisdictionType: jurisdictionType2.attributes.value,
+          geometryStyle: geometryStyle2.attributes.value,
+          geom: null,
+          createdBy: createdBy.attributes.value,
+          updatedBy: updatedBy.attributes.value,
+          createdAt,
+          updatedAt,
+          isDeleted: false,
+        },
       ];
 
       const execute = vi.fn().mockResolvedValue(rows);
@@ -140,11 +181,11 @@ describe('PgJurisdictionRepository', () => {
 
       expect(result).toHaveLength(2);
       expect(result[0].id.attributes.value).toBe(id1.attributes.value);
-      expect(result[0].parentId).not.toBeNull();
-      expect(result[0].parentId!.attributes.value).toBe(parent1.attributes.value);
+      expect(result[0].attributes.parentId).not.toBeNull();
+      expect(result[0].attributes.parentId!.attributes.value).toBe(parent1.attributes.value);
 
       expect(result[1].id.attributes.value).toBe(id2.attributes.value);
-      expect(result[1].parentId).toBeNull();
+      expect(result[1].attributes.parentId).toBeNull();
     });
 
     it('returns empty array when no rows found', async () => {

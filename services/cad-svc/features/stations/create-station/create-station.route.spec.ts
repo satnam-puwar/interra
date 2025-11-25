@@ -38,7 +38,7 @@ describe('Create Station Route', () => {
     });
   });
 
-  it('creates a station when latitude and longitude are provided', async () => {
+  it('creates a station when coordinate (wkid 4326) is provided', async () => {
     const station = createMockStation({ latitude: 34.05, longitude: -118.25 });
     const mockMediator = buildMockMediator(station);
 
@@ -112,7 +112,7 @@ describe('Create Station Route', () => {
     expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
   });
 
-  it('returns 400 when only one coordinate is provided', async () => {
+  it('returns 400 when coordinate wkid 4326 missing lon', async () => {
     const mockMediator = buildMockMediator();
     fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
     await fastify.ready();
@@ -120,7 +120,7 @@ describe('Create Station Route', () => {
     const payload = {
       name: 'Bad Station',
       agencyId: new UUID().attributes.value,
-      latitude: 10,
+      coordinate: { wkid: 4326 as const, coordinate: { lat: 10 } as any },
     };
 
     const response = await fastify.inject({
@@ -136,7 +136,7 @@ describe('Create Station Route', () => {
     expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
   });
 
-  it('returns 400 when latitude is out of range', async () => {
+  it('returns 400 when coordinate latitude is out of range', async () => {
     const mockMediator = buildMockMediator();
     fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
     await fastify.ready();
@@ -144,8 +144,7 @@ describe('Create Station Route', () => {
     const payload = {
       name: 'Bad Station',
       agencyId: new UUID().attributes.value,
-      latitude: 100, // invalid
-      longitude: 0,
+      coordinate: { wkid: 4326 as const, coordinate: { lat: 100, lon: 0 } }, // invalid lat
     };
 
     const response = await fastify.inject({
@@ -161,7 +160,7 @@ describe('Create Station Route', () => {
     expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
   });
 
-  it('returns 400 when longitude is out of range', async () => {
+  it('returns 400 when coordinate longitude is out of range', async () => {
     const mockMediator = buildMockMediator();
     fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
     await fastify.ready();
@@ -169,8 +168,7 @@ describe('Create Station Route', () => {
     const payload = {
       name: 'Bad Station',
       agencyId: new UUID().attributes.value,
-      latitude: 10,
-      longitude: 200, // invalid
+      coordinate: { wkid: 4326 as const, coordinate: { lat: 10, lon: 200 } }, // invalid lon
     };
 
     const response = await fastify.inject({
@@ -186,7 +184,7 @@ describe('Create Station Route', () => {
     expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
   });
 
-  it('returns 400 when latitude/longitude are not numbers', async () => {
+  it('returns 400 when coordinate lat/lon are not numbers', async () => {
     const mockMediator = buildMockMediator();
     fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
     await fastify.ready();
@@ -194,8 +192,7 @@ describe('Create Station Route', () => {
     const payload = {
       name: 'Bad Station',
       agencyId: new UUID().attributes.value,
-      latitude: 'not-a-number',
-      longitude: 'also-not-a-number',
+      coordinate: { wkid: 4326 as const, coordinate: { lat: 'not-a-number', lon: 'also-not-a-number' } as any },
     } as any;
 
     const response = await fastify.inject({
@@ -243,30 +240,44 @@ describe('Create Station Route', () => {
     await fastifyNoAuth.close();
   });
 
-  it('accepts latitude/longitude provided as strings', async () => {
-    const station = createMockStation({ latitude: 34.05, longitude: -118.25 });
-    const mockMediator = buildMockMediator(station);
-
+  it('returns 400 when coordinate wkid invalid', async () => {
+    const mockMediator = buildMockMediator();
     fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
     await fastify.ready();
-
     const payload = {
       ...validPayloadWithCoords,
-      latitude: '34.05',
-      longitude: '-118.25',
+      coordinate: { wkid: 9999, coordinate: { lat: 10, lon: 10 } },
     } as any;
-
-    await fastify.inject({
+    const response = await fastify.inject({
       method: 'POST',
       url: '/stations',
       headers: { 'x-tenant-id': tenant1Id.attributes.value },
       payload,
     });
+    expect(response.statusCode).toBe(400);
+    expect(vi.mocked(mockMediator.execute)).not.toHaveBeenCalled();
+  });
 
+  it('accepts coordinate wkid 3857 x/y variant', async () => {
+    const station = createMockStation({ latitude: 34.05, longitude: -118.25 });
+    const mockMediator = buildMockMediator(station);
+    fastify.register(createStationRoute, { prefix: '/stations', mediator: mockMediator });
+    await fastify.ready();
+    const payload = {
+      ...validPayloadWithAddress,
+      coordinate: { wkid: 3857 as const, coordinate: { x: 1000, y: 1000 } },
+    } as any;
+    const response = await fastify.inject({
+      method: 'POST',
+      url: '/stations',
+      headers: { 'x-tenant-id': tenant1Id.attributes.value },
+      payload,
+    });
+    expect(response.statusCode).toBe(201);
     expect(vi.mocked(mockMediator.execute)).toHaveBeenCalledTimes(1);
   });
 
-  it('accepts both coords and full address (coords take precedence)', async () => {
+  it('accepts both coordinate and full address (coordinate takes precedence)', async () => {
     const station = createMockStation({ latitude: 1, longitude: 2 });
     const mockMediator = buildMockMediator(station);
 

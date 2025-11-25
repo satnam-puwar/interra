@@ -7,7 +7,7 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID, Coordinate, Address } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
@@ -16,6 +16,7 @@ import {
   stationResponseSchema,
   mapStationResponseToDTO,
 } from '../../schemas/shared.schema';
+import type { StationStatus } from '@src/domain/entities/station.entity';
 
 export interface CreateStationRouteOptions {
   mediator: CadServiceMediator;
@@ -58,15 +59,15 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
       const body = { ...req.body };
       const { mediator } = opts;
 
-      // - If latitude/longitude are not provided, address fields must be present.
-      const hasLatitude = body.latitude !== undefined && body.latitude !== null;
-      const hasLongitude = body.longitude !== undefined && body.longitude !== null;
-
-      if ((hasLatitude && !hasLongitude) || (!hasLatitude && hasLongitude)) {
-        throw new BadValueError('Both latitude and longitude must be provided together');
+      let coordinateVO: Coordinate | undefined;
+      if (body.coordinate !== undefined && body.coordinate !== null) {
+        const c = body.coordinate;
+        try {
+          coordinateVO = new Coordinate(c);
+        } catch (err) {
+          throw new BadValueError((err as Error).message);
+        }
       }
-
-      const hasCoords = hasLatitude && hasLongitude;
 
       // When coordinates are not provided, require a full address: address1, city, state, postalCode, country
       const requiredAddressFields: Array<keyof typeof createStationRequestSchema.static> = [
@@ -81,28 +82,15 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         return typeof v === 'string' && v.trim() !== '';
       });
 
-      if (!hasCoords && !hasAddress) {
+      if (coordinateVO === undefined && !hasAddress) {
         throw new BadValueError(
-          'Either latitude/longitude or a complete address (address1, city, state, postalCode, country) must be provided',
+          'Either coordinate or a complete address (address1, city, state, postalCode, country) must be provided',
         );
       }
 
-      if (hasCoords) {
-        const lat = Number(body.latitude);
-        const lon = Number(body.longitude);
-        if (Number.isNaN(lat) || lat < -90 || lat > 90) {
-          throw new BadValueError('latitude must be a valid number between -90 and 90');
-        }
-        if (Number.isNaN(lon) || lon < -180 || lon > 180) {
-          throw new BadValueError('longitude must be a valid number between -180 and 180');
-        }
-      }
+      const formattedStartDate = body.startDate !== undefined ? new Date(body.startDate) : null;
 
-      const formattedStartDate =
-        typeof body.startDate === 'string' && body.startDate.trim() !== '' ? new Date(body.startDate) : null;
-
-      const formattedEndDate =
-        typeof body.endDate === 'string' && body.endDate.trim() !== '' ? new Date(body.endDate) : null;
+      const formattedEndDate = body.endDate !== undefined ? new Date(body.endDate) : null;
 
       // Start date must be before end date if both provided
       if (formattedStartDate != null && formattedEndDate != null) {
@@ -111,25 +99,41 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         }
       }
 
-      const result = await mediator.execute('station.create', ctx, {
+      // Build address value object if any address fields provided
+      let addressVO;
+      const hasAnyAddressField = requiredAddressFields.some(f => {
+        const v = body[f];
+        return typeof v === 'string' && v.trim() !== '';
+      });
+      if (hasAnyAddressField) {
+        addressVO = {
+          ...(body.address1 !== undefined && { address1: body.address1 }),
+          ...(body.address2 !== undefined && { address2: body.address2 }),
+          ...(body.city !== undefined && { city: body.city }),
+          ...(body.state !== undefined && { state: new UUID(body.state) }),
+          ...(body.postalCode !== undefined && { postalCode: body.postalCode }),
+          ...(body.country !== undefined && { country: new UUID(body.country) }),
+        };
+      }
+
+      const requestPayload = {
         title: body.name,
         identifier: body.identifier ?? null,
         agencyId: new UUID(body.agencyId),
         version: 1,
         ...(body.jurisdictions !== undefined && { jurisdictions: body.jurisdictions.map(j => new UUID(j)) }),
         ...(body.description !== undefined && { description: body.description }),
-        ...(body.status !== undefined && { status: body.status }),
+        ...(body.status !== undefined && { status: body.status as StationStatus }),
         ...(formattedStartDate !== null && { startDate: formattedStartDate }),
         ...(formattedEndDate !== null && { endDate: formattedEndDate }),
-        ...(body.address1 !== undefined && { address1: body.address1 }),
-        ...(body.address2 !== undefined && { address2: body.address2 }),
-        ...(body.city !== undefined && { city: body.city }),
-        ...(body.state !== undefined && { state: body.state }),
-        ...(body.postalCode !== undefined && { postalCode: body.postalCode }),
-        ...(body.country !== undefined && { country: body.country }),
-        ...(hasLatitude && { latitude: Number(body.latitude) }),
-        ...(hasLongitude && { longitude: Number(body.longitude) }),
-      });
+        ...(addressVO !== undefined && { address: new Address(addressVO) }),
+        ...(coordinateVO !== undefined && {
+          latitude: coordinateVO.lat,
+          longitude: coordinateVO.lon,
+        }),
+      };
+
+      const result = await mediator.execute('station.create', ctx, requestPayload);
 
       // Return 201 with created station (assume mediator returns an object with id and fields)
       return reply.code(201).send(mapStationResponseToDTO(result.station, result.jurisdictionDetails));

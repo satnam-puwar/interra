@@ -81,8 +81,10 @@ export const validPayloadWithCoords = {
   name: 'Station With Coords',
   agencyId: new UUID().attributes.value,
   identifier: 'TS-COORD-1',
-  latitude: 34.05,
-  longitude: -118.25,
+  coordinate: {
+    wkid: 4326,
+    coordinate: { lat: 34.05, lon: -118.25 },
+  },
 };
 
 export const validPayloadWithAddress = {

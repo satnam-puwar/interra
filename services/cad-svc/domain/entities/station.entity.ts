@@ -39,7 +39,8 @@ export class Station extends Entity<StationAttributes> {
       attrs.longitude !== undefined &&
       attrs.longitude !== null
     ) {
-      new Coordinate({ lat: attrs.latitude, lon: attrs.longitude });
+      // Validate coordinates using Coordinate VO (EPSG:4326)
+      new Coordinate({ wkid: 4326, coordinate: { lat: attrs.latitude, lon: attrs.longitude } });
     }
 
     const attributes: StationAttributes = {
