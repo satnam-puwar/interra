@@ -1,12 +1,12 @@
 /* v8 ignore start */
-import * as dotenv from 'dotenv';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import type { FastifyInstance } from 'fastify';
-import { pino, type BaseLogger } from 'pino';
-import { buildServer } from './adapters/http/server';
-import { createEventLogServiceContainer, buildMediator, type EventLogServiceDIContainer } from './bootstrap';
 import { getConfigFromEnvironment } from 'config/environment';
+import * as dotenv from 'dotenv';
+import type { FastifyInstance } from 'fastify';
+import path from 'path';
+import { pino, type BaseLogger } from 'pino';
+import { fileURLToPath } from 'url';
+import { buildServer } from './adapters/http/server';
+import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './bootstrap';
 
 // Load environment variables from the .env file located in the current directory.
 const currentFilename = fileURLToPath(import.meta.url);
@@ -28,11 +28,8 @@ async function startServer(): Promise<void> {
     // Create DI container with logger
     container = await createEventLogServiceContainer({ logger, config });
 
-    // Build mediator from container
-    const mediator = buildMediator(container);
-
     // Build the final Fastify server instance using the container
-    fastify = await buildServer({ config, diContainer: container, mediator });
+    fastify = await buildServer({ config, container });
 
     // Start Service Bus Consumer if available
     if (container.serviceBusConsumer != null) {

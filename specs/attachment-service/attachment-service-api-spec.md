@@ -119,7 +119,7 @@ Liveness probe - basic service availability.
 ```json
 {
   "status": "alive",
-  "uptime_seconds": 86400,
+  "uptimeSeconds": 86400,
   "timestamp": "2025-10-20T10:30:00Z"
 }
 ```

@@ -7,6 +7,7 @@ import type { IEventTypeRepository } from '@domain/repositories/event-type.repo'
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
+import { runtimeUseCases } from '@features/use-cases';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { EventContext } from '@intterra/event-log';
 import { createEventLoggingContext, MockEventLogPublisher, type Ctx } from '@intterra/event-log';
@@ -94,12 +95,26 @@ export function createMockPiiHandler(): MockedObject<IPIIHandler> {
 export function buildMockedRuntimeUseCases(
   overrides: Partial<Record<UseCaseKey, Partial<{ handle: MockedObject<AllUseCases>['handle'] }>>> = {},
 ): Record<UseCaseKey, MockedObject<AllUseCases>> {
-  // Return only the overridden use cases as mocks
-  // This avoids the circular dependency while allowing tests to specify what they need
   const mockedUseCases = {} as Record<UseCaseKey, MockedObject<AllUseCases>>;
 
-  for (const key in overrides) {
-    const useCaseKey = key as UseCaseKey;
+  // Get all use case keys by instantiating runtime use cases with minimal deps
+  const minimalDeps = {
+    authorizationService: createMockAuthorizationService(),
+    eventLogRepository: createMockEventLogRepository(),
+    eventTypeRepository: createMockEventLogTypeRepository(),
+    retentionPolicyRepository: createMockRetentionPolicyRepository(),
+    piiAccessLogRepository: createMockIPIIAccessLogRepository(),
+    piiClassificationRuleRepository: createMockPIIClassificationRuleRepository(),
+    piiHandler: createMockPiiHandler(),
+    piiClassifier: createMockPiiClassificationService(),
+    dbService: createMockDatabaseService(),
+  };
+
+  const allUseCases = runtimeUseCases(minimalDeps);
+
+  // Create mocked handlers for all use cases
+  for (const useCase of allUseCases) {
+    const useCaseKey = useCase.key as UseCaseKey;
     const override = overrides[useCaseKey];
 
     mockedUseCases[useCaseKey] = {
@@ -218,7 +233,7 @@ export function createMockPiiClassificationService(): MockedObject<IPIIClassifie
  * Creates a mock DI container with all services and repositories mocked.
  * Useful for unit testing without real dependencies.
  */
-export function createMockDIContainer(): EventLogServiceDIContainer {
+export function createMockDIContainer(overrides?: Partial<EventLogServiceDIContainer>): EventLogServiceDIContainer {
   // Mock authorization service
   const mockAuthorizationService = createMockAuthorizationService();
   const mockServiceBusConsumer: IServiceBusConsumer = createMockServiceBusConsumer();
@@ -249,5 +264,6 @@ export function createMockDIContainer(): EventLogServiceDIContainer {
     retentionPolicyRepository: mockRetentionPolicyRepository,
     serviceBusConsumer: mockServiceBusConsumer,
     mediator,
+    ...overrides,
   };
 }

@@ -33,7 +33,7 @@ export type Request = {
   service: string;
   eventType: string;
   eventData?: Record<string, unknown> | undefined;
-  correlationId?: string;
+  correlationId?: string | undefined;
   sessionId?: string;
   ipAddress?: string;
   userAgent?: string;
@@ -224,7 +224,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
 
   private static validateRequest(request: Request): Request {
     if (!Value.Check(createLogMessageSchema, request)) {
-      const errors = [...Value.Errors(createLogMessageSchema, request)];
+      const errors = Array.from(Value.Errors(createLogMessageSchema, request));
       throw new BadValueError(`Invalid message format: ${errors.map(e => e.message).join(', ')}`);
     }
     return request;

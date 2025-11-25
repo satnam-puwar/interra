@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { getConfigFromEnvironment, resetEnvironment } from 'config/environment';
 import type { BaseLogger } from 'pino';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createEventLogServiceContainer } from './di';
+import { createEventLogServiceContainer } from '@src/bootstrap';
 import { createMockLogger } from 'tests/fixtures';
 
 // Mock Azure Service Bus
@@ -59,12 +59,23 @@ describe('Event Log Service Integration', () => {
   });
 
   it('should create container without ServiceBusConsumer when no connection string is provided', async () => {
+    vi.stubEnv('EVENT_LOG_USE_MOCK', 'true');
+
     const config = getConfigFromEnvironment();
     const container = await createEventLogServiceContainer({ config, logger: mockLogger });
 
     expect(container).toBeDefined();
-    expect(container.eventService).toBeDefined();
-    expect(container.eventTypeService).toBeDefined();
+    expect(container.authorizationService).toBeDefined();
+    expect(container.dbService).toBeDefined();
+    expect(container.eventLogPublisher).toBeDefined();
+    expect(container.eventLogRepository).toBeDefined();
+    expect(container.eventTypeRepository).toBeDefined();
+    expect(container.mediator).toBeDefined();
+    expect(container.piiAccessLogRepository).toBeDefined();
+    expect(container.piiClassificationRuleRepository).toBeDefined();
+    expect(container.piiClassifier).toBeDefined();
+    expect(container.piiHandler).toBeDefined();
+    expect(container.retentionPolicyRepository).toBeDefined();
     expect(container.serviceBusConsumer).toBeUndefined();
   });
 
@@ -82,8 +93,18 @@ describe('Event Log Service Integration', () => {
     const container = await createEventLogServiceContainer({ config, logger: mockLogger });
 
     expect(container).toBeDefined();
-    expect(container.eventService).toBeDefined();
-    expect(container.eventTypeService).toBeDefined();
+    expect(container).toBeDefined();
+    expect(container.authorizationService).toBeDefined();
+    expect(container.dbService).toBeDefined();
+    expect(container.eventLogPublisher).toBeDefined();
+    expect(container.eventLogRepository).toBeDefined();
+    expect(container.eventTypeRepository).toBeDefined();
+    expect(container.mediator).toBeDefined();
+    expect(container.piiAccessLogRepository).toBeDefined();
+    expect(container.piiClassificationRuleRepository).toBeDefined();
+    expect(container.piiClassifier).toBeDefined();
+    expect(container.piiHandler).toBeDefined();
+    expect(container.retentionPolicyRepository).toBeDefined();
     expect(container.serviceBusConsumer).toBeDefined();
     expect(container.serviceBusConsumer!.started).toBe(true);
   });

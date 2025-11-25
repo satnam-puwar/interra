@@ -8,6 +8,7 @@ import { createPinoLoggingContext } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 import {
+  createMockAuthorizationService,
   createMockEventLogRepository,
   createMockPiiHandler,
   createMockPrincipal,
@@ -15,7 +16,7 @@ import {
   user1Id,
 } from '@src/tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { GetEvent } from './get-event.use-case';
 import { makeGetEvent } from './get-event.use-case';
 
@@ -48,10 +49,7 @@ describe('GetEvent', () => {
 
   beforeEach(() => {
     eventLogRepository = createMockEventLogRepository();
-    authorizationService = {
-      can: vi.fn(),
-      enforceOrThrow: vi.fn(),
-    };
+    authorizationService = createMockAuthorizationService();
     piiHandler = createMockPiiHandler();
 
     useCase = makeGetEvent({
@@ -96,7 +94,7 @@ describe('GetEvent', () => {
         'read',
         {
           kind: 'event-log',
-          id: eventId,
+          id: eventId.attributes.value,
           uri: `tenant/${tenant1Id.attributes.value}/event/${eventId.attributes.value}`,
           tenant: tenant1Id,
           service: SERVICE_NAME,
@@ -323,7 +321,7 @@ describe('GetEvent', () => {
         'read',
         {
           kind: 'event-log',
-          id: eventId,
+          id: eventId.attributes.value,
           uri: `tenant/${tenant1Id.attributes.value}/event/${eventId.attributes.value}`,
           tenant: tenant1Id,
           service: SERVICE_NAME,
