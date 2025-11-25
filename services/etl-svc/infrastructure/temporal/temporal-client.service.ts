@@ -1,4 +1,5 @@
 import { Client, Connection } from '@temporalio/client';
+import { TASK_QUEUES } from '@intterra/temporal-contracts';
 import type { BaseLogger } from 'pino';
 import type { ServiceConfig } from '@src/config';
 import type { ITemporalClient, ScheduleConfig } from '@domain/ports';
@@ -66,7 +67,7 @@ export class TemporalClientService implements ITemporalClient {
         type: 'startWorkflow',
         workflowType: config.workflowType,
         workflowId: config.workflowId,
-        taskQueue: this.config.temporal.taskQueue,
+        taskQueue: TASK_QUEUES.etl,
         args: [config.input],
       },
     });
@@ -104,7 +105,7 @@ export class TemporalClientService implements ITemporalClient {
         type: 'startWorkflow',
         workflowType: config.workflowType,
         workflowId: config.workflowId,
-        taskQueue: this.config.temporal.taskQueue,
+        taskQueue: TASK_QUEUES.etl,
         args: [config.input],
       };
 
@@ -162,7 +163,7 @@ export class TemporalClientService implements ITemporalClient {
 
     const handle = await this.client.workflow.start(workflowType, {
       workflowId,
-      taskQueue: this.config.temporal.taskQueue,
+      taskQueue: TASK_QUEUES.etl,
       args: [input],
     });
 

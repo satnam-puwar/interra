@@ -6,6 +6,7 @@
  */
 
 import { NativeConnection, Worker } from '@temporalio/worker';
+import { TASK_QUEUES } from '@intterra/temporal-contracts';
 import type { ServiceConfig } from '@src/config';
 import type { BaseLogger } from 'pino';
 
@@ -31,7 +32,7 @@ export async function createTemporalWorker(
   const worker = await Worker.create({
     connection,
     namespace: config.temporal.namespace,
-    taskQueue: config.temporal.taskQueue,
+    taskQueue: TASK_QUEUES.etl,
     workflowsPath: require.resolve('@infrastructure/temporal/workflows'),
     activities: {
       // Activities will be registered here
@@ -40,7 +41,7 @@ export async function createTemporalWorker(
 
   logger.info('Temporal worker created', {
     namespace: config.temporal.namespace,
-    taskQueue: config.temporal.taskQueue,
+    taskQueue: TASK_QUEUES.etl,
   });
 
   return worker;

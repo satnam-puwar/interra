@@ -3,10 +3,9 @@
  * Consolidates all environment variable access into a single testable module.
  */
 
-/**
- * Strongly typed interface representing all supported environment variables.
- * This provides a clear reference for all environment variables the service expects.
- */
+import type { IntterraOpenAPIOptions } from '@intterra/http';
+import { getOpenApiInfoFromEnv } from '@intterra/http';
+
 export interface EnvironmentVariables {
   // Server Configuration
   /** Server port (default: 3000) */
@@ -27,8 +26,6 @@ export interface EnvironmentVariables {
   TEMPORAL_ADDRESS?: string;
   /** Temporal namespace (default: default) */
   TEMPORAL_NAMESPACE?: string;
-  /** Temporal task queue (default: etl-task-queue) */
-  TEMPORAL_TASK_QUEUE?: string;
 
   // Authorization Configuration
   /** Enable authorization checks (default: false) */
@@ -62,7 +59,6 @@ export interface ServiceConfig {
   readonly temporal: {
     readonly address: string;
     readonly namespace: string;
-    readonly taskQueue: string;
   };
   readonly auth: {
     readonly enabled: boolean;
@@ -76,6 +72,7 @@ export interface ServiceConfig {
   readonly encryption: {
     readonly key: string;
   };
+  readonly openApi: IntterraOpenAPIOptions;
 }
 
 /**
@@ -113,7 +110,6 @@ export function loadConfig(): ServiceConfig {
     temporal: {
       address: env.TEMPORAL_ADDRESS ?? 'localhost:7233',
       namespace: env.TEMPORAL_NAMESPACE ?? 'default',
-      taskQueue: env.TEMPORAL_TASK_QUEUE ?? 'etl-task-queue',
     },
     auth: {
       enabled: env.AUTH_ENABLED === 'true',
@@ -127,5 +123,21 @@ export function loadConfig(): ServiceConfig {
     encryption: {
       key: encryptionKey,
     },
+    openApi: getOpenApiInfo(),
   };
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'ETL Service API',
+    description: 'Manages Temporal workflows for data integration in the Horizon Platform',
+  };
+
+  return openApi;
 }

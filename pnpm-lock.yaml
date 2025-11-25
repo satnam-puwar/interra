@@ -225,6 +225,8 @@ importers:
         specifier: 9.7.0
         version: 9.7.0
 
+  lib/temporal-contracts: {}
+
   services/attachment-svc:
     dependencies:
       '@azure/identity':
@@ -346,6 +348,9 @@ importers:
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
+      '@intterra/temporal-contracts':
+        specifier: workspace:*
+        version: link:../../lib/temporal-contracts
       '@temporalio/activity':
         specifier: ^1.10.2
         version: 1.13.2

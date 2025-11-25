@@ -1,11 +1,11 @@
 /**
  * Load Calls for Service Activity Interface
- * 
+ *
  * Implemented by: cad-svc
  * Task Queue: cad-task-queue
- * 
+ *
  * Persists CAD call for service data that has been extracted and transformed
- * 
+ *
  * TODO: Define specific input/output fields when implementing actual loading
  */
 
@@ -23,4 +23,3 @@ export interface LoadCallsForServiceOutput {
   skipped: number;
   errors?: unknown[];
 }
-

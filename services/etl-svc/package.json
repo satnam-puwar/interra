@@ -14,7 +14,8 @@
     "dev:both": "tsx watch main.ts --mode=both",
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "test:coverage": "vitest --config vitest.config.ts --coverage"
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
   "author": "",
@@ -27,6 +28,7 @@
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
+    "@intterra/temporal-contracts": "workspace:*",
     "@temporalio/activity": "^1.10.2",
     "@temporalio/client": "^1.10.2",
     "@temporalio/worker": "^1.10.2",
