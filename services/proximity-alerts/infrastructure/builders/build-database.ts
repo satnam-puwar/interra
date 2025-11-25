@@ -7,7 +7,7 @@ export interface DatabaseConfig {
   maxConnections?: number | undefined;
   idleTimeoutMs?: number | undefined;
   connectionTimeoutMs?: number | undefined;
-  options: '-c search_path="$user",public,proximity';
+  options?: string; // e.g., '-c search_path="$user",public,proximity'
 }
 
 export interface DatabaseConnections {
