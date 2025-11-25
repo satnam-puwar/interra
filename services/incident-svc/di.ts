@@ -56,6 +56,7 @@ import {
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import type { ServiceConfig } from 'config';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -85,25 +86,18 @@ export interface IncidentServiceDIContainer {
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createIncidentServiceContainer(): Promise<IncidentServiceDIContainer> {
-  // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO-MIGRATE === 'true') {
-  //   console.log('🔄 Auto-migration enabled, running migrations...');
-  //   await runMigrations();
-  // }
-
+export async function createIncidentServiceContainer({
+  config,
+}: {
+  config: ServiceConfig;
+}): Promise<IncidentServiceDIContainer> {
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
-
-  const connectionString = process.env.PG_CONNECTION_STRING;
-  if (connectionString == null || connectionString.trim() === '') {
-    throw new Error('PG_CONNECTION_STRING environment variable must be set and non-empty');
-  }
 
   const db = new Kysely<IncidentDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString,
+        connectionString: config.db.pgConnectionString,
       }),
     }),
     plugins: [
@@ -134,11 +128,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
 
   // Create services
 
-  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-
   let authorizationService: IAuthorizationService;
   let authorizationManagementService: IAuthorizationManagementService;
-  if (ignoreAuthorization) {
+  if (config.auth.casbinIgnoreAuthorization === true) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
     authorizationManagementService = buildNoOptAuthorizationManagementService();
@@ -146,9 +138,9 @@ export async function createIncidentServiceContainer(): Promise<IncidentServiceD
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrlRaw = config.auth.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+    if (redisUrl !== '') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);

@@ -9,11 +9,11 @@ export type ExternalTenantPasswordPolicy = {
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number | null;
+  historyCount: number | undefined;
   enableMaxAge: boolean;
-  maxAgeDays: number | null;
+  maxAgeDays: number | undefined;
   enableMinAge: boolean;
-  minAgeDays: number | null;
+  minAgeDays: number | undefined;
   requireChangeOnFirstLogin: boolean;
 };
 

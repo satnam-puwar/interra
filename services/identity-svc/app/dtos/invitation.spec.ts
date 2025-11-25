@@ -5,6 +5,8 @@ import {
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
   transformIntoInvitationDetailsDTO,
+  transformInvitationExportToDTO,
+  transformGuestInvitationExportToDTO,
 } from './invitation';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -183,5 +185,55 @@ describe('invitation DTO transformers', () => {
     expect(dto.id).toBe(ui.invitationDetails.id.attributes.value);
     expect(dto.attributes.analytics.totalUsage).toBe(1);
     expect(dto.attributes.recentUsages[0].usedAt).toBe(new Date(ui.recentUsages[0].usedAt).toISOString());
+  });
+
+  it('transforms invitation export DTOs with role/group id arrays', () => {
+    const now = new Date();
+    const inv = {
+      id: { attributes: { value: new UUID().attributes.value } },
+      createdAt: now,
+      updatedAt: now,
+      isDeleted: false,
+      attributes: {
+        purpose: 'X',
+        targetAudience: 'ANY_AUTHENTICATED_USER',
+        expiresAt: now,
+        revokedAt: null,
+        lastUsedAt: null,
+        roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+        groupIds: [{ attributes: { value: new UUID().attributes.value } }],
+      },
+    } as any;
+
+    const exported = transformInvitationExportToDTO(inv as any);
+    expect(exported).toHaveProperty('id');
+    expect(Array.isArray(exported.roles)).toBe(true);
+    expect(Array.isArray(exported.groups)).toBe(true);
+    expect(typeof exported.roles![0]).toBe('string');
+    expect(typeof exported.groups![0]).toBe('string');
+  });
+
+  it('transforms guest invitation export DTOs with role/group id arrays and optional fields', () => {
+    const now = new Date();
+    const guest = {
+      id: { attributes: { value: new UUID().attributes.value } },
+      createdAt: now,
+      updatedAt: now,
+      isDeleted: false,
+      attributes: {
+        email: 'g@example.com',
+        linkExpiresAt: now,
+        accountExpiresAt: now,
+        roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+        groupIds: [{ attributes: { value: new UUID().attributes.value } }],
+      },
+    } as any;
+
+    const exported = transformGuestInvitationExportToDTO(guest as any);
+    expect(exported).toHaveProperty('email', 'g@example.com');
+    expect(Array.isArray(exported.roles)).toBe(true);
+    expect(Array.isArray(exported.groups)).toBe(true);
+    expect(typeof exported.roles![0]).toBe('string');
+    expect(typeof exported.groups![0]).toBe('string');
   });
 });
