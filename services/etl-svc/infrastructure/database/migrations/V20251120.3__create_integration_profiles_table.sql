@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS "etl"."integration_profiles" (
     tenant_id UUID NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('cloud_pull')),
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
-    destination_service TEXT CHECK (destination_service IN ('attachment', 'cad', 'incident')),
+    target_service TEXT CHECK (target_service IN ('attachment', 'cad', 'incident')),
     
     -- Cloud Pull Configuration
     profile_name TEXT,
@@ -31,7 +31,7 @@ CREATE TABLE IF NOT EXISTS "etl"."integration_profiles" (
 CREATE INDEX idx_integration_profiles_tenant ON "etl"."integration_profiles" (tenant_id, is_deleted);
 CREATE INDEX idx_integration_profiles_active ON "etl"."integration_profiles" (is_active, is_deleted) WHERE is_active = TRUE AND is_deleted = FALSE;
 CREATE INDEX idx_integration_profiles_type ON "etl"."integration_profiles" (type, tenant_id);
-CREATE INDEX idx_integration_profiles_destination ON "etl"."integration_profiles" (destination_service);
+CREATE INDEX idx_integration_profiles_target ON "etl"."integration_profiles" (target_service);
 CREATE INDEX idx_integration_profiles_temporal_workflow ON "etl"."integration_profiles" (temporal_workflow_id) WHERE temporal_workflow_id IS NOT NULL;
 CREATE INDEX idx_integration_profiles_temporal_schedule ON "etl"."integration_profiles" (temporal_schedule_id) WHERE temporal_schedule_id IS NOT NULL;
 

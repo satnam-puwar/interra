@@ -3,7 +3,7 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
@@ -25,7 +25,7 @@ export type Request = {
   type: IntegrationProfileType;
   tenantId?: string;
   isActive?: boolean;
-  destinationService?: DestinationService;
+  targetService?: TargetService;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -43,7 +43,7 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    destinationService: string | null;
+    targetService: string | null;
     profileName: string | null;
     dataSourceType: string | null;
     dbConfig: DatabaseConfig | null;
@@ -216,7 +216,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         tenantId: targetTenantId,
         type: request.type,
         isActive: request.isActive ?? false,
-        destinationService: request.destinationService ?? null,
+        targetService: request.targetService ?? null,
         profileName: request.profileName ?? null,
         dataSourceType: request.dataSourceType ?? null,
         dbConfig: request.dbConfig ?? null,
@@ -271,7 +271,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           tenantId: savedProfile.attributes.tenantId.attributes.value,
           type: savedProfile.attributes.type,
           isActive: savedProfile.attributes.isActive,
-          destinationService: savedProfile.attributes.destinationService ?? null,
+          targetService: savedProfile.attributes.targetService ?? null,
           profileName: savedProfile.attributes.profileName ?? null,
           dataSourceType: savedProfile.attributes.dataSourceType ?? null,
           dbConfig: savedProfile.attributes.dbConfig ?? null,

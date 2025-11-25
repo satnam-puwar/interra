@@ -12,7 +12,7 @@ export enum IntegrationProfileType {
   CloudPull = 'cloud_pull',
 }
 
-export enum DestinationService {
+export enum TargetService {
   Cad = 'cad',
   Attachment = 'attachment',
   Incident = 'incident',
@@ -38,7 +38,7 @@ export interface IntegrationProfileAttributes {
   tenantId: UUID;
   type: IntegrationProfileType;
   isActive: boolean;
-  destinationService?: DestinationService | null;
+  targetService?: TargetService | null;
   // For type=cloud_pull
   profileName?: string | null;
   dataSourceType?: DataSourceType | null;
@@ -214,7 +214,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileId: this.id.attributes.value,
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
-      destinationService: this.attributes.destinationService ?? null,
+      targetService: this.attributes.targetService ?? null,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,

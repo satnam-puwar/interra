@@ -36,7 +36,7 @@ interface CreateProfileRequest {
   type: 'cloud_pull';
   tenantId?: string;
   isActive: boolean;
-  destinationService?: string;
+  targetService?: string;
   profileName?: string;
   dataSourceType?: string;
   dbConfig?: any;
@@ -88,7 +88,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    destinationService: 'incident',
+    targetService: 'incident',
     profileName: 'NIFS - National Incident Features',
     dataSourceType: 'esri_service',
     esriConfig: {
@@ -116,7 +116,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test PostgreSQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dbConfig: {
@@ -157,7 +157,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test PostgreSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dbConfig: {
@@ -185,7 +185,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    destinationService: 'incident',
+    targetService: 'incident',
     profileName: 'CalFire - Active Incidents',
     dataSourceType: 'web_service',
     webServiceConfig: {
@@ -208,7 +208,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test MySQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dbConfig: {
@@ -248,7 +248,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test MySQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dbConfig: {
@@ -275,7 +275,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test MSSQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dbConfig: {
@@ -315,7 +315,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test MSSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dbConfig: {
@@ -343,7 +343,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Weather API - Hourly Updates',
     dataSourceType: 'web_service',
     webServiceConfig: {
@@ -366,7 +366,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    destinationService: 'incident',
+    targetService: 'incident',
     profileName: 'NIFS - Weekly Full Sync',
     dataSourceType: 'esri_service',
     esriConfig: {
@@ -395,7 +395,7 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    destinationService: 'cad',
+    targetService: 'cad',
     profileName: 'Test Oracle - Recent Entities (Query)',
     dataSourceType: 'database',
     dbConfig: {

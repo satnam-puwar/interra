@@ -6,7 +6,7 @@ import { GetIntegrationProfile, type Request, type Deps } from './get-integratio
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
 } from '../../domain/entities/integration-profile.entity';
@@ -32,7 +32,7 @@ describe('GetIntegrationProfile Use Case', () => {
         tenantId: mockTenantId,
         type: IntegrationProfileType.CloudPull,
         isActive: true,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Test Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -113,7 +113,7 @@ describe('GetIntegrationProfile Use Case', () => {
       expect(result.profile.profileName).toBe('Test Profile');
       expect(result.profile.type).toBe(IntegrationProfileType.CloudPull);
       expect(result.profile.isActive).toBe(true);
-      expect(result.profile.destinationService).toBe(DestinationService.Cad);
+      expect(result.profile.targetService).toBe(TargetService.Cad);
       expect(result.profile.dataSourceType).toBe(DataSourceType.Database);
       expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
     });
@@ -141,7 +141,7 @@ describe('GetIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Web Service Profile',
           dataSourceType: DataSourceType.WebService,
           webServiceConfig: {
@@ -183,7 +183,7 @@ describe('GetIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',
@@ -257,7 +257,7 @@ describe('GetIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'ESRI Service Profile',
           dataSourceType: DataSourceType.ESRIService,
           esriConfig: {

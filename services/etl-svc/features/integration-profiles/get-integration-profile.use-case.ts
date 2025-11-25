@@ -17,7 +17,7 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    destinationService: string | null;
+    targetService: string | null;
     // Cloud Pull fields
     profileName: string | null;
     dataSourceType: string | null;
@@ -70,7 +70,7 @@ const formatProfileResponse = (profile: any): Response => ({
     tenantId: profile.attributes.tenantId.attributes.value,
     type: profile.attributes.type,
     isActive: profile.attributes.isActive,
-    destinationService: profile.attributes.destinationService ?? null,
+    targetService: profile.attributes.targetService ?? null,
     profileName: profile.attributes.profileName ?? null,
     dataSourceType: profile.attributes.dataSourceType ?? null,
     dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,

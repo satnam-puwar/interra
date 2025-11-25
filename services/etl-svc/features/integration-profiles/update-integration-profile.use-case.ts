@@ -4,7 +4,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type {
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
 import {
@@ -27,7 +27,7 @@ export type Request = {
   type?: IntegrationProfileType;
   tenantId?: string;
   isActive?: boolean;
-  destinationService?: DestinationService;
+  targetService?: TargetService;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -45,7 +45,7 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    destinationService: string | null;
+    targetService: string | null;
     profileName: string | null;
     dataSourceType: string | null;
     dbConfig: DatabaseConfig | null;
@@ -86,8 +86,8 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
       profile.deactivate(userId);
     }
   }
-  if (request.destinationService !== undefined) {
-    profile.attributes.destinationService = request.destinationService;
+  if (request.targetService !== undefined) {
+    profile.attributes.targetService = request.targetService;
     profile.updatedAt = new Date();
     profile.updatedBy = userId;
   }
@@ -287,7 +287,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         tenantId: profile.attributes.tenantId.attributes.value,
         type: profile.attributes.type,
         isActive: profile.attributes.isActive,
-        destinationService: profile.attributes.destinationService ?? null,
+        targetService: profile.attributes.targetService ?? null,
         profileName: profile.attributes.profileName ?? null,
         dataSourceType: profile.attributes.dataSourceType ?? null,
         dbConfig: profile.attributes.dbConfig ?? null,

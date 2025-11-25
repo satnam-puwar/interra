@@ -5,7 +5,7 @@ import { ListIntegrationProfiles, type Request, type Deps } from './list-integra
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -32,7 +32,7 @@ describe('ListIntegrationProfiles Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Active CAD Profile',
           dataSourceType: DataSourceType.Database,
           dbConfig: {
@@ -59,7 +59,7 @@ describe('ListIntegrationProfiles Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Incident,
+          targetService: TargetService.Incident,
           profileName: 'Inactive Incident Profile',
           dataSourceType: DataSourceType.WebService,
           webServiceConfig: {
@@ -83,7 +83,7 @@ describe('ListIntegrationProfiles Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'ESRI CAD Profile',
           dataSourceType: DataSourceType.ESRIService,
           esriConfig: {
@@ -282,7 +282,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile).toHaveProperty('tenantId');
       expect(profile).toHaveProperty('type');
       expect(profile).toHaveProperty('isActive');
-      expect(profile).toHaveProperty('destinationService');
+      expect(profile).toHaveProperty('targetService');
       expect(profile).toHaveProperty('profileName');
       expect(profile).toHaveProperty('dataSourceType');
       expect(profile).toHaveProperty('dbConfig');

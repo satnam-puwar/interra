@@ -5,7 +5,7 @@ import { TestRunIntegrationProfile, type Request, type Deps } from './test-run-i
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
 } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -88,7 +88,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Database Test Profile',
           dataSourceType: DataSourceType.Database,
           dbConfig: {
@@ -142,7 +142,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',
@@ -194,7 +194,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',
@@ -244,7 +244,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Web Service Test Profile',
           dataSourceType: DataSourceType.WebService,
           webServiceConfig: {
@@ -296,7 +296,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'ESRI Test Profile',
           dataSourceType: DataSourceType.ESRIService,
           esriConfig: {
@@ -346,7 +346,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'File Location Test Profile',
           dataSourceType: DataSourceType.FileLocation,
           fileLocationConfig: {
@@ -412,7 +412,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Test Profile',
           dataSourceType: DataSourceType.Database,
           dbConfig: {
@@ -452,7 +452,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -482,7 +482,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',
@@ -531,7 +531,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',
@@ -594,7 +594,7 @@ describe('TestRunIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: {
             host: 'localhost',

@@ -6,7 +6,7 @@ import { DeleteIntegrationProfile, type Request, type Deps } from './delete-inte
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
 } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -33,7 +33,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
         tenantId: mockTenantId,
         type: IntegrationProfileType.CloudPull,
         isActive: true,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Test Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -213,7 +213,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -264,7 +264,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Web Service Profile',
           dataSourceType: DataSourceType.WebService,
           webServiceConfig: {

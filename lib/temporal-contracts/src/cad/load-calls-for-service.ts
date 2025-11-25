@@ -21,5 +21,5 @@ export interface LoadCallsForServiceInput {
 export interface LoadCallsForServiceOutput {
   loaded: number;
   skipped: number;
-  errors?: unknown[];
+  errors?: string[];
 }

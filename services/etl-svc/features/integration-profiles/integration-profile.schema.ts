@@ -17,7 +17,7 @@ import {
 
 export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
 
-export const destinationServiceEnum = Type.Union([
+export const targetServiceEnum = Type.Union([
   Type.Literal('cad'),
   Type.Literal('attachment'),
   Type.Literal('incident'),
@@ -29,7 +29,7 @@ export const integrationProfileSchema = Type.Object(
     tenantId: Type.String({ format: 'uuid' }),
     type: integrationProfileTypeEnum,
     isActive: Type.Boolean(),
-    destinationService: Type.Union([destinationServiceEnum, Type.Null()]),
+    targetService: Type.Union([targetServiceEnum, Type.Null()]),
     // Cloud Pull fields
     profileName: Type.Union([Type.String(), Type.Null()]),
     dataSourceType: Type.Union([dataSourceTypeEnum, Type.Null()]),
@@ -58,7 +58,7 @@ export const createIntegrationProfileRequestSchema = Type.Object({
   type: integrationProfileTypeEnum,
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  destinationService: Type.Optional(destinationServiceEnum),
+  targetService: Type.Optional(targetServiceEnum),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
   dataSourceType: Type.Optional(dataSourceTypeEnum),
@@ -74,7 +74,7 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
   type: Type.Optional(integrationProfileTypeEnum),
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  destinationService: Type.Optional(destinationServiceEnum),
+  targetService: Type.Optional(targetServiceEnum),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
   dataSourceType: Type.Optional(dataSourceTypeEnum),
@@ -117,4 +117,4 @@ export const deleteIntegrationProfileResponseSchema = Type.Object({
 });
 
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
-export type DestinationService = Static<typeof destinationServiceEnum>;
+export type TargetService = Static<typeof targetServiceEnum>;

@@ -5,7 +5,7 @@ import { UpdateIntegrationProfile, type Request, type Deps } from './update-inte
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
   type WebServiceConfig,
@@ -35,7 +35,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
         tenantId: mockTenantId,
         type: IntegrationProfileType.CloudPull,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Original Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -212,7 +212,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
     it('should update destination service', async () => {
       const request: Request = {
         id: existingProfile.id.attributes.value,
-        destinationService: DestinationService.Incident,
+        targetService: TargetService.Incident,
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
@@ -220,7 +220,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.destinationService).toBe(DestinationService.Incident);
+      expect(result.profile.targetService).toBe(TargetService.Incident);
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
@@ -229,7 +229,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
         id: existingProfile.id.attributes.value,
         profileName: 'Multi-Update Profile',
         isActive: true,
-        destinationService: DestinationService.Incident,
+        targetService: TargetService.Incident,
       };
 
       existingProfile.attributes.scheduleType = ScheduleType.Interval;
@@ -245,7 +245,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       expect(result.profile.profileName).toBe('Multi-Update Profile');
       expect(result.profile.isActive).toBe(true);
-      expect(result.profile.destinationService).toBe(DestinationService.Incident);
+      expect(result.profile.targetService).toBe(TargetService.Incident);
       expect(mockRepository.save).toHaveBeenCalled();
     });
 

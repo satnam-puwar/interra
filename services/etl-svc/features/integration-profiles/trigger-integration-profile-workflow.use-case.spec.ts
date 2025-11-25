@@ -10,7 +10,7 @@ import {
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
 } from '../../domain/entities/integration-profile.entity';
@@ -38,7 +38,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         tenantId: mockTenantId,
         type: IntegrationProfileType.CloudPull,
         isActive: true,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Test Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -204,7 +204,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -235,7 +235,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -345,7 +345,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Web Service Profile',
           dataSourceType: DataSourceType.WebService,
           webServiceConfig: {

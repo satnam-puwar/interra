@@ -5,7 +5,7 @@ import { CreateIntegrationProfile, type Request, type Deps } from './create-inte
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
 } from '../../domain/entities/integration-profile.entity';
@@ -77,7 +77,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const request: Request = {
         type: IntegrationProfileType.CloudPull,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Test Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -101,7 +101,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: mockContext.resolvedTenantId,
           type: request.type,
           isActive: false,
-          destinationService: request.destinationService!,
+          targetService: request.targetService!,
           profileName: request.profileName!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
@@ -135,7 +135,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const request: Request = {
         type: IntegrationProfileType.CloudPull,
         isActive: true,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         profileName: 'Active Profile',
         dataSourceType: DataSourceType.Database,
         dbConfig: {
@@ -160,7 +160,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: mockContext.resolvedTenantId,
           type: request.type,
           isActive: true,
-          destinationService: request.destinationService!,
+          targetService: request.targetService!,
           profileName: request.profileName!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
@@ -193,7 +193,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const request: Request = {
         type: IntegrationProfileType.CloudPull,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         dataSourceType: DataSourceType.Database,
         dbConfig: {
           host: 'localhost',
@@ -211,7 +211,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: mockContext.resolvedTenantId,
           type: request.type,
           isActive: false,
-          destinationService: request.destinationService!,
+          targetService: request.targetService!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
         },
@@ -237,7 +237,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const request: Request = {
         type: IntegrationProfileType.CloudPull,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
         dataSourceType: DataSourceType.WebService,
         webServiceConfig: {
           endpointUrl: 'https://api.example.com/data',
@@ -254,7 +254,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: mockContext.resolvedTenantId,
           type: request.type,
           isActive: false,
-          destinationService: request.destinationService!,
+          targetService: request.targetService!,
           dataSourceType: request.dataSourceType!,
           webServiceConfig: request.webServiceConfig ?? null,
         },
@@ -284,7 +284,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: IntegrationProfileType.CloudPull,
         tenantId: customTenantId.attributes.value,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
       };
 
       const savedProfile = IntegrationProfile.create(
@@ -292,7 +292,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: customTenantId,
           type: request.type,
           isActive: false,
-          destinationService: request.destinationService!,
+          targetService: request.targetService!,
         },
         {
           id: new UUID(),
@@ -316,7 +316,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const request: Request = {
         type: IntegrationProfileType.CloudPull,
         isActive: false,
-        destinationService: DestinationService.Cad,
+        targetService: TargetService.Cad,
       };
 
       vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));

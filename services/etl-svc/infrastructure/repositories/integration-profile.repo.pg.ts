@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import type {
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
@@ -67,7 +67,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .set({
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          destinationService: entity.attributes.destinationService ?? null,
+          targetService: entity.attributes.targetService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -112,7 +112,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           tenantId: entity.attributes.tenantId.attributes.value,
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          destinationService: entity.attributes.destinationService ?? null,
+          targetService: entity.attributes.targetService ?? null,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -219,7 +219,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         tenantId: new UUID(row.tenantId),
         type: row.type as IntegrationProfileType,
         isActive: row.isActive,
-        destinationService: row.destinationService ? (row.destinationService as DestinationService) : null,
+        targetService: row.targetService ? (row.targetService as TargetService) : null,
         profileName: row.profileName ?? null,
         dataSourceType: (row.dataSourceType as DataSourceType | null) ?? null,
         dbConfig,

@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetService,
   DataSourceType,
   ScheduleType,
   type DatabaseConfig,
@@ -36,7 +36,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -52,7 +52,7 @@ describe('IntegrationProfile Entity', () => {
       expect(profile.attributes.tenantId).toBe(mockTenantId);
       expect(profile.attributes.type).toBe(IntegrationProfileType.CloudPull);
       expect(profile.attributes.isActive).toBe(false);
-      expect(profile.attributes.destinationService).toBe(DestinationService.Cad);
+      expect(profile.attributes.targetService).toBe(TargetService.Cad);
     });
 
     it('should create a profile with full cloud pull configuration', () => {
@@ -61,7 +61,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Test Integration',
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
@@ -93,7 +93,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -123,7 +123,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -149,7 +149,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -176,7 +176,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -203,7 +203,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -235,7 +235,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
         },
         {
           id: new UUID(),
@@ -263,7 +263,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
         },
@@ -297,7 +297,7 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetService: TargetService.Cad,
           profileName: 'Test Profile',
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
@@ -319,7 +319,7 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.profileId).toBe(profile.id.attributes.value);
       expect(workflowConfig.profileType).toBe(IntegrationProfileType.CloudPull);
       expect(workflowConfig.tenantId).toBe(mockTenantId.attributes.value);
-      expect(workflowConfig.destinationService).toBe(DestinationService.Cad);
+      expect(workflowConfig.targetService).toBe(TargetService.Cad);
       expect(workflowConfig.profileName).toBe('Test Profile');
       expect(workflowConfig.dataSourceType).toBe(DataSourceType.Database);
       expect(workflowConfig.dbConfig).toEqual(mockDatabaseConfig);
@@ -336,7 +336,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -365,7 +365,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -394,7 +394,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -423,7 +423,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -453,7 +453,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -489,7 +489,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),
@@ -524,7 +524,7 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetService: TargetService.Cad,
           },
           {
             id: new UUID(),

@@ -23,7 +23,7 @@ export interface IntegrationProfilesTable extends EntityTable {
   isActive: boolean;
 
   /** Target service where synced entities should be sent */
-  destinationService: 'attachment' | 'cad' | 'incident' | null;
+  targetService: 'attachment' | 'cad' | 'incident' | null;
 
   // ===== Cloud Pull Configuration =====
 
