@@ -10,7 +10,7 @@ export interface PIIManagementRoutesOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const buildPIIManagementRoutes: FastifyPluginCallback<PIIManagementRoutesOptions> = (fastify, opts, done) => {
+export const piiManagementRoutes: FastifyPluginCallback<PIIManagementRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   // PII Classification routes

@@ -1,19 +1,14 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { buildEventTypeRoutes } from '@features/event-types/routes';
-import { buildEventRoutes } from '@features/events/routes';
-import { buildHealthRoutes } from '@features/health/routes';
-import { buildPIIAccessRoutes } from '@features/pii-access/routes';
-import { buildRetentionPolicyRoutes } from '@features/retention-policies/routes';
+import { eventLogServiceRoutes } from '@features/routes';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import intterraOpenApi from '@intterra/http/openapi';
+import type { EventLogServiceDIContainer } from '@src/bootstrap';
 import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { EventLogServiceDIContainer } from '../../bootstrap';
-import { buildPIIManagementRoutes } from '../../features/pii-management/routes';
 
 export interface EventLogRouteRegistrationOptions {
   container: EventLogServiceDIContainer;
@@ -30,19 +25,6 @@ export async function createOpenApiServer({ config }: { config: ServiceConfig })
   await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
-}
-
-export async function registerEventLogHttpRoutes(
-  fastify: FastifyInstance,
-  { container: { mediator } }: EventLogRouteRegistrationOptions,
-): Promise<void> {
-  // Register new feature-based routes with mediator pattern
-  await fastify.register(buildHealthRoutes, { mediator, prefix: '/api/v1/health' });
-  await fastify.register(buildEventTypeRoutes, { mediator, prefix: '/api/v1/event-types' });
-  await fastify.register(buildEventRoutes, { mediator, prefix: '/api/v1/events' });
-  await fastify.register(buildRetentionPolicyRoutes, { mediator, prefix: '/api/v1/retention-policies' });
-  await fastify.register(buildPIIManagementRoutes, { mediator, prefix: '/api/v1/pii' });
-  await fastify.register(buildPIIAccessRoutes, { mediator, prefix: '/api/v1/pii/access' });
 }
 
 async function registerEventLogPlugins(
@@ -101,8 +83,11 @@ export async function buildServer({
 }): Promise<FastifyInstance> {
   const fastify = await createOpenApiServer({ config });
 
+  // register plugins
   await registerEventLogPlugins(fastify, { config, container });
-  await registerEventLogHttpRoutes(fastify, { container });
+
+  // register routes
+  await fastify.register(eventLogServiceRoutes, { mediator: container.mediator });
 
   await fastify.ready();
 

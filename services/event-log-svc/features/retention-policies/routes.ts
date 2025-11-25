@@ -12,7 +12,7 @@ export interface RetentionPolicyRoutesOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const buildRetentionPolicyRoutes: FastifyPluginCallback<RetentionPolicyRoutesOptions> = (
+export const retentionPolicyRoutes: FastifyPluginCallback<RetentionPolicyRoutesOptions> = (
   fastify,
   opts,
   done,

@@ -10,7 +10,7 @@ export interface PIIAccessRoutesOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const buildPIIAccessRoutes: FastifyPluginCallback<PIIAccessRoutesOptions> = (fastify, opts, done) => {
+export const piiAccessRoutes: FastifyPluginCallback<PIIAccessRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   // PII Access Log routes
