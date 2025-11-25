@@ -36,16 +36,16 @@ vi.mock('@app/dtos/passwordPolicy', () => {
           requireNumber: entity.attributes.requireNumber,
           requireSpecialChar: entity.attributes.requireSpecialChar,
           history: {
-            enabled: entity.attributes.enforceHistory,
-            count: entity.attributes.historyCount,
+            enabled: entity.attributes.history.enabled,
+            count: entity.attributes.history.count,
           },
           maxAge: {
-            enabled: entity.attributes.enableMaxAge,
-            days: entity.attributes.maxAgeDays,
+            enabled: entity.attributes.maxAge.enabled,
+            days: entity.attributes.maxAge.days,
           },
           minAge: {
-            enabled: entity.attributes.enableMinAge,
-            days: entity.attributes.minAgeDays,
+            enabled: entity.attributes.minAge.enabled,
+            days: entity.attributes.minAge.days,
           },
           requireChangeOnFirstLogin: entity.attributes.requireChangeOnFirstLogin,
           // Route response schema currently includes `id` inside attributes
@@ -106,12 +106,9 @@ describe('password policy routes', () => {
         requireLowercase: attrs.requireLowercase,
         requireNumber: attrs.requireNumber,
         requireSpecialChar: attrs.requireSpecialChar,
-        enforceHistory: attrs.history.enabled,
-        historyCount: attrs.history.enabled ? (attrs.history.count as number) : null,
-        enableMaxAge: attrs.maxAge.enabled,
-        maxAgeDays: attrs.maxAge.enabled ? (attrs.maxAge.days as number) : null,
-        enableMinAge: attrs.minAge.enabled,
-        minAgeDays: attrs.minAge.enabled ? (attrs.minAge.days as number) : null,
+        history: attrs.history,
+        maxAge: attrs.maxAge,
+        minAge: attrs.minAge,
         requireChangeOnFirstLogin: attrs.requireChangeOnFirstLogin,
       },
     };

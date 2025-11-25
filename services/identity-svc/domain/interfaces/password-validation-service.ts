@@ -5,7 +5,7 @@ export interface PasswordValidationResult {
 
 export interface ValidationPolicy {
   minLength: number;
-  maxLength: number | null;
+  maxLength: number | undefined;
   requireUppercase: boolean;
   requireLowercase: boolean;
   requireNumber: boolean;

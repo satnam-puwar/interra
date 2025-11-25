@@ -4,15 +4,23 @@
   "description": "ETL Service - Manages Temporal workflows for data integration",
   "main": "index.js",
   "scripts": {
+    "start": "tsx main.ts",
+    "start:server": "tsx main.ts --mode=server",
+    "start:worker": "tsx main.ts --mode=worker",
+    "start:both": "tsx main.ts --mode=both",
+    "dev": "tsx watch main.ts",
+    "dev:server": "tsx watch main.ts --mode=server",
+    "dev:worker": "tsx watch main.ts --mode=worker",
+    "dev:both": "tsx watch main.ts --mode=both",
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "test:coverage": "vitest --config vitest.config.ts --coverage"
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@azure/service-bus": "^7.9.5",
     "@fastify/cors": "^11.1.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
@@ -20,6 +28,7 @@
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
+    "@intterra/temporal-contracts": "workspace:*",
     "@temporalio/activity": "^1.10.2",
     "@temporalio/client": "^1.10.2",
     "@temporalio/worker": "^1.10.2",

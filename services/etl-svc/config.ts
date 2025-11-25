@@ -1,3 +1,51 @@
+/**
+ * Environment configuration module for ETL Service.
+ * Consolidates all environment variable access into a single testable module.
+ */
+
+import type { IntterraOpenAPIOptions } from '@intterra/http';
+import { getOpenApiInfoFromEnv } from '@intterra/http';
+
+export interface EnvironmentVariables {
+  // Server Configuration
+  /** Server port (default: 3000) */
+  PORT?: string;
+  /** Node environment: development, production, test (default: development) */
+  NODE_ENV?: string;
+  /** Server host (default: 0.0.0.0) */
+  HOST?: string;
+  /** Comma-separated list of allowed origins for CORS (optional) */
+  CORS_ORIGINS?: string;
+
+  // Database Configuration
+  /** PostgreSQL connection string (required) */
+  DATABASE_URL?: string;
+
+  // Temporal Configuration
+  /** Temporal server address (default: localhost:7233) */
+  TEMPORAL_ADDRESS?: string;
+  /** Temporal namespace (default: default) */
+  TEMPORAL_NAMESPACE?: string;
+
+  // Authorization Configuration
+  /** Enable authorization checks (default: false) */
+  AUTH_ENABLED?: string;
+  /** Comma-separated list of paths to skip Casbin checks (default: /health) */
+  SKIP_CASBIN_FOR_PATHS?: string;
+
+  // Redis Configuration
+  /** Redis host (default: localhost) */
+  REDIS_HOST?: string;
+  /** Redis port (default: 6379) */
+  REDIS_PORT?: string;
+  /** Redis database number (default: 0) */
+  REDIS_DB?: string;
+
+  // Encryption Configuration
+  /** Encryption key for sensitive data (required in production) */
+  ENCRYPTION_KEY?: string;
+}
+
 export interface ServiceConfig {
   readonly server: {
     readonly port: number;
@@ -11,7 +59,6 @@ export interface ServiceConfig {
   readonly temporal: {
     readonly address: string;
     readonly namespace: string;
-    readonly taskQueue: string;
   };
   readonly auth: {
     readonly enabled: boolean;
@@ -25,6 +72,7 @@ export interface ServiceConfig {
   readonly encryption: {
     readonly key: string;
   };
+  readonly openApi: IntterraOpenAPIOptions;
 }
 
 /**
@@ -32,46 +80,64 @@ export interface ServiceConfig {
  * Returns a ServiceConfig object with all required settings
  */
 export function loadConfig(): ServiceConfig {
-  const nodeEnv = process.env.NODE_ENV ?? 'development';
+  // Type-safe access to environment variables
+  const env = process.env as Partial<EnvironmentVariables>;
+
+  const nodeEnv = env.NODE_ENV ?? 'development';
 
   // Validate encryption key in production
-  const encryptionKey = process.env.ENCRYPTION_KEY ?? 'default-key-change-in-production';
-  if (nodeEnv === 'production' && process.env.ENCRYPTION_KEY === undefined) {
+  const encryptionKey = env.ENCRYPTION_KEY ?? 'default-key-change-in-production';
+  if (nodeEnv === 'production' && env.ENCRYPTION_KEY === undefined) {
     throw new Error('ENCRYPTION_KEY environment variable is required in production');
   }
 
   // Parse CORS origins: trim each entry and filter out empty strings
-  const corsOrigins = (process.env.CORS_ORIGINS ?? '')
+  const corsOrigins = (env.CORS_ORIGINS ?? '')
     .split(',')
     .map(url => url.trim())
     .filter(url => url !== '');
 
   return {
     server: {
-      port: parseInt(process.env.PORT ?? '3000', 10),
+      port: parseInt(env.PORT ?? '3000', 10),
       nodeEnv,
-      host: process.env.HOST ?? '0.0.0.0',
+      host: env.HOST ?? '0.0.0.0',
       corsOrigins,
     },
     db: {
-      pgConnectionString: process.env.DATABASE_URL ?? '',
+      pgConnectionString: env.DATABASE_URL ?? '',
     },
     temporal: {
-      address: process.env.TEMPORAL_ADDRESS ?? 'localhost:7233',
-      namespace: process.env.TEMPORAL_NAMESPACE ?? 'default',
-      taskQueue: process.env.TEMPORAL_TASK_QUEUE ?? 'etl-task-queue',
+      address: env.TEMPORAL_ADDRESS ?? 'localhost:7233',
+      namespace: env.TEMPORAL_NAMESPACE ?? 'default',
     },
     auth: {
-      enabled: process.env.AUTH_ENABLED === 'true',
-      skipCasbinForPaths: (process.env.SKIP_CASBIN_FOR_PATHS ?? '/health').split(','),
+      enabled: env.AUTH_ENABLED === 'true',
+      skipCasbinForPaths: (env.SKIP_CASBIN_FOR_PATHS ?? '/health').split(','),
       redis: {
-        host: process.env.REDIS_HOST ?? 'localhost',
-        port: parseInt(process.env.REDIS_PORT ?? '6379', 10),
-        db: parseInt(process.env.REDIS_DB ?? '0', 10),
+        host: env.REDIS_HOST ?? 'localhost',
+        port: parseInt(env.REDIS_PORT ?? '6379', 10),
+        db: parseInt(env.REDIS_DB ?? '0', 10),
       },
     },
     encryption: {
       key: encryptionKey,
     },
+    openApi: getOpenApiInfo(),
   };
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'ETL Service API',
+    description: 'Manages Temporal workflows for data integration in the Horizon Platform',
+  };
+
+  return openApi;
 }

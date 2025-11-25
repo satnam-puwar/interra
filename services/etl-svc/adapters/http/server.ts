@@ -3,25 +3,38 @@ import cors from '@fastify/cors';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { ServiceConfig } from '@src/config';
 import { healthRoutes } from '@features/health/routes';
-import type { ETLServiceMediator } from '@src/bootstrap';
 import { errorHandlerPlugin } from '@intterra/http';
+import intterraOpenApi from '@intterra/http/openapi';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { ETLServiceMediator } from '@src/bootstrap';
 
-export async function buildServer(opts: {
-  config: ServiceConfig;
-  mediator: ETLServiceMediator;
-  authorizationService: IAuthorizationService;
-}): Promise<FastifyInstance> {
-  const { config, authorizationService } = opts;
-
+/**
+ * Create the base Fastify instance with Swagger configured. This instance is safe to use for
+ * generating OpenAPI specs because no infrastructure plugins are registered yet.
+ */
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
-    logger: {
-      level: config.server.nodeEnv === 'production' ? 'info' : 'debug',
-    },
+    logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
+
+  return fastify;
+}
+
+async function registerETLPlugins(
+  fastify: FastifyInstance,
+  {
+    config,
+    authorizationService,
+  }: {
+    config: ServiceConfig;
+    authorizationService: IAuthorizationService;
+  },
+): Promise<void> {
   // Set custom error handler
   fastify.setErrorHandler(errorHandlerPlugin);
 
@@ -51,9 +64,26 @@ export async function buildServer(opts: {
 
   // Apply authentication middleware (will create mock principal when auth disabled)
   fastify.register(fastifyAuthn, {
-    // Skip auth for health routes
     ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/health');
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks and swagger/scalar UIs
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
     },
   });
 
@@ -61,10 +91,26 @@ export async function buildServer(opts: {
   fastify.register(fastifyAuthz, {
     authorizationService,
   });
+}
+
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  authorizationService: IAuthorizationService;
+  mediator: ETLServiceMediator;
+}): Promise<FastifyInstance> {
+  const { config, authorizationService, mediator } = opts;
+
+  const fastify = await createOpenApiServer({ config });
+
+  await registerETLPlugins(fastify, {
+    config,
+    authorizationService,
+  });
 
   // Register routes
-  await fastify.register(healthRoutes, { prefix: '/health' });
-  // Integration profiles routes will be added in PR #3
+  await fastify.register(healthRoutes, { mediator, prefix: '/health' });
+  // PR #3 will add:
+  // await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 
   await fastify.ready();
   return fastify;

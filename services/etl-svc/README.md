@@ -76,7 +76,7 @@ services/etl-svc/
 │   │   └── server.ts                   # Fastify HTTP server setup
 │   ├── temporal-client/
 │   │   └── temporal-client.service.ts  # Temporal client wrapper
-│   └── temporal-worker/
+│   └── worker/
 │       └── worker.ts                   # Temporal worker setup
 │
 ├── domain/                             # Core business domain (Complete in PR #2)
@@ -125,8 +125,6 @@ services/etl-svc/
 │   │       └── index.ts                # Placeholder for activities
 │   └── utils/                          # Infrastructure utilities
 │       └── encryption.ts               # Encryption/decryption helpers
-│   └── utils/                          # Infrastructure utilities (PR #2)
-│       └── index.ts
 │
 ├── bootstrap.ts                        # Dependency injection setup
 ├── config.ts                           # Configuration management
@@ -156,109 +154,19 @@ Response: 200 OK
 }
 ```
 
-### Planned Endpoints
+### Planned Endpoints (PR #3)
 
-#### Integration Profiles
+The following endpoints will be implemented in PR #3:
 
-**Create Integration Profile**
-```
-POST /integration-profiles
-Authorization: Required
-Request Body:
-{
-  "name": "Fire Department CAD Integration",
-  "dataSourceType": "cloud_pull",
-  "agencyId": "uuid",
-  "enabled": true,
-  "schedule": {
-    "type": "cron",
-    "expression": "0 */15 * * * *"  // Every 15 minutes
-  },
-  "configuration": {
-    "apiUrl": "https://api.example.com/cad",
-    "apiKey": "encrypted_key",
-    "entityTypes": ["incidents", "units", "apparatus"]
-  }
-}
+#### Integration Profiles Management
+- `POST /integration-profiles` - Create new integration profile
+- `GET /integration-profiles` - List integration profiles (with filtering)
+- `GET /integration-profiles/:id` - Get specific integration profile
+- `PUT /integration-profiles/:id` - Update integration profile
+- `DELETE /integration-profiles/:id` - Delete integration profile
+- `POST /integration-profiles/:id/trigger` - Manually trigger ETL workflow
 
-Response: 201 Created
-{
-  "id": "uuid",
-  "name": "Fire Department CAD Integration",
-  "dataSourceType": "cloud_pull",
-  "agencyId": "uuid",
-  "enabled": true,
-  "schedule": { ... },
-  "configuration": { ... },
-  "createdAt": "2025-11-21T12:00:00.000Z",
-  "createdBy": "uuid"
-}
-```
-
-**List Integration Profiles**
-```
-GET /integration-profiles?agencyId={uuid}&enabled={true|false}
-Authorization: Required
-
-Response: 200 OK
-{
-  "data": [
-    {
-      "id": "uuid",
-      "name": "...",
-      "dataSourceType": "cloud_pull",
-      "enabled": true,
-      ...
-    }
-  ],
-  "total": 10,
-  "page": 1,
-  "pageSize": 20
-}
-```
-
-**Get Integration Profile**
-```
-GET /integration-profiles/:id
-Authorization: Required
-
-Response: 200 OK
-{
-  "id": "uuid",
-  "name": "...",
-  ...
-}
-```
-
-**Update Integration Profile**
-```
-PUT /integration-profiles/:id
-Authorization: Required
-Request Body: (same as create, all fields optional)
-
-Response: 200 OK
-```
-
-**Delete Integration Profile**
-```
-DELETE /integration-profiles/:id
-Authorization: Required
-
-Response: 204 No Content
-```
-
-**Trigger Manual ETL Run**
-```
-POST /integration-profiles/:id/trigger
-Authorization: Required
-
-Response: 202 Accepted
-{
-  "workflowId": "cloud-pull-workflow-abc123",
-  "runId": "run-xyz789",
-  "status": "started"
-}
-```
+All endpoints require authorization. Detailed request/response schemas will be added in PR #3.
 
 ---
 
@@ -331,7 +239,7 @@ docker-compose up -d postgres temporal
 ### Running Locally
 
 ```bash
-# Development mode with auto-reload
+# Development mode with auto-reload (both server + worker)
 pnpm run dev
 
 # Production mode
@@ -344,6 +252,70 @@ pnpm test
 # Run tests in watch mode
 pnpm test:watch
 ```
+
+#### Run Modes
+
+The service supports three run modes to allow independent operation of the HTTP server and Temporal worker.
+
+**From service directory (`services/etl-svc`):**
+
+```bash
+# Run both HTTP server and Temporal worker (default)
+pnpm start
+# or explicitly:
+pnpm start:both
+
+# Run HTTP server only (no worker)
+pnpm start:server
+
+# Run Temporal worker only (no HTTP server)
+pnpm start:worker
+```
+
+**Development mode with auto-reload:**
+
+```bash
+# Watch mode - both server + worker
+pnpm dev
+
+# Watch mode - server only
+pnpm dev:server
+
+# Watch mode - worker only
+pnpm dev:worker
+```
+
+**From workspace root:**
+
+```bash
+# Run both (default)
+pnpm start:etl-svc
+
+# Run server only
+pnpm start:etl-svc -- --mode=server
+
+# Run worker only
+pnpm start:etl-svc -- --mode=worker
+```
+
+**Use Cases:**
+- **`--mode=both`** (default): Use for development and simple deployments where both components run in a single process
+- **`--mode=server`**: Run HTTP server only (no worker). Server can still trigger workflows via Temporal client
+- **`--mode=worker`**: Run Temporal worker only (no HTTP server). Processes workflows triggered by schedules or HTTP requests
+
+**Benefits:**
+- Independent failure domains (if worker fails, HTTP server continues serving requests and vice versa)
+- Independent scaling (scale HTTP servers and workers separately based on load)
+- Resource allocation (deploy workers on machines with different resources than HTTP servers)
+- Graceful shutdown handling for both modes
+
+**Failure Handling:**
+- **Server-only mode (`--mode=server`)**: If HTTP server fails, process exits
+- **Worker-only mode (`--mode=worker`)**: If worker fails, process exits
+- **Both mode (`--mode=both`)**: If either component fails, **coordinated graceful shutdown** of both components occurs
+  - This ensures both components stay in sync and prevents partial failures
+  - The orchestrator (Kubernetes, Docker, systemd) should be configured to restart the process
+  - This design prioritizes consistency over partial availability
 
 ### Testing
 
@@ -396,6 +368,91 @@ etl-svc-api:
 ### Kubernetes (Production)
 
 Deployment manifests will be added in a separate infrastructure repository.
+
+#### Recommended Deployment Patterns
+
+**Pattern 1: Separate Server and Worker Deployments (Recommended for Production)**
+
+```yaml
+# etl-svc-server deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc-server
+spec:
+  replicas: 3  # Scale HTTP servers independently
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=server"]
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+---
+# etl-svc-worker deployment
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc-worker
+spec:
+  replicas: 2  # Scale workers independently based on workflow load
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=worker"]
+        resources:
+          requests:
+            memory: "512Mi"  # Workers may need more resources
+            cpu: "500m"
+```
+
+**Benefits:**
+- Independent scaling based on HTTP vs workflow processing needs
+- Worker failures don't impact HTTP server availability
+- Can deploy workers on different node pools with appropriate resources
+- Easier to monitor and debug issues
+
+**Pattern 2: Combined Deployment (Simpler)**
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: etl-svc
+spec:
+  replicas: 2
+  template:
+    spec:
+      containers:
+      - name: etl-svc
+        image: etl-svc:latest
+        args: ["--mode=both"]  # or omit (default)
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+```
+
+**Benefits:**
+- Simpler deployment configuration
+- Fewer moving parts
+- Good for development/staging environments
+- Automatic restart on component failure
+
+**Restart Policies:**
+
+For all modes, configure appropriate restart policies:
+```yaml
+spec:
+  restartPolicy: Always  # Kubernetes will restart on failure
+  # Or for Docker:
+  restart: unless-stopped
+```
 
 ---
 
@@ -458,7 +515,7 @@ Deployment manifests will be added in a separate infrastructure repository.
 
 1. Define workflow in `infrastructure/temporal/workflows/`
 2. Create required activities in `infrastructure/temporal/activities/`
-3. Register workflow/activities in `adapters/temporal-worker/worker.ts`
+3. Register workflow/activities in `adapters/worker/worker.ts`
 4. Add workflow tests with mock activities
 5. Add integration tests
 

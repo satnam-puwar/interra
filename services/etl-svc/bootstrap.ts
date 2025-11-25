@@ -1,9 +1,16 @@
+/**
+ * Bootstrap & Dependency Injection
+ *
+ * This file creates and wires up all service dependencies.
+ * Includes database setup, repositories, and service layer integration.
+ */
+
 import type { ETLDatabase } from '@infrastructure/database/database';
 import { PgODSRepository } from '@infrastructure/repositories/ods.repo.pg';
 import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import { PgIntegrationProfileRepository } from '@infrastructure/repositories/integration-profile.repo.pg';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import { TemporalClientService } from '@infrastructure/temporal/temporal-client.service';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
   buildAlwaysTrueAuthorizationService,

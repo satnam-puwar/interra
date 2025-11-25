@@ -1,0 +1,74 @@
+import { extractCtxFromRequest } from '@intterra/http';
+import { Type } from '@sinclair/typebox';
+import type { ETLServiceMediator } from '@src/bootstrap';
+import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyPluginCallback } from 'fastify';
+
+// Define the readiness check response schema
+const readinessSchema = Type.Object({
+  status: Type.Literal('ready'),
+  checks: Type.Object({
+    temporal: Type.String(),
+  }),
+  timestamp: Type.String({ format: 'date-time' }),
+});
+
+// Define the not ready response schema
+const notReadySchema = Type.Object({
+  status: Type.Literal('not_ready'),
+  checks: Type.Object({
+    temporal: Type.String(),
+  }),
+  timestamp: Type.String({ format: 'date-time' }),
+});
+
+export interface ReadyRouteOptions {
+  mediator: ETLServiceMediator;
+}
+
+export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, opts, done) => {
+  const { mediator } = opts;
+
+  fastify.get(
+    '/ready',
+    {
+      schema: {
+        summary: 'Readiness probe endpoint',
+        description: 'Checks Temporal client connectivity',
+        tags: ['Health'],
+        security: [],
+        response: {
+          200: readinessSchema,
+          503: notReadySchema,
+        },
+      },
+      config: {
+        auth: {
+          allowAnonymous: true,
+        },
+      },
+    },
+    async (req, reply) => {
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
+      const result = await mediator.execute('health.getReady', ctx);
+
+      const { ready, checks } = result;
+
+      if (ready === false) {
+        return reply.code(503).send({
+          status: 'not_ready' as const,
+          checks,
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      return {
+        status: 'ready' as const,
+        checks,
+        timestamp: new Date().toISOString(),
+      };
+    },
+  );
+
+  done();
+};

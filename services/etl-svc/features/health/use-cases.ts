@@ -1,13 +1,13 @@
 import type { Ctx } from '@intterra/event-log';
-import { makeHealthCheck, type Deps as HealthCheckDeps } from './check-health/check-health.use-case';
+import { makeGetReadyUseCase, type Deps as GetReadyDeps } from './get-ready/get-ready.use-case';
 
 export type { Ctx };
-export type Deps = HealthCheckDeps;
+export type Deps = GetReadyDeps;
 
-export type BuiltUseCases = readonly [ReturnType<typeof makeHealthCheck>];
+export type BuiltUseCases = readonly [ReturnType<typeof makeGetReadyUseCase>];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
-  return [makeHealthCheck(deps)] as const;
+  return [makeGetReadyUseCase(deps)] as const;
 }
 
 export type AllUseCases = BuiltUseCases[number];

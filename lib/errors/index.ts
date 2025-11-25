@@ -8,3 +8,4 @@ export * from './bad-value';
 export * from './validation-error';
 export * from './unprocessable-entity';
 export * from './incorrect-current-password';
+export * from './gone';
