@@ -121,10 +121,9 @@ export class PgStationRepository implements IStationRepository {
       const normalizedDesired = desiredjurisdictionIds?.filter((id): id is string => id != null) ?? [];
 
       // if the desired set is different from existing set, replace mappings
-      const haveSame =
-        normalizedDesired.length === existingJurisdictionIds.length &&
-        normalizedDesired.every((id, idx) => id === existingJurisdictionIds[idx]);
-
+      const existingSet = new Set(existingJurisdictionIds);
+      const desiredSet = new Set(normalizedDesired);
+      const haveSame = existingSet.size === desiredSet.size && normalizedDesired.every(id => existingSet.has(id));
       if (!haveSame) {
         if (existingJurisdictionIds.length > 0) {
           // soft-deactivate existing mappings

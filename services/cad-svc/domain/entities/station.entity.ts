@@ -33,14 +33,17 @@ export class Station extends Entity<StationAttributes> {
       throw new BadValueError('title is required');
     }
 
-    if (
-      attrs.latitude !== undefined &&
-      attrs.latitude !== null &&
-      attrs.longitude !== undefined &&
-      attrs.longitude !== null
-    ) {
+    // Ensure latitude and longitude are both provided or both absent
+    const hasLat = attrs.latitude !== undefined && attrs.latitude !== null;
+    const hasLon = attrs.longitude !== undefined && attrs.longitude !== null;
+    if (hasLat !== hasLon) {
+      throw new BadValueError('Latitude and longitude must both be provided or both be absent');
+    }
+    if (hasLat && hasLon) {
       // Validate coordinates using Coordinate VO (EPSG:4326)
-      new Coordinate({ wkid: 4326, coordinate: { lat: attrs.latitude, lon: attrs.longitude } });
+      const lat = attrs.latitude!;
+      const lon = attrs.longitude!;
+      new Coordinate({ wkid: 4326, coordinate: { lat, lon } });
     }
 
     const attributes: StationAttributes = {
@@ -69,7 +72,6 @@ export class Station extends Entity<StationAttributes> {
     return new Station(attributes, metadata);
   }
 
-  // Example helper to update station title
   updateTitle(newTitle: string, actorId: UUID): void {
     if (!newTitle || newTitle.trim().length === 0) throw new BadValueError('title cannot be empty');
     this.attributes.title = newTitle;

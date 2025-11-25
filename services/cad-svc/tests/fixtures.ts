@@ -10,7 +10,7 @@ export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 export function createMockStation(overrides: Partial<Parameters<typeof Station.create>[0]> = {}): Station {
   const now = new Date();
   const attrs: Parameters<typeof Station.create>[0] = {
-    tenantId: tenant1Id,
+    tenantId: overrides.tenantId ?? tenant1Id,
     title: overrides.title ?? 'Test Station',
     description: overrides.description ?? 'Station for testing',
     identifier: overrides.identifier ?? '12hhy',

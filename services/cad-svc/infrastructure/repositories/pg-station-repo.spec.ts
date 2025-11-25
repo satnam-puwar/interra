@@ -499,7 +499,10 @@ describe('PgStationRepository (integration)', () => {
       .execute();
 
     const active = maps.filter(m => m.active).map(m => m.jurisdictionId);
-    expect(active).toEqual([regionB.attributes.value, regionA.attributes.value]);
+    // order can vary depending on timing; assert both expected ids are present
+    expect(active.length).toBe(2);
+    expect(active).toContain(regionA.attributes.value);
+    expect(active).toContain(regionB.attributes.value);
   });
 
   it('persists geometry when coords provided and returns lat/lon', async () => {

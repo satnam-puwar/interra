@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { BadValueError } from '@intterra/errors';
 import { Station } from './station.entity';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -113,50 +114,48 @@ describe('Station entity', () => {
     expect(stationWithCoords.attributes.longitude).toBe(90);
   });
 
-  it('does not validate coordinates when only latitude is provided (no longitude)', () => {
+  it('throws when only latitude is provided (no longitude)', () => {
     const agencyId = new UUID();
     const actor = new UUID();
     const tenantId = new UUID();
 
-    const station = Station.create(
-      {
-        title: 'Lat Only',
-        agencyId,
-        tenantId,
-        identifier: 'lat-only',
-        version: 1,
-        active: true,
-        status: 'Operational',
-        latitude: 91, // invalid if validated, but should not validate since lon is missing
-      },
-      { createdBy: actor, updatedBy: actor },
-    );
-
-    expect(station.attributes.latitude).toBe(91);
-    expect(station.attributes.longitude).toBeUndefined();
+    expect(() =>
+      Station.create(
+        {
+          title: 'Lat Only',
+          agencyId,
+          tenantId,
+          identifier: 'lat-only',
+          version: 1,
+          active: true,
+          status: 'Operational',
+          latitude: 91, // invalid because lon is missing
+        },
+        { createdBy: actor, updatedBy: actor },
+      ),
+    ).toThrow(BadValueError);
   });
 
-  it('does not validate coordinates when only longitude is provided (no latitude)', () => {
+  it('throws when only longitude is provided (no latitude)', () => {
     const agencyId = new UUID();
     const actor = new UUID();
     const tenantId = new UUID();
 
-    const station = Station.create(
-      {
-        title: 'Lon Only',
-        agencyId,
-        tenantId,
-        identifier: 'lon-only',
-        version: 1,
-        active: true,
-        status: 'Operational',
-        longitude: 181, // invalid if validated, but should not validate since lat is missing
-      },
-      { createdBy: actor, updatedBy: actor },
-    );
-
-    expect(station.attributes.longitude).toBe(181);
-    expect(station.attributes.latitude).toBeUndefined();
+    expect(() =>
+      Station.create(
+        {
+          title: 'Lon Only',
+          agencyId,
+          tenantId,
+          identifier: 'lon-only',
+          version: 1,
+          active: true,
+          status: 'Operational',
+          longitude: 181, // invalid because lat is missing
+        },
+        { createdBy: actor, updatedBy: actor },
+      ),
+    ).toThrow(BadValueError);
   });
 
   it('updateTitle throws when new title is empty/whitespace', () => {
