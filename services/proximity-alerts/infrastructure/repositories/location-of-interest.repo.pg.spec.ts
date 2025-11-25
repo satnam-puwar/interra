@@ -227,7 +227,7 @@ describe('PgLocationOfInterestRepository (integration)', () => {
     ).rejects.toThrow();
   });
 
-  it('update rejects when setting location to null (DB enforces NOT NULL)', async () => {
+  it('update treats location: null as a no-op (does not update location)', async () => {
     const userId = new UUID('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb7');
     const created = await repo.create(
       {
@@ -239,9 +239,10 @@ describe('PgLocationOfInterestRepository (integration)', () => {
       } as CreateLocationOfInterestPayload,
       actorId,
     );
-    await expect(
-      repo.update(created.loiId, { location: null } as UpdateLocationOfInterestPayload, actorId),
-    ).rejects.toThrow();
+    const updated = await repo.update(created.loiId, { location: null } as UpdateLocationOfInterestPayload, actorId);
+    // Location should remain unchanged (null is a no-op)
+    expect(updated).not.toBeNull();
+    expect(updated!.attributes.location).toBe(created.attributes.location);
   });
 
   it('findEnabledWithinDistanceOfPoint returns LOIs within max distance with computed distance', async () => {

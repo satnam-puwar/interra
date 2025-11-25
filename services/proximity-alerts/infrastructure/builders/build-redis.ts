@@ -7,12 +7,16 @@ export function buildRedis(env: EnvironmentConfig): RedisService {
     url: env.redisUrl,
     socket: {
       connectTimeout: 10000, // 10 seconds
-      // Enable automatic reconnection with limited retries
+      // Linear backoff: delay = min(retries * redisReconnectMultiplier, redisReconnectMaxDelayMs)
+      // Stops after 5 attempts to avoid infinite retry loops (can be parameterized later)
       reconnectStrategy: retries => {
-        if (retries > 5) {
-          return false; // Stop after 5 retries
+        const maxRetries = 5;
+        if (retries > maxRetries) {
+          return false; // Stop after maxRetries
         }
-        return Math.min(retries * 100, 1000); // Exponential backoff: 100ms, 200ms, ..., max 1s
+        const multiplier = env.redisReconnectMultiplier; // e.g. 50ms default
+        const maxDelay = env.redisReconnectMaxDelayMs; // e.g. 500ms default cap
+        return Math.min(retries * multiplier, maxDelay);
       },
     },
   });

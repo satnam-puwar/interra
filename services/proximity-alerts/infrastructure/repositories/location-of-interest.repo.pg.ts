@@ -125,20 +125,17 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
     if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
-    if ('location' in updates) {
-      let newLocation: ReturnType<typeof sql<string>>;
-      if (updates.location != null) {
-        const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(updates.location as string);
-        newLocation = sql<string>`
+    if (updates.location !== undefined) {
+      if (updates.location !== null) {
+        const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(updates.location);
+        updateData.location = sql<string>`
           ST_SetSRID(
             ST_MakePoint(${lon}::double precision, ${lat}::double precision),
             4326
           )
         `;
-      } else {
-        newLocation = sql<string>`NULL`;
       }
-      updateData.location = newLocation;
+      // if updates.location === null, do nothing (no-op like the domain)
     }
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
