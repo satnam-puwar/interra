@@ -7,12 +7,14 @@ import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { ETLServiceMediator } from '@src/bootstrap';
 
 export async function buildServer(opts: {
   config: ServiceConfig;
   authorizationService: IAuthorizationService;
+  mediator: ETLServiceMediator;
 }): Promise<FastifyInstance> {
-  const { config, authorizationService } = opts;
+  const { config, authorizationService, mediator } = opts;
 
   const fastify = Fastify({
     logger: {
@@ -61,7 +63,7 @@ export async function buildServer(opts: {
   });
 
   // Register routes
-  await fastify.register(healthRoutes, { prefix: '/health' });
+  await fastify.register(healthRoutes, { mediator, prefix: '/health' });
   // PR #3 will add:
   // await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 

@@ -76,7 +76,7 @@ services/etl-svc/
 │   │   └── server.ts                   # Fastify HTTP server setup
 │   ├── temporal-client/
 │   │   └── temporal-client.service.ts  # Temporal client wrapper
-│   └── temporal-worker/
+│   └── worker/
 │       └── worker.ts                   # Temporal worker setup
 │
 ├── domain/                             # Core business domain (PR #2)
@@ -455,7 +455,7 @@ spec:
 - [ ] Kysely database setup
 - [ ] Repository unit tests
 
-### 📋 PR #3: Use Cases, Workflows & Activities (Final)
+### 📋 PR #3: Use Cases, Workflows & Activities
 
 - [ ] Integration Profile use cases (CRUD)
 - [ ] HTTP routes for integration profiles
@@ -491,7 +491,7 @@ spec:
 
 1. Define workflow in `infrastructure/temporal/workflows/`
 2. Create required activities in `infrastructure/temporal/activities/`
-3. Register workflow/activities in `adapters/temporal-worker/worker.ts`
+3. Register workflow/activities in `adapters/worker/worker.ts`
 4. Add workflow tests with mock activities
 5. Add integration tests
 

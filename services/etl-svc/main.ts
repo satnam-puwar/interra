@@ -8,7 +8,7 @@ import type { ServiceConfig } from './config';
 import { createServiceLayers, buildMediator } from './bootstrap';
 import type { ETLServiceDIContainer } from './bootstrap';
 import { buildServer } from '@adapters/http/server';
-import { createTemporalWorker, runTemporalWorker } from '@adapters/temporal-worker/worker';
+import { createTemporalWorker, runTemporalWorker } from '@adapters/worker/worker';
 import { SERVICE_NAME } from './service-name';
 
 // Load .env from the service directory
@@ -44,11 +44,13 @@ function parseRunMode(): RunMode {
  */
 async function startHttpServer(
   config: ServiceConfig,
-  authorizationService: ETLServiceDIContainer['authorizationService'],
+  diContainer: ETLServiceDIContainer,
+  mediator: ReturnType<typeof buildMediator>,
 ): Promise<FastifyInstance> {
   const server = await buildServer({
     config,
-    authorizationService,
+    authorizationService: diContainer.authorizationService,
+    mediator,
   });
   await server.listen({
     port: config.server.port,
@@ -117,6 +119,7 @@ async function startTemporalWorkerBlocking(
 async function initializeService(mode: RunMode): Promise<{
   config: ServiceConfig;
   diContainer: ETLServiceDIContainer;
+  mediator: ReturnType<typeof buildMediator>;
 }> {
   logger.info(`Starting ${SERVICE_NAME} in ${mode.toUpperCase()} mode...`);
   const config = loadConfig();
@@ -138,10 +141,10 @@ async function initializeService(mode: RunMode): Promise<{
   logger.info('✅ DI Container created successfully');
 
   // Build mediator
-  buildMediator(diContainer);
+  const mediator = buildMediator(diContainer);
   logger.info('✅ Mediator built successfully');
 
-  return { config, diContainer };
+  return { config, diContainer, mediator };
 }
 
 /**
@@ -196,11 +199,11 @@ async function runServerOnly(): Promise<void> {
   let diContainer: ETLServiceDIContainer | undefined;
 
   try {
-    const { config, diContainer: container } = await initializeService('server');
+    const { config, diContainer: container, mediator } = await initializeService('server');
     diContainer = container;
 
     // Start HTTP server
-    fastify = await startHttpServer(config, diContainer.authorizationService);
+    fastify = await startHttpServer(config, diContainer, mediator);
 
     // Graceful shutdown handling
     const gracefulShutdown = async (signal: string): Promise<void> => {
@@ -296,7 +299,7 @@ async function runBoth(): Promise<void> {
   let isShuttingDown = false;
 
   try {
-    const { config, diContainer: container } = await initializeService('both');
+    const { config, diContainer: container, mediator } = await initializeService('both');
     diContainer = container;
 
     // Graceful shutdown handling (defined before starting components)
@@ -334,7 +337,7 @@ async function runBoth(): Promise<void> {
     };
 
     // Start HTTP server
-    fastify = await startHttpServer(config, diContainer.authorizationService);
+    fastify = await startHttpServer(config, diContainer, mediator);
 
     // Start Temporal worker with coordinated shutdown on failure
     worker = await startTemporalWorker(config, diContainer, (error: unknown) => {

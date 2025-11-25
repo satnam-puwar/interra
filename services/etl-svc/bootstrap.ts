@@ -7,8 +7,9 @@
  * Will be extended in PR #3 with full use case registration.
  */
 
-import { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import { TemporalClientService } from '@infrastructure/temporal/temporal-client.service';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { ITemporalClient } from '@domain/ports';
 import {
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationService,
@@ -42,7 +43,7 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
       createEventPublisherMiddleware({
         publisher: eventLogPublisher,
         logPublishErrors: true,
-        throwOnPublishError: false,
+        throwOnPublishError: true,
       }),
     ],
   });
@@ -55,7 +56,7 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
 export interface ETLServiceDIContainer extends Deps {
   authorizationService: IAuthorizationService;
   eventLogPublisher: IEventLogPublisher;
-  temporalClient: TemporalClientService;
+  temporalClient: ITemporalClient;
   // PR #2 will add:
   // db: Kysely<ETLDatabase>;
   // odsRepository: IODSRepository;
@@ -99,7 +100,7 @@ async function createEventPublisher(): Promise<IEventLogPublisher> {
 /**
  * Create Temporal Client
  */
-async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<TemporalClientService> {
+async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<ITemporalClient> {
   const temporalClient = new TemporalClientService(config, logger);
 
   try {

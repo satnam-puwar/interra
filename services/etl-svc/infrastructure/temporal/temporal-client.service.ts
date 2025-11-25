@@ -1,17 +1,9 @@
 import { Client, Connection } from '@temporalio/client';
 import type { BaseLogger } from 'pino';
 import type { ServiceConfig } from '@src/config';
+import type { ITemporalClient, ScheduleConfig } from '@domain/ports';
 
-export interface ScheduleConfig {
-  scheduleId: string;
-  workflowId: string;
-  workflowType: string;
-  input: unknown;
-  intervalSeconds?: number | undefined;
-  cronSchedule?: string | undefined;
-}
-
-export class TemporalClientService {
+export class TemporalClientService implements ITemporalClient {
   private client: Client | null = null;
   private connection: Connection | null = null;
 
@@ -180,6 +172,23 @@ export class TemporalClientService {
     });
 
     return handle.firstExecutionRunId;
+  }
+
+  async isHealthy(): Promise<boolean> {
+    try {
+      // Check if client is connected
+      if (!this.client || !this.connection) {
+        return false;
+      }
+
+      // Try to get the workflow service to verify connection is alive
+      // This is a lightweight check that doesn't create any workflows
+      await this.client.workflowService.getSystemInfo({});
+      return true;
+    } catch (error) {
+      this.logger.error('Temporal health check failed', { error });
+      return false;
+    }
   }
 
   async close(): Promise<void> {
