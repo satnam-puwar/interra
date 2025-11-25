@@ -106,10 +106,14 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
     const hasfileNamingPattern =
-      config.fileNamingPattern !== undefined && config.fileNamingPattern !== null && config.fileNamingPattern.trim().length > 0;
+      config.fileNamingPattern !== undefined &&
+      config.fileNamingPattern !== null &&
+      config.fileNamingPattern.trim().length > 0;
 
     if (!hasfileNamingPattern) {
-      throw new Error('Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")');
+      throw new Error(
+        'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
+      );
     }
   }
 
@@ -168,7 +172,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
         // Map esriConfig fields to match activity expectations
         if (this.attributes.esriConfig) {
           const { serviceUrl, credentials, whereClause, outFields, pagingConfig, layerId } = this.attributes.esriConfig;
-          
+
           // Build query params from ESRI-specific fields
           const queryParams: Record<string, string> = {};
           if (whereClause !== undefined && whereClause !== null && whereClause !== '') {
@@ -180,7 +184,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
           if (layerId !== undefined) {
             queryParams.layerId = String(layerId);
           }
-          
+
           dataSourceConfig = {
             endpointUrl: serviceUrl, // Map serviceUrl to endpointUrl
             authMethod: credentials?.username !== undefined ? 'token' : 'none',

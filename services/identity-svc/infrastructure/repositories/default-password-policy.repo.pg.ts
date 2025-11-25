@@ -3,7 +3,6 @@ import type { IDefaultPasswordRepository } from '@domain/interfaces/default-pass
 import { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
 
 export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -38,13 +37,11 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
     );
   }
 
-  async get(): Promise<DefaultPasswordPolicy> {
+  async get(): Promise<DefaultPasswordPolicy | null> {
     // Get the single default password policy record
     const policy = await this._client.selectFrom('identity.default_password_policy').selectAll().executeTakeFirst();
 
-    if (!policy) {
-      throw new NotFoundError('Default password policy not found');
-    }
+    if (!policy) return null;
 
     return PgDefaultPasswordRepo.mapToDefaultPasswordPolicy(policy as DefaultPasswordPolicyRow);
   }
@@ -60,11 +57,11 @@ export class PgDefaultPasswordRepo implements IDefaultPasswordRepository {
       requireNumber: passwordPolicy.attributes.requireNumber,
       requireSpecialChar: passwordPolicy.attributes.requireSpecialChar,
       enforceHistory: passwordPolicy.attributes.history.enabled,
-      historyCount: passwordPolicy.attributes.history.enabled ? passwordPolicy.attributes.history.count : null,
+      historyCount: passwordPolicy.attributes.history.enabled ? passwordPolicy.attributes.history.count : undefined,
       enableMaxAge: passwordPolicy.attributes.maxAge.enabled,
-      maxAgeDays: passwordPolicy.attributes.maxAge.enabled ? passwordPolicy.attributes.maxAge.days : null,
+      maxAgeDays: passwordPolicy.attributes.maxAge.enabled ? passwordPolicy.attributes.maxAge.days : undefined,
       enableMinAge: passwordPolicy.attributes.minAge.enabled,
-      minAgeDays: passwordPolicy.attributes.minAge.enabled ? passwordPolicy.attributes.minAge.days : null,
+      minAgeDays: passwordPolicy.attributes.minAge.enabled ? passwordPolicy.attributes.minAge.days : undefined,
       requireChangeOnFirstLogin: passwordPolicy.attributes.requireChangeOnFirstLogin,
       createdAt: passwordPolicy.createdAt,
       updatedAt: passwordPolicy.updatedAt,
@@ -113,11 +110,11 @@ type DefaultPasswordPolicyRow = {
   requireNumber: boolean;
   requireSpecialChar: boolean;
   enforceHistory: boolean;
-  historyCount: number | null;
+  historyCount: number | undefined;
   enableMaxAge: boolean;
-  maxAgeDays: number | null;
+  maxAgeDays: number | undefined;
   enableMinAge: boolean;
-  minAgeDays: number | null;
+  minAgeDays: number | undefined;
   requireChangeOnFirstLogin: boolean;
   createdAt: Date | string;
   updatedAt: Date | string;

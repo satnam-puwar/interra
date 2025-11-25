@@ -1,17 +1,17 @@
 #!/usr/bin/env tsx
 /**
  * Script to cleanup Temporal workflows and schedules
- * 
+ *
  * Usage:
  *   pnpm tsx scripts/cleanup-temporal.ts [options]
- * 
+ *
  * Options:
  *   --schedules-only    Only delete schedules, skip workflows
  *   --workflows-only    Only handle workflows, skip schedules
  *   --terminate         Terminate running workflows (default: false, will cancel instead)
  *   --dry-run           Show what would be deleted without actually deleting
  *   --help              Show this help message
- * 
+ *
  * Environment Variables:
  *   TEMPORAL_ADDRESS     Temporal server address (default: localhost:7233)
  *   TEMPORAL_NAMESPACE   Temporal namespace (default: default)
@@ -182,10 +182,7 @@ async function cleanupWorkflows(client: Client, terminate: boolean, dryRun: bool
 
       processedCount++;
     } catch (error) {
-      console.error(
-        `   ❌ Failed to ${action} ${wf.workflowId}:`,
-        error instanceof Error ? error.message : error,
-      );
+      console.error(`   ❌ Failed to ${action} ${wf.workflowId}:`, error instanceof Error ? error.message : error);
     }
   }
 

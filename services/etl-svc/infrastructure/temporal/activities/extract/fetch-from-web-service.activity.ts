@@ -139,10 +139,10 @@ export async function fetchFromWebService(config: WebServiceFetchConfig): Promis
       } catch (e) {
         errorBody = '(unable to read response body)';
       }
-      
+
       const error = new Error(
         `HTTP ${response.status}: ${response.statusText}\n` +
-        `Response: ${errorBody.substring(0, 500)}${ errorBody.length > 500 ? '...' : ''}`
+          `Response: ${errorBody.substring(0, 500)}${errorBody.length > 500 ? '...' : ''}`,
       );
       throw error;
     }

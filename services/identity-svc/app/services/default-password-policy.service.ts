@@ -6,6 +6,7 @@ import type { IDefaultPasswordRepository } from '@domain/interfaces/default-pass
 import type { DefaultPasswordPolicy } from '@domain/entities/default-password-policy.entity';
 import type { IAuthorizationService, Principal } from '@intterra/authz/src/authorization-service.types';
 import { SERVICE_NAME } from 'service-name';
+import { NotFoundError } from '@intterra/errors';
 
 export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyService {
   private readonly _defaultPasswordPolicyRepo: IDefaultPasswordRepository;
@@ -16,7 +17,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
     this.authz = authz;
   }
 
-  async getDefaultPasswordPolicy(principal: Principal): Promise<DefaultPasswordPolicy> {
+  async getDefaultPasswordPolicy(principal: Principal): Promise<DefaultPasswordPolicy | null> {
     await this.authz.enforceOrThrow(principal, 'tenant:read', {
       kind: 'tenant',
       tenant: principal.tenantId,
@@ -41,6 +42,7 @@ export class DefaultPasswordPolicyService implements IDefaultPasswordPolicyServi
 
     // Get the existing policy entity
     const policy = await this._defaultPasswordPolicyRepo.get();
+    if (!policy) throw new NotFoundError('Default password policy does not exist');
 
     // Update the entity with the payload (entity validates invariants)
     // Note: Don't use ?? 128 for maxLength - undefined means "keep existing value"

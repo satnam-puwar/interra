@@ -37,18 +37,18 @@ const fetchFromSFTP = (
   // 3. Download each file
   // 4. Parse based on file extension (JSON/CSV/XML)
   // 5. Return aggregated data
-  
+
   activity.log.warn('SFTP fetch not yet implemented - returning empty result', {
     host: config.host,
     path: config.path,
     pattern: config.fileNamingPattern,
     hasCredentials: !!(config.credentials.username || config.credentials.privateKey),
   });
-  
+
   throw new Error(
     'SFTP file fetching not yet implemented. ' +
-    'Required: Install ssh2-sftp-client package and implement connection logic. ' +
-    `Config: host=${config.host}, path=${config.path}, pattern=${config.fileNamingPattern}`
+      'Required: Install ssh2-sftp-client package and implement connection logic. ' +
+      `Config: host=${config.host}, path=${config.path}, pattern=${config.fileNamingPattern}`,
   );
 };
 
@@ -64,7 +64,7 @@ const fetchFromS3 = (
   // 4. Download matching files
   // 5. Parse based on file extension
   // 6. Return aggregated data
-  
+
   activity.log.warn('S3 fetch not yet implemented - returning empty result', {
     bucket: config.credentials.bucket,
     region: config.credentials.region,
@@ -72,12 +72,12 @@ const fetchFromS3 = (
     pattern: config.fileNamingPattern,
     hasCredentials: !!(config.credentials.accessKeyId && config.credentials.secretAccessKey),
   });
-  
+
   throw new Error(
     'S3 file fetching not yet implemented. ' +
-    'Required: Install @aws-sdk/client-s3 package and implement S3 operations. ' +
-    `Config: bucket=${config.credentials.bucket}, region=${config.credentials.region}, ` +
-    `path=${config.path}, pattern=${config.fileNamingPattern}`
+      'Required: Install @aws-sdk/client-s3 package and implement S3 operations. ' +
+      `Config: bucket=${config.credentials.bucket}, region=${config.credentials.region}, ` +
+      `path=${config.path}, pattern=${config.fileNamingPattern}`,
   );
 };
 
@@ -94,19 +94,19 @@ const fetchFromAzure = (
   // 5. Download matching blobs
   // 6. Parse based on file extension
   // 7. Return aggregated data
-  
+
   activity.log.warn('Azure Storage fetch not yet implemented - returning empty result', {
     container: config.credentials.containerName,
     path: config.path,
     pattern: config.fileNamingPattern,
     hasCredentials: !!config.credentials.connectionString,
   });
-  
+
   throw new Error(
     'Azure Blob Storage fetching not yet implemented. ' +
-    'Required: Install @azure/storage-blob package and implement blob operations. ' +
-    `Config: container=${config.credentials.containerName}, ` +
-    `path=${config.path}, pattern=${config.fileNamingPattern}`
+      'Required: Install @azure/storage-blob package and implement blob operations. ' +
+      `Config: container=${config.credentials.containerName}, ` +
+      `path=${config.path}, pattern=${config.fileNamingPattern}`,
   );
 };
 

@@ -100,6 +100,9 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     delete: vi.fn(),
     getUsers: vi.fn(),
     getUsersByIds: vi.fn(),
+    savePasswordResetRequest: vi.fn(),
+    assignGroupsToUser: vi.fn(),
+    assignRolesToUser: vi.fn(),
   };
 }
 
@@ -124,6 +127,7 @@ export function createMockRoleRepository(): MockedObject<IRoleRepository> {
     getByName: vi.fn(),
     getRolesByNames: vi.fn(),
     getRoleById: vi.fn(),
+    getRolesByIds: vi.fn(),
     getRolesByModules: vi.fn(),
     getRolesPaginated: vi.fn(),
   };
@@ -223,6 +227,10 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     saveMany: vi.fn(),
     deleteGuestInvitations: vi.fn(),
     getGuestInvitationsById: vi.fn(),
+    getUserInvitationByToken: vi.fn(),
+    getAllInvitationsForTenant: vi.fn(),
+    getAllGuestInvitationsForTenant: vi.fn(),
+    useInvitation: vi.fn(),
   };
 }
 
@@ -239,6 +247,7 @@ export function createMockPasswordPolicyRepository(): MockedObject<IPasswordRepo
   return {
     save: vi.fn(),
     getByTenantId: vi.fn(),
+    delete: vi.fn(),
   };
 }
 
@@ -269,6 +278,7 @@ export function createMockUserService(): MockedObject<IUserService> {
     getUserByEmail: vi.fn(),
     setUserStatus: vi.fn(),
     extendAccountExpiry: vi.fn(),
+    adminInitiatePasswordReset: vi.fn(),
   };
 }
 
@@ -351,6 +361,9 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     revokeGuestInvitation: vi.fn(),
     extendGuestInvitationExpiry: vi.fn(),
     deleteGuestInvitations: vi.fn(),
+    acceptInvitation: vi.fn(),
+    exportGuestInvitations: vi.fn(),
+    exportInvitations: vi.fn(),
   };
 }
 

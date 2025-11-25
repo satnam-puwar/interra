@@ -12,7 +12,7 @@ export interface AttachmentRoutesOptions {
   urlGenerator: IUrlGenerator;
 }
 
-export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOptions> = (fastify, opts, done) => {
+export const attachmentRoutes: FastifyPluginCallback<AttachmentRoutesOptions> = (fastify, opts, done) => {
   const { mediator, urlGenerator } = opts;
   fastify.register(createAttachmentRoute, { mediator });
   fastify.register(deleteAttachmentRoute, { mediator });

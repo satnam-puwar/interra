@@ -48,14 +48,16 @@ interface CreateProfileRequest {
 }
 
 async function createProfile(profile: CreateProfileRequest): Promise<any> {
-  const JWT_TOKEN = process.env.JWT_TOKEN || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiIyOTg3OTM3Ni0yNjhiLTRkYzEtYThhNS1jYTZlYmFjMTIxY2IiLCJ1c2VySWQiOiI2ZTIzMzhmNy00OTExLTRhYmUtOGYyMy1jZThlMmY5MDk3MjUiLCJleHRlcm5hbEF1dGhVc2VySWQiOiJkMTQ0NTE0Yy0xMWI0LTQ2YjItYmI0NC05ZDM0ZDNjNTQ0NDYiLCJlbWFpbCI6InJvbWFuLnNtZXRhbmluQGl2ZWx1bS5jb20iLCJpYXQiOjE3NjM5NjAzMTYsInRlbmFudElkIjoiMDkyNjBjMTctZjYwMS00YWU2LTkzZDItYTM3ZmIyZDYxODQxIiwicm9sZXMiOltdLCJleHAiOjE3NjM5ODkxMTZ9._1YuM_JE6G6zCDrIMCarDrOdEYnRJ1ywDzSq_0K5NJM';
-  
+  const JWT_TOKEN =
+    process.env.JWT_TOKEN ||
+    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiIyOTg3OTM3Ni0yNjhiLTRkYzEtYThhNS1jYTZlYmFjMTIxY2IiLCJ1c2VySWQiOiI2ZTIzMzhmNy00OTExLTRhYmUtOGYyMy1jZThlMmY5MDk3MjUiLCJleHRlcm5hbEF1dGhVc2VySWQiOiJkMTQ0NTE0Yy0xMWI0LTQ2YjItYmI0NC05ZDM0ZDNjNTQ0NDYiLCJlbWFpbCI6InJvbWFuLnNtZXRhbmluQGl2ZWx1bS5jb20iLCJpYXQiOjE3NjM5NjAzMTYsInRlbmFudElkIjoiMDkyNjBjMTctZjYwMS00YWU2LTkzZDItYTM3ZmIyZDYxODQxIiwicm9sZXMiOltdLCJleHAiOjE3NjM5ODkxMTZ9._1YuM_JE6G6zCDrIMCarDrOdEYnRJ1ywDzSq_0K5NJM';
+
   const response = await fetch(`${ETL_SERVICE_URL}/integration-profiles`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       'x-tenant-id': profile.tenantId || DEFAULT_TENANT_ID,
-      'Authorization': `Bearer ${JWT_TOKEN}`,
+      Authorization: `Bearer ${JWT_TOKEN}`,
     },
     body: JSON.stringify(profile),
   });
@@ -431,9 +433,7 @@ async function main(): Promise<void> {
 
   console.log('\n✅ Successfully created integration profiles:');
   profiles.forEach((profile, index) => {
-    console.log(
-      `${index + 1}. ${profile.profile?.profileName || 'Unknown'} - ID: ${profile.profile?.id || 'Unknown'}`,
-    );
+    console.log(`${index + 1}. ${profile.profile?.profileName || 'Unknown'} - ID: ${profile.profile?.id || 'Unknown'}`);
   });
 
   console.log(`\n📊 Total profiles created: ${profiles.length}`);

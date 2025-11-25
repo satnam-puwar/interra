@@ -5,6 +5,7 @@
     "baseUrl": ".",
     "outDir": "dist",
     "paths": {
+      "@src/*": ["./*"],
       "@domain/*": [
         "domain/*"
       ],
