@@ -1,37 +1,41 @@
+import type { CreateGuestUserDTO } from '@app/dtos';
+import type { Group, GuestInvitation, Invitation, Role } from '@domain/entities';
+import { User } from '@domain/entities';
+import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
+import type { IGroupRepository } from '@domain/interfaces/group-repo';
+import type { IInvitationNotifier } from '@domain/interfaces/invitation-notifier';
 import type {
-  IInvitationService,
-  CreateInvitationLinkPayload,
-  InvitationLinkResponse,
+  GuestInvitationData,
+  IInvitationRepository,
+  UserInvitationRepoQuery,
+} from '@domain/interfaces/invitation-repo';
+import type {
   CreateGuestInvitationPayload,
+  CreateInvitationLinkPayload,
+  GuestInvitationDetails,
   GuestInvitationResponse,
   GuestInvitationServiceQuery,
   GuestInvitationServiceResponse,
-  UserInvitationServiceResponse,
+  IInvitationService,
+  InvitationLinkResponse,
   UserInvitationDetails,
-  GuestInvitation,
+  UserInvitationServiceResponse,
 } from '@domain/interfaces/invitation-service';
-import type { IInvitationRepository, UserInvitationRepoQuery } from '@domain/interfaces/invitation-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { IAuthorizationService, Principal } from '@intterra/authz';
 import {
   BadValueError,
   ConfigurationError,
   ForbiddenError,
+  GoneError,
   NotFoundError,
   UniqueConstraintViolationError,
   UnprocessableEntityError,
 } from '@intterra/errors';
-import { randomBytes } from 'crypto';
 import { validateIds } from '@intterra/shared-domain/validators';
-import type { InvitationNotifier } from '../notifications/invitation-notifier';
-import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import { randomBytes } from 'crypto';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateGuestUserDTO } from '@app/dtos';
-import type { IOauth2Repository, ITenantRepository, IUserRepository } from '@domain/interfaces';
-import type { GuestInvitationData } from '@domain/interfaces/invitation-repo';
-import type { Group, Role } from '@domain/entities';
-import { User } from '@domain/entities';
 
 export class InvitationService implements IInvitationService {
   private readonly baseUrl: string;
@@ -40,7 +44,7 @@ export class InvitationService implements IInvitationService {
     private readonly invitationRepo: IInvitationRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
-    private readonly invitationNotifier: InvitationNotifier,
+    private readonly invitationNotifier: IInvitationNotifier,
     private readonly authz: IAuthorizationService,
     private readonly externalAuthRepository: IOauth2Repository,
     private readonly userRepo: IUserRepository,
@@ -137,7 +141,7 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('Account expiry date must be a valid future date');
     }
 
-    const guestInvitations: GuestInvitation[] = [];
+    const guestInvitations: GuestInvitationDetails[] = [];
     const invitationUrls: Array<{ email: string; url: string }> = [];
 
     // Prepare batch create items (generate tokens for each email)
@@ -166,8 +170,8 @@ export class InvitationService implements IInvitationService {
     // created contains the newly created guest invitations; prepare emails and the response
     const emailPromises: Array<Promise<unknown>> = [];
     for (const g of created) {
-      // map created items to the service-level GuestInvitation[] for the response
-      guestInvitations.push(g as unknown as GuestInvitation);
+      // map created items to the service-level GuestInvitationDetails[] for the response
+      guestInvitations.push(g);
 
       if (g.token && g.email) {
         const url = `${this.baseUrl}/guest-invite/${g.token}`;
@@ -493,7 +497,7 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitation | null> {
+  async getGuestInvitationById(id: UUID, principal: Principal, tenantId: UUID): Promise<GuestInvitationDetails | null> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -508,7 +512,11 @@ export class InvitationService implements IInvitationService {
     return invitation;
   }
 
-  async revokeGuestInvitation(invitationIds: UUID[], principal: Principal, tenantId: UUID): Promise<GuestInvitation[]> {
+  async revokeGuestInvitation(
+    invitationIds: UUID[],
+    principal: Principal,
+    tenantId: UUID,
+  ): Promise<GuestInvitationDetails[]> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:revoke', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -578,7 +586,7 @@ export class InvitationService implements IInvitationService {
     await this.invitationRepo.saveMany(updateItems);
   }
 
-  async deleteGuestInvitation(id: UUID, principal: Principal, tenantId: UUID): Promise<void> {
+  async deleteGuestInvitations(ids: UUID[], principal: Principal, tenantId: UUID): Promise<void> {
     await this.authz.enforceOrThrow(principal, 'guest-invitation:delete', {
       kind: 'guest-invitation',
       tenant: tenantId,
@@ -586,12 +594,72 @@ export class InvitationService implements IInvitationService {
       uri: `tenant/${tenantId.attributes.value}/guest-invitation/delete`,
     });
 
-    const existingInvitation = await this.invitationRepo.getGuestInvitationById(id, tenantId);
+    const guestInvitations = await this.invitationRepo.getGuestInvitationsById(ids, tenantId);
 
-    if (!existingInvitation) {
-      throw new NotFoundError('Guest invitation not found or does not belong to the tenant');
+    if (guestInvitations.length !== ids.length) {
+      throw new NotFoundError('One or more Guest Invitations not found or do not belong to the tenant');
     }
 
-    await this.invitationRepo.deleteGuestInvitation(id, principal.userId, tenantId);
+    await this.invitationRepo.deleteGuestInvitations(ids, principal.userId, tenantId);
+  }
+
+  async acceptInvitation(token: string, principal: Principal, resolvedTenantId: UUID): Promise<void> {
+    const invitation = await this.invitationRepo.getUserInvitationByToken(token);
+    if (invitation === null) {
+      throw new NotFoundError('The invitation token is invalid or has been corrupted.');
+    }
+    if (invitation.attributes.revokedAt !== null) {
+      throw new GoneError('This invitation has been revoked.');
+    }
+    if (invitation.attributes.expiresAt.getTime() <= Date.now()) {
+      throw new GoneError('This invitation has expired.');
+    }
+
+    if (
+      (invitation.attributes.targetAudience === 'MY_AGENCY_USERS' &&
+        invitation.attributes.tenantId.attributes.value !== resolvedTenantId.attributes.value) ||
+      (invitation.attributes.targetAudience === 'EXTERNAL_INTERRA_USERS' &&
+        invitation.attributes.tenantId.attributes.value === resolvedTenantId.attributes.value)
+    ) {
+      throw new BadValueError('This invitation is not valid for your agency.');
+    }
+
+    const promises = [];
+
+    promises.push(this.invitationRepo.useInvitation(invitation.id, principal.userId));
+
+    // Now we need to assign roles and groups to the user
+    if (invitation.attributes.roleIds !== undefined && invitation.attributes.roleIds.length > 0) {
+      promises.push(this.userRepo.assignRolesToUser(principal.userId, invitation.attributes.roleIds));
+    }
+    if (invitation.attributes.groupIds !== undefined && invitation.attributes.groupIds.length > 0) {
+      promises.push(this.userRepo.assignGroupsToUser(principal.userId, invitation.attributes.groupIds));
+    }
+    // TODO: implement rollback capabilities
+    await Promise.all(promises);
+  }
+
+  async exportInvitations(tenantId: UUID, principal: Principal): Promise<Invitation[]> {
+    await this.authz.enforceOrThrow(principal, 'invitation:read', {
+      kind: 'invitation',
+      tenant: tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${tenantId.attributes.value}/invitations`,
+    });
+
+    const invitationData = await this.invitationRepo.getAllInvitationsForTenant(tenantId);
+    return invitationData;
+  }
+
+  async exportGuestInvitations(resolvedTenantId: UUID, principal: Principal): Promise<GuestInvitation[]> {
+    await this.authz.enforceOrThrow(principal, 'guest-invitation:read', {
+      kind: 'guest-invitation',
+      tenant: resolvedTenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${resolvedTenantId.attributes.value}/invitations`,
+    });
+
+    const invitationData = await this.invitationRepo.getAllGuestInvitationsForTenant(resolvedTenantId);
+    return invitationData;
   }
 }

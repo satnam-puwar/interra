@@ -12,7 +12,11 @@ import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
 import type { IEventLogPublisher } from '@intterra/event-log';
-import { createMockEventLogPublisher, createMockGroupService } from 'tests/fixtures';
+import {
+  createMockEventLogPublisher,
+  createMockGroupService,
+  createMockPasswordValidationService,
+} from 'tests/fixtures';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -57,7 +61,7 @@ describe('group routes', () => {
       description: 'A test group',
       tenantId: tenant1Id.attributes.value,
       isActive: true,
-      roleIds: [],
+      roles: [],
     },
   };
 
@@ -74,11 +78,10 @@ describe('group routes', () => {
         description: 'A test group',
         tenantId: tenant1Id,
         isActive: true,
-        roleIds: [],
+        roles: [],
       },
-      getRoleIds: vi.fn().mockReturnValue([]),
+      getRoles: vi.fn().mockReturnValue([]),
     };
-
     const mockAuthorizationService: IAuthorizationService = {
       can: vi.fn().mockResolvedValue(true),
       enforceOrThrow: vi.fn().mockResolvedValue(undefined),
@@ -111,6 +114,7 @@ describe('group routes', () => {
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
       eventLogPublisher: mockEventPublisher,
+      passwordValidationService: createMockPasswordValidationService(),
     };
 
     fastify = buildFastifyTestServer();
@@ -1165,13 +1169,19 @@ describe('group routes', () => {
 
     it('should update group roleIds successfully', async () => {
       const roleIds = ['550e8400-e29b-41d4-a716-446655440003', '550e8400-e29b-41d4-a716-446655440004'];
+      const roles = roleIds.map(id => ({
+        id: { attributes: { value: id } },
+        name: 'Test Role',
+        description: 'Test role description',
+      }));
+
       const updatedGroup = {
         ...mockGroup,
         attributes: {
           ...mockGroup.attributes,
-          roleIds,
+          roles,
         },
-        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+        getRoles: vi.fn().mockReturnValue(roles),
       };
 
       mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
@@ -1192,21 +1202,28 @@ describe('group routes', () => {
       expect(res.statusCode).toBe(200);
 
       const body = JSON.parse(res.body);
-      expect(body.attributes.roleIds).toEqual(roleIds);
+      expect(body.attributes.roles).toHaveLength(roleIds.length);
+      expect(body.attributes.roles[0].id).toBe(roleIds[0]);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(new UUID(groupId), { roleIds }, principal);
     });
 
     it('should update name and roleIds together', async () => {
       const roleIds = ['550e8400-e29b-41d4-a716-446655440005'];
+      const roles = roleIds.map(id => ({
+        id: { attributes: { value: id } },
+        name: 'Test Role',
+        description: 'Test role description',
+      }));
+
       const updatedGroup = {
         ...mockGroup,
         attributes: {
           ...mockGroup.attributes,
           name: 'Updated Group with Roles',
-          roleIds,
+          roles,
         },
-        getRoleIds: vi.fn().mockReturnValue(roleIds.map(id => ({ attributes: { value: id } }))),
+        getRoles: vi.fn().mockReturnValue(roles),
       };
 
       mockGroupService.updateGroup.mockResolvedValue(updatedGroup);
@@ -1229,7 +1246,8 @@ describe('group routes', () => {
 
       const body = JSON.parse(res.body);
       expect(body.attributes.name).toBe('Updated Group with Roles');
-      expect(body.attributes.roleIds).toEqual(roleIds);
+      expect(body.attributes.roles).toHaveLength(roleIds.length);
+      expect(body.attributes.roles[0].id).toBe(roleIds[0]);
 
       expect(mockGroupService.updateGroup).toHaveBeenCalledWith(
         new UUID(groupId),
@@ -1852,6 +1870,7 @@ describe('group routes', () => {
         notificationService: {} as any,
         staffTenantRepo: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),
+        passwordValidationService: createMockPasswordValidationService(),
       };
 
       server.decorate('diContainer', altDi);

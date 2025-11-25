@@ -473,6 +473,45 @@ describe('Configuration', () => {
       });
     });
 
+    describe('OpenAPI Configuration', () => {
+      beforeEach(() => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('AZURE_STORAGE_ACCOUNT_NAME', 'testaccount');
+        vi.stubEnv('AZURE_STORAGE_CONNECTION_STRING', 'DefaultEndpointsProtocol=https;...');
+      });
+
+      it('should include OpenAPI configuration with overridden title and description', () => {
+        const config = loadEnvironment();
+        expect(config.openApi.info.title).toBe('Attachment Service API');
+        expect(config.openApi.info.description).toBe('Manages file attachments and metadata for the Horizon Platform');
+      });
+
+      it('should preserve version from environment or use default', () => {
+        vi.stubEnv('OPEN_API_INFO_VERSION', '3.0.0');
+        const config = loadEnvironment();
+        expect(config.openApi.info.version).toBe('3.0.0');
+      });
+
+      it('should use default version when not set in environment', () => {
+        const config = loadEnvironment();
+        expect(config.openApi.info.version).toBe('1.0.0');
+      });
+
+      it('should include UI configuration from environment', () => {
+        vi.stubEnv('OPEN_API_UI_SWAGGER_ENABLED', 'false');
+        vi.stubEnv('OPEN_API_UI_SCALAR_ROUTE_PREFIX', '/scalar-docs');
+        const config = loadEnvironment();
+        expect(config.openApi.ui?.swaggerUI?.enabled).toBe(false);
+        expect(config.openApi.ui?.scalar?.routePrefix).toBe('/scalar-docs');
+      });
+
+      it('should include security configuration', () => {
+        const config = loadEnvironment();
+        expect(config.openApi.security).toEqual([{ bearerAuth: [] }]);
+      });
+    });
+
     describe('Complete Valid Configuration', () => {
       it('should load a complete valid configuration', () => {
         vi.stubEnv('PORT', '8080');
@@ -491,63 +530,64 @@ describe('Configuration', () => {
         vi.stubEnv('MAX_DOWNLOAD_URL_EXPIRY', '172800');
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
         vi.stubEnv('LOG_LEVEL', 'debug');
+        vi.stubEnv('OPEN_API_INFO_VERSION', '2.5.0');
 
         const config = loadEnvironment();
 
-        expect(config).toEqual({
-          server: {
-            port: 8080,
-            nodeEnv: 'production',
-          },
-          db: {
-            pgConnectionString: 'postgresql://user:pass@host:5432/dbname',
-          },
-          jwt: {
-            jwtSecret: 'super-secret-key',
-          },
-          storage: {
-            azure: {
-              azureStorageAccountName: 'mystorageaccount',
-              azureStorageContainerName: 'mycontainer',
-              azureStorageConnectionString: 'DefaultEndpointsProtocol=https;...',
-            },
-          },
-          auth: {
-            casbinIgnoreAuthorization: false,
-            casbinRedis: 'redis://localhost:6379',
-          },
-          fileUploads: {
-            maxFileSize: 52428800,
-            allowedFileTypes: ['application/pdf', 'image/jpeg'],
-            allowedFileExtensions: [
-              'pdf',
-              'jpeg',
-              'jpg',
-              'png',
-              'gif',
-              'webp',
-              'txt',
-              'csv',
-              'json',
-              'xml',
-              'doc',
-              'docx',
-              'xls',
-              'xlsx',
-              'zip',
-            ],
-          },
-          downloadUrls: {
-            defaultDownloadUrlExpiry: 7200,
-            maxDownloadUrlExpiry: 172800,
-          },
-          cors: {
-            allowedOrigins: ['http://localhost:3000', 'https://example.com'],
-          },
-          logging: {
-            logLevel: 'debug',
+        expect(config.server).toEqual({
+          port: 8080,
+          nodeEnv: 'production',
+        });
+        expect(config.db).toEqual({
+          pgConnectionString: 'postgresql://user:pass@host:5432/dbname',
+        });
+        expect(config.jwt).toEqual({
+          jwtSecret: 'super-secret-key',
+        });
+        expect(config.storage).toEqual({
+          azure: {
+            azureStorageAccountName: 'mystorageaccount',
+            azureStorageContainerName: 'mycontainer',
+            azureStorageConnectionString: 'DefaultEndpointsProtocol=https;...',
           },
         });
+        expect(config.auth).toEqual({
+          casbinIgnoreAuthorization: false,
+          casbinRedis: 'redis://localhost:6379',
+        });
+        expect(config.fileUploads).toEqual({
+          maxFileSize: 52428800,
+          allowedFileTypes: ['application/pdf', 'image/jpeg'],
+          allowedFileExtensions: [
+            'pdf',
+            'jpeg',
+            'jpg',
+            'png',
+            'gif',
+            'webp',
+            'txt',
+            'csv',
+            'json',
+            'xml',
+            'doc',
+            'docx',
+            'xls',
+            'xlsx',
+            'zip',
+          ],
+        });
+        expect(config.downloadUrls).toEqual({
+          defaultDownloadUrlExpiry: 7200,
+          maxDownloadUrlExpiry: 172800,
+        });
+        expect(config.cors).toEqual({
+          allowedOrigins: ['http://localhost:3000', 'https://example.com'],
+        });
+        expect(config.logging).toEqual({
+          logLevel: 'debug',
+        });
+        expect(config.openApi.info.title).toBe('Attachment Service API');
+        expect(config.openApi.info.version).toBe('2.5.0');
       });
     });
   });

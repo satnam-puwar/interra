@@ -24,6 +24,8 @@ export default defineConfig({
         'vitest.config.ts',
         'tests/fixtures.ts',
         'tests/server-factory.ts',
+        'features/routes.ts',
+        'features/use-cases.ts',
         'features/attachment-links/index.ts',
         'features/attachment-links/routes.ts',
         'features/attachment-links/use-cases.ts',

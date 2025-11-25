@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
-import { UnauthorizedError } from '@intterra/errors';
+import { UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
 import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
@@ -311,6 +311,150 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({ ok: false, status: 500 } as any);
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow(UnauthorizedError);
       await expect(repository.createExternalTenant('Bad Co')).rejects.toThrow('Failed to create external auth tenant');
+    });
+
+    // Validation tests removed - validation logic moved to PasswordValidationService
+    // and called before repository methods are invoked
+
+    it('accepts valid password policy with enableMaxAge true and valid maxAgeDays', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: 256,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: true,
+        maxAgeDays: 90, // Valid: positive number
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('MaxAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
+    });
+
+    it('accepts valid password policy with enableMinAge true and valid minAgeDays', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: 256,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: true,
+        minAgeDays: 1, // Valid: positive number
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('MinAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
+    });
+
+    it('accepts valid password policy with both age constraints enabled', async () => {
+      const apiRes = { tenant: { id: new UUID().attributes.value, name: 'Acme' } };
+      mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue(apiRes) } as any);
+
+      const validPolicy = {
+        minLength: 8,
+        maxLength: 256,
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: true,
+        maxAgeDays: 90, // Valid
+        enableMinAge: true,
+        minAgeDays: 1, // Valid
+        requireChangeOnFirstLogin: false,
+      };
+
+      const res = await repository.createExternalTenant('BothAge Tenant', validPolicy);
+      expect(res.tenantId).toBeDefined();
+      expect(res.tenantName).toBe('Acme');
+
+      // Verify password policy was sent in request
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(validPolicy.minLength);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(validPolicy.maxLength);
+      expect(body.tenant.passwordValidationRules.requireMixedCase).toBe(
+        Boolean(validPolicy.requireUppercase === true || validPolicy.requireLowercase === true),
+      );
+      expect(body.tenant.passwordValidationRules.requireNonAlpha).toBe(Boolean(validPolicy.requireSpecialChar));
+      expect(body.tenant.passwordValidationRules.requireNumber).toBe(Boolean(validPolicy.requireNumber));
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.enabled).toBe(
+        Boolean(validPolicy.enforceHistory),
+      );
+      expect(body.tenant.passwordValidationRules.rememberPreviousPasswords.count).toBe(validPolicy.historyCount ?? 0);
+      expect(body.tenant.maximumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMaxAge));
+      expect(body.tenant.maximumPasswordAge.days).toBe(validPolicy.maxAgeDays ?? 0);
+      expect(body.tenant.minimumPasswordAge.enabled).toBe(Boolean(validPolicy.enableMinAge));
+      expect(body.tenant.minimumPasswordAge.seconds).toBe(
+        validPolicy.minAgeDays != null ? Math.floor(validPolicy.minAgeDays * 24 * 60 * 60) : 0,
+      );
+      expect(body.tenant.requireChangePasswordOnFirstLogin).toBe(Boolean(validPolicy.requireChangeOnFirstLogin));
     });
   });
 
@@ -710,41 +854,6 @@ describe('ExternalAuthRepository', () => {
     });
   });
 
-  describe('verifyUserPassword', () => {
-    it('returns true when login succeeds', async () => {
-      mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Secret123!')).resolves.toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/login',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({
-            'Content-Type': 'application/json',
-            Authorization: 'test-api-key',
-          }),
-          body: expect.stringContaining('user@example.com'),
-        }),
-      );
-    });
-
-    it('returns false when login fails', async () => {
-      mockFetch.mockResolvedValue({ ok: false, status: 401 } as unknown as Response);
-      await expect(repository.verifyUserPassword('user@example.com', 'Bad')).resolves.toBe(false);
-    });
-
-    it('returns false when network throws', async () => {
-      mockFetch.mockRejectedValue(new Error('network'));
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-
-    it('returns false when request times out (AbortError)', async () => {
-      const abortErr = new Error('aborted');
-      (abortErr as any).name = 'AbortError';
-      mockFetch.mockRejectedValue(abortErr);
-      await expect(repository.verifyUserPassword('user@example.com', 'X')).resolves.toBe(false);
-    });
-  });
-
   describe('changeUserPassword', () => {
     it('succeeds when API responds ok', async () => {
       mockFetch.mockResolvedValue({ ok: true, json: vi.fn().mockResolvedValue({}) } as any);
@@ -788,7 +897,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(400\)/);
+      ).rejects.toThrow(BadValueError);
     });
 
     it('throws when API returns error without body', async () => {
@@ -820,7 +929,15 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrowError(/Password change failed \(409\)/);
+      ).rejects.toThrow(UnprocessableEntityError);
+      await expect(
+        repository.changeUserPassword({
+          authId: { attributes: { value: 'uuid-1' } } as any,
+          loginId: 'user@example.com',
+          currentPassword: 'Old',
+          newPassword: 'New',
+        }),
+      ).rejects.toThrow('Incorrect current password');
     });
 
     it('throws error on 401', async () => {
@@ -910,7 +1027,7 @@ describe('ExternalAuthRepository', () => {
           currentPassword: 'Old',
           newPassword: 'New',
         }),
-      ).rejects.toThrow('Password change failed: timeout');
+      ).rejects.toThrow('Password change failed: request timeout');
     });
 
     it('sends password change email when template configured', async () => {
@@ -1304,6 +1421,198 @@ describe('ExternalAuthRepository', () => {
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
       expect(body.userIds).toEqual([testAuthId]);
+    });
+  });
+
+  describe('updateExternalTenantPasswordPolicy', () => {
+    const tenantId = new UUID();
+
+    it('should successfully update tenant password policy with valid maxLength', async () => {
+      const policy = {
+        minLength: 8,
+        maxLength: 128,
+        requireUppercase: true,
+        requireLowercase: true,
+        requireNumber: true,
+        requireSpecialChar: false,
+        enforceHistory: true,
+        historyCount: 5,
+        enableMaxAge: true,
+        maxAgeDays: 90,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: true,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).resolves.toBeUndefined();
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
+        expect.objectContaining({
+          method: 'PATCH',
+          headers: {
+            Authorization: 'test-super-key',
+            'Content-Type': 'application/json',
+          },
+        }),
+      );
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      expect(body.tenant.passwordValidationRules.minLength).toBe(8);
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(128);
+    });
+
+    it('should use safe default for maxLength when not provided', async () => {
+      const policy = {
+        minLength: 12,
+        maxLength: 0, // falsy value
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(minLength + 1, 256) = 256
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(256);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(
+        body.tenant.passwordValidationRules.minLength,
+      );
+    });
+
+    it('should throw BadValueError when maxLength equals minLength', async () => {
+      const policy = {
+        minLength: 10,
+        maxLength: 10, // equal to minLength
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+        expect.objectContaining({
+          name: 'BadValueError',
+          message: 'Password maximum length must be greater than minimum length',
+        }),
+      );
+
+      // Should not call FusionAuth API
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should throw BadValueError when maxLength is less than minLength', async () => {
+      const policy = {
+        minLength: 15,
+        maxLength: 10, // less than minLength
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+        expect.objectContaining({
+          name: 'BadValueError',
+          message: 'Password maximum length must be greater than minimum length',
+        }),
+      );
+
+      // Should not call FusionAuth API
+      expect(mockFetch).not.toHaveBeenCalled();
+    });
+
+    it('should handle large minLength with appropriate maxLength default', async () => {
+      const policy = {
+        minLength: 250,
+        maxLength: 0, // falsy, should default
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(250 + 1, 256) = 256 (since 256 > 251)
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(256);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(250);
+    });
+
+    it('should handle very large minLength (> 256) with maxLength = minLength + 1', async () => {
+      const policy = {
+        minLength: 300,
+        maxLength: 0, // falsy, should default
+        requireUppercase: false,
+        requireLowercase: false,
+        requireNumber: false,
+        requireSpecialChar: false,
+        enforceHistory: false,
+        historyCount: undefined,
+        enableMaxAge: false,
+        maxAgeDays: undefined,
+        enableMinAge: false,
+        minAgeDays: undefined,
+        requireChangeOnFirstLogin: false,
+      };
+
+      mockFetch.mockResolvedValue({
+        ok: true,
+      } as unknown as Response);
+
+      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+
+      const [, options] = mockFetch.mock.calls[0] as any;
+      const body = JSON.parse(options.body);
+      // Should use Math.max(300 + 1, 256) = 301
+      expect(body.tenant.passwordValidationRules.maxLength).toBe(301);
+      expect(body.tenant.passwordValidationRules.maxLength).toBeGreaterThan(300);
     });
   });
 });

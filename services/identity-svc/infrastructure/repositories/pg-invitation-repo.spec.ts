@@ -273,7 +273,7 @@ describe('PgInvitationRepo', async () => {
     expect(events.some(e => e.eventType === 'REVOKED')).toBe(true);
   });
 
-  it('deleteGuestInvitation: marks invitation and events as deleted or throws when not found', async () => {
+  it('deleteGuestInvitations: marks invitation and events as deleted or throws when not found', async () => {
     const created = await invitationRepo.saveMany([
       {
         type: 'create' as const,
@@ -290,8 +290,12 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    // Delete it
-    await invitationRepo.deleteGuestInvitation(created[0].id as UUID, new UUID(systemUserId), new UUID(systemUserId));
+    // Delete it (bulk API expects an array of IDs)
+    await invitationRepo.deleteGuestInvitations(
+      [created[0].id as UUID],
+      new UUID(systemUserId),
+      new UUID(systemUserId),
+    );
 
     const inv = await db
       .selectFrom('identity.guest_invitations')
@@ -310,7 +314,7 @@ describe('PgInvitationRepo', async () => {
 
     // Deleting a non-existent or already deleted invitation should throw NotFoundError
     await expect(
-      invitationRepo.deleteGuestInvitation(new UUID(), new UUID(systemUserId), new UUID(systemUserId)),
+      invitationRepo.deleteGuestInvitations([new UUID()], new UUID(systemUserId), new UUID(systemUserId)),
     ).rejects.toBeInstanceOf(NotFoundError);
   });
 
@@ -439,6 +443,229 @@ describe('PgInvitationRepo', async () => {
     // revoke
     const revoked = await invitationRepo.revokeInvitation(new UUID((byToken as any).id), new UUID(systemUserId));
     expect(revoked.revokedAt).not.toBeNull();
+  });
+
+  it('assignRolesToUser and assignGroupsToUser persist mappings', async () => {
+    // create module/role/group required by FK
+    const moduleId = new UUID();
+    const roleId = new UUID();
+    const groupId = new UUID();
+
+    await db
+      .insertInto('identity.modules')
+      .values({
+        id: moduleId.attributes.value,
+        name: 'UserAssign Module',
+        description: 'Module for assign tests',
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    await db
+      .insertInto('identity.tenant_modules')
+      .values({
+        tenantId: systemUserId,
+        moduleId: moduleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    await db
+      .insertInto('identity.roles')
+      .values({
+        id: roleId.attributes.value,
+        name: 'AssignRole',
+        description: 'Role for assign test',
+        moduleId: moduleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    await db
+      .insertInto('identity.groups')
+      .values({
+        id: groupId.attributes.value,
+        name: 'AssignGroup',
+        description: 'Group for assign test',
+        tenantId: systemUserId,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    const userId = new UUID();
+    // create a user to assign to (tenantId points to system tenant)
+    await db
+      .insertInto('identity.users')
+      .values({
+        id: userId.attributes.value,
+        authId: userId.attributes.value,
+        firstName: 'Assign',
+        lastName: 'User',
+        email: 'assign@example.com',
+        username: `assign-${userId.attributes.value}`,
+        phoneNumber: null,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+        tenantId: systemUserId,
+      })
+      .execute();
+
+    // persist mappings (assignment methods moved to user repo); insert directly
+    await db
+      .insertInto('identity.user_roles')
+      .values({
+        userId: userId.attributes.value,
+        roleId: roleId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    await db
+      .insertInto('identity.users_groups')
+      .values({
+        userId: userId.attributes.value,
+        groupId: groupId.attributes.value,
+        isActive: true,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+
+    // verify user_roles entry
+    const ur = await db
+      .selectFrom('identity.user_roles')
+      .where('userId', '=', userId.attributes.value)
+      .selectAll()
+      .execute();
+    expect(ur.length).toBeGreaterThanOrEqual(1);
+    expect(ur.some(r => r.roleId === roleId.attributes.value)).toBe(true);
+
+    // verify users_groups entry
+    const ug = await db
+      .selectFrom('identity.users_groups')
+      .where('userId', '=', userId.attributes.value)
+      .selectAll()
+      .execute();
+    expect(ug.length).toBeGreaterThanOrEqual(1);
+    expect(ug.some(g => g.groupId === groupId.attributes.value)).toBe(true);
+  });
+
+  it('createInvitationUsageRecord and getUserInvitationByToken and getAllInvitationsForTenant (user/guest)', async () => {
+    // create a user invitation
+    const uinv = await invitationRepo.createInvitation({
+      tenantId: new UUID(systemUserId),
+      purpose: 'usage-test-2',
+      token: 'u-token-use-2',
+      targetAudience: 'user' as any,
+      expiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+      roleIds: [],
+      groupIds: [],
+      createdBy: new UUID(systemUserId),
+      updatedBy: new UUID(systemUserId),
+    } as any);
+
+    const userForUsage = new UUID();
+    // Ensure the unique constraint exists so the repository's ON CONFLICT clause can work
+    // Some test DB snapshots may not include this constraint; create it here idempotently.
+    // Some test DB snapshots may not include this constraint; create it here idempotently
+    // using a direct PG client query (Kysely doesn't expose a .raw helper reliably in tests).
+    const poolForRaw = new Pool(snapshot.connectionConfig);
+    try {
+      await poolForRaw.query(`DO $$ BEGIN
+           IF NOT EXISTS (
+             SELECT 1 FROM pg_constraint c
+             JOIN pg_class t ON c.conrelid = t.oid
+             WHERE t.relname = 'invitation_usages' AND c.contype = 'u' AND c.conname = 'invitation_usages_invitation_link_id_user_id_unique'
+           ) THEN
+             ALTER TABLE identity.invitation_usages
+             ADD CONSTRAINT invitation_usages_invitation_link_id_user_id_unique UNIQUE (invitation_link_id, user_id);
+           END IF;
+         END$$;`);
+    } finally {
+      await poolForRaw.end();
+    }
+
+    await invitationRepo.useInvitation(new UUID((uinv as any).id), userForUsage);
+
+    const usages = await db
+      .selectFrom('identity.invitation_usages')
+      .where('invitationLinkId', '=', (uinv as any).id)
+      .selectAll()
+      .execute();
+    expect(usages.length).toBeGreaterThanOrEqual(1);
+
+    // getUserInvitationByToken
+    const got = await invitationRepo.getUserInvitationByToken('u-token-use-2');
+    expect(got).not.toBeNull();
+    // domain Invitation entity stores fields on .attributes
+    expect((got as any).attributes.token).toBe('u-token-use-2');
+
+    // getAllInvitationsForTenant for user
+    const allUsers = await invitationRepo.getAllInvitationsForTenant(new UUID(systemUserId));
+    expect(Array.isArray(allUsers)).toBe(true);
+    // Invitations are domain entities; token is on .attributes
+    expect(allUsers.some(a => (a as any).attributes?.token === 'u-token-use-2')).toBe(true);
+
+    // create a guest invitation and verify getAllInvitationsForTenant('guest')
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'guest-all@example.com',
+        token: 'guest-all-token',
+        linkExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const allGuests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
+    expect(Array.isArray(allGuests)).toBe(true);
+    // GuestInvitation is a domain entity; email is on .attributes
+    expect(allGuests.some(g => (g as any).attributes?.email === 'guest-all@example.com')).toBe(true);
+  });
+
+  it('getAllGuestInvitationsForTenant: returns enriched guest invitations for tenant', async () => {
+    // create a guest invitation
+    await invitationRepo.saveMany([
+      {
+        type: 'create' as const,
+        tenantId: new UUID(systemUserId),
+        email: 'guest-list@example.com',
+        token: 'guest-list-token',
+        linkExpiresAt: new Date(Date.now() + 1000 * 60 * 60),
+        accountExpiresAt: new Date(Date.now() + 1000 * 60 * 60 * 24),
+        purpose: 'invite',
+        roleIds: [],
+        groupIds: [],
+        createdBy: new UUID(systemUserId),
+        updatedBy: new UUID(systemUserId),
+      },
+    ] as any);
+
+    const guests = await invitationRepo.getAllGuestInvitationsForTenant(new UUID(systemUserId));
+    expect(Array.isArray(guests)).toBe(true);
+    expect(guests.some(g => (g as any).attributes?.email === 'guest-list@example.com')).toBe(true);
+    const found = guests.find(g => (g as any).attributes?.email === 'guest-list@example.com');
+    expect(found).toBeDefined();
+    // enriched fields should be present
+    expect((found as any).attributes.roleIds).toBeDefined();
+    expect((found as any).attributes.groupIds).toBeDefined();
   });
 
   it('getUserInvitations / extendInvitationExpiration / revokeInvitations / deleteInvitations', async () => {

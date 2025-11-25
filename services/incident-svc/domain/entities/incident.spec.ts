@@ -496,4 +496,421 @@ describe('Incident Entity', () => {
       expect(incident.attributes.isPublic).toBe(false);
     });
   });
+
+  describe('updateIncidentType', () => {
+    it('should update incident type', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const newTypeId = new UUID();
+      incident.updateIncidentType(newTypeId, userId);
+      expect(incident.attributes.incidentTypeId).toBe(newTypeId);
+    });
+  });
+
+  describe('updateIncidentSubType', () => {
+    it('should update incident sub type', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const subTypeId = new UUID();
+      incident.updateIncidentSubType(subTypeId, userId);
+      expect(incident.attributes.incidentSubTypeId).toBe(subTypeId);
+    });
+
+    it('should allow clearing incident sub type', () => {
+      const subTypeId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentSubTypeId: subTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateIncidentSubType(undefined, userId);
+      expect(incident.attributes.incidentSubTypeId).toBeUndefined();
+    });
+  });
+
+  describe('updateState', () => {
+    it('should update state', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateState('NY', userId);
+      expect(incident.attributes.state).toBe('NY');
+    });
+
+    it('should trim state', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateState('  NY  ', userId);
+      expect(incident.attributes.state).toBe('NY');
+    });
+
+    it('should throw error when state is empty', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      expect(() => incident.updateState('', userId)).toThrow('State cannot be empty');
+    });
+  });
+
+  describe('updateWorkspace', () => {
+    it('should update workspace', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const workspaceId = new UUID();
+      incident.updateWorkspace(workspaceId, userId);
+      expect(incident.attributes.workspaceId).toBe(workspaceId);
+    });
+
+    it('should allow clearing workspace', () => {
+      const workspaceId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          workspaceId,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateWorkspace(undefined, userId);
+      expect(incident.attributes.workspaceId).toBeUndefined();
+    });
+  });
+
+  describe('updateIncidentCommandTeam', () => {
+    it('should update command team', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const commandTeamId = new UUID();
+      incident.updateIncidentCommandTeam(commandTeamId, userId);
+      expect(incident.attributes.incidentCommandTeam).toBe(commandTeamId);
+    });
+
+    it('should allow clearing command team', () => {
+      const commandTeamId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          incidentCommandTeam: commandTeamId,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateIncidentCommandTeam(undefined, userId);
+      expect(incident.attributes.incidentCommandTeam).toBeUndefined();
+    });
+  });
+
+  describe('updateLocationDescription', () => {
+    it('should update location description', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateLocationDescription('Near the river', userId);
+      expect(incident.attributes.locationDescription).toBe('Near the river');
+    });
+
+    it('should allow clearing location description', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          locationDescription: 'Old location',
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateLocationDescription(undefined, userId);
+      expect(incident.attributes.locationDescription).toBeUndefined();
+    });
+  });
+
+  describe('updateGeometry', () => {
+    it('should update geometry', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const geom = { type: 'Point' as const, coordinates: [-122.4194, 37.7749] };
+      incident.updateGeometry(geom, userId);
+      expect(incident.attributes.geom).toEqual(geom);
+    });
+
+    it('should allow clearing geometry', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          geom: { type: 'Point' as const, coordinates: [-122.4194, 37.7749] },
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateGeometry(undefined, userId);
+      expect(incident.attributes.geom).toBeUndefined();
+    });
+  });
+
+  describe('updateHasAttachments', () => {
+    it('should update has attachments', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateHasAttachments(true, userId);
+      expect(incident.attributes.hasAttachments).toBe(true);
+    });
+  });
+
+  describe('updateParentIncident', () => {
+    it('should update parent incident', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const parentId = new UUID();
+      incident.updateParentIncident(parentId, userId);
+      expect(incident.attributes.parentIncidentId).toBe(parentId);
+    });
+
+    it('should allow clearing parent incident', () => {
+      const parentId = new UUID();
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          parentIncidentId: parentId,
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateParentIncident(undefined, userId);
+      expect(incident.attributes.parentIncidentId).toBeUndefined();
+    });
+  });
+
+  describe('updateHyperlinks', () => {
+    it('should update hyperlinks', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+        },
+        userId,
+        userId,
+      );
+
+      const hyperlinks = [{ url: 'https://example.com' }];
+      incident.updateHyperlinks(hyperlinks, userId);
+      expect(incident.attributes.hyperlinks).toEqual(hyperlinks);
+    });
+
+    it('should allow clearing hyperlinks', () => {
+      const incident = Incident.create(
+        {
+          tenantId,
+          name: 'Incident',
+          incidentTypeId,
+          incidentStatus: incidentStatusId,
+          state: 'CA',
+          startedAt: new Date('2025-10-13T10:00:00Z'),
+          hasAttachments: false,
+          isPublic: false,
+          hyperlinks: [{ url: 'https://example.com' }],
+        },
+        userId,
+        userId,
+      );
+
+      incident.updateHyperlinks(undefined, userId);
+      expect(incident.attributes.hyperlinks).toBeUndefined();
+    });
+  });
 });

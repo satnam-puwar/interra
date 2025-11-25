@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { PasswordPolicyService } from './password-policy';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
+import type { IOauth2Repository } from '@domain/interfaces';
 import type { UpdatePasswordPolicyPayload } from '@domain/interfaces/password-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
-import { createMockPasswordPolicyRepository } from 'tests/fixtures';
+import {
+  createMockPasswordPolicyRepository,
+  createMockTenantRepository,
+  createMockOauth2Repository,
+} from 'tests/fixtures';
 
 // Helper to build a valid base payload which individual tests can override
 function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): UpdatePasswordPolicyPayload {
@@ -26,6 +32,8 @@ function buildPayload(overrides: Partial<UpdatePasswordPolicyPayload> = {}): Upd
 
 describe('PasswordPolicyService', () => {
   let repo: IPasswordRepository;
+  let tenantRepo: ITenantRepository;
+  let externalAuthRepo: IOauth2Repository;
   let authz: { enforceOrThrow: ReturnType<typeof vi.fn> };
   let service: PasswordPolicyService;
   let principal: Principal;
@@ -33,8 +41,10 @@ describe('PasswordPolicyService', () => {
 
   beforeEach(() => {
     repo = createMockPasswordPolicyRepository();
+    tenantRepo = createMockTenantRepository();
+    externalAuthRepo = createMockOauth2Repository();
     authz = { enforceOrThrow: vi.fn().mockResolvedValue(undefined) };
-    service = new PasswordPolicyService(repo, authz as any);
+    service = new PasswordPolicyService(repo, tenantRepo, externalAuthRepo, authz as any);
     principal = {
       authenticated: true,
       userId: new UUID(),
@@ -46,6 +56,19 @@ describe('PasswordPolicyService', () => {
   describe('updatePasswordPolicy', () => {
     it('creates a password policy (with explicit values) when none exists', async () => {
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+
+      // Mock tenant repository to return a tenant with externalAuthId
+      (tenantRepo.getById as any).mockResolvedValue({
+        id: tenantId,
+        attributes: {
+          externalAuthId: new UUID(),
+          name: 'Test Tenant',
+        },
+      });
+
+      // Mock external auth repository
+      (externalAuthRepo.updateExternalTenantPasswordPolicy as any).mockResolvedValue(undefined);
+
       const payload = buildPayload();
 
       const result = await service.updatePasswordPolicy(payload, principal, tenantId);
@@ -64,19 +87,32 @@ describe('PasswordPolicyService', () => {
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       expect(savedAttrs.minLength).toBe(payload.minLength);
       expect(savedAttrs.maxLength).toBe(payload.maxLength);
-      expect(savedAttrs.enforceHistory).toBe(true);
-      expect(savedAttrs.historyCount).toBe(5);
-      expect(savedAttrs.enableMaxAge).toBe(true);
-      expect(savedAttrs.maxAgeDays).toBe(90);
-      expect(savedAttrs.enableMinAge).toBe(true);
-      expect(savedAttrs.minAgeDays).toBe(30);
+      expect(savedAttrs.history.enabled).toBe(true);
+      expect(savedAttrs.history.count).toBe(5);
+      expect(savedAttrs.maxAge.enabled).toBe(true);
+      expect(savedAttrs.maxAge.days).toBe(90);
+      expect(savedAttrs.minAge.enabled).toBe(true);
+      expect(savedAttrs.minAge.days).toBe(30);
       expect(result.attributes.minLength).toBe(8);
     });
 
     it('applies defaults when optional fields omitted and disabled features zero out related values', async () => {
       (repo.save as any).mockImplementation((attrs: any) => ({ attributes: attrs }));
+
+      // Mock tenant repository to return a tenant with externalAuthId
+      (tenantRepo.getById as any).mockResolvedValue({
+        id: tenantId,
+        attributes: {
+          externalAuthId: new UUID(),
+          name: 'Test Tenant',
+        },
+      });
+
+      // Mock external auth repository
+      (externalAuthRepo.updateExternalTenantPasswordPolicy as any).mockResolvedValue(undefined);
+
       const payload = buildPayload({
-        maxLength: undefined as any, // will be set to minLength by service
+        maxLength: undefined as any, // will be set to a safe default > minLength by service
         history: { enabled: false, count: 10 }, // count should be forced to 0
         maxAge: { enabled: false, days: 45 }, // days -> 0
         minAge: { enabled: false, days: 15 }, // days -> 0
@@ -84,17 +120,24 @@ describe('PasswordPolicyService', () => {
 
       await service.updatePasswordPolicy(payload, principal, tenantId);
       const [[savedAttrs]] = (repo.save as any).mock.calls;
-      expect(savedAttrs.maxLength).toBe(payload.minLength); // defaulted
-      expect(savedAttrs.enforceHistory).toBe(false);
-      expect(savedAttrs.historyCount).toBe(null);
-      expect(savedAttrs.enableMaxAge).toBe(false);
-      expect(savedAttrs.maxAgeDays).toBe(null);
-      expect(savedAttrs.enableMinAge).toBe(false);
-      expect(savedAttrs.minAgeDays).toBe(null);
+      // maxLength should be Math.max(minLength + 1, 256)
+      expect(savedAttrs.maxLength).toBeGreaterThan(payload.minLength);
+      expect(savedAttrs.maxLength).toBe(Math.max(payload.minLength + 1, 256));
+      expect(savedAttrs.history.enabled).toBe(false);
+      expect(savedAttrs.history.count).toBeUndefined();
+      expect(savedAttrs.maxAge.enabled).toBe(false);
+      expect(savedAttrs.maxAge.days).toBeUndefined();
+      expect(savedAttrs.minAge.enabled).toBe(false);
+      expect(savedAttrs.minAge.days).toBeUndefined();
     });
 
     it('throws if maxLength < minLength', async () => {
       const payload = buildPayload({ minLength: 10, maxLength: 8 });
+      await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(/maximum length/i);
+    });
+
+    it('throws if maxLength equals minLength', async () => {
+      const payload = buildPayload({ minLength: 10, maxLength: 10 });
       await expect(service.updatePasswordPolicy(payload, principal, tenantId)).rejects.toThrow(/maximum length/i);
     });
 

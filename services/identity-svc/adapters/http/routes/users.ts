@@ -8,7 +8,7 @@ import {
   tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { NotFoundError, BadValueError, IncorrectCurrentPasswordError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import { QueryBuilder } from '@intterra/http/filters/filter';
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
@@ -152,7 +152,7 @@ const userListResponseSchema = Type.Object({
 
 //*****************************Routes start from here************ */
 const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
-  const { userService, externalAuthRepo } = fastify.diContainer;
+  const { userService, externalAuthRepo, passwordValidationService } = fastify.diContainer;
 
   // create user route
   fastify.post<{
@@ -438,10 +438,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       if (internalUser == null) {
         throw new BadValueError('validation_error: user_not_found');
       }
-      const currentValid = await externalAuthRepo.verifyUserPassword(internalUser.attributes.email, currentPassword);
-      if (!Boolean(currentValid)) {
-        throw new IncorrectCurrentPasswordError('incorrect_current_password');
-      }
+
+      // // Validate new password against tenant's password policy
+      await passwordValidationService.validatePasswordOrThrow(newPassword, internalUser.attributes.tenantId);
+
       await externalAuthRepo.changeUserPassword({
         authId: internalUser.attributes.authId,
         loginId: internalUser.attributes.email,
@@ -451,6 +451,55 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
 
       return reply.status(200).send({
         message: 'Password updated successfully.',
+      });
+    },
+  );
+
+  // Admin initiates password reset on behalf of a user
+  fastify.post<{
+    Params: { id: string };
+  }>(
+    '/:id/reset-password',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Users', 'Admin'],
+        summary: 'Admin initiates password reset for a user',
+        description:
+          "Allows User Managers/Administrators to trigger password reset on behalf of users. Sends password reset instructions to the user's email.",
+        params: Type.Object({
+          id: Type.String({ format: 'uuid' }),
+        }),
+        response: {
+          200: Type.Object({
+            message: Type.String(),
+          }),
+          400: errorResponseSchemas[400],
+          403: errorResponseSchemas[403],
+          404: errorResponseSchemas[404],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'reset-password:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'reset-password', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params;
+      const { principal } = req;
+
+      await userService.adminInitiatePasswordReset(new UUID(id), principal);
+
+      return reply.status(200).send({
+        message: 'Password reset instructions have been sent to the user.',
       });
     },
   );

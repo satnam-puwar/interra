@@ -3,6 +3,7 @@ import {
   transformGuestInvitationResponseToDTO,
   transformGuestInvitationListToDTO,
   transformGuestInvitationToDetailsDTO,
+  transformGuestInvitationExportToDTO,
 } from '@app/dtos/invitation';
 import { describeResource, errorResponseSchemas, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
@@ -210,6 +211,24 @@ export const guestInvitationDetailsResponseSchema = Type.Object({
     ),
   }),
 });
+
+const exportGuestInvitationResponseSchema = Type.Array(
+  Type.Object({
+    id: Type.String({ format: 'uuid' }),
+    email: Type.String({ format: 'email' }),
+    linkExpiresAt: Type.String({ format: 'date-time' }),
+    accountExpiresAt: Type.String({ format: 'date-time' }),
+    purpose: Type.Optional(Type.String()),
+    acceptedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    acceptedUserId: Type.Optional(Type.String({ format: 'uuid' })),
+    revokedAt: Type.Optional(Type.String({ format: 'date-time' })),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+    isDeleted: Type.Boolean(),
+    roles: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+    groups: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+  }),
+);
 
 //*****************************Routes start from here************ */
 const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -587,22 +606,26 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     },
   );
 
-  // Route to delete a guest invitation by ID
+  // Route to delete guest invitations
   fastify.delete<{
-    Params: { id: string };
+    Body: { invitationIds: string[] };
     Reply: { message: string };
   }>(
-    '/:id',
+    '/',
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
         tags: ['Guest Invitations'],
-        summary: 'Delete a guest user invitation',
+        summary: 'Delete guest user invitations',
         description:
-          'Delete a specific guest user invitation by its ID. This action deletes the invitation and prevents the associated email from being used to register as a guest user.',
+          'Delete specific guest user invitations by their IDs. This action deletes the invitations and prevents the associated emails from being used to register as guest users.',
         headers: tenantHeaderSchema,
-        params: Type.Object({
-          id: Type.String({ format: 'uuid' }),
+        body: Type.Object({
+          invitationIds: Type.Array(Type.String({ format: 'uuid' }), {
+            minItems: 1,
+            maxItems: 100,
+            uniqueItems: true,
+          }),
         }),
         response: {
           200: Type.Object({
@@ -628,12 +651,61 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
       },
     },
     async (req, reply) => {
-      const { id } = req.params;
+      const { invitationIds } = req.body;
       const { principal, resolvedTenantId } = req;
 
-      await invitationService.deleteGuestInvitation(new UUID(id), principal, resolvedTenantId);
+      await invitationService.deleteGuestInvitations(
+        invitationIds.map(id => new UUID(id)),
+        principal,
+        resolvedTenantId,
+      );
 
-      return reply.status(200).send({ message: `Guest invitation deleted successfully` });
+      return reply.status(200).send({ message: `Guest invitation(s) deleted successfully` });
+    },
+  );
+
+  fastify.get<{
+    Querystring: {};
+    Reply: Static<typeof exportGuestInvitationResponseSchema>;
+  }>(
+    '/export',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Guest Invitations'],
+        summary: 'Export guest user invitations',
+        description:
+          'Export necessary details of guest user invitations for the tenant associated with the authenticated user. The exported data includes email addresses, expiration dates, acceptance status, and associated roles and groups.',
+        headers: tenantHeaderSchema,
+        response: {
+          200: exportGuestInvitationResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'guest-invitation:read',
+              resource: (req: FastifyRequest): Resource => {
+                return describeResource(req, 'guest-invitation', SERVICE_NAME);
+              },
+            },
+          ],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { principal, resolvedTenantId } = req;
+
+      const response = await invitationService.exportGuestInvitations(resolvedTenantId, principal);
+
+      // Convert domain export items to DTOs that match the schema
+      const formattedResponse = response.map(item => transformGuestInvitationExportToDTO(item));
+
+      return reply.status(200).send(formattedResponse);
     },
   );
 };
