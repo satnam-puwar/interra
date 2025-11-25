@@ -91,7 +91,6 @@ describe('mapStationResponseToDTO', () => {
     expect(dto.attributes.country).toBe(countryId.attributes.value);
     expect(dto.attributes.latitude).toBeCloseTo(12.345, 6);
     expect(dto.attributes.longitude).toBeCloseTo(-98.765, 6);
-    expect(dto.attributes.staffingLevel).toBe(42);
     expect(dto.attributes.active).toBe(false);
     expect(dto.attributes.version).toBe(2);
     expect(dto.attributes.status).toBe('Under Construction');
@@ -132,7 +131,6 @@ describe('mapStationResponseToDTO', () => {
     expect(dto.attributes.country).toBeUndefined();
     expect(dto.attributes.latitude).toBeUndefined();
     expect(dto.attributes.longitude).toBeUndefined();
-    expect(dto.attributes.staffingLevel).toBeUndefined();
   });
 
   it('maps an empty identifier to an empty string in the DTO', () => {

@@ -73,7 +73,6 @@ export const stationResponseSchema = Type.Object({
     country: Type.Optional(Type.String({ format: 'uuid' })),
     latitude: Type.Optional(Type.Number({ minimum: -90, maximum: 90 })),
     longitude: Type.Optional(Type.Number({ minimum: -180, maximum: 180 })),
-    staffingLevel: Type.Optional(Type.Number()),
     active: Type.Optional(Type.Boolean()),
     version: Type.Optional(Type.Number()),
   }),
@@ -115,7 +114,6 @@ export function mapStationResponseToDTO(
   if (station.attributes.country != null) attrs.country = station.attributes.country.attributes.value;
   if (station.attributes.latitude != null) attrs.latitude = station.attributes.latitude;
   if (station.attributes.longitude != null) attrs.longitude = station.attributes.longitude;
-  if (station.attributes.staffingLevel != null) attrs.staffingLevel = station.attributes.staffingLevel;
   if (station.attributes.active != null) attrs.active = station.attributes.active;
   if (station.attributes.version != null) attrs.version = station.attributes.version;
 
