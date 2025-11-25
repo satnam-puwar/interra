@@ -141,18 +141,18 @@ export function buildMockedContext(
 ): Ctx {
   const principal = overrides.principal ?? createMockPrincipal();
   const resolvedTenantId = overrides.resolvedTenantId ?? principal.tenantId;
-  const logger = createPinoLoggingContext();
   const eventCtx: EventContext = {
     service: 'attachment-svc',
     userId: principal.userId,
     tenantId: resolvedTenantId,
     occurredAt: new Date().toISOString(),
   };
+  const loggerCtx = { logger: createMockLogger() };
   const events = createEventLoggingContext(eventCtx);
   return {
     principal,
     resolvedTenantId,
-    ...logger,
+    ...loggerCtx,
     ...events,
   };
 }
