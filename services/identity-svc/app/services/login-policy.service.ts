@@ -40,10 +40,7 @@ export class LoginPolicyService implements ILoginPolicyService {
     });
     try {
       // Verify no policy exists
-      const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch((error: unknown) => {
-        if (error instanceof NotFoundError) return null;
-        throw error;
-      });
+      const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId);
       if (existingPolicy !== null) {
         throw new UniqueConstraintViolationError('Login policy already exists for this tenant');
       }
