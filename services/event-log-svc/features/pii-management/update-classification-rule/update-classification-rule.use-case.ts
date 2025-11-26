@@ -4,16 +4,16 @@ import type {
 } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
-import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
+import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID, type UUID as UUIDType } from '@intterra/shared-domain/value-objects';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
 
 export const key = 'pii-classification.update-rule' as const;
 
 export type Request = {
-  id: string;
+  id: UUID;
   updates: UpdatePIIClassificationRuleRequest;
 };
 
@@ -45,7 +45,7 @@ export class UpdateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
     );
 
     // Get existing rule
-    const ruleId = new UUID(request.id);
+    const ruleId = request.id;
     const rule = await piiClassificationRuleRepository.findById(ruleId, resolvedTenantId);
 
     if (!rule) {
@@ -67,18 +67,18 @@ export class UpdateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
   private static async enforcePIIClassificationWrite(
     principal: Principal,
     action: string,
-    id: string | undefined,
-    tenantId: UUIDType,
+    id: UUID,
+    tenantId: UUID,
     authorizationService: IAuthorizationService,
   ): Promise<void> {
     const resource: Resource = {
       kind: 'pii-classification',
-      id: id ?? '*',
+      id: id.attributes.value,
       tenant: tenantId,
       service: SERVICE_NAME,
       uri:
         id != null
-          ? `tenant/${tenantId.attributes.value}/pii-classification/${id}`
+          ? `tenant/${tenantId.attributes.value}/pii-classification/${id.attributes.value}`
           : `tenant/${tenantId.attributes.value}/pii-classification`,
     };
 

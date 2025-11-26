@@ -12,6 +12,7 @@ import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { PIIDetectionMethod, PIIMaskingStrategy, PIIType } from '@domain/entities';
 
 const updateClassificationRuleSchema = Type.Object({
   ruleName: Type.Optional(Type.String({ maxLength: 200 })),
@@ -113,8 +114,21 @@ export const updateClassificationRuleRoute: FastifyPluginCallback<UpdateClassifi
       const { body } = request;
 
       const { rule } = await mediator.execute('pii-classification.update-rule', ctx, {
-        ruleId: new UUID(id),
-        ...body,
+        id: new UUID(id),
+        updates: {
+          ruleName: body.ruleName,
+          description: body.description,
+          fieldPattern: body.fieldPattern,
+          valuePattern: body.valuePattern,
+          piiType: body.piiType as PIIType,
+          sensitivityLevel: body.sensitivityLevel,
+          detectionMethod: body.detectionMethod as PIIDetectionMethod,
+          maskingStrategy: body.maskingStrategy as PIIMaskingStrategy,
+          appliesToServices: body.appliesToServices,
+          appliesToEventTypes: body.appliesToEventTypes,
+          confidenceThreshold: body.confidenceThreshold,
+          priority: body.priority,
+        },
       });
 
       return reply.send({
