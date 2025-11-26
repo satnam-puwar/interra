@@ -23,8 +23,7 @@
     "dotenv": "^17.2.1",
     "fastify": "^5.5.0",
     "kysely": "^0.28.5",
-    "pg": "^8.16.3",
-    "@intterra/event-log": "workspace:*"
+    "pg": "^8.16.3"
   },
   "devDependencies": {
     "@types/dotenv": "^8.2.3"

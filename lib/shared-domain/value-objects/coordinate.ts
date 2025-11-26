@@ -8,7 +8,6 @@ interface CoordinateAttributes extends ValueObjectAttributes {
   y: number; // EPSG:3857 meters
   lat: number; // EPSG:4326 degrees
   lon: number; // EPSG:4326 degrees
-  wkid: Wkid;
 }
 
 export type XYInput = {
@@ -39,14 +38,14 @@ export class Coordinate extends ValueObject<CoordinateAttributes> {
       const { lat, lon } = input.coordinate;
       Coordinate.assertLatLon(lat, lon);
       const { x, y } = Coordinate.latLonToWebMercator(lon, lat);
-      attrs = { x, y, lat, lon, wkid: 4326 };
+      attrs = { x, y, lat, lon };
     } else {
       const { x, y } = input.coordinate;
       // no strict range check for meters, but ensure numbers
       if (!Number.isFinite(x) || !Number.isFinite(y)) throw new Error('Invalid x/y values');
       const { lon, lat } = Coordinate.webMercatorToLatLon(x, y);
       Coordinate.assertLatLon(lat, lon);
-      attrs = { x, y, lat, lon, wkid: 3857 };
+      attrs = { x, y, lat, lon };
     }
 
     super(attrs);

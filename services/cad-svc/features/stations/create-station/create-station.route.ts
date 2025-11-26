@@ -61,12 +61,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
 
       let coordinateVO: Coordinate | undefined;
       if (body.coordinate !== undefined && body.coordinate !== null) {
-        const c = body.coordinate;
-        try {
-          coordinateVO = new Coordinate(c);
-        } catch (err) {
-          throw new BadValueError((err as Error).message);
-        }
+        coordinateVO = new Coordinate(body.coordinate);
       }
 
       // When coordinates are not provided, require a full address: address1, city, state, postalCode, country

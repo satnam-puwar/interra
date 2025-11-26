@@ -1,4 +1,4 @@
-import type { Ctx, Handler, KeyedUseCase } from '@intterra/mediator';
+import type { Ctx as MediatorCtx, Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IStationRepository } from '@domain/repositories/station.repo.interface';
 import { Station } from '@domain/entities/station.entity';
 import type { StationStatus } from '@domain/entities/station.entity';
@@ -12,6 +12,10 @@ import type { IStateRepository } from '@domain/repositories/state.repo.interface
 import { NotFoundError } from '@intterra/errors';
 
 export const key = 'station.create' as const;
+
+// Re-export the concrete context type used by this use case so feature
+// aggregators can reference a single source of truth for `Ctx`.
+export type Ctx = MediatorCtx;
 
 export type Deps = {
   stationRepository: IStationRepository;

@@ -1,8 +1,10 @@
-import type { Ctx as CommonContext } from '@intterra/event-log';
-
 import { makeCreateStationUseCase, type Deps as CreateStationDeps } from './create-station/create-station.use-case';
 
-export type Ctx = CommonContext;
+import type { Ctx as CreateCtx } from './create-station/create-station.use-case';
+
+// Use the use-case-specific Ctx so the feature-level aggregator matches
+// the concrete context expected by the contained use cases.
+export type Ctx = CreateCtx;
 
 export type Deps = CreateStationDeps;
 
