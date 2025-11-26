@@ -198,12 +198,12 @@ private static applyPIIHandling(event: EventLog, piiLevel: string): EventLog {
 ```typescript
 // domain/interfaces/pii-handler.interface.ts
 export interface IPiiHandler {
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog;
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog;
 }
 
 // infrastructure/services/pii-handler/pii-handler.service.ts
 export class PiiHandlerService implements IPiiHandler {
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog {
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog {
     // ... implementation
   }
 }

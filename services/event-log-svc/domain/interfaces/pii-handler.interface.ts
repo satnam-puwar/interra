@@ -1,4 +1,4 @@
-import type { EventLog } from '@domain/entities/event-log.entity';
+import type { EventLog, PIILevel } from '@domain/entities/event-log.entity';
 import type { CreatePIIAccessLogRequest, PIIAccessLog } from '@domain/entities/pii-access-log.entity';
 
 /**
@@ -11,7 +11,7 @@ export interface IPIIHandler {
    * @param piiLevel - The level of PII handling ('masked' | 'partial' | 'decrypted')
    * @returns The processed event log
    */
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog;
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog;
 
   /**
    * Log access to PII data

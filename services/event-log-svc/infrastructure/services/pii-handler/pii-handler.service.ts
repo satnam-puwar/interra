@@ -1,4 +1,4 @@
-import type { EventLog } from '@domain/entities/event-log.entity';
+import type { EventLog, PIILevel } from '@domain/entities';
 import {
   calculatePIIRiskScore,
   type CreatePIIAccessLogRequest,
@@ -18,7 +18,7 @@ export class PiiHandlerService implements IPIIHandler {
   /**
    * Apply PII handling to an event log based on the specified level
    */
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog {
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog {
     if (!event.piiClassification || piiLevel === 'masked') {
       return this.maskPIIFields(event);
     }

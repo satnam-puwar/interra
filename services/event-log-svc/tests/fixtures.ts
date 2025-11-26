@@ -11,7 +11,7 @@ import { runtimeUseCases } from '@features/use-cases';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { EventContext } from '@intterra/event-log';
 import { createEventLoggingContext, MockEventLogPublisher, type Ctx } from '@intterra/event-log';
-import { createPinoLoggingContext, Mediator } from '@intterra/mediator';
+import { Mediator } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EventLogServiceDIContainer, EventLogServiceMediator } from '@src/bootstrap';
 import { type AllUseCases, type UseCaseKey, type UseCaseMap } from '@src/features/use-cases';
@@ -71,7 +71,7 @@ export function createMockAuthorizationService(): MockedObject<IAuthorizationSer
 
 export function createMockPiiHandler(): MockedObject<IPIIHandler> {
   return {
-    applyPIIHandling: vi.fn((event: EventLog, _piiLevel: 'masked' | 'partial' | 'decrypted') => event),
+    applyPIIHandling: vi.fn((event: EventLog, _piiLevel: PIILevel) => event),
     logAccess: vi.fn().mockResolvedValue({}),
   };
 }

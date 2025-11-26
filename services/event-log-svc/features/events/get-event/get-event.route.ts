@@ -1,16 +1,18 @@
-import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { PIILevel } from '@domain/entities';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
   extractCtxFromRequest,
+  tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@intterra/http';
 
 const eventIdParamsSchema = Type.Object({
   id: Type.String({
@@ -98,8 +100,8 @@ export const getEventRoute: FastifyPluginCallback<GetEventRouteOptions> = (fasti
 
       // Execute use case through mediator
       const { event } = await mediator.execute('event.get', ctx, {
-        id,
-        piiLevel,
+        id: new UUID(id),
+        piiLevel: piiLevel as PIILevel,
       });
 
       return reply.send({

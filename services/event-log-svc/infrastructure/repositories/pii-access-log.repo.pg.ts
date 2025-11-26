@@ -1,9 +1,4 @@
-import type {
-  PaginatedPIIAccessLogResult,
-  PIIAccessLog,
-  PIIAccessLogSearchCriteria,
-  PIIAccessType,
-} from '@domain/entities/pii-access-log.entity';
+import type { PaginatedResult, PIIAccessLog, PIIAccessLogSearchCriteria, PIIAccessType } from '@domain/entities';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
@@ -86,7 +81,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return result ? PgPIIAccessLogRepository.mapRowToEntity(result) : null;
   }
 
-  async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult> {
+  async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedResult<PIIAccessLog>> {
     let query = this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
@@ -160,15 +155,15 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirstOrThrow();
 
-    const result: PaginatedPIIAccessLogResult = {
-      items,
-      totalCount: totalCountResult.count,
-      hasNextPage,
+    const result: PaginatedResult<PIIAccessLog> = {
+      data: items,
+      pagination: {
+        limit: limit,
+        hasMore: hasNextPage,
+        totalCount: totalCountResult.count,
+        nextCursor,
+      },
     };
-
-    if (nextCursor !== undefined && nextCursor !== null && nextCursor !== '') {
-      result.nextCursor = nextCursor;
-    }
 
     return result;
   }

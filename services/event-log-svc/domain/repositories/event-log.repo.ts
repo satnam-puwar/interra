@@ -6,7 +6,7 @@ import type {
   PaginatedResult,
   AggregationCriteria,
   AggregationResult,
-} from '../entities/event-log.entity';
+} from '@domain/entities';
 
 export interface IEventLogRepository {
   create(request: CreateEventLogRequest): Promise<EventLog>;

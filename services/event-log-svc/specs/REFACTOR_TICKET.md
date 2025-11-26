@@ -75,7 +75,7 @@ export const key = 'event.get' as const;
 
 export type Request = {
   eventId: string;
-  piiLevel?: 'masked' | 'partial' | 'decrypted';
+  piiLevel?: PIILevel;
 };
 
 export type Response = {

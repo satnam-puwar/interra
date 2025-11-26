@@ -1,4 +1,4 @@
-import type { EventLog } from '@domain/entities/event-log.entity';
+import type { EventLog, PIILevel } from '@domain/entities/event-log.entity';
 import type { IPIIHandler } from '@domain/interfaces/pii-handler.interface';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
@@ -12,7 +12,7 @@ export const key = 'event.get' as const;
 
 export type Request = {
   id: UUID;
-  piiLevel?: 'masked' | 'partial' | 'decrypted';
+  piiLevel?: PIILevel;
 };
 
 export type Response = {

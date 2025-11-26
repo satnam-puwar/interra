@@ -1,18 +1,18 @@
 import type {
-  PaginatedPIIClassificationRuleResult,
+  PaginatedResult,
   PIIClassificationRule,
   PIIClassificationRuleSearchCriteria,
   PIIDetectionMethod,
   PIIMaskingStrategy,
   PIIType,
-} from '@domain/entities/pii-classification.entity';
+} from '@domain/entities';
 import { PIIClassificationRule as PIIClassificationRuleEntity } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassificationRuleRepository } from '@domain/repositories/pii-classification-rule.repo';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { EventLogDatabase } from '../database/database';
 
 export class PgPIIClassificationRuleRepository implements IPIIClassificationRuleRepository {
   constructor(
@@ -162,7 +162,7 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
   async findMany(
     criteria: PIIClassificationRuleSearchCriteria,
     tenantId: UUID,
-  ): Promise<PaginatedPIIClassificationRuleResult> {
+  ): Promise<PaginatedResult<PIIClassificationRule>> {
     let query = this.db
       .selectFrom('event_log.pii_classification_rules')
       .selectAll()
@@ -254,10 +254,13 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
     const totalCount = Number(countResult.count);
 
     return {
-      items: rules,
-      totalCount,
-      hasNextPage,
-      nextCursor,
+      data: rules,
+      pagination: {
+        limit: limit,
+        hasMore: hasNextPage,
+        nextCursor,
+        totalCount,
+      },
     };
   }
 

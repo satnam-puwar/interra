@@ -1,11 +1,11 @@
-import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities/event-type.entity';
+import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
-import type { EventLogDatabase } from '../database/database';
 
 type EventTypeRow = {
   tenantId: string;

@@ -1,4 +1,4 @@
-import type { EventLog, EventSearchCriteria, PaginatedResult } from '@domain/entities/event-log.entity';
+import type { EventLog, EventSearchCriteria, PaginatedResult, PIILevel } from '@domain/entities';
 import type { IPIIHandler } from '@domain/interfaces/pii-handler.interface';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
@@ -11,7 +11,7 @@ export const key = 'event.search' as const;
 
 export type Request = {
   criteria: EventSearchCriteria;
-  piiLevel: 'masked' | 'partial' | 'decrypted';
+  piiLevel: PIILevel;
 };
 
 export type Response = PaginatedResult<EventLog>;

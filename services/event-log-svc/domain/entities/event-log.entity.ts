@@ -1,5 +1,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+export type PIILevel = 'masked' | 'partial' | 'decrypted';
+
 export interface PIIClassification {
   field: string;
   level: 'direct' | 'quasi' | 'sensitive';
@@ -62,16 +64,6 @@ export interface EventSearchCriteria {
   limit: number;
   cursor?: string;
   sortOrder: 'asc' | 'desc';
-}
-
-export interface PaginatedResult<T> {
-  data: T[];
-  pagination: {
-    limit: number;
-    hasMore: boolean;
-    nextCursor?: string;
-    totalCount?: number;
-  };
 }
 
 export interface AggregationCriteria {

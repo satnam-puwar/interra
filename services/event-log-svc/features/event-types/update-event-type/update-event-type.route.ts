@@ -11,6 +11,7 @@ import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const eventTypeIdParamsSchema = Type.Object({
   id: Type.String({
@@ -30,7 +31,7 @@ const eventTypeSchema = Type.Object({
   tenantId: Type.String(),
   service: Type.String(),
   eventType: Type.String(),
-  description: Type.String(),
+  description: Type.String({ minLength: 1, maxLength: 500 }),
   schemaVersion: Type.String(),
   jsonSchema: Type.Optional(Type.Record(Type.String(), Type.Unknown())),
   isActive: Type.Boolean(),
@@ -96,10 +97,10 @@ export const updateEventTypeRoute: FastifyPluginCallback<UpdateEventTypeRouteOpt
 
       // Execute use case through mediator
       const { eventType } = await mediator.execute('event-type.update', ctx, {
-        id,
-        description: body.description,
-        schemaVersion: body.schemaVersion,
-        jsonSchema: body.jsonSchema,
+        id: new UUID(id),
+        description: body.description ?? '',
+        schemaVersion: body.schemaVersion ?? '1',
+        jsonSchema: body.jsonSchema ?? {},
       });
 
       return reply.send({

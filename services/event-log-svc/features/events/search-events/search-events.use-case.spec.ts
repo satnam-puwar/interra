@@ -1,9 +1,10 @@
-import type { EventLog, PaginatedResult } from '@domain/entities/event-log.entity';
+import type { EventLog, PaginatedResult } from '@domain/entities';
 import type { IPIIHandler } from '@domain/interfaces/pii-handler.interface';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from '@src/service-name';
 import {
   buildMockedContext,
   createMockAuthorizationService,
@@ -14,7 +15,6 @@ import {
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SearchEvents, type Deps, type Request } from './search-events.use-case';
-import { SERVICE_NAME } from '@src/service-name';
 
 describe('SearchEvents Use Case', () => {
   let useCase: SearchEvents;

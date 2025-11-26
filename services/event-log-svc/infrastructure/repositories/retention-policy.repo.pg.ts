@@ -1,16 +1,12 @@
-import type {
-  PaginatedRetentionPolicyResult,
-  RetentionPolicy,
-  RetentionPolicySearchCriteria,
-} from '@domain/entities/retention-policy.entity';
+import type { PaginatedResult, RetentionPolicy, RetentionPolicySearchCriteria } from '@domain/entities';
 import { RetentionPolicy as RetentionPolicyEntity } from '@domain/entities/retention-policy.entity';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
-import type { EventLogDatabase } from '../database/database';
 
 type RetentionPolicyRow = {
   id: string;
@@ -184,7 +180,7 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
     return result ? PgRetentionPolicyRepository.mapRowToEntity(result) : null;
   }
 
-  async findMany(criteria: RetentionPolicySearchCriteria, tenantId: UUID): Promise<PaginatedRetentionPolicyResult> {
+  async findMany(criteria: RetentionPolicySearchCriteria, tenantId: UUID): Promise<PaginatedResult<RetentionPolicy>> {
     let query = this.db
       .selectFrom('event_log.retention_policies')
       .selectAll()
@@ -238,15 +234,15 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
       .where('isDeleted', '=', false)
       .executeTakeFirstOrThrow();
 
-    const result: PaginatedRetentionPolicyResult = {
-      items,
-      totalCount: totalCountResult.count,
-      hasNextPage,
+    const result: PaginatedResult<RetentionPolicy> = {
+      data: items,
+      pagination: {
+        limit: limit,
+        totalCount: totalCountResult.count,
+        hasMore: hasNextPage,
+        nextCursor,
+      },
     };
-
-    if (nextCursor !== undefined && nextCursor !== null && nextCursor !== '') {
-      result.nextCursor = nextCursor;
-    }
 
     return result;
   }

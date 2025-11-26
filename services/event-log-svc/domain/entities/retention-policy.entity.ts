@@ -175,13 +175,6 @@ export interface RetentionPolicySearchCriteria {
   sortOrder?: 'asc' | 'desc';
 }
 
-export interface PaginatedRetentionPolicyResult {
-  items: RetentionPolicy[];
-  totalCount: number;
-  hasNextPage: boolean;
-  nextCursor?: string;
-}
-
 export type LegalBasis =
   | 'consent'
   | 'contract'

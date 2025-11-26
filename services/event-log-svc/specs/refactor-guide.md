@@ -170,14 +170,14 @@ When a service implementation has **private static methods** (e.g., `EventServic
 ```typescript
 // domain/interfaces/pii-handler.interface.ts
 export interface IPiiHandler {
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog;
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog;
   maskPIIFields(event: EventLog): EventLog;
   applyMasking(value: string, strategy: string): string;
 }
 
 // infrastructure/services/pii-handler/pii-handler.service.ts
 export class PiiHandlerService implements IPiiHandler {
-  applyPIIHandling(event: EventLog, piiLevel: 'masked' | 'partial' | 'decrypted'): EventLog {
+  applyPIIHandling(event: EventLog, piiLevel: PIILevel): EventLog {
     // Extracted from EventService.applyPIIHandling
     if (!event.piiClassification || piiLevel === 'masked') {
       return this.maskPIIFields(event);
@@ -214,7 +214,7 @@ export const key = 'event.get' as const;
 
 export type Request = {
   eventId: string;
-  piiLevel?: 'masked' | 'partial' | 'decrypted';
+  piiLevel?: PIILevel;
 };
 
 export type Response = {

@@ -45,13 +45,6 @@ export interface PIIAccessLogSearchCriteria {
   sortOrder?: 'asc' | 'desc';
 }
 
-export interface PaginatedPIIAccessLogResult {
-  items: PIIAccessLog[];
-  totalCount: number;
-  hasNextPage: boolean;
-  nextCursor?: string;
-}
-
 export type PIIAccessType = 'view' | 'decrypt' | 'export' | 'modify' | 'delete' | 'classify' | 'anonymize';
 
 export const PII_ACCESS_TYPES: PIIAccessType[] = [

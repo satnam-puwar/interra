@@ -6,13 +6,13 @@ import type {
   EventSearchCriteria,
   PaginatedResult,
   PIIClassification,
-} from '@domain/entities/event-log.entity';
+} from '@domain/entities';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely, SelectQueryBuilder } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
-import type { EventLogDatabase } from '../database/database';
 
 export class PgEventLogRepository implements IEventLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}

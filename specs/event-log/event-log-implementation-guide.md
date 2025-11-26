@@ -626,7 +626,7 @@ export class EventService {
     criteria: EventSearchCriteria, 
     principal: Principal,
     tenantId?: string,
-    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked'
+    piiLevel: PIILevel = 'masked'
   ): Promise<PaginatedResult<EventLog>> {
     const targetTenant = tenantId || principal.tenantId;
     
