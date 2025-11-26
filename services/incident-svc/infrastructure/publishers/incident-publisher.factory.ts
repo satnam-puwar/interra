@@ -1,7 +1,7 @@
 import { AzureServiceBusIncidentPublisher } from './azure-servicebus-incident-publisher';
 import { ConfigurationError } from '@intterra/errors';
-import type { IIncidentPublisher } from '@domain/interfaces/incident-publisher.interface';
-import type { ServiceBusSender } from '@azure/service-bus';
+import type { IEventLogPublisher } from '@intterra/event-log';
+import { ServiceBusClient, type ServiceBusSender } from '@azure/service-bus';
 
 /**
  * Sleep utility for retry delays
@@ -56,7 +56,7 @@ async function checkConnection(sender: ServiceBusSender, queueName: string): Pro
  * @throws {ConfigurationError} If SB_CONN environment variable is not set
  * @throws {Error} If connection verification fails
  */
-export async function createIncidentPublisher(): Promise<IIncidentPublisher | null> {
+export async function createIncidentPublisher(): Promise<IEventLogPublisher | null> {
   // Check if publishing is enabled
   const publishingEnabled = process.env.ENABLE_INCIDENT_PUBLISHING !== 'false'; // Enabled by default
 
@@ -71,7 +71,16 @@ export async function createIncidentPublisher(): Promise<IIncidentPublisher | nu
 
   const queueName = process.env.SB_INCIDENTS_QUEUE ?? 'incident-processor';
 
-  const publisher = new AzureServiceBusIncidentPublisher(connectionString, queueName);
+  // Create Service Bus client
+  const client = new ServiceBusClient(connectionString, {
+    retryOptions: {
+      maxRetries: 0, // We handle retries ourselves
+      timeoutInMs: 5000, // 5 second timeout per attempt
+    },
+  });
+
+  // Create publisher with the client
+  const publisher = new AzureServiceBusIncidentPublisher(client, queueName);
 
   try {
     // Access the internal sender for initialization check

@@ -41,7 +41,6 @@ import type {
   IPerimeterRepository,
   IWildfireMetadataRepository,
   IResourceUrlRepository,
-  IIncidentPublisher,
 } from '@domain/interfaces';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
@@ -83,7 +82,7 @@ export interface IncidentServiceDIContainer {
   wildfireMetadataRepository: IWildfireMetadataRepository;
   resourceUrlRepository: IResourceUrlRepository;
   eventPublisher: IEventLogPublisher;
-  incidentPublisher: IIncidentPublisher | null;
+  incidentPublisher: IEventLogPublisher | null;
 }
 
 // Create and configure the DI container

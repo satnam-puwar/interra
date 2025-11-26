@@ -14,10 +14,10 @@ import type {
   IPerimeterRepository,
   IWildfireMetadataRepository,
   IResourceUrlRepository,
-  IIncidentPublisher,
   PublicIncidentEvent,
 } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import { type IEventLogPublisher, createEvent } from '@intterra/event-log';
 import { Incident, Perimeter, WildfireMetadata, type Agency, type CommandTeam, type County } from '@domain/entities';
 import { SERVICE_NAME } from 'service-name';
 import type { UUID } from '@intterra/shared-domain/value-objects';
@@ -35,7 +35,7 @@ export class IncidentService implements IIncidentService {
     private readonly perimeterRepo: IPerimeterRepository,
     private readonly wildfireMetadataRepo: IWildfireMetadataRepository,
     private readonly resourceUrlRepo: IResourceUrlRepository,
-    private readonly incidentPublisher: IIncidentPublisher | null = null,
+    private readonly incidentPublisher: IEventLogPublisher | null = null,
   ) {}
 
   async createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident> {
@@ -308,9 +308,9 @@ export class IncidentService implements IIncidentService {
 
     // Auto-publish to Service Bus when incident becomes public
     if (!wasPublic && updatedIncident.attributes.isPublic && this.incidentPublisher) {
-      const details = await this.getIncidentDetailsForPublishing(incidentId, tenantId);
+      const details = await this.getIncidentDetailsForPublishing(updatedIncident, tenantId);
 
-      const event: PublicIncidentEvent = {
+      const eventData: PublicIncidentEvent = {
         incident: details.incident,
         counties: details.counties,
         agencies: details.agencies,
@@ -320,6 +320,14 @@ export class IncidentService implements IIncidentService {
         eventType: 'CREATED',
         publishedAt: Date.now(),
       };
+
+      const event = createEvent<PublicIncidentEvent>()
+        .withUserId(userId)
+        .withTenantId(tenantId)
+        .withService(SERVICE_NAME)
+        .withEventType('incident.published')
+        .withEventData(eventData)
+        .build();
 
       await this.incidentPublisher.publish(event);
     }
@@ -433,7 +441,7 @@ export class IncidentService implements IIncidentService {
    * This is used internally for publishing public incidents
    */
   private async getIncidentDetailsForPublishing(
-    incidentId: UUID,
+    incident: Incident,
     tenantId: UUID,
   ): Promise<{
     incident: Incident;
@@ -443,17 +451,13 @@ export class IncidentService implements IIncidentService {
     wildfireMetadata?: WildfireMetadata;
     perimeters: Perimeter[];
   }> {
-    const [incident, counties, agencies, wildfireMetadata, perimeters] = await Promise.all([
-      this.incidentRepo.getById(incidentId, tenantId),
+    const incidentId = incident.id;
+    const [counties, agencies, wildfireMetadata, perimeters] = await Promise.all([
       this.countyRepo.getByIncidentId(incidentId, tenantId),
       this.agencyRepo.getByIncidentId(incidentId, tenantId),
       this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
       this.perimeterRepo.getByIncidentId(incidentId, tenantId),
     ]);
-
-    if (!incident) {
-      throw new NotFoundError(`Incident with id ${incidentId.attributes.value} not found`);
-    }
 
     // Get command team if present
     const commandTeam = incident.attributes.incidentCommandTeam
