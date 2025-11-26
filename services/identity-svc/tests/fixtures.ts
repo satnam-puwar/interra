@@ -231,7 +231,8 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     getAllInvitationsForTenant: vi.fn(),
     getAllGuestInvitationsForTenant: vi.fn(),
     useInvitation: vi.fn(),
-    verifyEmailToken: vi.fn(),
+    markEmailTokenVerified: vi.fn(),
+    getGuestInvitationByEmailToken: vi.fn(),
   };
 }
 
