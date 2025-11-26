@@ -33,7 +33,10 @@ const incidentEventSchemaValidator = TypeCompiler.Compile(incidentEventSchema);
  * Validates events against schema and prepares them for processing.
  * Business logic integration with the proximity-alerts service will be added later.
  */
-export const processIncidentEventsHandler = async (events: ServiceBusMessage[], context: InvocationContext): Promise<void> => {
+export const processIncidentEventsHandler = async (
+  events: ServiceBusMessage[],
+  context: InvocationContext,
+): Promise<void> => {
   try {
     // Map Azure-specific context to domain-agnostic type
     const contextData = mapAzureContextToDomain(context);
