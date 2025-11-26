@@ -160,7 +160,7 @@ const sbTrigger = trigger.serviceBusQueue({
 
 app.generic('incidentProcessor', {
   trigger: sbTrigger,
-  handler: async (eventOrEvents: unknown | unknown[], context: InvocationContext) => {
+  handler: async (eventOrEvents: ServiceBusMessage | ServiceBusMessage[], context: InvocationContext) => {
     const batch = Array.isArray(eventOrEvents) ? eventOrEvents : [eventOrEvents];
     await processIncidentEventsHandler(batch, context);
   },
