@@ -214,5 +214,6 @@ export interface IInvitationRepository {
   getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
   revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID, tenantId: UUID): Promise<GuestInvitationData[]>;
   getGuestInvitationsById(ids: UUID[], tenantId: UUID): Promise<GetGuestInvitationById[] | []>;
-  verifyEmailToken(token: string): Promise<boolean>;
+  markEmailTokenVerified(token: string): Promise<boolean>;
+  getGuestInvitationByEmailToken(token: string): Promise<GuestInvitationData | null>;
 }

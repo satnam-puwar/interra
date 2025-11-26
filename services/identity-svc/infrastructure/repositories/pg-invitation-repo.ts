@@ -1461,26 +1461,9 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async verifyEmailToken(token: string): Promise<boolean> {
+  async markEmailTokenVerified(token: string): Promise<boolean> {
     return this._client.transaction().execute(async trx => {
       const now = new Date();
-
-      const invitation = await trx
-        .selectFrom('identity.guest_invitations')
-        .where('emailVerificationToken', '=', token)
-        .where('isDeleted', '=', false)
-        .select(['accountExpiresAt', 'linkExpiresAt', 'revokedAt', 'acceptedUserId'])
-        .executeTakeFirst();
-
-      if (
-        !invitation ||
-        invitation.revokedAt !== null ||
-        invitation.linkExpiresAt <= now ||
-        (invitation.accountExpiresAt !== null && invitation.accountExpiresAt <= now) ||
-        invitation.acceptedUserId == null
-      ) {
-        return false;
-      }
 
       const updatedInvitation = await trx
         .updateTable('identity.guest_invitations')
@@ -1496,6 +1479,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         .returning(['acceptedUserId'])
         .executeTakeFirst();
 
+      // To cross check that invitation was found and updated
       if (updatedInvitation?.acceptedUserId == null) {
         return false;
       }
@@ -1512,5 +1496,20 @@ export class PgInvitationRepo implements IInvitationRepository {
 
       return true;
     });
+  }
+
+  async getGuestInvitationByEmailToken(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('emailVerificationToken', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
   }
 }

@@ -664,6 +664,23 @@ export class InvitationService implements IInvitationService {
   }
 
   async verifyGuestInvitationToken(token: string): Promise<boolean> {
-    return await this.invitationRepo.verifyEmailToken(token);
+    const guestInvitationDetails = await this.invitationRepo.getGuestInvitationByEmailToken(token);
+    if (guestInvitationDetails === null) {
+      throw new NotFoundError('Invalid or expired email verification token.');
+    }
+
+    if (guestInvitationDetails.revokedAt !== null) {
+      throw new GoneError('This invitation has been revoked.');
+    }
+    if (guestInvitationDetails.linkExpiresAt.getTime() <= Date.now()) {
+      throw new GoneError('This invitation has expired.');
+    }
+    if (guestInvitationDetails.accountExpiresAt.getTime() <= Date.now()) {
+      throw new GoneError('The account associated with this invitation has expired.');
+    }
+    if (guestInvitationDetails.acceptedAt === null) {
+      throw new UnprocessableEntityError('This invitation has not been accepted yet.');
+    }
+    return await this.invitationRepo.markEmailTokenVerified(token);
   }
 }
