@@ -38,71 +38,74 @@ export class LoginPolicyService implements ILoginPolicyService {
       service: SERVICE_NAME,
       uri: `tenant/${payload.tenantId.attributes.value}`,
     });
+    try {
+      // Verify no policy exists
+      const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch((error: unknown) => {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      });
+      if (existingPolicy !== null) {
+        throw new UniqueConstraintViolationError('Login policy already exists for this tenant');
+      }
 
-    // Verify no policy exists
-    const existingPolicy = await this.loginPolicyRepo.getLoginPolicy(payload.tenantId).catch((error: unknown) => {
-      if (error instanceof NotFoundError) return null;
-      throw error;
-    });
-    if (existingPolicy !== null) {
-      throw new UniqueConstraintViolationError('Login policy already exists for this tenant');
-    }
+      // Get tenant to retrieve external auth ID
+      const tenant = await this.tenantRepository.getById(payload.tenantId);
+      if (!tenant?.attributes.externalAuthId) {
+        throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
+      }
 
-    // Get tenant to retrieve external auth ID
-    const tenant = await this.tenantRepository.getById(payload.tenantId);
-    if (!tenant?.attributes.externalAuthId) {
-      throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
-    }
+      const tenantExternalAuthId = tenant.attributes.externalAuthId.attributes.value;
 
-    const tenantExternalAuthId = tenant.attributes.externalAuthId.attributes.value;
+      // Create new policy entity
+      const policy = TenantLoginPolicy.create(
+        {
+          tenantId: payload.tenantId,
+          userActionId: undefined,
+          maxFailedAttempts: payload.maxFailedAttempts,
+          lockDuration: payload.lockDuration,
+          lockDurationUnit: payload.lockDurationUnit,
+          loginPolicyName: payload.loginPolicyName,
+          loginPolicyDescription: payload.loginPolicyDescription ?? undefined,
+        },
+        {
+          createdBy: principal.userId,
+          updatedBy: principal.userId,
+        },
+      );
 
-    // Create new policy entity
-    const policy = TenantLoginPolicy.create(
-      {
-        tenantId: payload.tenantId,
-        userActionId: undefined,
-        maxFailedAttempts: payload.maxFailedAttempts,
+      const { userActionId } = await this.externalAuthRepository.createUserAction({
+        name: payload.loginPolicyName,
+        description: payload.loginPolicyDescription ?? null,
+        allowManualApplication: true,
+        preventLogin: true,
+        temporal: true,
+        userEmailingEnabled: true,
+        cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
+        endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
+        modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
+        startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
+        tenantExternalAuthId,
+      });
+      if (!userActionId) {
+        throw new BadValueError('Failed to create user action in external auth provider');
+      }
+
+      // Update tenant failed auth config in FusionAuth
+      await this.externalAuthRepository.updateFailedAuthConfig({
+        tenantExternalAuthId,
+        userActionId,
         lockDuration: payload.lockDuration,
         lockDurationUnit: payload.lockDurationUnit,
-        loginPolicyName: payload.loginPolicyName,
-        loginPolicyDescription: payload.loginPolicyDescription ?? undefined,
-      },
-      {
-        createdBy: principal.userId,
-        updatedBy: principal.userId,
-      },
-    );
+        maxFailedAttempts: payload.maxFailedAttempts,
+      });
 
-    const { userActionId } = await this.externalAuthRepository.createUserAction({
-      name: payload.loginPolicyName,
-      description: payload.loginPolicyDescription ?? null,
-      allowManualApplication: true,
-      preventLogin: true,
-      temporal: true,
-      userEmailingEnabled: true,
-      cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
-      endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
-      modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
-      startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
-      tenantExternalAuthId,
-    });
-    if (!userActionId) {
-      throw new BadValueError('Failed to create user action in external auth provider');
+      // Set userActionId on policy entity
+      policy.setUserActionId(userActionId, principal.userId);
+
+      // Save policy to database
+      return await this.loginPolicyRepo.save(policy);
+    } catch (error) {
+      throw Error(`Failed to set login policy: ${(error as Error).message}`);
     }
-
-    // Update tenant failed auth config in FusionAuth
-    await this.externalAuthRepository.updateFailedAuthConfig({
-      tenantExternalAuthId,
-      userActionId,
-      lockDuration: payload.lockDuration,
-      lockDurationUnit: payload.lockDurationUnit,
-      maxFailedAttempts: payload.maxFailedAttempts,
-    });
-
-    // Set userActionId on policy entity
-    policy.setUserActionId(userActionId, principal.userId);
-
-    // Save policy to database
-    return await this.loginPolicyRepo.save(policy);
   }
 }
