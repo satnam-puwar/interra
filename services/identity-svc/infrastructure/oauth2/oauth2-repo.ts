@@ -831,13 +831,13 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const error = await getActionsResponse.text();
         throw new UnauthorizedError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
       }
-      if (getActionsResponse.status === 500) {
+      if (getActionsResponse.status === 404) {
         const error = await getActionsResponse.text();
         throw new NotFoundError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
       }
-      if (getActionsResponse.status !== 200) {
+      if (!getActionsResponse.ok) {
         const error = await getActionsResponse.text();
-        throw new NotFoundError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+        throw new ConfigurationError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
       }
 
       const { actions } = await getActionsResponse.json();
@@ -845,10 +845,12 @@ export class ExternalAuthRepository implements IOauth2Repository {
         actions: actions ?? [],
       };
     } catch (error) {
-      if (error instanceof UnauthorizedError || error instanceof ConfigurationError) {
+      if (error instanceof UnauthorizedError || error instanceof ConfigurationError || error instanceof NotFoundError) {
         throw error;
       }
-      throw new NotFoundError(`Failed to get user actions: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ConfigurationError(
+        `Failed to get user actions: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -879,19 +881,21 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const error = await deleteActionResponse.text();
         throw new UnauthorizedError(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
       }
-      if (deleteActionResponse.status === 500) {
+      if (deleteActionResponse.status === 404) {
         const error = await deleteActionResponse.text();
-        throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+        throw new NotFoundError(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
       }
-      if (deleteActionResponse.status !== 200) {
+      if (!deleteActionResponse.ok) {
         const error = await deleteActionResponse.text();
-        throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+        throw new ConfigurationError(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
       }
     } catch (error) {
-      if (error instanceof UnauthorizedError || error instanceof ConfigurationError) {
+      if (error instanceof UnauthorizedError || error instanceof ConfigurationError || error instanceof NotFoundError) {
         throw error;
       }
-      throw new Error(`Failed to unlock account: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ConfigurationError(
+        `Failed to unlock account: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 }

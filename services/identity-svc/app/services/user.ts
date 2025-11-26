@@ -404,7 +404,6 @@ export class UserService implements IUserService {
     if (matchingAction === undefined || matchingAction === null) {
       // Update entity state to unlock the account
       user.updateLockStatus(false, principal.userId);
-      user.updatedBy = principal.userId;
       await this.userRepo.save(user);
 
       return {
