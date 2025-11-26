@@ -5,6 +5,7 @@ import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import intterraOpenApi from '@intterra/http/openapi';
 import type { CadServiceDIContainer, CadServiceMediator } from '@src/bootstrap';
 import { healthRoutes } from '@src/features/health/routes';
+import { stationsRoutes } from '@src/features/stations/routes';
 import type { ServiceConfig } from '@src/config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
@@ -31,6 +32,12 @@ export async function registerCadRoutes(
   await fastify.register(healthRoutes, {
     mediator,
     prefix: '/health',
+  });
+
+  // Register stations routes
+  fastify.register(stationsRoutes, {
+    mediator,
+    prefix: '/stations',
   });
 }
 
