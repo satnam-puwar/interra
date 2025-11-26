@@ -172,6 +172,23 @@ describe('default password policy routes', () => {
       expect(body).toHaveProperty('message');
     });
 
+    it('returns 404 when getDefaultPasswordPolicy returns null', async () => {
+      (mockDefaultPasswordPolicyService.getDefaultPasswordPolicy as any).mockResolvedValue(null);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/',
+        headers: {
+          authorization: 'Bearer valid-token',
+        },
+      });
+
+      expect(res.statusCode).toBe(404);
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('message');
+      expect(body.message).toContain('Default password policy does not exist');
+    });
+
     it('handles service errors properly', async () => {
       (mockDefaultPasswordPolicyService.getDefaultPasswordPolicy as any).mockRejectedValue(
         new Error('Internal service error'),
