@@ -123,8 +123,7 @@ export const createStationRoute: FastifyPluginCallback<CreateStationRouteOptions
         ...(formattedEndDate !== null && { endDate: formattedEndDate }),
         ...(addressVO !== undefined && { address: new Address(addressVO) }),
         ...(coordinateVO !== undefined && {
-          latitude: coordinateVO.lat,
-          longitude: coordinateVO.lon,
+          coordinate: coordinateVO,
         }),
       };
 
