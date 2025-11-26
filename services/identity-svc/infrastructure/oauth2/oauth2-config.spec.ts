@@ -8,7 +8,7 @@ describe('getExternalauthConfig', () => {
   beforeEach(() => {
     // Reset environment before each test
     process.env = { ...originalEnv };
-    
+
     // Set required environment variables
     process.env.EXTERNALAUTH_BASE_URL = 'https://auth.example.com';
     process.env.EXTERNALAUTH_CLIENT_ID = 'test-client-id';
