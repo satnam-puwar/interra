@@ -14,6 +14,22 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { tenantHeaderSchema } from '@intterra/http';
 import type { PIIAccessType } from '@domain/entities/pii-access-log.entity';
 
+const accessLogSearchQuerySchema = Type.Object({
+  eventLogId: Type.Optional(Type.String({ format: 'uuid' })),
+  principalId: Type.Optional(Type.String()),
+  accessType: Type.Optional(Type.String()),
+  minRiskScore: Type.Optional(Type.Number({ minimum: 0, maximum: 100 })),
+  startDate: Type.Optional(Type.String({ format: 'date-time' })),
+  endDate: Type.Optional(Type.String({ format: 'date-time' })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 1000, default: 100 })),
+  cursor: Type.Optional(Type.String()),
+  sort: Type.Optional(
+    Type.Union([Type.Literal('createdAt:desc'), Type.Literal('createdAt:asc')], {
+      default: 'createdAt:desc',
+    }),
+  ),
+});
+
 const piiAccessLogSchema = Type.Object({
   id: Type.String(),
   eventLogId: Type.String(),
@@ -33,12 +49,15 @@ const piiAccessLogSchema = Type.Object({
 const piiAccessLogListResponseSchema = Type.Object({
   success: Type.Literal(true),
   data: Type.Array(piiAccessLogSchema),
+  pagination: Type.Object({
+    limit: Type.Integer(),
+    hasMore: Type.Boolean(),
+    nextCursor: Type.Optional(Type.String()),
+    totalCount: Type.Optional(Type.Integer()),
+  }),
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
-    total: Type.Number(),
-    page: Type.Number(),
-    pageSize: Type.Number(),
   }),
 });
 
@@ -49,18 +68,7 @@ export interface ListPIIAccessLogsRouteOptions {
 export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route<{
-    Querystring: {
-      eventLogId?: string;
-      principalId?: string;
-      accessType?: string;
-      minRiskScore?: number;
-      startDate?: string;
-      endDate?: string;
-      page?: number;
-      pageSize?: number;
-    };
-  }>({
+  fastify.route<{ Querystring: typeof accessLogSearchQuerySchema }>({
     url: '/',
     method: 'GET',
     preHandler: [tenantResolutionMiddleware],
@@ -70,16 +78,7 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
       tags: ['PII Access Logs'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
-      querystring: Type.Object({
-        eventLogId: Type.Optional(Type.String({ format: 'uuid' })),
-        principalId: Type.Optional(Type.String()),
-        accessType: Type.Optional(Type.String()),
-        minRiskScore: Type.Optional(Type.Number({ minimum: 0, maximum: 100 })),
-        startDate: Type.Optional(Type.String({ format: 'date-time' })),
-        endDate: Type.Optional(Type.String({ format: 'date-time' })),
-        page: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
-        pageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 20 })),
-      }),
+      querystring: accessLogSearchQuerySchema,
       response: {
         200: piiAccessLogListResponseSchema,
         400: errorResponseSchemas[400],
@@ -101,15 +100,16 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { query } = request;
 
-      const { items, totalCount, nextCursor } = await mediator.execute('pii-access.list', ctx, {
+      const { data: items, pagination } = await mediator.execute('pii-access.list', ctx, {
         eventLogId: new UUID(query.eventLogId),
         principalId: new UUID(query.principalId),
         accessType: query.accessType as PIIAccessType,
         minRiskScore: query.minRiskScore,
         dateFrom: query.startDate != null ? new Date(query.startDate) : undefined,
         dateTo: query.endDate != null ? new Date(query.endDate) : undefined,
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
+        limit: query.limit ?? 100,
+        cursor: query.cursor,
+        sortOrder: query.sort === 'createdAt:asc' ? 'asc' : 'desc',
       });
 
       return reply.send({
@@ -129,12 +129,10 @@ export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRout
           complianceFlags: accessLog.complianceFlags,
           accessedAt: accessLog.accessedAt.toISOString(),
         })),
+        pagination,
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
-          total,
-          page,
-          pageSize,
         },
       });
     },

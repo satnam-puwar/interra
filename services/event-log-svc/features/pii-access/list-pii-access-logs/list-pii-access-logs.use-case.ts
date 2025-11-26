@@ -1,4 +1,4 @@
-import type { PIIAccessLogSearchCriteria, PaginatedPIIAccessLogResult } from '@domain/entities/pii-access-log.entity';
+import type { PIIAccessLogSearchCriteria, PaginatedResult, PIIAccessLog } from '@domain/entities';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';
@@ -10,7 +10,7 @@ export const key = 'pii-access.list' as const;
 
 export type Request = PIIAccessLogSearchCriteria;
 
-export type Response = PaginatedPIIAccessLogResult;
+export type Response = PaginatedResult<PIIAccessLog>;
 
 export type Deps = {
   piiAccessLogRepository: IPIIAccessLogRepository;
@@ -30,9 +30,7 @@ export class ListPIIAccessLogs implements KeyedUseCase<Ctx, typeof key, Request,
     await ListPIIAccessLogs.enforcePIIAuditRead(principal, resolvedTenantId, authorizationService);
 
     // Get access logs with criteria
-    const result = await piiAccessLogRepository.findMany(request, resolvedTenantId);
-
-    return result;
+    return await piiAccessLogRepository.findMany(request, resolvedTenantId);
   };
 
   /**

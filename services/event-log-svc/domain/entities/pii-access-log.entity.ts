@@ -35,10 +35,10 @@ export interface PIIAccessLogSearchCriteria {
   principalId?: UUID;
   accessType?: PIIAccessType;
   piiField?: string;
-  dateFrom?: Date;
-  dateTo?: Date;
-  minRiskScore?: number;
-  maxRiskScore?: number;
+  dateFrom?: Date | undefined;
+  dateTo?: Date | undefined;
+  minRiskScore?: number | undefined;
+  maxRiskScore?: number | undefined;
   complianceFlag?: string;
   limit?: number;
   cursor?: string;
