@@ -54,8 +54,7 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
@@ -82,24 +81,23 @@ describe('ListRetentionPolicies Use Case', () => {
       ];
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: mockPolicies,
-        total: 1,
-        page: 1,
-        pageSize: 10,
-        totalPages: 1,
+        data: mockPolicies,
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 1,
+        },
       });
 
       // Act
       const result = await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(result.result.items).toHaveLength(1);
-      expect(result.result.total).toBe(1);
+      expect(result.data).toHaveLength(1);
+      expect(result.pagination.totalCount).toBe(1);
       expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          page: 1,
-          pageSize: 10,
-          tenantId: testTenantId,
+          limit: 10,
         }),
         testTenantId,
       );
@@ -109,55 +107,58 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
       const result = await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(result.result.items).toHaveLength(0);
-      expect(result.result.total).toBe(0);
+      expect(result.data).toHaveLength(0);
+      expect(result.pagination.totalCount).toBe(0);
     });
 
-    it('should handle pagination correctly', async () => {
+    it('should handle cursor-based pagination correctly', async () => {
       // Arrange
+      const cursor = 'eyJpZCI6IjEyMyJ9';
       const request: Request = {
         criteria: {
-          page: 2,
-          pageSize: 5,
+          limit: 5,
+          cursor,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 15,
-        page: 2,
-        pageSize: 5,
-        totalPages: 3,
+        data: [],
+        pagination: {
+          limit: 5,
+          hasMore: true,
+          nextCursor: 'eyJpZCI6IjQ1NiJ9',
+          totalCount: 15,
+        },
       });
 
       // Act
       const result = await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(result.result.page).toBe(2);
-      expect(result.result.pageSize).toBe(5);
-      expect(result.result.totalPages).toBe(3);
+      expect(result.pagination.limit).toBe(5);
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBe('eyJpZCI6IjQ1NiJ9');
       expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          page: 2,
-          pageSize: 5,
+          limit: 5,
+          cursor,
         }),
         testTenantId,
       );
@@ -169,18 +170,18 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
           policyName: 'GDPR',
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
@@ -199,18 +200,18 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
           isActive: true,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
@@ -229,18 +230,18 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
           isDefault: true,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
@@ -259,8 +260,7 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
           policyName: 'Standard',
           isActive: true,
           isDefault: false,
@@ -268,11 +268,12 @@ describe('ListRetentionPolicies Use Case', () => {
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
@@ -295,17 +296,17 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
@@ -329,8 +330,7 @@ describe('ListRetentionPolicies Use Case', () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
@@ -345,115 +345,104 @@ describe('ListRetentionPolicies Use Case', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle large page sizes', async () => {
+    it('should handle large limit sizes', async () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 1000,
+          limit: 1000,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 1000,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 1000,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
       const result = await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(result.result.pageSize).toBe(1000);
+      expect(result.pagination.limit).toBe(1000);
     });
 
-    it('should handle page number beyond available pages', async () => {
+    it('should handle cursor with no more results', async () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 999,
-          pageSize: 10,
+          limit: 10,
+          cursor: 'invalid-cursor',
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 10,
-        page: 999,
-        pageSize: 10,
-        totalPages: 1,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 10,
+        },
       });
 
       // Act
       const result = await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(result.result.items).toHaveLength(0);
-      expect(result.result.page).toBe(999);
+      expect(result.data).toHaveLength(0);
+      expect(result.pagination.hasMore).toBe(false);
     });
   });
 
   describe('Tenant Isolation', () => {
-    it('should enforce tenant isolation by adding tenantId to criteria', async () => {
+    it('should enforce tenant isolation by passing tenantId separately', async () => {
       // Arrange
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
       await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: testTenantId,
-        }),
-        testTenantId,
-      );
+      expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(expect.any(Object), testTenantId);
     });
 
-    it('should override any tenantId in criteria with resolvedTenantId', async () => {
+    it('should always use resolvedTenantId from context', async () => {
       // Arrange
-      const differentTenantId = new UUID('99999999-9999-9999-9999-999999999999');
       const request: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
-          tenantId: differentTenantId, // This should be overridden
+          limit: 10,
         },
       };
 
       mockRetentionPolicyRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       // Act
       await useCase.handle(mockCtx, request);
 
       // Assert
-      expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          tenantId: testTenantId, // Should use resolvedTenantId, not the one in request
-        }),
-        testTenantId,
-      );
+      expect(mockRetentionPolicyRepository.findMany).toHaveBeenCalledWith(expect.any(Object), testTenantId); // Should use resolvedTenantId from context
     });
   });
 });

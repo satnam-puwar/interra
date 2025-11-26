@@ -49,7 +49,7 @@ export class UpdateClassificationRule implements KeyedUseCase<Ctx, typeof key, R
     const rule = await piiClassificationRuleRepository.findById(ruleId, resolvedTenantId);
 
     if (!rule) {
-      throw new NotFoundError(`Unable to locate PIIClassificationRule with id ${request.id}`);
+      throw new NotFoundError(`Unable to locate PIIClassificationRule with id ${request.id.attributes.value}`);
     }
 
     // Update rule using domain method

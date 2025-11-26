@@ -62,13 +62,13 @@ export class GetPIIComplianceReport implements KeyedUseCase<Ctx, typeof key, Req
     const accessLogs = await piiAccessLogRepository.findMany(searchCriteria, resolvedTenantId);
 
     // Calculate summary statistics
-    const totalAccesses = accessLogs.items.length;
-    const highRiskAccesses = accessLogs.items.filter(log => (log.riskScore ?? 0) >= 70).length;
-    const complianceViolations = accessLogs.items.filter(log =>
+    const totalAccesses = accessLogs.data.length;
+    const highRiskAccesses = accessLogs.data.filter(log => (log.riskScore ?? 0) >= 70).length;
+    const complianceViolations = accessLogs.data.filter(log =>
       GetPIIComplianceReport.hasComplianceViolations(log),
     ).length;
     const averageRiskScore =
-      totalAccesses > 0 ? accessLogs.items.reduce((sum, log) => sum + (log.riskScore ?? 0), 0) / totalAccesses : 0;
+      totalAccesses > 0 ? accessLogs.data.reduce((sum, log) => sum + (log.riskScore ?? 0), 0) / totalAccesses : 0;
 
     const report: Response = {
       reportId: `report-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
@@ -89,7 +89,7 @@ export class GetPIIComplianceReport implements KeyedUseCase<Ctx, typeof key, Req
     if (request.includeDetails === true) {
       return {
         ...report,
-        details: accessLogs.items.map(log => ({
+        details: accessLogs.data.map(log => ({
           accessLogId: log.id.attributes.value,
           eventLogId: log.eventLogId.attributes.value,
           accessorId: log.principalId.attributes.value,

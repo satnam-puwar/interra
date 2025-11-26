@@ -97,7 +97,7 @@ describe('GetClassificationRule Use Case', () => {
           piiType: 'credit_card',
           sensitivityLevel: 4,
           detectionMethod: 'regex',
-          maskingStrategy: 'partial',
+          maskingStrategy: 'tokenize',
           appliesToServices: ['payment-service', 'order-service'],
           appliesToEventTypes: ['PaymentProcessed', 'OrderCreated'],
           confidenceThreshold: 0.99,
@@ -134,7 +134,7 @@ describe('GetClassificationRule Use Case', () => {
     });
 
     it('should throw NotFoundError for non-existent ID', async () => {
-      const nonExistentId = new UUID('99999999-9999-9999-9999-999999999999');
+      const nonExistentId = new UUID();
       mockPIIClassificationRuleRepository.findById.mockResolvedValue(null);
 
       const request: Request = { id: nonExistentId };
@@ -153,7 +153,7 @@ describe('GetClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -207,7 +207,7 @@ describe('GetClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -239,7 +239,7 @@ describe('GetClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 1,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -277,7 +277,7 @@ describe('GetClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -302,7 +302,7 @@ describe('GetClassificationRule Use Case', () => {
     });
 
     it('should enforce tenant isolation for different tenant', async () => {
-      const differentTenantId = new UUID('12345678-1234-1234-1234-123456789012');
+      const differentTenantId = new UUID();
       const differentPrincipal = createMockPrincipal({
         userId: testUserId,
         tenantId: differentTenantId,

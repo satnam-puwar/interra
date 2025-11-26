@@ -200,27 +200,6 @@ describe('DeactivateEventType Use Case', () => {
   });
 
   describe('Authorization', () => {
-    let existingEventType: EventType;
-
-    beforeEach(() => {
-      existingEventType = EventTypeEntity.create(
-        {
-          tenantId: testTenantId,
-          service: 'identity-svc',
-          eventType: 'user.login',
-          description: 'User login event',
-          schemaVersion: '1.0.0',
-          jsonSchema: null,
-          isActive: true,
-        },
-        {
-          id: testEventTypeId,
-          createdBy: testUserId,
-          updatedBy: testUserId,
-        },
-      );
-    });
-
     it('should throw ForbiddenError when authorization fails', async () => {
       const validRequest: Request = {
         id: testEventTypeId,

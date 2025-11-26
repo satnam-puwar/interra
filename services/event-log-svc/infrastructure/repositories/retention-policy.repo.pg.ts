@@ -183,10 +183,8 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
   async findMany(criteria: RetentionPolicySearchCriteria, tenantId: UUID): Promise<PaginatedResult<RetentionPolicy>> {
     let query = this.db
       .selectFrom('event_log.retention_policies')
-      .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+      .where('isDeleted', '=', false);
 
     // Apply filters
     if (criteria.policyName !== undefined && criteria.policyName !== null) {
@@ -205,41 +203,43 @@ export class PgRetentionPolicyRepository implements IRetentionPolicyRepository {
       query = query.where('isDefault', '=', criteria.isDefault);
     }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
       const cursorDate = new Date(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where('createdAt', '>', cursorDate);
+        pageDataQuery = pageDataQuery.where('createdAt', '>', cursorDate);
       } else {
-        query = query.where('createdAt', '<', cursorDate);
+        pageDataQuery = pageDataQuery.where('createdAt', '<', cursorDate);
       }
     }
 
     const limit = Math.min(criteria.limit ?? 50, 100);
-    const results = await query.limit(limit + 1).execute();
+    const results = await pageDataQuery.limit(limit + 1).execute();
 
-    const hasNextPage = results.length > limit;
-    const items = (hasNextPage ? results.slice(0, -1) : results).map(row =>
+    const hasMore = results.length > limit;
+    const items = (hasMore ? results.slice(0, -1) : results).map(row =>
       PgRetentionPolicyRepository.mapRowToEntity(row),
     );
 
-    const nextCursor: string | undefined =
-      hasNextPage && items.length > 0 ? items[items.length - 1]!.createdAt.toISOString() : undefined;
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1]!.createdAt.toISOString() : undefined;
 
-    // Get total count (this could be optimized with caching)
-    const totalCountResult = await this.db
-      .selectFrom('event_log.retention_policies')
-      .select(eb => eb.fn.count<number>('id').as('count'))
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .executeTakeFirstOrThrow();
+    // Get total count
+    let totalCount = items.length;
+
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
 
     const result: PaginatedResult<RetentionPolicy> = {
       data: items,
       pagination: {
-        limit: limit,
-        totalCount: totalCountResult.count,
-        hasMore: hasNextPage,
+        limit,
+        hasMore,
+        totalCount,
         nextCursor,
       },
     };

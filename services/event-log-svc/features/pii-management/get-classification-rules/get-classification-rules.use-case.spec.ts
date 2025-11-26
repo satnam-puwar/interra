@@ -76,16 +76,17 @@ describe('GetClassificationRules Use Case', () => {
       ];
 
       const mockResult = {
-        items: mockRules,
-        total: 1,
-        page: 1,
-        pageSize: 10,
-        totalPages: 1,
+        data: mockRules,
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 1,
+        },
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue(mockResult);
 
-      const request: Request = {};
+      const request: Request = { limit: 10 };
 
       const result = await useCase.handle(mockCtx, request);
 
@@ -96,21 +97,22 @@ describe('GetClassificationRules Use Case', () => {
 
     it('should return empty results when no rules match', async () => {
       const mockResult = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue(mockResult);
 
-      const request: Request = {};
+      const request: Request = { limit: 10 };
 
       const result = await useCase.handle(mockCtx, request);
 
       expect(result).toEqual(mockResult);
-      expect(result.items).toHaveLength(0);
+      expect(result.data).toHaveLength(0);
     });
 
     it('should return multiple rules with pagination', async () => {
@@ -122,7 +124,7 @@ describe('GetClassificationRules Use Case', () => {
             description: null,
             fieldPattern: `.*field${i}.*`,
             valuePattern: null,
-            piiType: 'custom',
+            piiType: 'other',
             sensitivityLevel: 2,
             detectionMethod: 'regex',
             maskingStrategy: 'redact',
@@ -140,19 +142,20 @@ describe('GetClassificationRules Use Case', () => {
       );
 
       const mockResult = {
-        items: mockRules,
-        total: 3,
-        page: 1,
-        pageSize: 10,
-        totalPages: 1,
+        data: mockRules,
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 3,
+        },
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue(mockResult);
 
-      const result = await useCase.handle(mockCtx, {});
+      const result = await useCase.handle(mockCtx, { limit: 10 });
 
-      expect(result.items).toHaveLength(3);
-      expect(result.total).toBe(3);
+      expect(result.data).toHaveLength(3);
+      expect(result.pagination.totalCount).toBe(3);
     });
   });
 
@@ -160,14 +163,16 @@ describe('GetClassificationRules Use Case', () => {
     it('should filter by isActive', async () => {
       const request: Request = {
         isActive: true,
+        limit: 10,
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -181,14 +186,16 @@ describe('GetClassificationRules Use Case', () => {
     it('should filter by piiType', async () => {
       const request: Request = {
         piiType: 'ssn',
+        limit: 10,
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -202,14 +209,16 @@ describe('GetClassificationRules Use Case', () => {
     it('should filter by sensitivityLevel', async () => {
       const request: Request = {
         sensitivityLevel: 3,
+        limit: 10,
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -222,21 +231,23 @@ describe('GetClassificationRules Use Case', () => {
 
     it('should filter by appliesTo service', async () => {
       const request: Request = {
-        appliesTo: 'payment-service',
+        appliesToService: 'payment-service',
+        limit: 10,
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
 
       expect(mockPIIClassificationRuleRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ appliesTo: 'payment-service' }),
+        expect.objectContaining({ appliesToService: 'payment-service' }),
         testTenantId,
       );
     });
@@ -246,14 +257,16 @@ describe('GetClassificationRules Use Case', () => {
         isActive: true,
         piiType: 'credit_card',
         sensitivityLevel: 4,
+        limit: 10,
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -270,55 +283,60 @@ describe('GetClassificationRules Use Case', () => {
   });
 
   describe('Pagination', () => {
-    it('should handle pagination parameters', async () => {
+    it('should handle pagination parameters with cursor', async () => {
       const request: Request = {
-        page: 2,
-        pageSize: 20,
+        limit: 20,
+        cursor: 'cursor_abc123',
       };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 50,
-        page: 2,
-        pageSize: 20,
-        totalPages: 3,
+        data: [],
+        pagination: {
+          limit: 20,
+          hasMore: true,
+          nextCursor: 'cursor_def456',
+          totalCount: 50,
+        },
       });
 
       const result = await useCase.handle(mockCtx, request);
 
-      expect(result.page).toBe(2);
-      expect(result.pageSize).toBe(20);
+      expect(result.pagination.limit).toBe(20);
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBe('cursor_def456');
       expect(mockPIIClassificationRuleRepository.findMany).toHaveBeenCalledWith(request, testTenantId);
     });
 
     it('should use default pagination when not specified', async () => {
-      const request: Request = {};
+      const request: Request = { limit: 10 };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       const result = await useCase.handle(mockCtx, request);
 
-      expect(result.page).toBe(1);
-      expect(result.pageSize).toBe(10);
+      expect(result.pagination.limit).toBe(10);
+      expect(result.pagination.hasMore).toBe(false);
     });
   });
 
   describe('Authorization', () => {
     it('should enforce authorization before getting rules', async () => {
-      const request: Request = {};
+      const request: Request = { limit: 10 };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -357,7 +375,7 @@ describe('GetClassificationRules Use Case', () => {
             description: null,
             fieldPattern: `.*field${i}.*`,
             valuePattern: null,
-            piiType: 'custom',
+            piiType: 'other',
             sensitivityLevel: 2,
             detectionMethod: 'regex',
             maskingStrategy: 'redact',
@@ -375,31 +393,34 @@ describe('GetClassificationRules Use Case', () => {
       );
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: mockRules.slice(0, 50),
-        total: 100,
-        page: 1,
-        pageSize: 50,
-        totalPages: 2,
+        data: mockRules.slice(0, 50),
+        pagination: {
+          limit: 50,
+          hasMore: true,
+          nextCursor: 'cursor_page2',
+          totalCount: 100,
+        },
       });
 
-      const result = await useCase.handle(mockCtx, { pageSize: 50 });
+      const result = await useCase.handle(mockCtx, { limit: 50 });
 
-      expect(result.items).toHaveLength(50);
-      expect(result.total).toBe(100);
-      expect(result.totalPages).toBe(2);
+      expect(result.data).toHaveLength(50);
+      expect(result.pagination.totalCount).toBe(100);
+      expect(result.pagination.hasMore).toBe(true);
     });
   });
 
   describe('Tenant Isolation', () => {
     it('should only return rules for the resolved tenant', async () => {
-      const request: Request = {};
+      const request: Request = { limit: 10 };
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
       await useCase.handle(mockCtx, request);
@@ -408,7 +429,7 @@ describe('GetClassificationRules Use Case', () => {
     });
 
     it('should enforce different tenant isolation for different tenants', async () => {
-      const differentTenantId = new UUID('12345678-1234-1234-1234-123456789012');
+      const differentTenantId = new UUID();
       const differentPrincipal = createMockPrincipal({
         userId: testUserId,
         tenantId: differentTenantId,
@@ -420,17 +441,18 @@ describe('GetClassificationRules Use Case', () => {
       });
 
       mockPIIClassificationRuleRepository.findMany.mockResolvedValue({
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       });
 
-      await useCase.handle(differentCtx, {});
+      await useCase.handle(differentCtx, { limit: 10 });
 
-      expect(mockPIIClassificationRuleRepository.findMany).toHaveBeenCalledWith({}, differentTenantId);
-      expect(mockPIIClassificationRuleRepository.findMany).not.toHaveBeenCalledWith({}, testTenantId);
+      expect(mockPIIClassificationRuleRepository.findMany).toHaveBeenCalledWith({ limit: 10 }, differentTenantId);
+      expect(mockPIIClassificationRuleRepository.findMany).not.toHaveBeenCalledWith(expect.anything(), testTenantId);
     });
   });
 });

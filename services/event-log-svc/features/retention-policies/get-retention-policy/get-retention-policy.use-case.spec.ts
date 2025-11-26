@@ -150,7 +150,7 @@ describe('GetRetentionPolicy Use Case', () => {
 
     it('should throw NotFoundError for non-existent id', async () => {
       // Arrange
-      const nonExistentId = new UUID('99999999-9999-9999-9999-999999999999');
+      const nonExistentId = new UUID();
       const request: Request = {
         id: nonExistentId,
       };

@@ -1,16 +1,17 @@
-import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { PIIType } from '@domain/entities';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
   extractCtxFromRequest,
+  tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@intterra/http';
 
 const classificationRuleSchema = Type.Object({
   id: Type.String(),
@@ -34,15 +35,28 @@ const classificationRuleSchema = Type.Object({
   updatedBy: Type.String(),
 });
 
+const classificationRuleQuerySchema = Type.Object({
+  ruleName: Type.Optional(Type.String()),
+  piiType: Type.Optional(Type.String()),
+  appliesToService: Type.Optional(Type.String()),
+  appliesToEventType: Type.Optional(Type.String()),
+  isActive: Type.Optional(Type.Boolean({ default: true })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 50 })),
+  cursor: Type.Optional(Type.String()),
+});
+
 const classificationRuleListResponseSchema = Type.Object({
   success: Type.Literal(true),
   data: Type.Array(classificationRuleSchema),
+  pagination: Type.Object({
+    limit: Type.Integer(),
+    hasMore: Type.Boolean(),
+    nextCursor: Type.Optional(Type.String()),
+    totalCount: Type.Optional(Type.Integer()),
+  }),
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
-    total: Type.Number(),
-    page: Type.Number(),
-    pageSize: Type.Number(),
   }),
 });
 
@@ -58,15 +72,7 @@ export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificatio
   const { mediator } = opts;
 
   fastify.route<{
-    Querystring: {
-      ruleName?: string;
-      piiType?: string;
-      appliesToService?: string;
-      appliesToEventType?: string;
-      isActive?: boolean;
-      page?: number;
-      pageSize?: number;
-    };
+    Querystring: typeof classificationRuleQuerySchema.static;
   }>({
     url: '/rules',
     method: 'GET',
@@ -77,15 +83,7 @@ export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificatio
       tags: ['PII Management'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
-      querystring: Type.Object({
-        ruleName: Type.Optional(Type.String()),
-        piiType: Type.Optional(Type.String()),
-        appliesToService: Type.Optional(Type.String()),
-        appliesToEventType: Type.Optional(Type.String()),
-        isActive: Type.Optional(Type.Boolean()),
-        page: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
-        pageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 20 })),
-      }),
+      querystring: classificationRuleQuerySchema,
       response: {
         200: classificationRuleListResponseSchema,
         400: errorResponseSchemas[400],
@@ -107,19 +105,19 @@ export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificatio
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { query } = request;
 
-      const { rules, total, page, pageSize } = await mediator.execute('pii-classification.get-rules', ctx, {
+      const result = await mediator.execute('pii-classification.get-rules', ctx, {
         ruleName: query.ruleName,
-        piiType: query.piiType,
+        piiType: query.piiType as PIIType,
         appliesToService: query.appliesToService,
         appliesToEventType: query.appliesToEventType,
-        isActive: query.isActive,
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
+        isActive: query.isActive ?? true,
+        cursor: query.cursor,
+        limit: query.limit ?? 50,
       });
 
       return reply.send({
         success: true,
-        data: rules.map(rule => ({
+        data: result.data.map(rule => ({
           id: rule.id.attributes.value,
           tenantId: rule.attributes.tenantId.attributes.value,
           ruleName: rule.attributes.ruleName,
@@ -140,12 +138,15 @@ export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificatio
           updatedAt: rule.updatedAt.toISOString(),
           updatedBy: rule.updatedBy.attributes.value,
         })),
+        pagination: {
+          limit: result.pagination.limit,
+          hasMore: result.pagination.hasMore,
+          nextCursor: result.pagination.nextCursor,
+          totalCount: result.pagination.totalCount,
+        },
         meta: {
           timestamp: new Date().toISOString(),
           correlationId: uuidv4(),
-          total,
-          page,
-          pageSize,
         },
       });
     },

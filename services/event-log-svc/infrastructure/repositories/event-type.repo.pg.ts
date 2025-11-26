@@ -127,8 +127,7 @@ export class PgEventTypeRepository implements IEventTypeRepository {
     let query = this.db
       .selectFrom('event_log.event_types')
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .orderBy('createdAt', 'desc');
+      .where('isDeleted', '=', false);
 
     // Apply filters
     if (criteria.service !== undefined && criteria.service !== null) {
@@ -139,27 +138,30 @@ export class PgEventTypeRepository implements IEventTypeRepository {
       query = query.where('isActive', '=', criteria.isActive);
     }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('createdAt', 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
       const cursor = PgEventTypeRepository.decodeCursor(criteria.cursor);
-      query = query.where('createdAt', '<', cursor.createdAt);
+      pageDataQuery = pageDataQuery.where('createdAt', '<', cursor.createdAt);
     }
 
-    // Limit results (add 1 to check if there are more)
-    const results = await query
-      .selectAll()
-      .limit(criteria.limit + 1)
-      .execute();
+    // Apply limit
+    const limit = Math.min(criteria.limit ?? 50, 100);
 
-    const hasMore = results.length > criteria.limit;
-    const data = hasMore ? results.slice(0, criteria.limit) : results;
+    // Limit results (add 1 to check if there are more)
+    const results = await pageDataQuery.limit(limit + 1).execute();
+
+    const hasMore = results.length > limit;
+    const data = hasMore ? results.slice(0, limit) : results;
 
     const nextCursor = hasMore
       ? PgEventTypeRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
-      : '';
+      : undefined;
 
     let totalCount = data.length;
 
@@ -171,10 +173,10 @@ export class PgEventTypeRepository implements IEventTypeRepository {
     return {
       data: data.map(result => PgEventTypeRepository.mapToEventType(result)),
       pagination: {
-        limit: criteria.limit,
+        limit,
         hasMore,
         totalCount,
-        ...(nextCursor !== undefined ? { nextCursor } : {}),
+        nextCursor,
       },
     };
   }

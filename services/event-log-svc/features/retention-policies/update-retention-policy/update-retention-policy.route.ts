@@ -106,7 +106,7 @@ export const updateRetentionPolicyRoute: FastifyPluginCallback<UpdateRetentionPo
       const { body } = request;
 
       const { policy } = await mediator.execute('retention-policy.update', ctx, {
-        policyId: new UUID(id),
+        id: new UUID(id),
         ...body,
       });
 

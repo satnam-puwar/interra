@@ -2,7 +2,7 @@ import type { EventType } from '@domain/entities/event-type.entity';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { ForbiddenError, NotFoundError } from '@intterra/errors';
+import { BadValueError, ForbiddenError, NotFoundError } from '@intterra/errors';
 import type { Ctx } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from '@src/service-name';
@@ -214,14 +214,14 @@ describe('UpdateEventType Use Case', () => {
         description: 'Updated description',
       };
 
-      const updatedEventType = { ...existingEventType };
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
       mockEventTypeRepository.findById.mockResolvedValue(existingEventType);
-      mockEventTypeRepository.save.mockResolvedValue(updatedEventType);
+      mockEventTypeRepository.save.mockResolvedValue(existingEventType);
 
       const result = await useCase.handle(mockCtx, validRequest);
 
-      expect(result.eventType).toEqual(updatedEventType);
+      expect(result.eventType).toEqual(existingEventType);
+      expect(result.eventType.attributes.description).toBe(validRequest.description);
     });
   });
 
@@ -255,27 +255,6 @@ describe('UpdateEventType Use Case', () => {
   });
 
   describe('Authorization', () => {
-    let existingEventType: EventType;
-
-    beforeEach(() => {
-      existingEventType = EventTypeEntity.create(
-        {
-          tenantId: testTenantId,
-          service: 'identity-svc',
-          eventType: 'user.login',
-          description: 'Original description',
-          schemaVersion: '1.0.0',
-          jsonSchema: null,
-          isActive: true,
-        },
-        {
-          id: testEventTypeId,
-          createdBy: testUserId,
-          updatedBy: testUserId,
-        },
-      );
-    });
-
     it('should throw ForbiddenError when authorization fails', async () => {
       const validRequest: Request = {
         id: testEventTypeId,
@@ -371,25 +350,18 @@ describe('UpdateEventType Use Case', () => {
       );
     });
 
-    it('should handle empty description', async () => {
-      const validRequest: Request = {
+    it('should throw BadValueError for empty description', async () => {
+      const request: Request = {
         id: testEventTypeId,
         description: '',
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
       mockEventTypeRepository.findById.mockResolvedValue(existingEventType);
-      mockEventTypeRepository.save.mockResolvedValue(existingEventType);
 
-      await useCase.handle(mockCtx, validRequest);
+      await expect(useCase.handle(mockCtx, request)).rejects.toThrow(BadValueError);
 
-      expect(mockEventTypeRepository.save).toHaveBeenCalledWith(
-        expect.objectContaining({
-          attributes: expect.objectContaining({
-            description: '',
-          }),
-        }),
-      );
+      expect(mockEventTypeRepository.save).not.toHaveBeenCalled();
     });
 
     it('should handle very long descriptions', async () => {

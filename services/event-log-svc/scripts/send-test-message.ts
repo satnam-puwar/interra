@@ -12,7 +12,7 @@
 
 import { ServiceBusClient } from '@azure/service-bus';
 import { v4 as uuidv4 } from 'uuid';
-import type { CreateLogMessage } from '../features/events/create-event/create-log-message.schema';
+import type { Request as CreateLogMessage } from '../features/events/create-event/create-event.use-case';
 
 // Configuration - override with environment variables
 const config = {

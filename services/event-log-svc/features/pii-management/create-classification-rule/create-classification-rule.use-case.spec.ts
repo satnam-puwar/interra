@@ -9,6 +9,7 @@ import {
   createMockAuthorizationService,
   createMockPIIClassificationRuleRepository,
   createMockPrincipal,
+  tenant2Id,
 } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -98,7 +99,7 @@ describe('CreateClassificationRule Use Case', () => {
         piiType: 'credit_card',
         sensitivityLevel: 4,
         detectionMethod: 'regex',
-        maskingStrategy: 'partial',
+        maskingStrategy: 'redact',
         appliesToServices: ['payment-service', 'order-service'],
         appliesToEventTypes: ['PaymentProcessed', 'OrderCreated'],
         confidenceThreshold: 0.95,
@@ -173,7 +174,7 @@ describe('CreateClassificationRule Use Case', () => {
       const request: Request = {
         ruleName: 'Test Rule',
         fieldPattern: '.*test.*',
-        piiType: 'custom',
+        piiType: 'other',
         sensitivityLevel: 1,
       };
 
@@ -198,7 +199,7 @@ describe('CreateClassificationRule Use Case', () => {
       const request: Request = {
         ruleName: 'Unauthorized Rule',
         fieldPattern: '.*test.*',
-        piiType: 'custom',
+        piiType: 'other',
         sensitivityLevel: 1,
       };
 
@@ -209,15 +210,7 @@ describe('CreateClassificationRule Use Case', () => {
 
   describe('Edge Cases', () => {
     it('should handle different PII types', async () => {
-      const piiTypes: Array<Request['piiType']> = [
-        'ssn',
-        'credit_card',
-        'email',
-        'phone',
-        'address',
-        'name',
-        'custom',
-      ];
+      const piiTypes: Array<Request['piiType']> = ['ssn', 'credit_card', 'email', 'phone', 'address', 'name', 'other'];
 
       for (const piiType of piiTypes) {
         vi.clearAllMocks();
@@ -236,14 +229,14 @@ describe('CreateClassificationRule Use Case', () => {
     });
 
     it('should handle different detection methods', async () => {
-      const detectionMethods: Array<Request['detectionMethod']> = ['regex', 'keyword', 'ml', 'custom'];
+      const detectionMethods: Array<Request['detectionMethod']> = ['regex', 'keyword', 'ml_model', 'format'];
 
       for (const method of detectionMethods) {
         vi.clearAllMocks();
         const request: Request = {
           ruleName: 'Test Rule',
           fieldPattern: '.*test.*',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: method,
         };
@@ -256,14 +249,20 @@ describe('CreateClassificationRule Use Case', () => {
     });
 
     it('should handle different masking strategies', async () => {
-      const maskingStrategies: Array<Request['maskingStrategy']> = ['redact', 'partial', 'hash', 'tokenize', 'encrypt'];
+      const maskingStrategies: Array<Request['maskingStrategy']> = [
+        'redact',
+        'hash',
+        'tokenize',
+        'encrypt',
+        'anonymize',
+      ];
 
       for (const strategy of maskingStrategies) {
         vi.clearAllMocks();
         const request: Request = {
           ruleName: 'Test Rule',
           fieldPattern: '.*test.*',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           maskingStrategy: strategy,
         };
@@ -279,7 +278,7 @@ describe('CreateClassificationRule Use Case', () => {
       const request: Request = {
         ruleName: 'Test Rule',
         fieldPattern: '.*test.*',
-        piiType: 'custom',
+        piiType: 'other',
         sensitivityLevel: 2,
         appliesToServices: [],
         appliesToEventTypes: [],
@@ -300,7 +299,7 @@ describe('CreateClassificationRule Use Case', () => {
         const request: Request = {
           ruleName: 'Test Rule',
           fieldPattern: '.*test.*',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: level,
         };
 
@@ -319,7 +318,7 @@ describe('CreateClassificationRule Use Case', () => {
         const request: Request = {
           ruleName: 'Test Rule',
           fieldPattern: '.*test.*',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           priority,
         };
@@ -339,7 +338,7 @@ describe('CreateClassificationRule Use Case', () => {
         const request: Request = {
           ruleName: 'Test Rule',
           fieldPattern: '.*test.*',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           confidenceThreshold: threshold,
         };
@@ -347,35 +346,34 @@ describe('CreateClassificationRule Use Case', () => {
         await useCase.handle(mockCtx, request);
 
         const savedRule = mockPIIClassificationRuleRepository.save.mock.calls[0][0] as PIIClassificationRule;
-        expect(savedRule.attributes.confidenceThreshold).toBe(threshold);
+        expect(savedRule.attributes.confidenceThreshold).toEqual(threshold);
       }
     });
   });
 
   describe('Tenant Isolation', () => {
     it('should not allow creating rules for different tenant', async () => {
-      const differentTenantId = new UUID('12345678-1234-1234-1234-123456789012');
       const differentPrincipal = createMockPrincipal({
         userId: testUserId,
-        tenantId: differentTenantId,
+        tenantId: tenant2Id,
       });
 
       const differentCtx = buildMockedContext({
         principal: differentPrincipal,
-        resolvedTenantId: differentTenantId,
+        resolvedTenantId: tenant2Id,
       });
 
       const request: Request = {
         ruleName: 'Test Rule',
         fieldPattern: '.*test.*',
-        piiType: 'custom',
+        piiType: 'other',
         sensitivityLevel: 2,
       };
 
       await useCase.handle(differentCtx, request);
 
       const savedRule = mockPIIClassificationRuleRepository.save.mock.calls[0][0] as PIIClassificationRule;
-      expect(savedRule.attributes.tenantId).toEqual(differentTenantId);
+      expect(savedRule.attributes.tenantId).toEqual(tenant2Id);
       expect(savedRule.attributes.tenantId).not.toEqual(testTenantId);
     });
   });

@@ -88,7 +88,7 @@ export const getRetentionPolicyRoute: FastifyPluginCallback<GetRetentionPolicyRo
       const { id } = request.params;
 
       const { policy } = await mediator.execute('retention-policy.get', ctx, {
-        policyId: new UUID(id),
+        id: new UUID(id),
       });
 
       return reply.send({

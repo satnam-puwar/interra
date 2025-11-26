@@ -49,6 +49,7 @@ export class UpdateEventType implements KeyedUseCase<Ctx, typeof key, Request, R
     if (request.description !== undefined) {
       entity.updateDescription(request.description, principal.userId);
     }
+
     if (request.schemaVersion !== undefined || request.jsonSchema !== undefined) {
       const schemaVersion = request.schemaVersion ?? entity.attributes.schemaVersion;
       const jsonSchema = request.jsonSchema !== undefined ? request.jsonSchema : entity.attributes.jsonSchema;

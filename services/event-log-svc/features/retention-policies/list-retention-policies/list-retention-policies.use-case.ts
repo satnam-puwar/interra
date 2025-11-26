@@ -1,7 +1,4 @@
-import {
-  type PaginatedRetentionPolicyResult,
-  type RetentionPolicySearchCriteria,
-} from '@domain/entities/retention-policy.entity';
+import type { RetentionPolicy, PaginatedResult, RetentionPolicySearchCriteria } from '@domain/entities';
 import type { IRetentionPolicyRepository } from '@domain/repositories/retention-policy.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';
@@ -15,9 +12,7 @@ export type Request = {
   criteria: RetentionPolicySearchCriteria;
 };
 
-export type Response = {
-  result: PaginatedRetentionPolicyResult;
-};
+export type Response = PaginatedResult<RetentionPolicy>;
 
 export type Deps = {
   retentionPolicyRepository: IRetentionPolicyRepository;
@@ -43,9 +38,7 @@ export class ListRetentionPolicies implements KeyedUseCase<Ctx, typeof key, Requ
     };
 
     // Fetch from repository
-    const result = await retentionPolicyRepository.findMany(tenantScopedCriteria, resolvedTenantId);
-
-    return { result };
+    return await retentionPolicyRepository.findMany(tenantScopedCriteria, resolvedTenantId);
   };
 
   /**

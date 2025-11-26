@@ -82,11 +82,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   }
 
   async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedResult<PIIAccessLog>> {
-    let query = this.db
-      .selectFrom('event_log.pii_access_log')
-      .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
-      .orderBy('accessedAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+    let query = this.db.selectFrom('event_log.pii_access_log').where('tenantId', '=', tenantId.attributes.value);
 
     // Apply filters
     if (criteria.eventLogId !== undefined && criteria.eventLogId !== null) {
@@ -127,40 +123,41 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     //   query = query.where('complianceFlags', '?', criteria.complianceFlag);
     // }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('accessedAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
       const cursorDate = new Date(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where('accessedAt', '>', cursorDate);
+        pageDataQuery = pageDataQuery.where('accessedAt', '>', cursorDate);
       } else {
-        query = query.where('accessedAt', '<', cursorDate);
+        pageDataQuery = pageDataQuery.where('accessedAt', '<', cursorDate);
       }
     }
 
     const limit = Math.min(criteria.limit ?? 50, 100);
-    const results = await query.limit(limit + 1).execute();
+    const results = await pageDataQuery.limit(limit + 1).execute();
 
-    const hasNextPage = results.length > limit;
-    const items = (hasNextPage ? results.slice(0, -1) : results).map(row =>
-      PgPIIAccessLogRepository.mapRowToEntity(row),
-    );
+    const hasMore = results.length > limit;
+    const items = (hasMore ? results.slice(0, -1) : results).map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
 
-    const nextCursor: string | undefined =
-      hasNextPage && items.length > 0 ? items[items.length - 1]!.accessedAt.toISOString() : undefined;
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1]!.accessedAt.toISOString() : undefined;
 
     // Get total count (this could be optimized with caching)
-    const totalCountResult = await this.db
-      .selectFrom('event_log.pii_access_log')
-      .select(eb => eb.fn.count<number>('id').as('count'))
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirstOrThrow();
+    let totalCount = items.length;
+
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
 
     const result: PaginatedResult<PIIAccessLog> = {
       data: items,
       pagination: {
-        limit: limit,
-        hasMore: hasNextPage,
-        totalCount: totalCountResult.count,
+        limit,
+        hasMore,
+        totalCount: totalCount,
         nextCursor,
       },
     };

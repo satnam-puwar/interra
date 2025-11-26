@@ -96,7 +96,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -131,7 +131,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -165,7 +165,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -205,7 +205,7 @@ describe('DeleteClassificationRule Use Case', () => {
     });
 
     it('should throw NotFoundError for non-existent ID', async () => {
-      const nonExistentId = new UUID('99999999-9999-9999-9999-999999999999');
+      const nonExistentId = new UUID();
       mockPIIClassificationRuleRepository.findById.mockResolvedValue(null);
 
       const request: Request = { id: nonExistentId };
@@ -224,7 +224,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -279,7 +279,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -313,9 +313,9 @@ describe('DeleteClassificationRule Use Case', () => {
           description: 'A complex rule with many settings',
           fieldPattern: '.*complex.*',
           valuePattern: '^[A-Z]{3}\\d{6}$',
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 5,
-          detectionMethod: 'ml',
+          detectionMethod: 'ml_model',
           maskingStrategy: 'tokenize',
           appliesToServices: ['service1', 'service2', 'service3'],
           appliesToEventTypes: ['Event1', 'Event2', 'Event3'],
@@ -353,7 +353,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -379,7 +379,7 @@ describe('DeleteClassificationRule Use Case', () => {
     });
 
     it('should not delete rules from different tenant', async () => {
-      const differentTenantId = new UUID('12345678-1234-1234-1234-123456789012');
+      const differentTenantId = new UUID();
       const differentPrincipal = createMockPrincipal({
         userId: testUserId,
         tenantId: differentTenantId,
@@ -407,7 +407,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -449,7 +449,7 @@ describe('DeleteClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',

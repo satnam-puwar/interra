@@ -1,4 +1,4 @@
-import type { EventType, PaginatedResult } from '@domain/entities/event-type.entity';
+import type { EventType, PaginatedResult } from '@domain/entities';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
@@ -54,17 +54,18 @@ describe('GetEventTypes Use Case', () => {
     it('should enforce authorization before retrieving event types', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -88,8 +89,8 @@ describe('GetEventTypes Use Case', () => {
     it('should retrieve event types with correct tenant scoping', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
@@ -110,11 +111,12 @@ describe('GetEventTypes Use Case', () => {
       );
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [mockEventType],
-        total: 1,
-        page: 1,
-        pageSize: 10,
-        totalPages: 1,
+        data: [mockEventType],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 1,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -128,23 +130,25 @@ describe('GetEventTypes Use Case', () => {
         }),
         testTenantId,
       );
-      expect(result.result).toEqual(mockResult);
+      expect(result).toEqual(mockResult);
     });
 
     it('should return paginated results correctly', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 2,
-          pageSize: 20,
+          tenantId: testTenantId,
+          limit: 20,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 50,
-        page: 2,
-        pageSize: 20,
-        totalPages: 3,
+        data: [],
+        pagination: {
+          limit: 20,
+          hasMore: true,
+          nextCursor: 'some-cursor',
+          totalCount: 50,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -152,9 +156,9 @@ describe('GetEventTypes Use Case', () => {
 
       const result = await useCase.handle(mockCtx, validRequest);
 
-      expect(result.result.page).toBe(2);
-      expect(result.result.pageSize).toBe(20);
-      expect(result.result.totalPages).toBe(3);
+      expect(result.pagination.limit).toBe(20);
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.totalCount).toBe(50);
     });
   });
 
@@ -162,49 +166,19 @@ describe('GetEventTypes Use Case', () => {
     it('should apply service filter when provided', async () => {
       const validRequest: Request = {
         criteria: {
-          service: 'identity-svc',
-          page: 1,
-          pageSize: 10,
-        },
-      };
-
-      const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
-      };
-
-      mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
-      mockEventTypeRepository.findMany.mockResolvedValue(mockResult);
-
-      await useCase.handle(mockCtx, validRequest);
-
-      expect(mockEventTypeRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          service: 'identity-svc',
           tenantId: testTenantId,
-        }),
-        testTenantId,
-      );
-    });
-
-    it('should apply eventType filter when provided', async () => {
-      const validRequest: Request = {
-        criteria: {
-          eventType: 'user.login',
-          page: 1,
-          pageSize: 10,
+          service: 'identity-svc',
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -214,7 +188,7 @@ describe('GetEventTypes Use Case', () => {
 
       expect(mockEventTypeRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          eventType: 'user.login',
+          service: 'identity-svc',
           tenantId: testTenantId,
         }),
         testTenantId,
@@ -224,18 +198,19 @@ describe('GetEventTypes Use Case', () => {
     it('should apply isActive filter when provided', async () => {
       const validRequest: Request = {
         criteria: {
+          tenantId: testTenantId,
           isActive: true,
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -255,20 +230,20 @@ describe('GetEventTypes Use Case', () => {
     it('should apply multiple filters simultaneously', async () => {
       const validRequest: Request = {
         criteria: {
+          tenantId: testTenantId,
           service: 'identity-svc',
-          eventType: 'user.login',
           isActive: true,
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -279,8 +254,40 @@ describe('GetEventTypes Use Case', () => {
       expect(mockEventTypeRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           service: 'identity-svc',
-          eventType: 'user.login',
           isActive: true,
+          tenantId: testTenantId,
+        }),
+        testTenantId,
+      );
+    });
+
+    it('should apply cursor for pagination', async () => {
+      const validRequest: Request = {
+        criteria: {
+          tenantId: testTenantId,
+          limit: 10,
+          cursor: 'some-cursor-value',
+        },
+      };
+
+      const mockResult: PaginatedResult<EventType> = {
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          nextCursor: undefined,
+          totalCount: 0,
+        },
+      };
+
+      mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
+      mockEventTypeRepository.findMany.mockResolvedValue(mockResult);
+
+      await useCase.handle(mockCtx, validRequest);
+
+      expect(mockEventTypeRepository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          cursor: 'some-cursor-value',
           tenantId: testTenantId,
         }),
         testTenantId,
@@ -292,8 +299,8 @@ describe('GetEventTypes Use Case', () => {
     it('should throw ForbiddenError when authorization fails', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
@@ -308,8 +315,8 @@ describe('GetEventTypes Use Case', () => {
     it('should not query repository if authorization fails', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
@@ -324,17 +331,18 @@ describe('GetEventTypes Use Case', () => {
     it('should handle empty result set', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -342,24 +350,25 @@ describe('GetEventTypes Use Case', () => {
 
       const result = await useCase.handle(mockCtx, validRequest);
 
-      expect(result.result.items).toHaveLength(0);
-      expect(result.result.total).toBe(0);
+      expect(result.data).toHaveLength(0);
+      expect(result.pagination.totalCount).toBe(0);
     });
 
-    it('should handle large page sizes', async () => {
+    it('should handle large limit values', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 100,
+          tenantId: testTenantId,
+          limit: 100,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 100,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 100,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -369,26 +378,29 @@ describe('GetEventTypes Use Case', () => {
 
       expect(mockEventTypeRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          pageSize: 100,
+          limit: 100,
         }),
         testTenantId,
       );
     });
 
-    it('should handle requests for pages beyond available data', async () => {
+    it('should handle cursor-based pagination for next page', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 100,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
+          cursor: 'next-page-cursor',
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 5,
-        page: 100,
-        pageSize: 10,
-        totalPages: 1,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          nextCursor: undefined,
+          totalCount: 5,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -396,8 +408,8 @@ describe('GetEventTypes Use Case', () => {
 
       const result = await useCase.handle(mockCtx, validRequest);
 
-      expect(result.result.items).toHaveLength(0);
-      expect(result.result.page).toBe(100);
+      expect(result.data).toHaveLength(0);
+      expect(result.pagination.hasMore).toBe(false);
     });
   });
 
@@ -405,17 +417,18 @@ describe('GetEventTypes Use Case', () => {
     it('should only retrieve event types for the resolved tenant', async () => {
       const validRequest: Request = {
         criteria: {
-          page: 1,
-          pageSize: 10,
+          tenantId: testTenantId,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);
@@ -424,7 +437,7 @@ describe('GetEventTypes Use Case', () => {
       await useCase.handle(mockCtx, validRequest);
 
       // Verify tenant is always in the criteria
-      const callArgs = mockEventTypeRepository.findMany.mock.calls[0];
+      const [callArgs] = mockEventTypeRepository.findMany.mock.calls;
       expect(callArgs[0]).toHaveProperty('tenantId', testTenantId);
       expect(callArgs[1]).toBe(testTenantId);
     });
@@ -434,17 +447,17 @@ describe('GetEventTypes Use Case', () => {
       const requestWithWrongTenant: Request = {
         criteria: {
           tenantId: differentTenantId, // This should be overridden
-          page: 1,
-          pageSize: 10,
+          limit: 10,
         },
       };
 
       const mockResult: PaginatedResult<EventType> = {
-        items: [],
-        total: 0,
-        page: 1,
-        pageSize: 10,
-        totalPages: 0,
+        data: [],
+        pagination: {
+          limit: 10,
+          hasMore: false,
+          totalCount: 0,
+        },
       };
 
       mockAuthorizationService.enforceOrThrow.mockResolvedValue(undefined);

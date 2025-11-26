@@ -1,16 +1,28 @@
-import type { EventLogServiceMediator } from '@src/bootstrap';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
   errorResponseSchemas,
   extractCtxFromRequest,
+  tenantHeaderSchema,
   tenantResolutionMiddleware,
 } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import { v4 as uuidv4 } from 'uuid';
-import { tenantHeaderSchema } from '@intterra/http';
+import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+
+const retentionPolicyQuerySchema = Type.Object({
+  policyName: Type.Optional(Type.String()),
+  legalBasis: Type.Optional(Type.String()),
+  appliesToService: Type.Optional(Type.String()),
+  appliesToEventType: Type.Optional(Type.String()),
+  isActive: Type.Optional(Type.Boolean()),
+  isDefault: Type.Optional(Type.Boolean()),
+  sortOrder: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 50 })),
+  cursor: Type.Optional(Type.String()),
+});
 
 const retentionPolicySchema = Type.Object({
   id: Type.String(),
@@ -34,12 +46,15 @@ const retentionPolicySchema = Type.Object({
 const retentionPolicyListResponseSchema = Type.Object({
   success: Type.Literal(true),
   data: Type.Array(retentionPolicySchema),
+  pagination: Type.Object({
+    limit: Type.Integer(),
+    hasMore: Type.Boolean(),
+    nextCursor: Type.Optional(Type.String()),
+    totalCount: Type.Optional(Type.Integer()),
+  }),
   meta: Type.Object({
     timestamp: Type.String({ format: 'date-time' }),
     correlationId: Type.String(),
-    total: Type.Number(),
-    page: Type.Number(),
-    pageSize: Type.Number(),
   }),
 });
 
@@ -55,16 +70,7 @@ export const listRetentionPoliciesRoute: FastifyPluginCallback<ListRetentionPoli
   const { mediator } = opts;
 
   fastify.route<{
-    Querystring: {
-      policyName?: string;
-      legalBasis?: string;
-      appliesToService?: string;
-      appliesToEventType?: string;
-      isActive?: boolean;
-      isDefault?: boolean;
-      page?: number;
-      pageSize?: number;
-    };
+    Querystring: typeof retentionPolicyQuerySchema.static;
   }>({
     url: '/',
     method: 'GET',
@@ -75,16 +81,7 @@ export const listRetentionPoliciesRoute: FastifyPluginCallback<ListRetentionPoli
       tags: ['Retention Policies'],
       security: [{ bearerAuth: [] }],
       headers: tenantHeaderSchema,
-      querystring: Type.Object({
-        policyName: Type.Optional(Type.String()),
-        legalBasis: Type.Optional(Type.String()),
-        appliesToService: Type.Optional(Type.String()),
-        appliesToEventType: Type.Optional(Type.String()),
-        isActive: Type.Optional(Type.Boolean()),
-        isDefault: Type.Optional(Type.Boolean()),
-        page: Type.Optional(Type.Number({ minimum: 1, default: 1 })),
-        pageSize: Type.Optional(Type.Number({ minimum: 1, maximum: 100, default: 20 })),
-      }),
+      querystring: retentionPolicyQuerySchema,
       response: {
         200: retentionPolicyListResponseSchema,
         400: errorResponseSchemas[400],
@@ -106,20 +103,23 @@ export const listRetentionPoliciesRoute: FastifyPluginCallback<ListRetentionPoli
       const ctx = extractCtxFromRequest(request, SERVICE_NAME);
       const { query } = request;
 
-      const { policies, total, page, pageSize } = await mediator.execute('retention-policy.list', ctx, {
-        policyName: query.policyName,
-        legalBasis: query.legalBasis,
-        appliesToService: query.appliesToService,
-        appliesToEventType: query.appliesToEventType,
-        isActive: query.isActive,
-        isDefault: query.isDefault,
-        page: query.page ?? 1,
-        pageSize: query.pageSize ?? 20,
+      const result = await mediator.execute('retention-policy.list', ctx, {
+        criteria: {
+          policyName: query.policyName,
+          legalBasis: query.legalBasis,
+          appliesToService: query.appliesToService,
+          appliesToEventType: query.appliesToEventType,
+          isActive: query.isActive ?? true,
+          isDefault: query.isDefault,
+          sortOrder: query.sortOrder ?? 'asc',
+          cursor: query.cursor,
+          limit: query.limit ?? 50,
+        },
       });
 
       return reply.send({
         success: true,
-        data: policies.map(policy => ({
+        data: result.data.map(policy => ({
           id: policy.id.attributes.value,
           tenantId: policy.attributes.tenantId.attributes.value,
           policyName: policy.attributes.policyName,
@@ -137,12 +137,15 @@ export const listRetentionPoliciesRoute: FastifyPluginCallback<ListRetentionPoli
           updatedAt: policy.updatedAt.toISOString(),
           updatedBy: policy.updatedBy.attributes.value,
         })),
+        pagination: {
+          limit: result.pagination.limit,
+          hasMore: result.pagination.hasMore,
+          nextCursor: result.pagination.nextCursor,
+          totalCount: result.pagination.totalCount,
+        },
         meta: {
           timestamp: new Date().toISOString(),
-          correlationId: uuidv4(),
-          total,
-          page,
-          pageSize,
+          correlationId: new UUID().attributes.value,
         },
       });
     },

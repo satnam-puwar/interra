@@ -210,7 +210,7 @@ describe('CreateRetentionPolicy Use Case', () => {
 
       // Assert
       expect(mockRetentionPolicyRepository.save).toHaveBeenCalledWith(expect.any(RetentionPolicy));
-      const savedPolicy = mockRetentionPolicyRepository.save.mock.calls[0][0];
+      const [[savedPolicy]] = mockRetentionPolicyRepository.save.mock.calls;
       expect(savedPolicy.createdBy).toEqual(testUserId);
       expect(savedPolicy.updatedBy).toEqual(testUserId);
     });

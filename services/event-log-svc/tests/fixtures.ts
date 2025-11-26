@@ -1,4 +1,4 @@
-import type { EventLog } from '@domain/entities/event-log.entity';
+import type { EventLog, PIILevel } from '@domain/entities';
 import type { IDatabaseService, IPIIClassifier, IPIIHandler } from '@domain/interfaces';
 import type { IServiceBusConsumer } from '@domain/interfaces/service-bus-consumer.interface';
 import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
@@ -20,6 +20,7 @@ import { vi, type MockedObject } from 'vitest';
 
 export const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');
 export const tenant1Id = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
+export const tenant2Id = new UUID('77498291-cd19-4d59-a9a9-826c467812de');
 
 export function createMockPrincipal(overrides: Partial<Principal> = {}): Principal {
   return {

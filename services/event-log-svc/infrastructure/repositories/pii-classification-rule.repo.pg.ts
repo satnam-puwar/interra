@@ -165,7 +165,6 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
   ): Promise<PaginatedResult<PIIClassificationRule>> {
     let query = this.db
       .selectFrom('event_log.pii_classification_rules')
-      .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false);
 
@@ -212,54 +211,41 @@ export class PgPIIClassificationRuleRepository implements IPIIClassificationRule
       );
     }
 
+    // build the query for the page data
+    let pageDataQuery = query
+      .selectAll()
+      .orderBy('priority', 'asc')
+      .orderBy('id', criteria.sortOrder ?? 'asc');
+
     // Add cursor-based pagination if cursor is provided
     if (criteria.cursor != null) {
-      query = query.where('id', '>', criteria.cursor);
+      pageDataQuery = pageDataQuery.where('id', '>', criteria.cursor);
     }
-
-    // Apply sorting
-    const sortOrder = criteria.sortOrder ?? 'asc';
-    query = query.orderBy('priority', 'asc').orderBy('id', sortOrder);
 
     // Apply limit
     const limit = Math.min(criteria.limit ?? 50, 100);
-    query = query.limit(limit + 1); // Get one extra to check if there are more results
 
-    const results = await query.execute();
+    // Get one extra to check if there are more results
+    const results = await pageDataQuery.limit(limit + 1).execute();
     const rules = results.slice(0, limit).map(row => PgPIIClassificationRuleRepository.mapRowToEntity(row));
-    const hasNextPage = results.length > limit;
-    const nextCursor = hasNextPage && rules.length > 0 ? rules[rules.length - 1].id.attributes.value : '';
+    const hasMore = results.length > limit;
+    const nextCursor = hasMore && rules.length > 0 ? rules[rules.length - 1].id.attributes.value : undefined;
 
-    // Get total count for metadata
-    let countQuery = this.db
-      .selectFrom('event_log.pii_classification_rules')
-      .select(eb => eb.fn.countAll().as('count'))
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false);
+    // Get total count
+    let totalCount = rules.length;
 
-    // Apply same filters for count
-    if (criteria.ruleName != null) {
-      countQuery = countQuery.where('ruleName', 'ilike', `%${criteria.ruleName}%`);
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
     }
-
-    if (criteria.piiType) {
-      countQuery = countQuery.where('piiType', '=', criteria.piiType);
-    }
-
-    if (criteria.isActive !== undefined) {
-      countQuery = countQuery.where('isActive', '=', criteria.isActive);
-    }
-
-    const countResult = await countQuery.executeTakeFirstOrThrow();
-    const totalCount = Number(countResult.count);
 
     return {
       data: rules,
       pagination: {
-        limit: limit,
-        hasMore: hasNextPage,
-        nextCursor,
+        limit,
+        hasMore,
         totalCount,
+        nextCursor,
       },
     };
   }

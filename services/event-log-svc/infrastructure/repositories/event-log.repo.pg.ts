@@ -160,10 +160,7 @@ export class PgEventLogRepository implements IEventLogRepository {
   }
 
   async findMany(criteria: EventSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventLog>> {
-    let query = this.db
-      .selectFrom('event_log.event_logs')
-      .where('tenantId', '=', tenantId.attributes.value)
-      .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+    let query = this.db.selectFrom('event_log.event_logs').where('tenantId', '=', tenantId.attributes.value);
 
     // Apply filters
     if (criteria.userId !== undefined && criteria.userId !== null) {
@@ -190,24 +187,27 @@ export class PgEventLogRepository implements IEventLogRepository {
       query = query.where('occurredAt', '<=', criteria.toDate);
     }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
       const cursor = PgEventLogRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where('createdAt', '>', cursor.createdAt);
+        pageDataQuery = pageDataQuery.where('createdAt', '>', cursor.createdAt);
       } else {
-        query = query.where('createdAt', '<', cursor.createdAt);
+        pageDataQuery = pageDataQuery.where('createdAt', '<', cursor.createdAt);
       }
     }
 
-    // Limit results (add 1 to check if there are more)
-    const results = await query
-      .selectAll()
-      .limit(criteria.limit + 1)
-      .execute();
+    // Apply limit
+    const limit = Math.min(criteria.limit ?? 50, 100);
 
-    const hasMore = results.length > criteria.limit;
-    const data = hasMore ? results.slice(0, criteria.limit) : results;
+    // Limit results (add 1 to check if there are more)
+    const results = await pageDataQuery.limit(limit + 1).execute();
+
+    const hasMore = results.length > limit;
+    const data = hasMore ? results.slice(0, limit) : results;
 
     const nextCursor = hasMore
       ? PgEventLogRepository.encodeCursor({
@@ -269,10 +269,10 @@ export class PgEventLogRepository implements IEventLogRepository {
         };
       }),
       pagination: {
-        limit: criteria.limit,
+        limit,
         hasMore,
         totalCount,
-        ...(nextCursor !== undefined ? { nextCursor } : {}),
+        nextCursor,
       },
     };
   }

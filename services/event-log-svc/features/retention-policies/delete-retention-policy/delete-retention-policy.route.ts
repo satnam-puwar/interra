@@ -76,7 +76,7 @@ export const deleteRetentionPolicyRoute: FastifyPluginCallback<DeleteRetentionPo
       const { id } = request.params;
 
       await mediator.execute('retention-policy.delete', ctx, {
-        policyId: new UUID(id),
+        id: new UUID(id),
       });
 
       return reply.send({

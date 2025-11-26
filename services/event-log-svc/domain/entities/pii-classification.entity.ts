@@ -50,7 +50,7 @@ export class PIIClassificationRule extends Entity<PIIClassificationRuleAttribute
     return new PIIClassificationRule(attributes, entityMetadata);
   }
 
-  updateRule(updates: Partial<PIIClassificationRuleAttributes>, actorId: UUID): void {
+  updateRule(updates: UpdatePIIClassificationRuleRequest, actorId: UUID): void {
     // Validate updates before applying
     if (updates.ruleName !== undefined) {
       if (!updates.ruleName || updates.ruleName.trim().length === 0) {
@@ -147,40 +147,33 @@ export interface CreatePIIClassificationRuleRequest {
 }
 
 export interface UpdatePIIClassificationRuleRequest {
-  ruleName?: string;
-  description?: string;
-  fieldPattern?: string;
-  valuePattern?: string;
-  piiType?: PIIType;
-  sensitivityLevel?: number;
-  detectionMethod?: PIIDetectionMethod;
-  maskingStrategy?: PIIMaskingStrategy;
-  appliesToServices?: string[];
-  appliesToEventTypes?: string[];
-  confidenceThreshold?: number;
-  isActive?: boolean;
-  priority?: number;
+  ruleName?: string | undefined;
+  description?: string | undefined;
+  fieldPattern?: string | undefined;
+  valuePattern?: string | undefined;
+  piiType?: PIIType | undefined;
+  sensitivityLevel?: number | undefined;
+  detectionMethod?: PIIDetectionMethod | undefined;
+  maskingStrategy?: PIIMaskingStrategy | undefined;
+  appliesToServices?: string[] | undefined;
+  appliesToEventTypes?: string[] | undefined;
+  confidenceThreshold?: number | undefined;
+  isActive?: boolean | undefined;
+  priority?: number | undefined;
 }
 
 export interface PIIClassificationRuleSearchCriteria {
-  ruleName?: string;
+  ruleName?: string | undefined;
   piiType?: PIIType;
   detectionMethod?: PIIDetectionMethod;
   maskingStrategy?: PIIMaskingStrategy;
   sensitivityLevel?: number;
   isActive?: boolean;
-  appliesToService?: string;
-  appliesToEventType?: string;
-  limit?: number;
-  cursor?: string;
-  sortOrder?: 'asc' | 'desc';
-}
-
-export interface PaginatedPIIClassificationRuleResult {
-  items: PIIClassificationRule[];
-  totalCount: number;
-  hasNextPage: boolean;
-  nextCursor?: string;
+  appliesToService?: string | undefined;
+  appliesToEventType?: string | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  sortOrder?: 'asc' | 'desc' | undefined;
 }
 
 // PII Classification Result

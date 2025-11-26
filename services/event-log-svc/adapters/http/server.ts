@@ -89,7 +89,13 @@ export async function buildServer({
   // register routes
   await fastify.register(eventLogServiceRoutes, { mediator: container.mediator });
 
+  fastify.addHook('onClose', async () => {
+    await container.dbService?.close();
+    await container.eventLogPublisher?.close();
+    await container.serviceBusConsumer?.stop();
+  });
+
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

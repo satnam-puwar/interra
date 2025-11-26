@@ -64,13 +64,13 @@ export class RetentionPolicy extends Entity<RetentionPolicyAttributes> {
   updatePolicy(
     updates: {
       policyName?: string;
-      description?: string | null;
-      retentionPeriodDays?: number;
-      piiRetentionPeriodDays?: number | null;
-      legalBasis?: string | null;
-      appliesToServices?: string[] | null;
-      appliesToEventTypes?: string[] | null;
-      autoDeleteEnabled?: boolean;
+      description?: string | undefined;
+      retentionPeriodDays?: number | undefined;
+      piiRetentionPeriodDays?: number | undefined;
+      legalBasis?: string | undefined;
+      appliesToServices?: string[] | undefined;
+      appliesToEventTypes?: string[] | undefined;
+      autoDeleteEnabled?: boolean | undefined;
     },
     actorId: UUID,
   ): void {
@@ -164,15 +164,15 @@ export interface UpdateRetentionPolicyRequest {
 }
 
 export interface RetentionPolicySearchCriteria {
-  policyName?: string;
-  legalBasis?: string;
-  appliesToService?: string;
-  appliesToEventType?: string;
-  isActive?: boolean;
-  isDefault?: boolean;
-  limit?: number;
-  cursor?: string;
-  sortOrder?: 'asc' | 'desc';
+  policyName?: string | undefined;
+  legalBasis?: string | undefined;
+  appliesToService?: string | undefined;
+  appliesToEventType?: string | undefined;
+  isActive?: boolean | undefined;
+  isDefault?: boolean | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  sortOrder?: 'asc' | 'desc' | undefined;
 }
 
 export type LegalBasis =

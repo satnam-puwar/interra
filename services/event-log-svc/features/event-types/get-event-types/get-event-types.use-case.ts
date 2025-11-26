@@ -1,4 +1,4 @@
-import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities/event-type.entity';
+import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz';
 import type { Ctx } from '@intterra/event-log';

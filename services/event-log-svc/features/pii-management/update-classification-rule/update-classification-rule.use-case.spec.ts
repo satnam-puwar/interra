@@ -79,7 +79,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Rule Name',
         },
@@ -100,7 +100,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: 'Old description',
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -121,7 +121,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           description: 'New description',
         },
@@ -140,7 +140,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*old.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -161,7 +161,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           fieldPattern: '.*new.*',
         },
@@ -180,7 +180,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -201,7 +201,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           valuePattern: '^\\d{4}-\\d{4}-\\d{4}-\\d{4}$',
         },
@@ -220,7 +220,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -241,7 +241,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           sensitivityLevel: 4,
         },
@@ -260,7 +260,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -281,15 +281,15 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
-          detectionMethod: 'ml',
+          detectionMethod: 'ml_model',
         },
       };
 
       await useCase.handle(mockCtx, request);
 
-      expect(existingRule.attributes.detectionMethod).toBe('ml');
+      expect(existingRule.attributes.detectionMethod).toBe('ml_model');
     });
 
     it('should successfully update masking strategy', async () => {
@@ -300,7 +300,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -321,7 +321,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           maskingStrategy: 'hash',
         },
@@ -340,7 +340,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: 'Old description',
           fieldPattern: '.*old.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 1,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -361,7 +361,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Rule',
           description: 'New description',
@@ -384,7 +384,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.findById.mockResolvedValue(null);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Name',
         },
@@ -398,11 +398,10 @@ describe('UpdateClassificationRule Use Case', () => {
     });
 
     it('should throw NotFoundError for non-existent ID', async () => {
-      const nonExistentId = '99999999-9999-9999-9999-999999999999';
       mockPIIClassificationRuleRepository.findById.mockResolvedValue(null);
 
       const request: Request = {
-        id: nonExistentId,
+        id: new UUID(),
         updates: {
           ruleName: 'New Name',
         },
@@ -421,7 +420,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -442,7 +441,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Name',
         },
@@ -468,7 +467,7 @@ describe('UpdateClassificationRule Use Case', () => {
       );
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Name',
         },
@@ -488,7 +487,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -509,7 +508,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           appliesToServices: ['service1', 'service2', 'service3'],
         },
@@ -528,7 +527,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -549,7 +548,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           appliesToEventTypes: ['Event1', 'Event2'],
         },
@@ -568,7 +567,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -596,7 +595,7 @@ describe('UpdateClassificationRule Use Case', () => {
         mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
         await useCase.handle(mockCtx, {
-          id: testRuleId.attributes.value,
+          id: testRuleId,
           updates: { priority },
         });
 
@@ -612,7 +611,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -633,7 +632,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           confidenceThreshold: 0.95,
         },
@@ -652,7 +651,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -673,7 +672,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {},
       };
 
@@ -692,7 +691,7 @@ describe('UpdateClassificationRule Use Case', () => {
           description: null,
           fieldPattern: '.*test.*',
           valuePattern: null,
-          piiType: 'custom',
+          piiType: 'other',
           sensitivityLevel: 2,
           detectionMethod: 'regex',
           maskingStrategy: 'redact',
@@ -713,7 +712,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.save.mockResolvedValue(existingRule);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Name',
         },
@@ -721,11 +720,11 @@ describe('UpdateClassificationRule Use Case', () => {
 
       await useCase.handle(mockCtx, request);
 
-      expect(mockPIIClassificationRuleRepository.findById).toHaveBeenCalledWith(new UUID(request.id), testTenantId);
+      expect(mockPIIClassificationRuleRepository.findById).toHaveBeenCalledWith(request.id, testTenantId);
     });
 
     it('should not update rules from different tenant', async () => {
-      const differentTenantId = new UUID('12345678-1234-1234-1234-123456789012');
+      const differentTenantId = new UUID();
       const differentPrincipal = createMockPrincipal({
         userId: testUserId,
         tenantId: differentTenantId,
@@ -739,7 +738,7 @@ describe('UpdateClassificationRule Use Case', () => {
       mockPIIClassificationRuleRepository.findById.mockResolvedValue(null);
 
       const request: Request = {
-        id: testRuleId.attributes.value,
+        id: testRuleId,
         updates: {
           ruleName: 'New Name',
         },

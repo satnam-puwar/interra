@@ -12,14 +12,14 @@ export const key = 'retention-policy.update' as const;
 export type Request = {
   id: UUID;
   policyName?: string;
-  description?: string;
-  retentionPeriodDays?: number;
-  piiRetentionPeriodDays?: number;
-  legalBasis?: string;
-  appliesToServices?: string[];
-  appliesToEventTypes?: string[];
-  autoDeleteEnabled?: boolean;
-  isDefault?: boolean;
+  description?: string | undefined;
+  retentionPeriodDays?: number | undefined;
+  piiRetentionPeriodDays?: number | undefined;
+  legalBasis?: string | undefined;
+  appliesToServices?: string[] | undefined;
+  appliesToEventTypes?: string[] | undefined;
+  autoDeleteEnabled?: boolean | undefined;
+  isDefault?: boolean | undefined;
 };
 
 export type Response = {
