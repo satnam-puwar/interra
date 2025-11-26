@@ -2,7 +2,7 @@ import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { Kysely, Selectable } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { BadValueError, NotFoundError } from '@intterra/errors';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 
 function reconstructLoginPolicy(
@@ -10,17 +10,10 @@ function reconstructLoginPolicy(
 ): TenantLoginPolicy {
   const lockDurationUnit = policyData.lockDurationUnit ?? 'MINUTES';
   // Validate it's one of the valid values
-  const validUnits: Array<'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS'> = [
-    'MINUTES',
-    'HOURS',
-    'DAYS',
-    'WEEKS',
-    'MONTHS',
-    'YEARS',
-  ] as const;
+  const validUnits = ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
 
   if (!validUnits.includes(lockDurationUnit)) {
-    throw new Error(`Invalid lockDurationUnit: ${lockDurationUnit}`);
+    throw new BadValueError(`Invalid lockDurationUnit: ${lockDurationUnit}`);
   }
 
   return TenantLoginPolicy.create(
@@ -29,7 +22,7 @@ function reconstructLoginPolicy(
       userActionId: policyData.userActionId,
       maxFailedAttempts: policyData.maxFailedAttempts,
       lockDuration: policyData.lockDuration,
-      lockDurationUnit: lockDurationUnit as 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS',
+      lockDurationUnit: lockDurationUnit,
       loginPolicyName: policyData.loginPolicyName,
       loginPolicyDescription: policyData.loginPolicyDescription,
     },

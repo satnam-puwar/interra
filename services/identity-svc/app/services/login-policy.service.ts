@@ -73,58 +73,31 @@ export class LoginPolicyService implements ILoginPolicyService {
       },
     );
 
-    // Check if existing policy has userActionId (shouldn't happen due to check above, but handle edge case)
-    const existingPolicyWithAction = await this.loginPolicyRepo
-      .getLoginPolicy(payload.tenantId)
-      .catch((error: unknown) => {
-        if (error instanceof NotFoundError) return null;
-        throw error;
-      });
-    const existingUserActionId = existingPolicyWithAction?.userActionId;
-
-    let userActionId: string;
-
-    if (existingUserActionId !== undefined && existingUserActionId !== null) {
-      // Update existing user action configuration in FusionAuth
-      userActionId = existingUserActionId;
-      await this.externalAuthRepository.updateFailedAuthConfig({
-        tenantExternalAuthId,
-        userActionId,
-        lockDuration: payload.lockDuration,
-        lockDurationUnit: payload.lockDurationUnit,
-        maxFailedAttempts: payload.maxFailedAttempts,
-      });
-    } else {
-      // Create new user action in FusionAuth
-      if (!payload.loginPolicyName || payload.loginPolicyName.trim() === '') {
-        throw new BadValueError('Login policy name is required when creating a new policy');
-      }
-
-      const { userActionId: newUserActionId } = await this.externalAuthRepository.createUserAction({
-        name: payload.loginPolicyName,
-        description: payload.loginPolicyDescription ?? null,
-        allowManualApplication: true,
-        preventLogin: true,
-        temporal: true,
-        userEmailingEnabled: true,
-        cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
-        endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
-        modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
-        startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
-        tenantExternalAuthId,
-      });
-
-      userActionId = newUserActionId;
-
-      // Update tenant failed auth config in FusionAuth
-      await this.externalAuthRepository.updateFailedAuthConfig({
-        tenantExternalAuthId,
-        userActionId,
-        lockDuration: payload.lockDuration,
-        lockDurationUnit: payload.lockDurationUnit,
-        maxFailedAttempts: payload.maxFailedAttempts,
-      });
+    const { userActionId } = await this.externalAuthRepository.createUserAction({
+      name: payload.loginPolicyName,
+      description: payload.loginPolicyDescription ?? null,
+      allowManualApplication: true,
+      preventLogin: true,
+      temporal: true,
+      userEmailingEnabled: true,
+      cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
+      endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
+      modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
+      startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
+      tenantExternalAuthId,
+    });
+    if (!userActionId) {
+      throw new BadValueError('Failed to create user action in external auth provider');
     }
+
+    // Update tenant failed auth config in FusionAuth
+    await this.externalAuthRepository.updateFailedAuthConfig({
+      tenantExternalAuthId,
+      userActionId,
+      lockDuration: payload.lockDuration,
+      lockDurationUnit: payload.lockDurationUnit,
+      maxFailedAttempts: payload.maxFailedAttempts,
+    });
 
     // Set userActionId on policy entity
     policy.setUserActionId(userActionId, principal.userId);
