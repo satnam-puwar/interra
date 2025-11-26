@@ -294,9 +294,6 @@ importers:
       '@intterra/errors':
         specifier: workspace:*
         version: link:../../lib/errors
-      '@intterra/event-log':
-        specifier: workspace:*
-        version: link:../../lib/event-log
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http

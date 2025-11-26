@@ -36,7 +36,7 @@ export class Coordinate extends ValueObject<CoordinateAttributes> {
 
     if (input.wkid === 4326) {
       const { lat, lon } = input.coordinate;
-      Coordinate.assertLatLon(lat, lon);
+      Coordinate.assertLatLon(lat, lon, true);
       const { x, y } = Coordinate.latLonToWebMercator(lon, lat);
       attrs = { x, y, lat, lon };
     } else {
@@ -107,11 +107,14 @@ export class Coordinate extends ValueObject<CoordinateAttributes> {
     return { lon, lat };
   }
 
-  private static assertLatLon(lat: number, lon: number): void {
+  private static assertLatLon(lat: number, lon: number, strict = false): void {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
       throw new Error('Invalid lat/lon values');
     }
-    if (lat < -90 || lat > 90) throw new Error('Latitude must be between -90 and 90');
+    const maxLat = strict ? 85.0511287798066 : 90;
+    if (lat < -maxLat || lat > maxLat) {
+      throw new Error(`Latitude must be between -${maxLat} and ${maxLat}`);
+    }
     if (lon < -180 || lon > 180) throw new Error('Longitude must be between -180 and 180');
   }
 }
