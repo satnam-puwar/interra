@@ -18,6 +18,7 @@ import type { InvitationTargetAudience, UserInvitationDetails } from '@domain/in
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
 import { ForbiddenError, UnprocessableEntityError, NotFoundError } from '@intterra/errors';
+import { GuestInvitation, Invitation } from '@domain/entities';
 
 export class PgInvitationRepo implements IInvitationRepository {
   private readonly _client: Kysely<IdentityDatabase>;
@@ -1019,6 +1020,195 @@ export class PgInvitationRepo implements IInvitationRepository {
           invitationIds.map(id => id.attributes.value),
         )
         .execute();
+    });
+  }
+
+  async getUserInvitationByToken(token: string): Promise<Invitation | null> {
+    const invitation = await this._client
+      .selectFrom('identity.invitations')
+      .where('token', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!invitation) {
+      return null;
+    }
+
+    return Invitation.create(
+      {
+        tenantId: new UUID(invitation.tenantId),
+        purpose: invitation.purpose ?? null,
+        token: invitation.token,
+        targetAudience: invitation.targetAudience as InvitationTargetAudience,
+        expiresAt: invitation.expiresAt,
+        revokedAt: invitation.revokedAt ?? null,
+        revokedBy: invitation.revokedBy ?? null,
+        lastUsedAt: invitation.lastUsedAt ?? null,
+        roleIds: [],
+        groupIds: [],
+      },
+      new UUID(invitation.createdBy),
+      new UUID(invitation.updatedBy),
+    );
+  }
+
+  async useInvitation(id: UUID, userId: UUID): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      await trx
+        .updateTable('identity.invitations')
+        .set({
+          lastUsedAt: new Date(),
+        })
+        .where('id', '=', id.attributes.value)
+        .where('isDeleted', '=', false)
+        .execute();
+
+      await trx
+        .insertInto('identity.invitation_usages')
+        .values({
+          invitationLinkId: id.attributes.value,
+          userId: userId.attributes.value,
+          createdBy: userId.attributes.value,
+          updatedBy: userId.attributes.value,
+          usedAt: new Date(),
+        })
+        .onConflict(oc => oc.columns(['invitationLinkId', 'userId']).doNothing())
+        .execute();
+    });
+  }
+
+  async getAllInvitationsForTenant(tenantId: UUID): Promise<Invitation[]> {
+    // Fetch all invitations for tenant
+    const rows = await this._client
+      .selectFrom('identity.invitations')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    if (rows.length === 0) return [];
+
+    const invitationIds = rows.map(r => r.id);
+
+    // Fetch all role mappings for these invitations in one query
+    const roleRows = await this._client
+      .selectFrom('identity.invitation_roles')
+      .where('invitationLinkId', 'in', invitationIds)
+      .select(['invitationLinkId', 'roleId'])
+      .execute();
+
+    // Fetch all group mappings for these invitations in one query
+    const groupRows = await this._client
+      .selectFrom('identity.invitation_groups')
+      .where('invitationLinkId', 'in', invitationIds)
+      .select(['invitationLinkId', 'groupId'])
+      .execute();
+
+    const roleMap = new Map<string, UUID[]>();
+    for (const r of roleRows) {
+      const arr = roleMap.get(r.invitationLinkId) ?? [];
+      arr.push(new UUID(r.roleId));
+      roleMap.set(r.invitationLinkId, arr);
+    }
+
+    const groupMap = new Map<string, UUID[]>();
+    for (const g of groupRows) {
+      const arr = groupMap.get(g.invitationLinkId) ?? [];
+      arr.push(new UUID(g.groupId));
+      groupMap.set(g.invitationLinkId, arr);
+    }
+
+    // Map DB rows to domain Invitation entities
+    return rows.map(row => {
+      const entity = Invitation.create(
+        {
+          tenantId: new UUID(row.tenantId),
+          purpose: row.purpose ?? null,
+          token: row.token,
+          targetAudience: row.targetAudience as InvitationTargetAudience,
+          expiresAt: row.expiresAt,
+          revokedAt: row.revokedAt ?? null,
+          revokedBy: row.revokedBy ?? null,
+          lastUsedAt: row.lastUsedAt ?? null,
+          roleIds: roleMap.get(row.id) ?? [],
+          groupIds: groupMap.get(row.id) ?? [],
+        },
+        new UUID(row.createdBy),
+        new UUID(row.updatedBy),
+      );
+
+      return entity;
+    });
+  }
+
+  async getAllGuestInvitationsForTenant(tenantId: UUID): Promise<GuestInvitation[]> {
+    // Fetch all guest invitations for tenant in one query
+    const rows = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .execute();
+
+    if (rows.length === 0) return [];
+
+    const invitationIds = rows.map(r => r.id);
+
+    // Fetch all role mappings for these invitations in one query
+    const roleRows = await this._client
+      .selectFrom('identity.guest_invitation_roles')
+      .where('guestInvitationId', 'in', invitationIds)
+      .select(['guestInvitationId', 'roleId'])
+      .execute();
+
+    // Fetch all group mappings for these invitations in one query
+    const groupRows = await this._client
+      .selectFrom('identity.guest_invitation_groups')
+      .where('guestInvitationId', 'in', invitationIds)
+      .select(['guestInvitationId', 'groupId'])
+      .execute();
+
+    // Build maps: invitationId -> [roleId]
+    const roleMap = new Map<string, UUID[]>();
+    for (const r of roleRows) {
+      const arr = roleMap.get(r.guestInvitationId) ?? [];
+      arr.push(new UUID(r.roleId));
+      roleMap.set(r.guestInvitationId, arr);
+    }
+
+    const groupMap = new Map<string, UUID[]>();
+    for (const g of groupRows) {
+      const arr = groupMap.get(g.guestInvitationId) ?? [];
+      arr.push(new UUID(g.groupId));
+      groupMap.set(g.guestInvitationId, arr);
+    }
+
+    // Map DB rows to domain entities (no per-row DB calls)
+    return rows.map(row => {
+      const entity = GuestInvitation.create(
+        {
+          tenantId: row.tenantId,
+          email: row.email,
+          token: row.token,
+          linkExpiresAt: row.linkExpiresAt,
+          accountExpiresAt: row.accountExpiresAt,
+          purpose: row.purpose ?? '',
+          acceptedAt: row.acceptedAt ?? null,
+          acceptedUserId: row.acceptedUserId != null && row.acceptedUserId !== '' ? new UUID(row.acceptedUserId) : null,
+          revokedAt: row.revokedAt ?? null,
+          revokedBy: row.revokedBy != null && row.revokedBy !== '' ? new UUID(row.revokedBy) : null,
+          emailVerificationToken: row.emailVerificationToken ?? null,
+        },
+        new UUID(row.createdBy),
+        new UUID(row.updatedBy),
+      );
+
+      // Attach only ids for roles/groups
+      entity.attributes.roleIds = roleMap.get(row.id) ?? [];
+      entity.attributes.groupIds = groupMap.get(row.id) ?? [];
+
+      return entity;
     });
   }
 

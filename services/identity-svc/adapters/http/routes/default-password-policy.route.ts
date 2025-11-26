@@ -1,6 +1,7 @@
 import { transformDefaultPasswordPolicyToDTO } from '@app/dtos/default-password-policy.dto';
 import type { UpdateDefaultPasswordPolicyPayload } from '@domain/interfaces/default-password-service';
 import type { Resource } from '@intterra/authz';
+import { NotFoundError } from '@intterra/errors';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
@@ -92,6 +93,7 @@ const defaultPasswordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInst
     async (request, reply) => {
       const { principal } = request;
       const result = await defaultPasswordPolicy.getDefaultPasswordPolicy(principal);
+      if (!result) throw new NotFoundError('Default password policy does not exist');
       return reply.code(200).send(transformDefaultPasswordPolicyToDTO(result));
     },
   );

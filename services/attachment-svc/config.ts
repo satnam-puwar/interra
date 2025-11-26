@@ -1,4 +1,6 @@
 import { ConfigurationError } from '@intterra/errors';
+import type { IntterraOpenAPIOptions } from '@intterra/http';
+import { getOpenApiInfoFromEnv } from '@intterra/http';
 
 /**
  * Environment configuration module for Attachment Service.
@@ -143,6 +145,9 @@ export interface ServiceConfig {
 
   // Logging
   logging: LoggingConfiguration;
+
+  // OpenAPI Configuration
+  openApi: IntterraOpenAPIOptions;
 }
 
 /**
@@ -244,12 +249,14 @@ export function loadEnvironment(): ServiceConfig {
     nodeEnv = 'development';
   }
 
+  const server = {
+    port,
+    nodeEnv,
+  };
+
   return {
     // Server Configuration
-    server: {
-      port,
-      nodeEnv,
-    },
+    server,
 
     // Database Configuration
     db: {
@@ -292,6 +299,9 @@ export function loadEnvironment(): ServiceConfig {
     logging: {
       logLevel: env.LOG_LEVEL?.trim() != null ? env.LOG_LEVEL.trim() : 'info',
     },
+
+    // OpenAPI Configuration
+    openApi: getOpenApiInfo(),
   };
 }
 
@@ -313,4 +323,19 @@ export function getConfigFromEnvironment(): ServiceConfig {
  */
 export function resetEnvironment(): void {
   environmentInstance = null;
+}
+
+export function getOpenApiInfo(): IntterraOpenAPIOptions {
+  // Open Api Configuration
+  const openApi = {
+    ...getOpenApiInfoFromEnv(),
+  };
+
+  openApi.info = {
+    ...openApi.info,
+    title: 'Attachment Service API',
+    description: 'Manages file attachments and metadata for the Horizon Platform',
+  };
+
+  return openApi;
 }

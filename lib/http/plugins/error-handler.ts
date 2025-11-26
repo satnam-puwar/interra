@@ -8,6 +8,7 @@ import {
   BadValueError,
   UnprocessableEntityError,
   IncorrectCurrentPasswordError,
+  GoneError,
 } from '@intterra/errors';
 
 interface ErrorResponse {
@@ -87,6 +88,14 @@ function mapErrorToResponse(error: Error): ErrorResponse {
       statusCode: 400,
       error: 'Bad Request',
       message: error.message || 'Invalid value provided',
+    };
+  }
+
+  if (error instanceof GoneError) {
+    return {
+      statusCode: 410,
+      error: 'Gone',
+      message: error.message || 'The requested resource is no longer available',
     };
   }
 

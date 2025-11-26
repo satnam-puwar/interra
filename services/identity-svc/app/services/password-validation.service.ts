@@ -2,7 +2,7 @@ import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
 import type { PasswordValidationResult, ValidationPolicy } from '@domain/interfaces/password-validation-service';
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, ConfigurationError } from '@intterra/errors';
 
 export class PasswordValidationService {
   constructor(
@@ -27,9 +27,10 @@ export class PasswordValidationService {
     } else {
       // Fall back to default policy if tenant policy hasn't been materialized yet
       const defaultPolicy = await this.defaultPasswordPolicyRepo.get();
+      if (!defaultPolicy) throw new ConfigurationError('Default password policy is not configured');
       policy = {
         minLength: defaultPolicy.attributes.minLength,
-        maxLength: defaultPolicy.attributes.maxLength ?? null,
+        maxLength: defaultPolicy.attributes.maxLength,
         requireUppercase: defaultPolicy.attributes.requireUppercase,
         requireLowercase: defaultPolicy.attributes.requireLowercase,
         requireNumber: defaultPolicy.attributes.requireNumber,
@@ -43,7 +44,7 @@ export class PasswordValidationService {
     if (password.length < policy.minLength) {
       errors.push(`Password must be at least ${policy.minLength} characters long`);
     }
-    if (policy.maxLength !== null && policy.maxLength > 0 && password.length > policy.maxLength) {
+    if (policy.maxLength !== undefined && policy.maxLength > 0 && password.length > policy.maxLength) {
       errors.push(`Password must be at most ${policy.maxLength} characters long`);
     }
 
