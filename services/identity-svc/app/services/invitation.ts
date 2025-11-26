@@ -141,6 +141,11 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('Account expiry date must be a valid future date');
     }
 
+    // Account expiry must be later than link expiry
+    if (accountExpiry <= linkExpiry) {
+      throw new BadValueError('Account expiry date must be later than link expiry date');
+    }
+
     const guestInvitations: GuestInvitationDetails[] = [];
     const invitationUrls: Array<{ email: string; url: string }> = [];
 
