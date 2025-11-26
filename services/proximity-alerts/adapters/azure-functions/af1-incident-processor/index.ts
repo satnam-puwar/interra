@@ -4,6 +4,7 @@
 
 // Use TypeScript ESM-style imports; esbuild will transpile to CJS for the Functions host
 import { app, trigger, type InvocationContext } from '@azure/functions';
+import type { ServiceBusReceivedMessage as ServiceBusMessage } from '@azure/service-bus';
 import pino from 'pino';
 import { createProximityAlertsContainer, disposeContainer, type ProximityAlertsDIContainer } from '@src/di';
 import { ConfigurationError } from '@intterra/errors';
@@ -156,7 +157,6 @@ export const processIncidentEventsHandler = async (
 
 // Define a Service Bus queue trigger using the v4 code-first generic interface
 const sbTrigger = trigger.serviceBusQueue({
-  name: 'events',
   queueName: '%SB_INCIDENTS_QUEUE%',
   connection: 'SB_CONN',
 });

@@ -1,37 +1,20 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { InvocationContext } from '@azure/functions';
+import type { ServiceBusReceivedMessage as ServiceBusMessage } from '@azure/service-bus';
 import type { ProximityAlertsDIContainer } from '@src/di';
 import type * as DiModule from '@src/di';
 
 // Mock @azure/functions so the handler can import without the real package
+// Provide the specific trigger.serviceBusQueue factory that the entrypoint uses
 vi.mock('@azure/functions', () => {
   return {
     app: { generic: vi.fn() },
-    trigger: { generic: vi.fn((cfg: unknown) => cfg) },
+    trigger: { serviceBusQueue: vi.fn((cfg: unknown) => cfg) },
   };
 });
 
 // Mock DI container creation to avoid requiring full infrastructure
-const mockContainer: ProximityAlertsDIContainer = {
-  db: {} as any,
-  databaseService: { close: vi.fn() } as any,
-  redisService: { close: vi.fn() } as any,
-  locationEventPublisher: { close: vi.fn() } as any,
-  incidentRepository: {} as any,
-  locationOfInterestRepository: {} as any,
-  reverseGeofenceIndexRepository: {} as any,
-  userPerimeterStateRepository: {} as any,
-  notificationJobRepository: {} as any,
-  notificationHistoryRepository: {} as any,
-  incidentPerimeterService: {} as any,
-  reverseGeofenceService: {} as any,
-  rgiIndexService: {} as any,
-  incidentRGIReindexService: {} as any,
-  perimeterStateService: {} as any,
-  locationProcessorService: {} as any,
-  loiUpdateProcessorService: {} as any,
-  notificationQueueService: {} as any,
-};
+const mockContainer = {} as unknown as ProximityAlertsDIContainer;
 
 let createContainerCallCount = 0;
 vi.mock('@src/di', async () => {
@@ -50,6 +33,8 @@ vi.mock('@src/di', async () => {
 
 describe('processIncidentEventsHandler', () => {
   let mockContext: InvocationContext;
+
+  const asSBArray = (arr: unknown[]): ServiceBusMessage[] => arr as unknown as ServiceBusMessage[];
 
   beforeEach(() => {
     createContainerCallCount = 0;
@@ -72,7 +57,7 @@ describe('processIncidentEventsHandler', () => {
 
   it('should handle empty events array', async () => {
     const { processIncidentEventsHandler } = await import('./index');
-    await expect(processIncidentEventsHandler([], mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray([]), mockContext)).resolves.not.toThrow();
   });
 
   it('should validate and process valid incident events', async () => {
@@ -99,7 +84,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), mockContext)).resolves.not.toThrow();
   });
 
   it('should skip invalid JSON events', async () => {
@@ -117,7 +102,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), mockContext)).resolves.not.toThrow();
   });
 
   it('should reject events that fail schema validation', async () => {
@@ -152,7 +137,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), mockContext)).resolves.not.toThrow();
   });
 
   it('should handle events without body property', async () => {
@@ -167,7 +152,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), mockContext)).resolves.not.toThrow();
   });
 
   it('should initialize DI container only once across multiple invocations', async () => {
@@ -183,15 +168,15 @@ describe('processIncidentEventsHandler', () => {
     };
 
     // First invocation
-    await processIncidentEventsHandler([validEvent], mockContext);
+    await processIncidentEventsHandler(asSBArray([validEvent]), mockContext);
     expect(createContainerCallCount).toBe(1);
 
     // Second invocation - should reuse container
-    await processIncidentEventsHandler([validEvent], mockContext);
+    await processIncidentEventsHandler(asSBArray([validEvent]), mockContext);
     expect(createContainerCallCount).toBe(1);
 
     // Third invocation - should still reuse container
-    await processIncidentEventsHandler([validEvent], mockContext);
+    await processIncidentEventsHandler(asSBArray([validEvent]), mockContext);
     expect(createContainerCallCount).toBe(1);
   });
 
@@ -213,7 +198,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, contextWithPartition)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), contextWithPartition)).resolves.not.toThrow();
   });
 
   it('should handle context with partitionId in bindingData', async () => {
@@ -238,7 +223,7 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, contextWithBindingPartition)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), contextWithBindingPartition)).resolves.not.toThrow();
   });
 
   it('should handle context without partitionId', async () => {
@@ -255,6 +240,6 @@ describe('processIncidentEventsHandler', () => {
       },
     ];
 
-    await expect(processIncidentEventsHandler(events, mockContext)).resolves.not.toThrow();
+    await expect(processIncidentEventsHandler(asSBArray(events), mockContext)).resolves.not.toThrow();
   });
 });
