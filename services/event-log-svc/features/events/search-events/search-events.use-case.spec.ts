@@ -133,8 +133,8 @@ describe('SearchEvents Use Case', () => {
         testTenantId,
       );
 
-      expect(result.result.data).toHaveLength(2);
-      expect(result.result.pagination.totalCount).toBe(2);
+      expect(result.data).toHaveLength(2);
+      expect(result.pagination.totalCount).toBe(2);
     });
 
     it('should use resolved tenant ID from context', async () => {
@@ -178,9 +178,9 @@ describe('SearchEvents Use Case', () => {
 
       const result = await useCase.handle(mockCtx, validRequest);
 
-      expect(result.result.data).toHaveLength(0);
-      expect(result.result.pagination.totalCount).toBe(0);
-      expect(result.result.pagination.hasMore).toBe(false);
+      expect(result.data).toHaveLength(0);
+      expect(result.pagination.totalCount).toBe(0);
+      expect(result.pagination.hasMore).toBe(false);
     });
   });
 
@@ -351,8 +351,8 @@ describe('SearchEvents Use Case', () => {
         testTenantId,
       );
 
-      expect(result.result.pagination.hasMore).toBe(true);
-      expect(result.result.pagination.nextCursor).toBeDefined();
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBeDefined();
     });
   });
 
@@ -403,7 +403,7 @@ describe('SearchEvents Use Case', () => {
       const result = await useCase.handle(mockCtx, request);
 
       expect(mockPIIHandler.applyPIIHandling).toHaveBeenCalledWith(mockEvent, 'masked');
-      expect(result.result.data[0].eventData).toEqual(maskedEvent.eventData);
+      expect(result.data[0].eventData).toEqual(maskedEvent.eventData);
     });
 
     it('should apply partial PII handling', async () => {
@@ -436,7 +436,7 @@ describe('SearchEvents Use Case', () => {
       const result = await useCase.handle(mockCtx, request);
 
       expect(mockPIIHandler.applyPIIHandling).toHaveBeenCalledWith(mockEvent, 'partial');
-      expect(result.result.data[0].eventData).toEqual(partialEvent.eventData);
+      expect(result.data[0].eventData).toEqual(partialEvent.eventData);
     });
 
     it('should apply decrypted PII handling', async () => {
@@ -460,7 +460,7 @@ describe('SearchEvents Use Case', () => {
       const result = await useCase.handle(mockCtx, request);
 
       expect(mockPIIHandler.applyPIIHandling).toHaveBeenCalledWith(mockEvent, 'decrypted');
-      expect(result.result.data[0].eventData).toEqual(mockEvent.eventData);
+      expect(result.data[0].eventData).toEqual(mockEvent.eventData);
     });
 
     it('should apply PII handling to all events in result', async () => {
@@ -621,10 +621,10 @@ describe('SearchEvents Use Case', () => {
 
       const result = await useCase.handle(mockCtx, request);
 
-      expect(result.result.data).toHaveLength(10);
-      expect(result.result.pagination.hasMore).toBe(true);
-      expect(result.result.pagination.nextCursor).toBe('cursor-page-2');
-      expect(result.result.pagination.totalCount).toBe(25);
+      expect(result.data).toHaveLength(10);
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBe('cursor-page-2');
+      expect(result.pagination.totalCount).toBe(25);
     });
 
     it('should handle last page of results', async () => {
@@ -658,9 +658,9 @@ describe('SearchEvents Use Case', () => {
 
       const result = await useCase.handle(mockCtx, request);
 
-      expect(result.result.data).toHaveLength(5);
-      expect(result.result.pagination.hasMore).toBe(false);
-      expect(result.result.pagination.nextCursor).toBeUndefined();
+      expect(result.data).toHaveLength(5);
+      expect(result.pagination.hasMore).toBe(false);
+      expect(result.pagination.nextCursor).toBeUndefined();
     });
   });
 });

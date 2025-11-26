@@ -12,9 +12,7 @@ export type Request = {
   criteria: EventTypeSearchCriteria;
 };
 
-export type Response = {
-  result: PaginatedResult<EventType>;
-};
+export type Response = PaginatedResult<EventType>;
 
 export type Deps = {
   eventTypeRepository: IEventTypeRepository;
@@ -40,9 +38,7 @@ export class GetEventTypes implements KeyedUseCase<Ctx, typeof key, Request, Res
     };
 
     // Fetch from repository
-    const result = await eventTypeRepository.findMany(tenantScopedCriteria, resolvedTenantId);
-
-    return { result };
+    return await eventTypeRepository.findMany(tenantScopedCriteria, resolvedTenantId);
   };
 
   /**

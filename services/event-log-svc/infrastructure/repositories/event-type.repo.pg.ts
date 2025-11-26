@@ -126,7 +126,6 @@ export class PgEventTypeRepository implements IEventTypeRepository {
   async findMany(criteria: EventTypeSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventType>> {
     let query = this.db
       .selectFrom('event_log.event_types')
-      .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false)
       .orderBy('createdAt', 'desc');
@@ -147,7 +146,10 @@ export class PgEventTypeRepository implements IEventTypeRepository {
     }
 
     // Limit results (add 1 to check if there are more)
-    const results = await query.limit(criteria.limit + 1).execute();
+    const results = await query
+      .selectAll()
+      .limit(criteria.limit + 1)
+      .execute();
 
     const hasMore = results.length > criteria.limit;
     const data = hasMore ? results.slice(0, criteria.limit) : results;
@@ -159,10 +161,21 @@ export class PgEventTypeRepository implements IEventTypeRepository {
         })
       : '';
 
+    let totalCount = data.length;
+
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
+
     return {
       data: data.map(result => PgEventTypeRepository.mapToEventType(result)),
-      hasMore,
-      nextCursor,
+      pagination: {
+        limit: criteria.limit,
+        hasMore,
+        totalCount,
+        ...(nextCursor !== undefined ? { nextCursor } : {}),
+      },
     };
   }
 

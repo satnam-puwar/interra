@@ -99,6 +99,10 @@ export interface EventTypeSearchCriteria {
 
 export interface PaginatedResult<T> {
   data: T[];
-  nextCursor?: string;
-  hasMore: boolean;
+  pagination: {
+    limit: number;
+    hasMore: boolean;
+    nextCursor?: string | undefined;
+    totalCount?: number | undefined;
+  };
 }

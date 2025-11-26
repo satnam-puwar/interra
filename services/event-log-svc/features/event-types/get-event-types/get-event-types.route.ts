@@ -98,7 +98,7 @@ export const getEventTypesRoute: FastifyPluginCallback<GetEventTypesRouteOptions
       };
 
       // Execute use case through mediator
-      const { result } = await mediator.execute('event-type.get-many', ctx, { criteria });
+      const result = await mediator.execute('event-type.get-many', ctx, { criteria });
 
       return reply.send({
         success: true,
@@ -117,9 +117,9 @@ export const getEventTypesRoute: FastifyPluginCallback<GetEventTypesRouteOptions
           updatedBy: eventType.updatedBy.attributes.value,
         })),
         pagination: {
-          limit: result.pageSize,
-          hasMore: result.hasMore,
-          nextCursor: result.nextCursor,
+          limit: result.pagination.limit,
+          hasMore: result.pagination.hasMore,
+          nextCursor: result.pagination.nextCursor,
           totalCount: result.pagination.totalCount,
         },
         meta: {

@@ -14,9 +14,7 @@ export type Request = {
   piiLevel: 'masked' | 'partial' | 'decrypted';
 };
 
-export type Response = {
-  result: PaginatedResult<EventLog>;
-};
+export type Response = PaginatedResult<EventLog>;
 
 export type Deps = {
   eventLogRepository: IEventLogRepository;
@@ -50,10 +48,8 @@ export class SearchEvents implements KeyedUseCase<Ctx, typeof key, Request, Resp
     const processedEvents = events.data.map(event => piiHandler.applyPIIHandling(event, piiLevel));
 
     return {
-      result: {
-        ...events,
-        data: processedEvents,
-      },
+      ...events,
+      data: processedEvents,
     };
   };
 

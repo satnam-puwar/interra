@@ -120,7 +120,7 @@ export const searchEventsRoute: FastifyPluginCallback<SearchEventsRouteOptions> 
       };
 
       // Execute use case through mediator
-      const { result } = await mediator.execute('event.search', ctx, {
+      const result = await mediator.execute('event.search', ctx, {
         criteria,
         piiLevel: query.piiLevel ?? 'masked',
       });
