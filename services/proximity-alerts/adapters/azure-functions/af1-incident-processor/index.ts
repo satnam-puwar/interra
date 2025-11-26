@@ -152,10 +152,8 @@ export const processIncidentEventsHandler = async (events: unknown[], context: I
 };
 
 // Define a Service Bus queue trigger using the v4 code-first generic interface
-const sbTrigger = trigger.generic({
-  type: 'serviceBusTrigger',
+const sbTrigger = trigger.serviceBusQueue({
   name: 'events',
-  direction: 'in',
   queueName: '%SB_INCIDENTS_QUEUE%',
   connection: 'SB_CONN',
 });
