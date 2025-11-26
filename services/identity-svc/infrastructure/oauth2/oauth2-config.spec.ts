@@ -1,30 +1,58 @@
 import { ConfigurationError } from '@intterra/errors';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { getExternalauthConfig } from './oauth2-config';
 
 describe('getExternalauthConfig', () => {
-  const originalEnv = process.env;
+  const baseEnv = {
+    EXTERNALAUTH_BASE_URL: 'https://auth.example.com',
+    EXTERNALAUTH_CLIENT_ID: 'test-client-id',
+    EXTERNALAUTH_CLIENT_SECRET: 'test-client-secret',
+    EXTERNALAUTH_REDIRECT_URI: 'https://app.example.com/callback',
+    EXTERNALAUTH_API_KEY: 'test-api-key',
+    EXTERNALAUTH_SUPER_KEY: 'test-super-key',
+  };
 
-  beforeEach(() => {
-    // Reset environment before each test
-    process.env = { ...originalEnv };
+  const stubEnv = (env: Record<string, string | undefined>): void => {
+    // First, unset all baseEnv keys to ensure clean state
+    for (const key of Object.keys(baseEnv)) {
+      if (!(key in env)) {
+        vi.stubEnv(key, undefined);
+      }
+    }
+    // Also unset optional template ID keys if not provided
+    const optionalTemplateKeys = [
+      'MAGIC_LOGIN_TEMPLATE_ID',
+      'LOGIN_NOTIFICATION_TEMPLATE_ID',
+      'PASSWORD_RESET_TEMPLATE_ID',
+      'PASSWORD_CHANGE_TEMPLATE_ID',
+      'ACCOUNT_REENABLED_TEMPLATE_ID',
+      'ACCOUNT_DISABLED_TEMPLATE_ID',
+    ];
+    for (const key of optionalTemplateKeys) {
+      if (!(key in env)) {
+        vi.stubEnv(key, undefined);
+      }
+    }
+    // Then set the provided values
+    for (const [key, value] of Object.entries(env)) {
+      vi.stubEnv(key, value);
+    }
+  };
 
-    // Set required environment variables
-    process.env.EXTERNALAUTH_BASE_URL = 'https://auth.example.com';
-    process.env.EXTERNALAUTH_CLIENT_ID = 'test-client-id';
-    process.env.EXTERNALAUTH_CLIENT_SECRET = 'test-client-secret';
-    process.env.EXTERNALAUTH_REDIRECT_URI = 'https://app.example.com/callback';
-    process.env.EXTERNALAUTH_API_KEY = 'test-api-key';
-    process.env.EXTERNALAUTH_SUPER_KEY = 'test-super-key';
-  });
-
-  afterEach(() => {
-    // Restore original environment
-    process.env = originalEnv;
-  });
+  const omitKeys = <T extends Record<string, unknown>>(
+    obj: T,
+    ...keys: (keyof T)[]
+  ): Omit<T, (typeof keys)[number]> => {
+    const result = { ...obj };
+    for (const key of keys) {
+      delete result[key];
+    }
+    return result;
+  };
 
   describe('successful configuration', () => {
     it('should return config with all required fields', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('https://auth.example.com');
@@ -36,6 +64,7 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should set optional template IDs to null when not provided', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       expect(config.magicLoginTemplateId).toBeNull();
@@ -47,13 +76,15 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should include optional template IDs when provided', () => {
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = 'magic-login-template';
-      process.env.LOGIN_NOTIFICATION_TEMPLATE_ID = 'login-notification-template';
-      process.env.PASSWORD_RESET_TEMPLATE_ID = 'password-reset-template';
-      process.env.PASSWORD_CHANGE_TEMPLATE_ID = 'password-change-template';
-      process.env.ACCOUNT_REENABLED_TEMPLATE_ID = 'account-reenabled-template';
-      process.env.ACCOUNT_DISABLED_TEMPLATE_ID = 'account-disabled-template';
-
+      stubEnv({
+        ...baseEnv,
+        MAGIC_LOGIN_TEMPLATE_ID: 'magic-login-template',
+        LOGIN_NOTIFICATION_TEMPLATE_ID: 'login-notification-template',
+        PASSWORD_RESET_TEMPLATE_ID: 'password-reset-template',
+        PASSWORD_CHANGE_TEMPLATE_ID: 'password-change-template',
+        ACCOUNT_REENABLED_TEMPLATE_ID: 'account-reenabled-template',
+        ACCOUNT_DISABLED_TEMPLATE_ID: 'account-disabled-template',
+      });
       const config = getExternalauthConfig();
 
       expect(config.magicLoginTemplateId).toBe('magic-login-template');
@@ -65,10 +96,11 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle mixed optional and required fields', () => {
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = 'magic-template';
-      process.env.PASSWORD_RESET_TEMPLATE_ID = 'reset-template';
-      // Other optional fields remain undefined
-
+      stubEnv({
+        ...baseEnv,
+        MAGIC_LOGIN_TEMPLATE_ID: 'magic-template',
+        PASSWORD_RESET_TEMPLATE_ID: 'reset-template',
+      });
       const config = getExternalauthConfig();
 
       expect(config.magicLoginTemplateId).toBe('magic-template');
@@ -79,13 +111,15 @@ describe('getExternalauthConfig', () => {
       expect(config.accountDisabledTemplateId).toBeNull();
     });
 
-    it('should handle empty string values for optional fields as null', () => {
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = '';
-      process.env.PASSWORD_RESET_TEMPLATE_ID = '';
-
+    it('should preserve empty string values for optional fields', () => {
+      stubEnv({
+        ...baseEnv,
+        MAGIC_LOGIN_TEMPLATE_ID: '',
+        PASSWORD_RESET_TEMPLATE_ID: '',
+      });
       const config = getExternalauthConfig();
 
-      // Empty strings are falsy and should result in null due to ?? operator
+      // The ?? operator only treats null and undefined as nullish, so empty strings remain unchanged
       expect(config.magicLoginTemplateId).toBe('');
       expect(config.passwordResetTemplateId).toBe('');
     });
@@ -93,51 +127,49 @@ describe('getExternalauthConfig', () => {
 
   describe('missing required fields', () => {
     it('should throw ConfigurationError when EXTERNALAUTH_BASE_URL is missing', () => {
-      delete process.env.EXTERNALAUTH_BASE_URL;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_BASE_URL'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_BASE_URL is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_CLIENT_ID is missing', () => {
-      delete process.env.EXTERNALAUTH_CLIENT_ID;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_CLIENT_ID'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_CLIENT_ID is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_CLIENT_SECRET is missing', () => {
-      delete process.env.EXTERNALAUTH_CLIENT_SECRET;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_CLIENT_SECRET'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_CLIENT_SECRET is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_REDIRECT_URI is missing', () => {
-      delete process.env.EXTERNALAUTH_REDIRECT_URI;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_REDIRECT_URI'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_REDIRECT_URI is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_API_KEY is missing', () => {
-      delete process.env.EXTERNALAUTH_API_KEY;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_API_KEY'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_API_KEY is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_SUPER_KEY is missing', () => {
-      delete process.env.EXTERNALAUTH_SUPER_KEY;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_SUPER_KEY'));
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_SUPER_KEY is required');
     });
 
     it('should throw on first missing required field in validation order', () => {
-      delete process.env.EXTERNALAUTH_BASE_URL;
-      delete process.env.EXTERNALAUTH_CLIENT_ID;
-      delete process.env.EXTERNALAUTH_CLIENT_SECRET;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_BASE_URL', 'EXTERNALAUTH_CLIENT_ID', 'EXTERNALAUTH_CLIENT_SECRET'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_BASE_URL is required');
     });
@@ -145,9 +177,11 @@ describe('getExternalauthConfig', () => {
 
   describe('edge cases', () => {
     it('should handle whitespace in required fields', () => {
-      process.env.EXTERNALAUTH_BASE_URL = '  https://auth.example.com  ';
-      process.env.EXTERNALAUTH_CLIENT_ID = '  client-id  ';
-
+      stubEnv({
+        ...baseEnv,
+        EXTERNALAUTH_BASE_URL: '  https://auth.example.com  ',
+        EXTERNALAUTH_CLIENT_ID: '  client-id  ',
+      });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('  https://auth.example.com  ');
@@ -155,9 +189,11 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle special characters in configuration values', () => {
-      process.env.EXTERNALAUTH_CLIENT_SECRET = 'secret!@#$%^&*()_+-=[]{}|;:,.<>?';
-      process.env.EXTERNALAUTH_API_KEY = 'key~`\\"\'/';
-
+      stubEnv({
+        ...baseEnv,
+        EXTERNALAUTH_CLIENT_SECRET: 'secret!@#$%^&*()_+-=[]{}|;:,.<>?',
+        EXTERNALAUTH_API_KEY: 'key~`\\"\'/',
+      });
       const config = getExternalauthConfig();
 
       expect(config.clientSecret).toBe('secret!@#$%^&*()_+-=[]{}|;:,.<>?');
@@ -166,8 +202,10 @@ describe('getExternalauthConfig', () => {
 
     it('should handle very long values', () => {
       const longValue = 'a'.repeat(1000);
-      process.env.EXTERNALAUTH_CLIENT_SECRET = longValue;
-
+      stubEnv({
+        ...baseEnv,
+        EXTERNALAUTH_CLIENT_SECRET: longValue,
+      });
       const config = getExternalauthConfig();
 
       expect(config.clientSecret).toBe(longValue);
@@ -175,9 +213,11 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle URLs with various protocols and paths', () => {
-      process.env.EXTERNALAUTH_BASE_URL = 'http://localhost:3000/auth/v1';
-      process.env.EXTERNALAUTH_REDIRECT_URI = 'https://app.example.com:8080/callback?state=123';
-
+      stubEnv({
+        ...baseEnv,
+        EXTERNALAUTH_BASE_URL: 'http://localhost:3000/auth/v1',
+        EXTERNALAUTH_REDIRECT_URI: 'https://app.example.com:8080/callback?state=123',
+      });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('http://localhost:3000/auth/v1');
@@ -185,8 +225,10 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle unicode characters in template IDs', () => {
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = 'template-魔法-登录-🔐';
-
+      stubEnv({
+        ...baseEnv,
+        MAGIC_LOGIN_TEMPLATE_ID: 'template-魔法-登录-🔐',
+      });
       const config = getExternalauthConfig();
 
       expect(config.magicLoginTemplateId).toBe('template-魔法-登录-🔐');
@@ -195,6 +237,7 @@ describe('getExternalauthConfig', () => {
 
   describe('configuration object structure', () => {
     it('should return an object with all expected properties', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       expect(config).toHaveProperty('baseUrl');
@@ -212,6 +255,7 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should return a new object on each call', () => {
+      stubEnv(baseEnv);
       const config1 = getExternalauthConfig();
       const config2 = getExternalauthConfig();
 
@@ -220,6 +264,7 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should not expose process.env object directly', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       expect(config).not.toBe(process.env);
@@ -230,6 +275,7 @@ describe('getExternalauthConfig', () => {
 
   describe('multiple invocations', () => {
     it('should return consistent results on multiple calls', () => {
+      stubEnv(baseEnv);
       const config1 = getExternalauthConfig();
       const config2 = getExternalauthConfig();
       const config3 = getExternalauthConfig();
@@ -239,10 +285,14 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should reflect environment changes between calls', () => {
+      stubEnv(baseEnv);
       const config1 = getExternalauthConfig();
       expect(config1.baseUrl).toBe('https://auth.example.com');
 
-      process.env.EXTERNALAUTH_BASE_URL = 'https://new-auth.example.com';
+      stubEnv({
+        ...baseEnv,
+        EXTERNALAUTH_BASE_URL: 'https://new-auth.example.com',
+      });
 
       const config2 = getExternalauthConfig();
       expect(config2.baseUrl).toBe('https://new-auth.example.com');
@@ -251,6 +301,7 @@ describe('getExternalauthConfig', () => {
 
   describe('type safety', () => {
     it('should return config with correct property types', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       expect(typeof config.baseUrl).toBe('string');
@@ -262,6 +313,7 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should have null or string for optional template IDs', () => {
+      stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
       const optionalFields = [
@@ -281,42 +333,37 @@ describe('getExternalauthConfig', () => {
 
   describe('validation order', () => {
     it('should validate EXTERNALAUTH_BASE_URL first', () => {
-      delete process.env.EXTERNALAUTH_BASE_URL;
-      delete process.env.EXTERNALAUTH_CLIENT_ID;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_BASE_URL', 'EXTERNALAUTH_CLIENT_ID'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_BASE_URL is required');
     });
 
     it('should validate EXTERNALAUTH_CLIENT_ID second', () => {
-      delete process.env.EXTERNALAUTH_CLIENT_ID;
-      delete process.env.EXTERNALAUTH_CLIENT_SECRET;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_CLIENT_ID', 'EXTERNALAUTH_CLIENT_SECRET'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_CLIENT_ID is required');
     });
 
     it('should validate EXTERNALAUTH_CLIENT_SECRET third', () => {
-      delete process.env.EXTERNALAUTH_CLIENT_SECRET;
-      delete process.env.EXTERNALAUTH_REDIRECT_URI;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_CLIENT_SECRET', 'EXTERNALAUTH_REDIRECT_URI'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_CLIENT_SECRET is required');
     });
 
     it('should validate EXTERNALAUTH_REDIRECT_URI fourth', () => {
-      delete process.env.EXTERNALAUTH_REDIRECT_URI;
-      delete process.env.EXTERNALAUTH_API_KEY;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_REDIRECT_URI', 'EXTERNALAUTH_API_KEY'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_REDIRECT_URI is required');
     });
 
     it('should validate EXTERNALAUTH_API_KEY fifth', () => {
-      delete process.env.EXTERNALAUTH_API_KEY;
-      delete process.env.EXTERNALAUTH_SUPER_KEY;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_API_KEY', 'EXTERNALAUTH_SUPER_KEY'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_API_KEY is required');
     });
 
     it('should validate EXTERNALAUTH_SUPER_KEY last', () => {
-      delete process.env.EXTERNALAUTH_SUPER_KEY;
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_SUPER_KEY'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_SUPER_KEY is required');
     });
@@ -324,15 +371,16 @@ describe('getExternalauthConfig', () => {
 
   describe('real-world scenarios', () => {
     it('should handle production-like configuration', () => {
-      process.env.EXTERNALAUTH_BASE_URL = 'https://auth.production.company.com';
-      process.env.EXTERNALAUTH_CLIENT_ID = 'prod-client-a1b2c3d4';
-      process.env.EXTERNALAUTH_CLIENT_SECRET = 'prod-secret-x9y8z7w6v5u4t3s2r1';
-      process.env.EXTERNALAUTH_REDIRECT_URI = 'https://app.production.company.com/auth/callback';
-      process.env.EXTERNALAUTH_API_KEY = 'prod-api-key-abcdef123456';
-      process.env.EXTERNALAUTH_SUPER_KEY = 'prod-super-key-xyz789';
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = 'template_magic_login_v2';
-      process.env.PASSWORD_RESET_TEMPLATE_ID = 'template_password_reset_v2';
-
+      stubEnv({
+        EXTERNALAUTH_BASE_URL: 'https://auth.production.company.com',
+        EXTERNALAUTH_CLIENT_ID: 'prod-client-a1b2c3d4',
+        EXTERNALAUTH_CLIENT_SECRET: 'prod-secret-x9y8z7w6v5u4t3s2r1',
+        EXTERNALAUTH_REDIRECT_URI: 'https://app.production.company.com/auth/callback',
+        EXTERNALAUTH_API_KEY: 'prod-api-key-abcdef123456',
+        EXTERNALAUTH_SUPER_KEY: 'prod-super-key-xyz789',
+        MAGIC_LOGIN_TEMPLATE_ID: 'template_magic_login_v2',
+        PASSWORD_RESET_TEMPLATE_ID: 'template_password_reset_v2',
+      });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('https://auth.production.company.com');
@@ -342,13 +390,14 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle development-like configuration', () => {
-      process.env.EXTERNALAUTH_BASE_URL = 'http://localhost:8080';
-      process.env.EXTERNALAUTH_CLIENT_ID = 'dev-client';
-      process.env.EXTERNALAUTH_CLIENT_SECRET = 'dev-secret';
-      process.env.EXTERNALAUTH_REDIRECT_URI = 'http://localhost:3000/callback';
-      process.env.EXTERNALAUTH_API_KEY = 'dev-api-key';
-      process.env.EXTERNALAUTH_SUPER_KEY = 'dev-super-key';
-
+      stubEnv({
+        EXTERNALAUTH_BASE_URL: 'http://localhost:8080',
+        EXTERNALAUTH_CLIENT_ID: 'dev-client',
+        EXTERNALAUTH_CLIENT_SECRET: 'dev-secret',
+        EXTERNALAUTH_REDIRECT_URI: 'http://localhost:3000/callback',
+        EXTERNALAUTH_API_KEY: 'dev-api-key',
+        EXTERNALAUTH_SUPER_KEY: 'dev-super-key',
+      });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('http://localhost:8080');
@@ -357,19 +406,20 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should handle staging environment configuration', () => {
-      process.env.EXTERNALAUTH_BASE_URL = 'https://auth.staging.company.com';
-      process.env.EXTERNALAUTH_CLIENT_ID = 'staging-client-id';
-      process.env.EXTERNALAUTH_CLIENT_SECRET = 'staging-client-secret';
-      process.env.EXTERNALAUTH_REDIRECT_URI = 'https://app.staging.company.com/callback';
-      process.env.EXTERNALAUTH_API_KEY = 'staging-api-key';
-      process.env.EXTERNALAUTH_SUPER_KEY = 'staging-super-key';
-      process.env.MAGIC_LOGIN_TEMPLATE_ID = 'staging_magic_login';
-      process.env.LOGIN_NOTIFICATION_TEMPLATE_ID = 'staging_login_notification';
-      process.env.PASSWORD_RESET_TEMPLATE_ID = 'staging_password_reset';
-      process.env.PASSWORD_CHANGE_TEMPLATE_ID = 'staging_password_change';
-      process.env.ACCOUNT_REENABLED_TEMPLATE_ID = 'staging_account_reenabled';
-      process.env.ACCOUNT_DISABLED_TEMPLATE_ID = 'staging_account_disabled';
-
+      stubEnv({
+        EXTERNALAUTH_BASE_URL: 'https://auth.staging.company.com',
+        EXTERNALAUTH_CLIENT_ID: 'staging-client-id',
+        EXTERNALAUTH_CLIENT_SECRET: 'staging-client-secret',
+        EXTERNALAUTH_REDIRECT_URI: 'https://app.staging.company.com/callback',
+        EXTERNALAUTH_API_KEY: 'staging-api-key',
+        EXTERNALAUTH_SUPER_KEY: 'staging-super-key',
+        MAGIC_LOGIN_TEMPLATE_ID: 'staging_magic_login',
+        LOGIN_NOTIFICATION_TEMPLATE_ID: 'staging_login_notification',
+        PASSWORD_RESET_TEMPLATE_ID: 'staging_password_reset',
+        PASSWORD_CHANGE_TEMPLATE_ID: 'staging_password_change',
+        ACCOUNT_REENABLED_TEMPLATE_ID: 'staging_account_reenabled',
+        ACCOUNT_DISABLED_TEMPLATE_ID: 'staging_account_disabled',
+      });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('https://auth.staging.company.com');

@@ -82,8 +82,8 @@ export class User2FaService implements IUser2FaService {
       throw new NotFoundError('User not found');
     }
 
-    if (userData === undefined || userData === null) {
-      throw new NotFoundError('User not found');
+    if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
+      throw new BadValueError('User authentication ID is missing');
     }
 
     const activateRequest: User2FaActivateRequest = {
@@ -110,6 +110,10 @@ export class User2FaService implements IUser2FaService {
     const userData = await this.userRepo.getById(principal.userId);
     if (userData === undefined || userData === null) {
       throw new NotFoundError('User not found');
+    }
+
+    if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
+      throw new BadValueError('User authentication ID is missing');
     }
 
     const deactivateRequest: User2FaDeactivateRequest = {
