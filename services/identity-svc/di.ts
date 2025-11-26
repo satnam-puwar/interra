@@ -234,7 +234,7 @@ export async function createIdentityServiceContainer({
   const loginPolicyService = new LoginPolicyService(
     authorizationService,
     loginPolicyRepo,
-    tenantService,
+    tenantRepo,
     externalAuthRepository,
   );
 

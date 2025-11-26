@@ -8,9 +8,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { UnauthorizedError, NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { Tenant } from '@domain/entities/tenant';
-import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IOauth2Repository } from '@domain/interfaces/oauth2-repo';
-import { createMockTenantService, createMockOauth2Repository } from 'tests/fixtures';
+import { createMockTenantRepository, createMockOauth2Repository } from 'tests/fixtures';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
 // Use hoisted mock to avoid initialization order issues
@@ -88,7 +88,7 @@ const mockPolicy = TenantLoginPolicy.create(
 
 let authz: IAuthorizationService;
 let repo: ILoginPolicyRepo;
-let tenantService: ITenantService;
+let tenantRepository: ITenantRepository;
 let externalAuthRepository: IOauth2Repository;
 let service: LoginPolicyService;
 
@@ -100,16 +100,16 @@ beforeEach(() => {
     getLoginPolicy: vi.fn().mockResolvedValue(mockPolicy),
     save: vi.fn().mockResolvedValue(mockPolicy),
   } as any;
-  tenantService = createMockTenantService();
-  // Mock getTenantById to return a tenant with externalAuthId
-  (tenantService.getTenantById as any).mockResolvedValue(mockTenant);
+  tenantRepository = createMockTenantRepository();
+  // Mock getById to return a tenant with externalAuthId
+  (tenantRepository.getById as any).mockResolvedValue(mockTenant);
   externalAuthRepository = createMockOauth2Repository();
   // Mock createUserAction and updateFailedAuthConfig
   (externalAuthRepository.createUserAction as any).mockResolvedValue({
     userActionId: 'new-action-id',
   });
   (externalAuthRepository.updateFailedAuthConfig as any).mockResolvedValue(undefined);
-  service = new LoginPolicyService(authz, repo, tenantService, externalAuthRepository);
+  service = new LoginPolicyService(authz, repo, tenantRepository, externalAuthRepository);
 });
 
 describe('LoginPolicyService', () => {

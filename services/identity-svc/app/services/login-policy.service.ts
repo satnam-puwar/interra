@@ -6,7 +6,7 @@ import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { UniqueConstraintViolationError, NotFoundError, BadValueError } from '@intterra/errors';
-import type { ITenantService } from '@domain/interfaces/tenant-service';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IOauth2Repository } from '@domain/interfaces/oauth2-repo';
 import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
@@ -16,7 +16,7 @@ export class LoginPolicyService implements ILoginPolicyService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly loginPolicyRepo: ILoginPolicyRepo,
-    private readonly tenantService: ITenantService,
+    private readonly tenantRepository: ITenantRepository,
     private readonly externalAuthRepository: IOauth2Repository,
   ) {}
 
@@ -49,7 +49,7 @@ export class LoginPolicyService implements ILoginPolicyService {
     }
 
     // Get tenant to retrieve external auth ID
-    const tenant = await this.tenantService.getTenantById(payload.tenantId.attributes.value);
+    const tenant = await this.tenantRepository.getById(payload.tenantId);
     if (!tenant?.attributes.externalAuthId) {
       throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
     }
