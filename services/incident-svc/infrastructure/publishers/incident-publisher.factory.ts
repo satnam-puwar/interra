@@ -1,52 +1,7 @@
 import { AzureServiceBusIncidentPublisher } from './azure-servicebus-incident-publisher';
 import { ConfigurationError } from '@intterra/errors';
 import type { IEventLogPublisher } from '@intterra/event-log';
-import { ServiceBusClient, type ServiceBusSender } from '@azure/service-bus';
-
-/**
- * Sleep utility for retry delays
- */
-const sleep = async (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
-
-/**
- * Retry configuration for initialization
- */
-const RETRY_DELAYS = [500, 1000]; // Exponential backoff: 500ms, 1000ms
-
-/**
- * Verify connection to Azure Service Bus Queue
- * Tests ability to retrieve queue properties without sending data
- *
- * @param sender - Service Bus sender
- * @param queueName - Name of the queue
- * @throws {Error} If connection check fails after all retry attempts
- */
-async function checkConnection(sender: ServiceBusSender, queueName: string): Promise<void> {
-  for (let attempt = 0; attempt < RETRY_DELAYS.length + 1; attempt++) {
-    try {
-      // Try to create a batch to verify connection
-      const batch = await sender.createMessageBatch();
-      batch.tryAddMessage({ body: { test: true } }); // Just to test, won't be sent
-
-      return;
-    } catch (error) {
-      const isLastAttempt = attempt === RETRY_DELAYS.length;
-      const err = error as Error & { retryable?: boolean; code?: string };
-      const retryable = err?.retryable !== false;
-
-      if (!retryable || isLastAttempt) {
-        throw new Error(
-          `Failed to connect to Service Bus queue '${queueName}' after ${attempt + 1} attempts: ${
-            err?.message ?? 'Unknown error'
-          }`,
-        );
-      }
-
-      const delayMs = RETRY_DELAYS[attempt];
-      await sleep(delayMs);
-    }
-  }
-}
+import { ServiceBusClient } from '@azure/service-bus';
 
 /**
  * Create and initialize incident publisher with connection verification
@@ -79,25 +34,18 @@ export async function createIncidentPublisher(): Promise<IEventLogPublisher | nu
     },
   });
 
-  // Create publisher with the client
-  const publisher = new AzureServiceBusIncidentPublisher(client, queueName);
-
   try {
-    // Access the internal sender for initialization check
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const sender = (publisher as any)._sender as ServiceBusSender;
-
-    // Verify connection (fail fast on startup)
-    await checkConnection(sender, queueName);
-
+    // Create publisher with connection verification
+    // The static create method handles connection verification internally
+    const publisher = await AzureServiceBusIncidentPublisher.create(client, queueName);
     return publisher;
   } catch (error) {
-    // Clean up the publisher if initialization fails
+    // Clean up the client if initialization fails
     try {
-      await publisher.close();
+      await client.close();
     } catch (closeError) {
       // Ignore close errors during cleanup
-      console.warn('Failed to close publisher after initialization error:', closeError);
+      console.warn('Failed to close Service Bus client after initialization error:', closeError);
     }
     // Rethrow the original initialization error
     throw error;

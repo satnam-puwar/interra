@@ -15,15 +15,74 @@ export class AzureServiceBusIncidentPublisher implements IEventLogPublisher {
   private readonly _client: ServiceBusClient;
   private readonly _sender: ServiceBusSender;
   private readonly _retryDelays: number[] = [500, 1000, 2000]; // Exponential backoff
+  private readonly _initRetryDelays: number[] = [500, 1000]; // Shorter retry for initialization
 
+  /**
+   * Constructor for creating a publisher instance
+   * For production use, prefer the static `create` method which includes connection verification
+   *
+   * @param client - Azure Service Bus client
+   * @param queueName - Name of the queue to publish to
+   * @throws {ConfigurationError} If queue name is invalid
+   */
   constructor(client: ServiceBusClient, queueName: string = 'incident-processor') {
     if (!queueName || queueName.trim() === '') {
       throw new ConfigurationError('Service Bus queue name is required');
     }
 
     this._client = client;
-    // Create sender for the queue
-    this._sender = this._client.createSender(queueName);
+    this._sender = client.createSender(queueName);
+  }
+
+  /**
+   * Create and initialize a new publisher with connection verification
+   * This is the recommended way to create a publisher in production
+   *
+   * @param client - Azure Service Bus client
+   * @param queueName - Name of the queue to publish to
+   * @returns Promise that resolves to initialized publisher
+   * @throws {ConfigurationError} If queue name is invalid
+   * @throws {Error} If connection verification fails
+   */
+  static async create(
+    client: ServiceBusClient,
+    queueName: string = 'incident-processor',
+  ): Promise<AzureServiceBusIncidentPublisher> {
+    const publisher = new AzureServiceBusIncidentPublisher(client, queueName);
+    await publisher.verifyConnection(queueName);
+    return publisher;
+  }
+
+  /**
+   * Verify connection to Azure Service Bus Queue
+   * Tests ability to create a message batch without sending data
+   * @param queueName - Name of the queue (for error messages)
+   * @throws {Error} If connection check fails after all retry attempts
+   */
+  private async verifyConnection(queueName: string): Promise<void> {
+    for (let attempt = 0; attempt < this._initRetryDelays.length + 1; attempt++) {
+      try {
+        // Try to create a batch to verify connection
+        const batch = await this._sender.createMessageBatch();
+        batch.tryAddMessage({ body: { test: true } }); // Just to test, won't be sent
+        return;
+      } catch (error) {
+        const isLastAttempt = attempt === this._initRetryDelays.length;
+        const err = error as Error & { retryable?: boolean; code?: string };
+        const retryable = err?.retryable !== false;
+
+        if (!retryable || isLastAttempt) {
+          throw new Error(
+            `Failed to connect to Service Bus queue '${queueName}' after ${attempt + 1} attempts: ${
+              err?.message ?? 'Unknown error'
+            }`,
+          );
+        }
+
+        const delayMs = this._initRetryDelays[attempt];
+        await sleep(delayMs);
+      }
+    }
   }
 
   /**

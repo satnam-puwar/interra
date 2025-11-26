@@ -1,20 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ConfigurationError } from '@intterra/errors';
 
-// We'll mock the AzureServiceBusIncidentPublisher to control its internal sender
-const mockCreateMessageBatch = vi.fn();
 const mockClose = vi.fn();
+const mockPublisherInstance = {
+  publish: vi.fn(),
+  publishBatch: vi.fn(),
+  close: mockClose,
+};
+
+// Mock the static create method
+const mockCreate = vi.fn();
 
 // Provide a pure mock for the publisher module so tests never import the real implementation
 vi.mock('./azure-servicebus-incident-publisher', () => {
   return {
-    AzureServiceBusIncidentPublisher: vi.fn().mockImplementation(() => ({
-      // expose a fake _sender to be used by factory's initialization check
-      _sender: {
-        createMessageBatch: mockCreateMessageBatch,
-      },
-      close: mockClose,
-    })),
+    AzureServiceBusIncidentPublisher: {
+      create: mockCreate,
+    },
   };
 });
 
@@ -48,28 +50,25 @@ describe('createIncidentPublisher', () => {
   it('creates publisher and returns instance when connection check succeeds', async () => {
     vi.stubEnv('ENABLE_INCIDENT_PUBLISHING', 'true');
     vi.stubEnv('SB_CONN', 'Endpoint=sb://test;SharedAccessKeyName=k;SharedAccessKey=v');
-    // createMessageBatch resolves and returns an object with tryAddMessage
-    mockCreateMessageBatch.mockResolvedValue({ tryAddMessage: vi.fn().mockReturnValue(true) });
+    // Mock successful publisher creation
+    mockCreate.mockResolvedValue(mockPublisherInstance);
 
     const { createIncidentPublisher } = await import('./incident-publisher.factory');
     const pub = await createIncidentPublisher();
     expect(pub).toBeDefined();
-    // get the mocked constructor from the mocked module
-    const mocked = (await import('./azure-servicebus-incident-publisher')).AzureServiceBusIncidentPublisher as any;
-    expect(mocked).toHaveBeenCalled();
+    expect(pub).toBe(mockPublisherInstance);
+    expect(mockCreate).toHaveBeenCalledWith(expect.anything(), 'incident-processor');
   });
 
   it('retries connection check and throws when failing non-retryable or exhausted', async () => {
     vi.stubEnv('ENABLE_INCIDENT_PUBLISHING', 'true');
     vi.stubEnv('SB_CONN', 'Endpoint=sb://test;SharedAccessKeyName=k;SharedAccessKey=v');
 
-    const err: any = new Error('boom');
-    err.retryable = false; // non-retryable
-    mockCreateMessageBatch.mockRejectedValue(err);
+    const err: any = new Error('Failed to connect to Service Bus');
+    mockCreate.mockRejectedValue(err);
 
     const { createIncidentPublisher } = await import('./incident-publisher.factory');
-    await expect(createIncidentPublisher()).rejects.toThrow();
-    // close should have been attempted on publisher cleanup
-    expect(mockClose).toHaveBeenCalled();
+    await expect(createIncidentPublisher()).rejects.toThrow('Failed to connect to Service Bus');
+    expect(mockCreate).toHaveBeenCalled();
   });
 });

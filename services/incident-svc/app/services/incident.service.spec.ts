@@ -13,10 +13,10 @@ import type {
   IResourceUrlRepository,
   IIncidentStatusRepository,
   IIncidentTypeRepository,
-  IIncidentPublisher,
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
+import type { IEventLogPublisher } from '@intterra/event-log';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 
 function createMockIncident(
@@ -131,9 +131,10 @@ function mockAuthzService(): MockedObject<IAuthorizationService> {
   };
 }
 
-function mockIncidentPublisher(): MockedObject<IIncidentPublisher> {
+function mockIncidentPublisher(): MockedObject<IEventLogPublisher> {
   return {
     publish: vi.fn(),
+    publishBatch: vi.fn(),
     close: vi.fn(),
   };
 }
@@ -149,7 +150,7 @@ describe('IncidentService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
   let incidentTypeRepo: MockedObject<IIncidentTypeRepository>;
   let authzService: MockedObject<IAuthorizationService>;
-  let incidentPublisher: MockedObject<IIncidentPublisher>;
+  let incidentPublisher: MockedObject<IEventLogPublisher>;
   let service: IncidentService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -1745,27 +1746,33 @@ describe('IncidentService', () => {
         isPublic: true,
       });
 
-      // First call returns existing incident, second call (for publishing) returns updated
-      incidentRepo.getById.mockResolvedValueOnce(existingIncident).mockResolvedValueOnce(updatedIncident);
+      // Get existing incident (no longer needs second call for publishing)
+      incidentRepo.getById.mockResolvedValue(existingIncident);
       incidentRepo.save.mockResolvedValue(updatedIncident);
       countyRepo.getByIncidentId.mockResolvedValue([]);
       agencyRepo.getByIncidentId.mockResolvedValue([]);
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
-      incidentPublisher.publish.mockResolvedValue(undefined);
+      incidentPublisher.publish.mockResolvedValue({ success: true, event: {} as any });
 
       await service.updateIncident(testIncidentId, { isPublic: true }, validTenantId, principal);
 
       expect(incidentPublisher.publish).toHaveBeenCalledTimes(1);
       const [[publishedEvent]] = incidentPublisher.publish.mock.calls;
-      expect(publishedEvent.incident.id.attributes.value).toBe(testIncidentId.attributes.value);
-      expect(publishedEvent.incident.attributes.isPublic).toBe(true);
-      expect(publishedEvent.eventType).toBe('CREATED');
-      expect(publishedEvent.publishedAt).toEqual(expect.any(Number));
-      expect(publishedEvent.counties).toEqual([]);
-      expect(publishedEvent.agencies).toEqual([]);
-      expect(publishedEvent.perimeters).toEqual([]);
+      expect(publishedEvent.userId).toBe(validUserId.attributes.value);
+      expect(publishedEvent.tenantId).toBe(validTenantId.attributes.value);
+      expect(publishedEvent.eventType).toBe('incident.published');
+
+      // Type assertion for eventData
+      const eventData = publishedEvent.eventData as any;
+      expect(eventData.incident.id.attributes.value).toBe(testIncidentId.attributes.value);
+      expect(eventData.incident.attributes.isPublic).toBe(true);
+      expect(eventData.eventType).toBe('CREATED');
+      expect(eventData.publishedAt).toEqual(expect.any(Number));
+      expect(eventData.counties).toEqual([]);
+      expect(eventData.agencies).toEqual([]);
+      expect(eventData.perimeters).toEqual([]);
     });
 
     it('should not publish when isPublic remains false', async () => {
