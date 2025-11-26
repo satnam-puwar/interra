@@ -39,18 +39,14 @@ function reconstructLoginPolicy(
 export class PgLoginPolicyRepo implements ILoginPolicyRepo {
   constructor(private readonly _client: Kysely<IdentityDatabase>) {}
 
-  async getLoginPolicy(tenantId: UUID): Promise<TenantLoginPolicy> {
+  async getLoginPolicy(tenantId: UUID): Promise<TenantLoginPolicy | null> {
     const policyData = await this._client
       .selectFrom('identity.tenant_login_policy')
       .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
-    if (policyData === null || policyData === undefined) {
-      throw new NotFoundError('No existing login policy found for tenant');
-    }
-
-    return reconstructLoginPolicy(policyData);
+    return policyData ? reconstructLoginPolicy(policyData) : null;
   }
 
   async save(policy: TenantLoginPolicy): Promise<TenantLoginPolicy> {

@@ -160,6 +160,9 @@ describe('PgLoginPolicyRepo', () => {
       ]);
 
       const existingPolicy = await repo.getLoginPolicy(tenantId);
+      if (!existingPolicy) {
+        throw new Error('Expected existing policy to exist');
+      }
       existingPolicy.updatePolicy(7, 60, 'MINUTES', systemUserId);
       existingPolicy.attributes.loginPolicyName = 'policy2';
       existingPolicy.attributes.loginPolicyDescription = undefined;
@@ -175,8 +178,9 @@ describe('PgLoginPolicyRepo', () => {
   });
 
   describe('getLoginPolicy', () => {
-    it('throws when no login policy exists', async () => {
-      await expect(repo.getLoginPolicy(new UUID())).rejects.toThrow();
+    it('returns null when no login policy exists', async () => {
+      const result = await repo.getLoginPolicy(new UUID());
+      expect(result).toBeNull();
     });
 
     it('returns policy when present', async () => {
@@ -198,6 +202,9 @@ describe('PgLoginPolicyRepo', () => {
         .execute();
 
       const res = await repo.getLoginPolicy(tenantId);
+      if (!res) {
+        throw new Error('Expected policy to exist');
+      }
       expect(res.userActionId).toBe(actionId);
       expect(res.maxFailedAttempts).toBe(4);
       expect(res.lockDuration).toBe(12);

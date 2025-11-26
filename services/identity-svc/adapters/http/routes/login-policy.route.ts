@@ -5,6 +5,7 @@ import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import { transformLoginPolicyToDTO } from '@app/dtos/login-policy';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 const loginPolicyRequestSchema = Type.Object({
   maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
@@ -38,12 +39,16 @@ const loginPolicyResponseSchema = Type.Object({
   userActionId: Type.Union([Type.String(), Type.Null()]),
 });
 
+const tenantParamsSchema = Type.Object({
+  tenantId: Type.String({ format: 'uuid' }),
+});
+
 const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { loginPolicyService } = fastify.diContainer;
 
   // === Get login policy ===
 
-  fastify.get(
+  fastify.get<{ Params: Static<typeof tenantParamsSchema> }>(
     '/',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -53,6 +58,7 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['login-policy'],
         security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
+        params: tenantParamsSchema,
         response: {
           200: loginPolicyResponseSchema,
           400: errorResponseSchemas[400],
@@ -74,14 +80,15 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal, resolvedTenantId } = request;
-      const result = await loginPolicyService.getLoginPolicy(principal, resolvedTenantId);
+      const { principal } = request;
+      const tenantId = new UUID(request.params.tenantId);
+      const result = await loginPolicyService.getLoginPolicy(principal, tenantId);
       return reply.code(200).send(transformLoginPolicyToDTO(result));
     },
   );
 
   // === Set login policy ===
-  fastify.post<{ Body: Static<typeof loginPolicyRequestSchema> }>(
+  fastify.post<{ Body: Static<typeof loginPolicyRequestSchema>; Params: Static<typeof tenantParamsSchema> }>(
     '/',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -91,6 +98,7 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['login-policy'],
         security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
+        params: tenantParamsSchema,
         body: loginPolicyRequestSchema,
         response: {
           200: loginPolicyResponseSchema,
@@ -113,9 +121,10 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal, resolvedTenantId } = request;
+      const { principal } = request;
+      const tenantId = new UUID(request.params.tenantId);
       const result = await loginPolicyService.setLoginPolicy(principal, {
-        tenantId: resolvedTenantId,
+        tenantId,
         ...request.body,
       });
       return reply.code(200).send(transformLoginPolicyToDTO(result));

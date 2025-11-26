@@ -66,7 +66,7 @@ describe('login-policy routes', () => {
         done();
       });
     }
-    f.register(loginPolicyRoutes, { prefix: `/tenants/${tenantId.attributes.value}/login-policy` });
+    f.register(loginPolicyRoutes, { prefix: '/tenants/:tenantId/login-policy' });
     return f;
   }
 

@@ -5,7 +5,7 @@ import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import type { SetLoginPolicyRequest } from '@domain/interfaces/login-policy-service';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { UnauthorizedError } from '@intterra/errors';
+import { UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { Tenant } from '@domain/entities/tenant';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
@@ -160,14 +160,12 @@ describe('LoginPolicyService', () => {
       expect(result.userActionId).toBe('new-action-id');
     });
 
-    it('throws wrapped Error when policy already exists', async () => {
+    it('throws UniqueConstraintViolationError when policy already exists', async () => {
       // Mock getLoginPolicy to return existing policy
       (repo.getLoginPolicy as any).mockResolvedValueOnce(mockPolicy);
 
-      // The original service code wraps all errors in a generic Error
-      await expect(service.setLoginPolicy(principal, payload)).rejects.toThrow(
-        'Failed to set login policy: Login policy already exists for this tenant',
-      );
+      // After removing the try/catch wrapper, domain errors propagate unchanged
+      await expect(service.setLoginPolicy(principal, payload)).rejects.toBeInstanceOf(UniqueConstraintViolationError);
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'login-policy:create', expect.any(Object));
       expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
       expect(repo.save).not.toHaveBeenCalled();
