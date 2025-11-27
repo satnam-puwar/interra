@@ -34,11 +34,3 @@ export {
   scheduleConfigSchema as ScheduleConfigSchema,
   type ScheduleConfig,
 } from './schedule.schemas';
-
-// Re-export entity schemas
-export {
-  rawEntitySchema as RawEntitySchema,
-  type RawEntity,
-  transformedEntitySchema as TransformedEntitySchema,
-  type TransformedEntity,
-} from './entity.schemas';

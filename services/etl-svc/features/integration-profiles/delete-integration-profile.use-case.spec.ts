@@ -3,20 +3,15 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
 import { DeleteIntegrationProfile, type Request, type Deps } from './delete-integration-profile.use-case';
-import {
-  IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-} from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 describe('DeleteIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
   let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: TemporalClientService;
+  let mockTemporalClient: ITemporalClient;
   let deps: Deps;
   let useCase: DeleteIntegrationProfile;
   let mockContext: Ctx;
@@ -31,11 +26,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
     mockProfile = IntegrationProfile.create(
       {
         tenantId: mockTenantId,
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: true,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -60,7 +56,6 @@ describe('DeleteIntegrationProfile Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -73,7 +68,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       unpauseSchedule: vi.fn(),
       deleteSchedule: vi.fn(),
       executeWorkflow: vi.fn(),
-    } as unknown as TemporalClientService;
+    } as unknown as ITemporalClient;
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -110,13 +105,13 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
       expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
-      expect(mockRepository.delete).toHaveBeenCalledWith(expect.any(UUID), mockTenantId, mockUserId);
+      expect(mockRepository.save).toHaveBeenCalledWith(expect.any(Object));
       expect(mockContext.events.add).toHaveBeenCalled();
     });
 
@@ -128,8 +123,8 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
-      vi.mocked(mockTemporalClient.deleteSchedule).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
+      vi.mocked(mockTemporalClient.deleteSchedule).mockResolvedValue();
 
       const result = await useCase.handle(mockContext, request);
 
@@ -147,7 +142,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -163,13 +158,13 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.deleteSchedule).mockRejectedValue(new Error('Temporal service unavailable'));
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockRepository.delete).toHaveBeenCalled();
+      expect(mockRepository.save).toHaveBeenCalled();
       expect(mockContext.logger.error).toHaveBeenCalledWith('Failed to delete Temporal schedule', expect.any(Object));
     });
 
@@ -182,7 +177,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow(NotFoundError);
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Integration profile not found');
-      expect(mockRepository.delete).not.toHaveBeenCalled();
+      expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
     it('should handle repository find errors', async () => {
@@ -193,7 +188,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       vi.mocked(mockRepository.findById).mockRejectedValue(new Error('Database connection error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to find profile');
-      expect(mockRepository.delete).not.toHaveBeenCalled();
+      expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
     it('should handle repository delete errors', async () => {
@@ -202,7 +197,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockRejectedValue(new Error('Delete constraint violation'));
+      vi.mocked(mockRepository.save).mockRejectedValue(new Error('Delete constraint violation'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to delete profile');
     });
@@ -211,9 +206,10 @@ describe('DeleteIntegrationProfile Use Case', () => {
       const inactiveProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -230,12 +226,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(inactiveProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockRepository.delete).toHaveBeenCalled();
+      expect(mockRepository.save).toHaveBeenCalled();
     });
 
     it('should add event log with correct details', async () => {
@@ -244,7 +240,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       await useCase.handle(mockContext, request);
 
@@ -262,11 +258,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
       const webServiceProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: DataSourceType.WebService,
+          dataSourceType: 'web_service',
           webServiceConfig: {
             endpointUrl: 'https://api.example.com/data',
             serviceType: 'rest',
@@ -291,12 +288,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(webServiceProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockRepository.delete).toHaveBeenCalled();
+      expect(mockRepository.save).toHaveBeenCalled();
     });
 
     it('should handle profile with both workflow and schedule IDs', async () => {
@@ -308,14 +305,14 @@ describe('DeleteIntegrationProfile Use Case', () => {
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockRepository.delete).mockResolvedValue(undefined);
-      vi.mocked(mockTemporalClient.deleteSchedule).mockResolvedValue(undefined);
+      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
+      vi.mocked(mockTemporalClient.deleteSchedule).mockResolvedValue();
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
       expect(mockTemporalClient.deleteSchedule).toHaveBeenCalledWith('schedule-789');
-      expect(mockRepository.delete).toHaveBeenCalled();
+      expect(mockRepository.save).toHaveBeenCalled();
     });
   });
 

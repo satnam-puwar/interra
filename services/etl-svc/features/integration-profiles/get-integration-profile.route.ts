@@ -3,7 +3,6 @@ import { Type } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import * as GetIntegrationProfile from './get-integration-profile.use-case';
 import { getIntegrationProfileResponseSchema } from './integration-profile.schema';
 
 export interface GetIntegrationProfileRouteOptions {
@@ -31,11 +30,9 @@ export const getIntegrationProfileRoute: FastifyPluginCallback<GetIntegrationPro
     },
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      const result = await opts.mediator.execute(
-        GetIntegrationProfile.key,
-        ctx,
-        req.params as GetIntegrationProfile.Request,
-      );
+      const result = await opts.mediator.execute('integration-profile.get' as const, ctx, {
+        id: (req.params as { id: string }).id,
+      });
       return reply.send(result);
     },
   });

@@ -3,7 +3,7 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IntegrationProfileType,
-  TargetService,
+  TargetEntityType,
   DataSourceType,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
@@ -17,7 +17,7 @@ import {
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.create' as const;
 
@@ -25,7 +25,8 @@ export type Request = {
   type: IntegrationProfileType;
   tenantId?: string;
   isActive?: boolean;
-  targetService?: TargetService;
+  targetEntityType?: TargetEntityType;
+  shouldBatchEntities?: boolean;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -43,7 +44,8 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    targetService: string | null;
+    targetEntityType: string | null;
+    shouldBatchEntities: boolean;
     profileName: string | null;
     dataSourceType: string | null;
     dbConfig: DatabaseConfig | null;
@@ -76,7 +78,7 @@ type EventLogDetails = {
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  temporalClient: TemporalClientService;
+  temporalClient: ITemporalClient;
 };
 
 /**
@@ -85,11 +87,11 @@ export type Deps = {
 const convertScheduleToTemporal = (
   scheduleType: ScheduleType | null,
   scheduleConfig: ScheduleConfig | null,
-  logger: any,
-) => {
-  const result = {
-    intervalSeconds: undefined as number | undefined,
-    cronSchedule: undefined as string | undefined,
+  logger: { info: (message: string, context?: Record<string, unknown>) => void },
+): { intervalSeconds?: number | undefined; cronSchedule?: string | undefined } => {
+  const result: { intervalSeconds?: number | undefined; cronSchedule?: string | undefined } = {
+    intervalSeconds: undefined,
+    cronSchedule: undefined,
   };
 
   if (!scheduleType || !scheduleConfig) return result;
@@ -100,8 +102,8 @@ const convertScheduleToTemporal = (
   });
 
   if (scheduleType === 'interval') {
-    const value = scheduleConfig.intervalValue || 1;
-    const unit = scheduleConfig.intervalUnit || 'minutes';
+    const value = scheduleConfig.intervalValue ?? 1;
+    const unit = scheduleConfig.intervalUnit ?? 'minutes';
     if (unit === 'minutes') {
       result.intervalSeconds = value * 60;
     } else if (unit === 'hours') {
@@ -109,17 +111,17 @@ const convertScheduleToTemporal = (
     }
     logger.info('Converted interval schedule', { intervalSeconds: result.intervalSeconds });
   } else if (scheduleType === 'specific_time') {
-    const freq = scheduleConfig.frequency || 'daily';
-    const time = scheduleConfig.time || '00:00';
+    const freq = scheduleConfig.frequency ?? 'daily';
+    const time = scheduleConfig.time ?? '00:00';
     const [hour, minute] = time.split(':').map(Number);
 
     if (freq === 'daily') {
       result.cronSchedule = `${minute} ${hour} * * *`;
     } else if (freq === 'weekly') {
-      const dayOfWeek = scheduleConfig.dayOfWeek || 0;
+      const dayOfWeek = scheduleConfig.dayOfWeek ?? 0;
       result.cronSchedule = `${minute} ${hour} * * ${dayOfWeek}`;
     } else if (freq === 'monthly') {
-      const dayOfMonth = scheduleConfig.dayOfMonth || 1;
+      const dayOfMonth = scheduleConfig.dayOfMonth ?? 1;
       result.cronSchedule = `${minute} ${hour} ${dayOfMonth} * *`;
     }
     logger.info('Converted specific_time schedule', { cronSchedule: result.cronSchedule });
@@ -133,10 +135,13 @@ const convertScheduleToTemporal = (
  */
 const createTemporalSchedule = async (
   profile: IntegrationProfile,
-  temporalClient: TemporalClientService,
-  principal: any,
-  logger: any,
-) => {
+  temporalClient: ITemporalClient,
+  principal: { userId: UUID },
+  logger: {
+    info: (msg: string, meta?: Record<string, unknown>) => void;
+    error: (msg: string, meta?: Record<string, unknown>) => void;
+  },
+): Promise<{ workflowId: string; scheduleId: string; scheduleCreated: boolean }> => {
   const hasSchedule = !!(profile.attributes.scheduleType && profile.attributes.scheduleConfig);
   const workflowId = `workflow-${profile.id.attributes.value}`;
   const scheduleId = `schedule-${profile.id.attributes.value}`;
@@ -155,7 +160,7 @@ const createTemporalSchedule = async (
       workflowId,
       profileId: profile.id.attributes.value,
     });
-    return { profile, scheduleCreated: false };
+    return { workflowId, scheduleId, scheduleCreated: false };
   }
 
   // Convert and create schedule
@@ -187,7 +192,7 @@ const createTemporalSchedule = async (
     });
 
     profile.setTemporalScheduleId(scheduleId, principal.userId);
-    return { profile, scheduleCreated: true };
+    return { workflowId, scheduleId, scheduleCreated: true };
   } catch (error) {
     logger.error('Failed to create Temporal schedule', {
       error: error instanceof Error ? error.message : String(error),
@@ -195,7 +200,7 @@ const createTemporalSchedule = async (
       workflowId,
       profileId: profile.id.attributes.value,
     });
-    return { profile, scheduleCreated: false };
+    return { workflowId, scheduleId, scheduleCreated: false };
   }
 };
 
@@ -209,14 +214,16 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     const { integrationProfileRepository, temporalClient } = this.deps;
 
     // Step 1: Create profile entity
-    const targetTenantId = request.tenantId ? new UUID(request.tenantId) : resolvedTenantId;
+    const targetTenantId =
+      request.tenantId != null && request.tenantId !== '' ? new UUID(request.tenantId) : resolvedTenantId;
 
     const profile = IntegrationProfile.create(
       {
         tenantId: targetTenantId,
         type: request.type,
         isActive: request.isActive ?? false,
-        targetService: request.targetService ?? null,
+        targetEntityType: request.targetEntityType ?? null,
+        shouldBatchEntities: request.shouldBatchEntities ?? false,
         profileName: request.profileName ?? null,
         dataSourceType: request.dataSourceType ?? null,
         dbConfig: request.dbConfig ?? null,
@@ -243,9 +250,14 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       // Step 4: Create Temporal schedule if active
       let scheduleCreated = false;
       if (savedProfile.attributes.isActive) {
-        const result = await createTemporalSchedule(savedProfile, temporalClient, principal, logger);
-        savedProfile = await integrationProfileRepository.save(result.profile);
-        scheduleCreated = result.scheduleCreated;
+        const { scheduleCreated: created } = await createTemporalSchedule(
+          savedProfile,
+          temporalClient,
+          principal,
+          logger,
+        );
+        savedProfile = await integrationProfileRepository.save(savedProfile);
+        scheduleCreated = created;
       }
 
       // Step 5: Publish event
@@ -271,7 +283,8 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           tenantId: savedProfile.attributes.tenantId.attributes.value,
           type: savedProfile.attributes.type,
           isActive: savedProfile.attributes.isActive,
-          targetService: savedProfile.attributes.targetService ?? null,
+          targetEntityType: savedProfile.attributes.targetEntityType ?? null,
+          shouldBatchEntities: savedProfile.attributes.shouldBatchEntities,
           profileName: savedProfile.attributes.profileName ?? null,
           dataSourceType: savedProfile.attributes.dataSourceType ?? null,
           dbConfig: savedProfile.attributes.dbConfig ?? null,

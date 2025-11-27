@@ -2,12 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { ListIntegrationProfiles, type Request, type Deps } from './list-integration-profiles.use-case';
-import {
-  IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-} from '@domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 
@@ -30,11 +25,12 @@ describe('ListIntegrationProfiles Use Case', () => {
       IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'Active CAD Profile',
-          dataSourceType: DataSourceType.Database,
+          dataSourceType: 'database',
           dbConfig: {
             host: 'localhost',
             port: 5432,
@@ -57,11 +53,12 @@ describe('ListIntegrationProfiles Use Case', () => {
       IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetService: TargetService.Incident,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'Inactive Incident Profile',
-          dataSourceType: DataSourceType.WebService,
+          dataSourceType: 'web_service',
           webServiceConfig: {
             endpointUrl: 'https://api.example.com/incidents',
             serviceType: 'rest',
@@ -81,11 +78,12 @@ describe('ListIntegrationProfiles Use Case', () => {
       IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'ESRI CAD Profile',
-          dataSourceType: DataSourceType.ESRIService,
+          dataSourceType: 'esri_service',
           esriConfig: {
             serviceUrl: 'https://services.arcgis.com/data',
             credentials: { token: 'token1' },
@@ -106,7 +104,6 @@ describe('ListIntegrationProfiles Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -187,7 +184,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
     it('should filter profiles by type', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
       };
 
       vi.mocked(mockRepository.findMany).mockResolvedValue({
@@ -201,7 +198,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       expect(result.profiles).toHaveLength(3);
       expect(mockRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ type: IntegrationProfileType.CloudPull }),
+        expect.objectContaining({ type: 'cloud_pull' }),
         mockTenantId,
       );
     });
@@ -277,7 +274,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      const profile = result.profiles[0];
+      const [profile] = result.profiles;
       expect(profile).toHaveProperty('id');
       expect(profile).toHaveProperty('tenantId');
       expect(profile).toHaveProperty('type');
@@ -307,9 +304,9 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      const profile = result.profiles[0];
+      const [profile] = result.profiles;
       expect(profile.profileName).toBe('Active CAD Profile');
-      expect(profile.dataSourceType).toBe(DataSourceType.Database);
+      expect(profile.dataSourceType).toBe('database');
       expect(profile.dbConfig).toBeDefined();
       expect(profile.dbConfig?.host).toBe('localhost');
       expect(profile.webServiceConfig).toBeNull();
@@ -328,9 +325,9 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      const profile = result.profiles[0];
+      const [profile] = result.profiles;
       expect(profile.profileName).toBe('Inactive Incident Profile');
-      expect(profile.dataSourceType).toBe(DataSourceType.WebService);
+      expect(profile.dataSourceType).toBe('web_service');
       expect(profile.webServiceConfig).toBeDefined();
       expect(profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/incidents');
       expect(profile.dbConfig).toBeNull();
@@ -349,9 +346,9 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      const profile = result.profiles[0];
+      const [profile] = result.profiles;
       expect(profile.profileName).toBe('ESRI CAD Profile');
-      expect(profile.dataSourceType).toBe(DataSourceType.ESRIService);
+      expect(profile.dataSourceType).toBe('esri_service');
       expect(profile.esriConfig).toBeDefined();
       expect(profile.esriConfig?.serviceUrl).toBe('https://services.arcgis.com/data');
       expect(profile.dbConfig).toBeNull();
@@ -370,7 +367,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      const profile = result.profiles[0];
+      const [profile] = result.profiles;
       expect(profile.createdAt).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
       expect(profile.updatedAt).toMatch(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
     });
@@ -385,15 +382,13 @@ describe('ListIntegrationProfiles Use Case', () => {
 
     it('should combine multiple filters', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: true,
         page: 1,
         limit: 5,
       };
 
-      const filteredProfiles = mockProfiles.filter(
-        p => p.attributes.type === IntegrationProfileType.CloudPull && p.attributes.isActive,
-      );
+      const filteredProfiles = mockProfiles.filter(p => p.attributes.type === 'cloud_pull' && p.attributes.isActive);
 
       vi.mocked(mockRepository.findMany).mockResolvedValue({
         data: filteredProfiles,
@@ -405,11 +400,11 @@ describe('ListIntegrationProfiles Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profiles).toHaveLength(2);
-      expect(result.profiles.every(p => p.type === IntegrationProfileType.CloudPull)).toBe(true);
+      expect(result.profiles.every(p => p.type === 'cloud_pull')).toBe(true);
       expect(result.profiles.every(p => p.isActive)).toBe(true);
       expect(mockRepository.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
           page: 1,
           limit: 5,

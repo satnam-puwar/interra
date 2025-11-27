@@ -3,13 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
 import { GetIntegrationProfile, type Request, type Deps } from './get-integration-profile.use-case';
-import {
-  IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-  ScheduleType,
-} from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 
@@ -30,11 +24,12 @@ describe('GetIntegrationProfile Use Case', () => {
     mockProfile = IntegrationProfile.create(
       {
         tenantId: mockTenantId,
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: true,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -44,7 +39,7 @@ describe('GetIntegrationProfile Use Case', () => {
           dbType: 'postgresql',
           query: 'SELECT * FROM incidents',
         },
-        scheduleType: ScheduleType.Interval,
+        scheduleType: 'interval',
         scheduleConfig: {
           intervalValue: 5,
           intervalUnit: 'minutes',
@@ -64,7 +59,6 @@ describe('GetIntegrationProfile Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -111,10 +105,10 @@ describe('GetIntegrationProfile Use Case', () => {
       expect(result.profile).toBeDefined();
       expect(result.profile.id).toBe(mockProfile.id.attributes.value);
       expect(result.profile.profileName).toBe('Test Profile');
-      expect(result.profile.type).toBe(IntegrationProfileType.CloudPull);
+      expect(result.profile.type).toBe('cloud_pull');
       expect(result.profile.isActive).toBe(true);
-      expect(result.profile.targetService).toBe(TargetService.Cad);
-      expect(result.profile.dataSourceType).toBe(DataSourceType.Database);
+      expect(result.profile.targetEntityType).toBe('incident');
+      expect(result.profile.dataSourceType).toBe('database');
       expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
     });
 
@@ -129,7 +123,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
       expect(result.profile.dbConfig).toBeDefined();
       expect(result.profile.dbConfig?.host).toBe('localhost');
-      expect(result.profile.scheduleType).toBe(ScheduleType.Interval);
+      expect(result.profile.scheduleType).toBe('interval');
       expect(result.profile.scheduleConfig?.intervalValue).toBe(5);
       expect(result.profile.scheduleConfig?.intervalUnit).toBe('minutes');
       expect(result.profile.workflowConfig).toBeDefined();
@@ -139,11 +133,12 @@ describe('GetIntegrationProfile Use Case', () => {
       const webServiceProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: DataSourceType.WebService,
+          dataSourceType: 'web_service',
           webServiceConfig: {
             endpointUrl: 'https://api.example.com/data',
             serviceType: 'rest',
@@ -171,7 +166,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dataSourceType).toBe(DataSourceType.WebService);
+      expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.webServiceConfig).toBeDefined();
       expect(result.profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/data');
       expect(result.profile.dbConfig).toBeNull();
@@ -181,10 +176,11 @@ describe('GetIntegrationProfile Use Case', () => {
       const inactiveProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetService: TargetService.Cad,
-          dataSourceType: DataSourceType.Database,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
+          dataSourceType: 'database',
           dbConfig: {
             host: 'localhost',
             port: 5432,
@@ -255,11 +251,12 @@ describe('GetIntegrationProfile Use Case', () => {
       const esriProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'ESRI Service Profile',
-          dataSourceType: DataSourceType.ESRIService,
+          dataSourceType: 'esri_service',
           esriConfig: {
             serviceUrl: 'https://services.arcgis.com/incidents',
             credentials: {
@@ -285,7 +282,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dataSourceType).toBe(DataSourceType.ESRIService);
+      expect(result.profile.dataSourceType).toBe('esri_service');
       expect(result.profile.esriConfig).toBeDefined();
       expect(result.profile.esriConfig?.serviceUrl).toBe('https://services.arcgis.com/incidents');
     });

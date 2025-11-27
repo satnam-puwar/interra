@@ -2,21 +2,15 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { CreateIntegrationProfile, type Request, type Deps } from './create-integration-profile.use-case';
-import {
-  IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-  ScheduleType,
-} from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 describe('CreateIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
   let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: TemporalClientService;
+  let mockTemporalClient: ITemporalClient;
   let deps: Deps;
   let useCase: CreateIntegrationProfile;
   let mockContext: Ctx;
@@ -26,7 +20,6 @@ describe('CreateIntegrationProfile Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -34,12 +27,14 @@ describe('CreateIntegrationProfile Use Case', () => {
     } as unknown as IAuthorizationService;
 
     mockTemporalClient = {
+      connect: vi.fn(),
       createSchedule: vi.fn(),
+      updateSchedule: vi.fn(),
       pauseSchedule: vi.fn(),
       unpauseSchedule: vi.fn(),
       deleteSchedule: vi.fn(),
       executeWorkflow: vi.fn(),
-    } as unknown as TemporalClientService;
+    } as unknown as ITemporalClient;
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -75,11 +70,12 @@ describe('CreateIntegrationProfile Use Case', () => {
   describe('handle', () => {
     it('should create an inactive integration profile successfully', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -89,7 +85,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           dbType: 'postgresql',
           query: 'SELECT * FROM incidents',
         },
-        scheduleType: ScheduleType.Interval,
+        scheduleType: 'interval',
         scheduleConfig: {
           intervalValue: 5,
           intervalUnit: 'minutes',
@@ -99,9 +95,10 @@ describe('CreateIntegrationProfile Use Case', () => {
       const savedProfile = IntegrationProfile.create(
         {
           tenantId: mockContext.resolvedTenantId,
+          shouldBatchEntities: false,
           type: request.type,
           isActive: false,
-          targetService: request.targetService!,
+          targetEntityType: request.targetEntityType!,
           profileName: request.profileName!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
@@ -123,7 +120,7 @@ describe('CreateIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile).toBeDefined();
-      expect(result.profile.type).toBe(IntegrationProfileType.CloudPull);
+      expect(result.profile.type).toBe('cloud_pull');
       expect(result.profile.isActive).toBe(false);
       expect(result.profile.profileName).toBe('Test Profile');
       expect(mockRepository.save).toHaveBeenCalledTimes(1);
@@ -133,11 +130,12 @@ describe('CreateIntegrationProfile Use Case', () => {
 
     it('should create an active profile and create Temporal schedule', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: true,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Active Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -147,7 +145,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           dbType: 'postgresql',
           query: 'SELECT * FROM incidents',
         },
-        scheduleType: ScheduleType.Interval,
+        scheduleType: 'interval',
         scheduleConfig: {
           intervalValue: 10,
           intervalUnit: 'minutes',
@@ -158,9 +156,10 @@ describe('CreateIntegrationProfile Use Case', () => {
       const savedProfile = IntegrationProfile.create(
         {
           tenantId: mockContext.resolvedTenantId,
+          shouldBatchEntities: false,
           type: request.type,
           isActive: true,
-          targetService: request.targetService!,
+          targetEntityType: request.targetEntityType!,
           profileName: request.profileName!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
@@ -191,10 +190,11 @@ describe('CreateIntegrationProfile Use Case', () => {
 
     it('should add version to database config', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
-        targetService: TargetService.Cad,
-        dataSourceType: DataSourceType.Database,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -209,9 +209,10 @@ describe('CreateIntegrationProfile Use Case', () => {
       const savedProfile = IntegrationProfile.create(
         {
           tenantId: mockContext.resolvedTenantId,
+          shouldBatchEntities: false,
           type: request.type,
           isActive: false,
-          targetService: request.targetService!,
+          targetEntityType: request.targetEntityType!,
           dataSourceType: request.dataSourceType!,
           dbConfig: request.dbConfig ?? null,
         },
@@ -235,10 +236,11 @@ describe('CreateIntegrationProfile Use Case', () => {
 
     it('should handle web service configuration', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
-        targetService: TargetService.Cad,
-        dataSourceType: DataSourceType.WebService,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
+        dataSourceType: 'web_service',
         webServiceConfig: {
           endpointUrl: 'https://api.example.com/data',
           serviceType: 'rest',
@@ -252,9 +254,10 @@ describe('CreateIntegrationProfile Use Case', () => {
       const savedProfile = IntegrationProfile.create(
         {
           tenantId: mockContext.resolvedTenantId,
+          shouldBatchEntities: false,
           type: request.type,
           isActive: false,
-          targetService: request.targetService!,
+          targetEntityType: request.targetEntityType!,
           dataSourceType: request.dataSourceType!,
           webServiceConfig: request.webServiceConfig ?? null,
         },
@@ -272,7 +275,7 @@ describe('CreateIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dataSourceType).toBe(DataSourceType.WebService);
+      expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.webServiceConfig).toBeDefined();
       expect(result.profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/data');
       expect(mockRepository.save).toHaveBeenCalled();
@@ -281,10 +284,11 @@ describe('CreateIntegrationProfile Use Case', () => {
     it('should use custom tenant ID if provided', async () => {
       const customTenantId = new UUID();
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         tenantId: customTenantId.attributes.value,
         isActive: false,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
       };
 
       const savedProfile = IntegrationProfile.create(
@@ -292,7 +296,8 @@ describe('CreateIntegrationProfile Use Case', () => {
           tenantId: customTenantId,
           type: request.type,
           isActive: false,
-          targetService: request.targetService!,
+          targetEntityType: request.targetEntityType!,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -314,9 +319,10 @@ describe('CreateIntegrationProfile Use Case', () => {
 
     it('should handle repository save errors', async () => {
       const request: Request = {
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
       };
 
       vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));

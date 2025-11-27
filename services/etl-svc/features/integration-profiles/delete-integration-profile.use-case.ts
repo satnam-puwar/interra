@@ -3,8 +3,9 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.delete' as const;
 
@@ -29,25 +30,29 @@ type EventLogDetails = {
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  temporalClient: TemporalClientService;
+  temporalClient: ITemporalClient;
 };
 
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
+const findProfile = async (
+  repository: IIntegrationProfileRepository,
+  profileId: UUID,
+  tenantId: UUID,
+): Promise<IntegrationProfile | null> => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
-    throw new Error(`Failed to find profile: ${error}`);
+    throw new Error(`Failed to find profile: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
 /**
  * Helper: Validate profile exists
  */
-const validateProfileExists = (profile: any) => {
-  if (!profile) {
+const validateProfileExists = (profile: IntegrationProfile | null): IntegrationProfile => {
+  if (profile === null) {
     throw new NotFoundError('Integration profile not found');
   }
   return profile;
@@ -57,11 +62,14 @@ const validateProfileExists = (profile: any) => {
  * Helper: Delete Temporal schedule if exists
  */
 const deleteTemporalSchedule = async (
-  temporalClient: TemporalClientService,
+  temporalClient: ITemporalClient,
   scheduleId: string | null,
-  logger: any,
-) => {
-  if (!scheduleId) return false;
+  logger: {
+    info: (msg: string, meta: Record<string, unknown>) => void;
+    error: (msg: string, meta: Record<string, unknown>) => void;
+  },
+): Promise<boolean> => {
+  if (scheduleId === null || scheduleId === '') return false;
 
   try {
     await temporalClient.deleteSchedule(scheduleId);
@@ -74,18 +82,18 @@ const deleteTemporalSchedule = async (
 };
 
 /**
- * Helper: Delete profile from repository
+ * Helper: Soft delete profile from repository
  */
 const deleteProfile = async (
   repository: IIntegrationProfileRepository,
-  profileId: UUID,
-  tenantId: UUID,
+  profile: IntegrationProfile,
   userId: UUID,
-) => {
+): Promise<void> => {
   try {
-    await repository.delete(profileId, tenantId, userId);
+    profile.delete(userId);
+    await repository.save(profile);
   } catch (error) {
-    throw new Error(`Failed to delete profile: ${error}`);
+    throw new Error(`Failed to delete profile: ${String(error)}`);
   }
 };
 
@@ -110,7 +118,7 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       logger,
     );
 
-    await deleteProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId, principal.userId);
+    await deleteProfile(integrationProfileRepository, profile, principal.userId);
 
     // Publish event log
     const eventDetails: EventLogDetails = {

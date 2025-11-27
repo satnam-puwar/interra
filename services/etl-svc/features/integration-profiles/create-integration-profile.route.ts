@@ -2,7 +2,7 @@ import type { FastifyPluginCallback } from 'fastify';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import * as CreateIntegrationProfile from './create-integration-profile.use-case';
+import type { Request } from './create-integration-profile.use-case';
 import {
   createIntegrationProfileRequestSchema,
   createIntegrationProfileResponseSchema,
@@ -38,11 +38,7 @@ export const createIntegrationProfileRoute: FastifyPluginCallback<CreateIntegrat
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       req.log.info({ ctx }, 'Extracted context');
 
-      const result = await opts.mediator.execute(
-        CreateIntegrationProfile.key,
-        ctx,
-        req.body as CreateIntegrationProfile.Request,
-      );
+      const result = await opts.mediator.execute('integration-profile.create' as const, ctx, req.body as Request);
 
       req.log.info({ result }, 'Integration profile created successfully');
       return reply.code(201).send(result);

@@ -3,7 +3,6 @@ import { Type } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import * as DeleteIntegrationProfile from './delete-integration-profile.use-case';
 import { deleteIntegrationProfileResponseSchema } from './integration-profile.schema';
 
 export interface DeleteIntegrationProfileRouteOptions {
@@ -31,11 +30,9 @@ export const deleteIntegrationProfileRoute: FastifyPluginCallback<DeleteIntegrat
     },
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      const result = await opts.mediator.execute(
-        DeleteIntegrationProfile.key,
-        ctx,
-        req.params as DeleteIntegrationProfile.Request,
-      );
+      const result = await opts.mediator.execute('integration-profile.delete' as const, ctx, {
+        id: (req.params as { id: string }).id,
+      });
       return reply.send(result);
     },
   });

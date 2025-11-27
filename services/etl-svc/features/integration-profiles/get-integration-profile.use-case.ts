@@ -4,6 +4,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 
 export const key = 'integration-profile.get' as const;
 
@@ -17,7 +18,8 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    targetService: string | null;
+    targetEntityType: string | null;
+    shouldBatchEntities: boolean;
     // Cloud Pull fields
     profileName: string | null;
     dataSourceType: string | null;
@@ -43,19 +45,23 @@ export type Deps = {
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
+const findProfile = async (
+  repository: IIntegrationProfileRepository,
+  profileId: UUID,
+  tenantId: UUID,
+): Promise<IntegrationProfile | null> => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
-    throw new Error(`Failed to find profile: ${error}`);
+    throw new Error(`Failed to find profile: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
 /**
  * Helper: Validate profile exists
  */
-const validateProfileExists = (profile: any) => {
-  if (!profile) {
+const validateProfileExists = (profile: IntegrationProfile | null): IntegrationProfile => {
+  if (profile === null) {
     throw new NotFoundError('Integration profile not found');
   }
   return profile;
@@ -64,13 +70,14 @@ const validateProfileExists = (profile: any) => {
 /**
  * Helper: Format profile response
  */
-const formatProfileResponse = (profile: any): Response => ({
+const formatProfileResponse = (profile: IntegrationProfile): Response => ({
   profile: {
     id: profile.id.attributes.value,
     tenantId: profile.attributes.tenantId.attributes.value,
     type: profile.attributes.type,
     isActive: profile.attributes.isActive,
-    targetService: profile.attributes.targetService ?? null,
+    targetEntityType: profile.attributes.targetEntityType ?? null,
+    shouldBatchEntities: profile.attributes.shouldBatchEntities,
     profileName: profile.attributes.profileName ?? null,
     dataSourceType: profile.attributes.dataSourceType ?? null,
     dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
@@ -100,7 +107,7 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:read', resource);
 
     const profile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
-    validateProfileExists(profile);
-    return formatProfileResponse(profile);
+    const validProfile = validateProfileExists(profile);
+    return formatProfileResponse(validProfile);
   };
 }

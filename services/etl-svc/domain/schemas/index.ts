@@ -8,8 +8,8 @@
 // Data source schemas
 export * from './data-source.schemas';
 
+// Field mapping schemas
+export * from './field-mapping.schemas';
+
 // Schedule schemas
 export * from './schedule.schemas';
-
-// Entity schemas
-export * from './entity.schemas';

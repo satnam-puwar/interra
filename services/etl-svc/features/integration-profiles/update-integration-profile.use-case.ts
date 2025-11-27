@@ -2,13 +2,11 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import type {
-  IntegrationProfileType,
-  TargetService,
-  ScheduleType,
-} from '@domain/entities/integration-profile.entity';
 import {
-  DataSourceType,
+  type IntegrationProfileType,
+  type TargetEntityType,
+  type ScheduleType,
+  type DataSourceType,
   type IntegrationProfile,
   type DatabaseConfig,
   type WebServiceConfig,
@@ -18,7 +16,7 @@ import {
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.update' as const;
 
@@ -27,7 +25,7 @@ export type Request = {
   type?: IntegrationProfileType;
   tenantId?: string;
   isActive?: boolean;
-  targetService?: TargetService;
+  targetEntityType?: TargetEntityType;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -45,7 +43,7 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    targetService: string | null;
+    targetEntityType: string | null;
     profileName: string | null;
     dataSourceType: string | null;
     dbConfig: DatabaseConfig | null;
@@ -71,7 +69,7 @@ type EventLogDetails = {
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  temporalClient: TemporalClientService;
+  temporalClient: ITemporalClient;
 };
 
 // Helper: Apply updates to profile
@@ -86,8 +84,8 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
       profile.deactivate(userId);
     }
   }
-  if (request.targetService !== undefined) {
-    profile.attributes.targetService = request.targetService;
+  if (request.targetEntityType !== undefined) {
+    profile.attributes.targetEntityType = request.targetEntityType;
     profile.updatedAt = new Date();
     profile.updatedBy = userId;
   }
@@ -104,13 +102,13 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
     const { dataSourceType } = request;
     let config: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | undefined;
 
-    if (dataSourceType === DataSourceType.Database && request.dbConfig !== undefined) {
+    if (dataSourceType === 'database' && request.dbConfig !== undefined) {
       config = request.dbConfig;
-    } else if (dataSourceType === DataSourceType.WebService && request.webServiceConfig !== undefined) {
+    } else if (dataSourceType === 'web_service' && request.webServiceConfig !== undefined) {
       config = request.webServiceConfig;
-    } else if (dataSourceType === DataSourceType.ESRIService && request.esriConfig !== undefined) {
+    } else if (dataSourceType === 'esri_service' && request.esriConfig !== undefined) {
       config = request.esriConfig;
-    } else if (dataSourceType === DataSourceType.FileLocation && request.fileLocationConfig !== undefined) {
+    } else if (dataSourceType === 'file_location' && request.fileLocationConfig !== undefined) {
       config = request.fileLocationConfig;
     }
 
@@ -130,10 +128,10 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
 // Helper: Handle schedule pause
 const pauseSchedule = async (
   scheduleId: string,
-  temporalClient: TemporalClientService,
+  temporalClient: ITemporalClient,
   logger: Ctx['logger'],
   profileId: string,
-) => {
+): Promise<'paused'> => {
   try {
     await temporalClient.pauseSchedule(scheduleId);
     logger.info('Paused Temporal schedule', { scheduleId, profileId });
@@ -147,10 +145,10 @@ const pauseSchedule = async (
 // Helper: Handle schedule unpause
 const unpauseSchedule = async (
   scheduleId: string,
-  temporalClient: TemporalClientService,
+  temporalClient: ITemporalClient,
   logger: Ctx['logger'],
   profileId: string,
-) => {
+): Promise<'unpaused'> => {
   try {
     await temporalClient.unpauseSchedule(scheduleId);
     logger.info('Unpaused Temporal schedule', { scheduleId, profileId });
@@ -164,16 +162,16 @@ const unpauseSchedule = async (
 // Helper: Create new schedule
 const createSchedule = async (
   profile: IntegrationProfile,
-  temporalClient: TemporalClientService,
+  temporalClient: ITemporalClient,
   logger: Ctx['logger'],
   userId: UUID,
   oldWorkflowId: string | null,
-) => {
+): Promise<{ action: 'created'; profile: IntegrationProfile }> => {
   try {
-    const workflowId = oldWorkflowId || `workflow-${profile.id.attributes.value}`;
+    const workflowId = oldWorkflowId ?? `workflow-${profile.id.attributes.value}`;
     const scheduleId = `schedule-${profile.id.attributes.value}`;
 
-    if (!oldWorkflowId) {
+    if (oldWorkflowId === null || oldWorkflowId === '') {
       profile.setTemporalWorkflowId(workflowId, userId);
     }
     profile.setTemporalScheduleId(scheduleId, userId);
@@ -240,30 +238,36 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     let scheduleAction: ScheduleAction = 'none';
 
     // Determine schedule action
-    if (oldScheduleId && wasActive && !isActive) {
+    if (oldScheduleId !== null && oldScheduleId !== '' && wasActive && !isActive) {
       // Pause schedule
       try {
-        await pauseSchedule(oldScheduleId, temporalClient, logger, profileId);
+        await pauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
         scheduleAction = 'paused';
         profile = await integrationProfileRepository.save(profile);
       } catch (error) {
         logger.error('Failed to pause schedule, continuing', { error });
       }
-    } else if (oldScheduleId && !wasActive && isActive && hasSchedule) {
+    } else if (oldScheduleId !== null && oldScheduleId !== '' && !wasActive && isActive && hasSchedule) {
       // Unpause schedule
       try {
-        await unpauseSchedule(oldScheduleId, temporalClient, logger, profileId);
+        await unpauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
         scheduleAction = 'unpaused';
         profile = await integrationProfileRepository.save(profile);
       } catch (error) {
         logger.error('Failed to unpause schedule, continuing', { error });
       }
-    } else if (!oldScheduleId && isActive && hasSchedule) {
+    } else if ((oldScheduleId === null || oldScheduleId === '') && isActive && hasSchedule) {
       // Create new schedule
       try {
-        const result = await createSchedule(profile, temporalClient, logger, principal.userId, oldWorkflowId ?? null);
-        scheduleAction = result.action;
-        profile = await integrationProfileRepository.save(result.profile);
+        const { action, profile: updatedProfile } = await createSchedule(
+          profile,
+          temporalClient,
+          logger,
+          principal.userId,
+          oldWorkflowId ?? null,
+        );
+        scheduleAction = action;
+        profile = await integrationProfileRepository.save(updatedProfile);
       } catch (error) {
         logger.error('Failed to create schedule, continuing', { error });
       }
@@ -287,7 +291,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         tenantId: profile.attributes.tenantId.attributes.value,
         type: profile.attributes.type,
         isActive: profile.attributes.isActive,
-        targetService: profile.attributes.targetService ?? null,
+        targetEntityType: profile.attributes.targetEntityType ?? null,
         profileName: profile.attributes.profileName ?? null,
         dataSourceType: profile.attributes.dataSourceType ?? null,
         dbConfig: profile.attributes.dbConfig ?? null,

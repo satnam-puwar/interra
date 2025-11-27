@@ -74,7 +74,6 @@ async function startTemporalWorker(
     config,
     {
       db: diContainer.db,
-      odsRepository: diContainer.odsRepository,
     },
     logger,
   );
@@ -102,7 +101,6 @@ async function startTemporalWorkerBlocking(config: ServiceConfig, diContainer: E
     config,
     {
       db: diContainer.db,
-      odsRepository: diContainer.odsRepository,
     },
     logger,
   );

@@ -4,7 +4,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 
 export const key = 'integration-profile.trigger-workflow' as const;
 
@@ -32,51 +33,75 @@ type EventLogDetails = {
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  temporalClient: TemporalClientService;
+  temporalClient: ITemporalClient;
 };
 
 /**
  * Helper: Find profile by ID
  */
-const findProfile = async (repository: IIntegrationProfileRepository, profileId: UUID, tenantId: UUID) => {
+const findProfile = async (
+  repository: IIntegrationProfileRepository,
+  profileId: UUID,
+  tenantId: UUID,
+): Promise<IntegrationProfile | null> => {
   try {
     return await repository.findById(profileId, tenantId);
   } catch (error) {
-    throw new Error(`Failed to find profile: ${error}`);
+    throw new Error(`Failed to find profile: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
 /**
  * Helper: Validate profile exists and is active
  */
-const validateProfile = (profile: any) => {
-  if (!profile) {
+const validateProfile = (profile: IntegrationProfile | null): IntegrationProfile => {
+  if (profile === null) {
     throw new NotFoundError('Integration profile not found');
   }
-  if (!profile.attributes.isActive) {
+  if (profile.attributes.isActive === false) {
     throw new Error('Cannot trigger workflow for inactive profile');
   }
-  if (!profile.attributes.temporalWorkflowId) {
+  if (profile.attributes.temporalWorkflowId === null || profile.attributes.temporalWorkflowId === '') {
     throw new Error('Profile does not have a workflow configured');
   }
 
   // Validate that data source configuration is set
-  if (!profile.attributes.dataSourceType) {
+  if (profile.attributes.dataSourceType === null) {
     throw new Error('Profile does not have a data source type configured');
   }
 
   // Check that the appropriate config is set for the data source type
-  const configMap = {
-    database: 'dbConfig',
-    web_service: 'webServiceConfig',
-    esri_service: 'esriConfig',
-    file_location: 'fileLocationConfig',
-  };
+  const { dataSourceType } = profile.attributes;
+  let configMissing = false;
+  let configFieldName = '';
 
-  const configField = configMap[profile.attributes.dataSourceType as keyof typeof configMap];
-  if (configField && !profile.attributes[configField]) {
+  switch (dataSourceType) {
+    case 'database':
+      configMissing = profile.attributes.dbConfig === null;
+      configFieldName = 'dbConfig';
+      break;
+    case 'web_service':
+      configMissing = profile.attributes.webServiceConfig === null;
+      configFieldName = 'webServiceConfig';
+      break;
+    case 'esri_service':
+      configMissing = profile.attributes.esriConfig === null;
+      configFieldName = 'esriConfig';
+      break;
+    case 'file_location':
+      configMissing = profile.attributes.fileLocationConfig === null;
+      configFieldName = 'fileLocationConfig';
+      break;
+    case null:
+    case undefined:
+    default:
+      // Should never reach here due to earlier null check
+      break;
+  }
+
+  if (configMissing) {
     throw new Error(
-      `Profile data source is set to '${profile.attributes.dataSourceType}' but ${configField} is not configured. Please update the profile with the required configuration.`,
+      `Profile data source is set to '${dataSourceType}' but ${configFieldName} is not configured. Please update the profile with the required configuration.`,
     );
   }
 
@@ -86,22 +111,29 @@ const validateProfile = (profile: any) => {
 /**
  * Helper: Start workflow
  */
-const startWorkflow = async (temporalClient: TemporalClientService, workflowId: string, workflowInput: any) => {
+const startWorkflow = async (
+  temporalClient: ITemporalClient,
+  workflowId: string,
+  workflowInput: Record<string, unknown>,
+): Promise<string> => {
   try {
     return await temporalClient.startWorkflow(workflowId, 'cloudPullWorkflow', workflowInput);
   } catch (error) {
-    throw new Error(`Failed to start workflow: ${error}`);
+    throw new Error(`Failed to start workflow: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
 /**
  * Helper: Save profile
  */
-const saveProfile = async (repository: IIntegrationProfileRepository, profile: any) => {
+const saveProfile = async (
+  repository: IIntegrationProfileRepository,
+  profile: IntegrationProfile,
+): Promise<IntegrationProfile> => {
   try {
     return await repository.save(profile);
   } catch (error) {
-    throw new Error(`Failed to save profile: ${error}`);
+    throw new Error(`Failed to save profile: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 

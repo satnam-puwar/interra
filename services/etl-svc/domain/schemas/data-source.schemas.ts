@@ -154,7 +154,6 @@ export const fileLocationConfigSchema = Type.Object({
   bucket: Type.Optional(Type.String()), // Required for S3
   container: Type.Optional(Type.String()), // Required for Azure Storage
   fileNamingPattern: Type.String({ minLength: 1 }), // File naming pattern/convention (REQUIRED) - e.g., '*.csv', 'data_*.json'
-  fileNamingPattern: Type.Optional(Type.String()), // Deprecated - use fileNamingPattern instead
   credentials: Type.Optional(fileLocationCredentialsSchema), // Securely stored via encryption
 });
 
@@ -210,7 +209,6 @@ export const fileLocationConfigResponseSchema = Type.Object({
   path: Type.Optional(Type.String()),
   bucket: Type.Optional(Type.String()),
   container: Type.Optional(Type.String()),
-  fileNamingPattern: Type.Optional(Type.String()),
   fileNamingPattern: Type.Optional(Type.String()),
   credentials: Type.Optional(fileLocationCredentialsSchema),
 });

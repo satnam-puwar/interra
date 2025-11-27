@@ -4,21 +4,17 @@ import type { Ctx } from '@intterra/event-log';
 import { UpdateIntegrationProfile, type Request, type Deps } from './update-integration-profile.use-case';
 import {
   IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-  ScheduleType,
   type WebServiceConfig,
   type ScheduleConfig,
 } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 describe('UpdateIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
   let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: TemporalClientService;
+  let mockTemporalClient: ITemporalClient;
   let deps: Deps;
   let useCase: UpdateIntegrationProfile;
   let mockContext: Ctx;
@@ -33,11 +29,12 @@ describe('UpdateIntegrationProfile Use Case', () => {
     existingProfile = IntegrationProfile.create(
       {
         tenantId: mockTenantId,
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Original Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -62,7 +59,6 @@ describe('UpdateIntegrationProfile Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -75,7 +71,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       unpauseSchedule: vi.fn(),
       deleteSchedule: vi.fn(),
       executeWorkflow: vi.fn(),
-    } as unknown as TemporalClientService;
+    } as unknown as ITemporalClient;
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -129,7 +125,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
         isActive: true,
       };
 
-      existingProfile.attributes.scheduleType = ScheduleType.Interval;
+      existingProfile.attributes.scheduleType = 'interval';
       existingProfile.attributes.scheduleConfig = {
         intervalValue: 5,
         intervalUnit: 'minutes',
@@ -172,7 +168,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
-        dataSourceType: DataSourceType.WebService,
+        dataSourceType: 'web_service',
         webServiceConfig: newWebServiceConfig,
       };
 
@@ -181,7 +177,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dataSourceType).toBe(DataSourceType.WebService);
+      expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.webServiceConfig).toBeDefined();
       expect(mockRepository.save).toHaveBeenCalled();
     });
@@ -194,7 +190,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
-        scheduleType: ScheduleType.Interval,
+        scheduleType: 'interval',
         scheduleConfig: newScheduleConfig,
       };
 
@@ -203,7 +199,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.scheduleType).toBe(ScheduleType.Interval);
+      expect(result.profile.scheduleType).toBe('interval');
       expect(result.profile.scheduleConfig?.intervalValue).toBe(10);
       expect(result.profile.scheduleConfig?.intervalUnit).toBe('minutes');
       expect(mockRepository.save).toHaveBeenCalled();
@@ -212,7 +208,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
     it('should update destination service', async () => {
       const request: Request = {
         id: existingProfile.id.attributes.value,
-        targetService: TargetService.Incident,
+        targetEntityType: 'incident',
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
@@ -220,7 +216,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.targetService).toBe(TargetService.Incident);
+      expect(result.profile.targetEntityType).toBe('incident');
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
@@ -229,10 +225,10 @@ describe('UpdateIntegrationProfile Use Case', () => {
         id: existingProfile.id.attributes.value,
         profileName: 'Multi-Update Profile',
         isActive: true,
-        targetService: TargetService.Incident,
+        targetEntityType: 'incident',
       };
 
-      existingProfile.attributes.scheduleType = ScheduleType.Interval;
+      existingProfile.attributes.scheduleType = 'interval';
       existingProfile.attributes.scheduleConfig = {
         intervalValue: 5,
         intervalUnit: 'minutes',
@@ -245,7 +241,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       expect(result.profile.profileName).toBe('Multi-Update Profile');
       expect(result.profile.isActive).toBe(true);
-      expect(result.profile.targetService).toBe(TargetService.Incident);
+      expect(result.profile.targetEntityType).toBe('incident');
       expect(mockRepository.save).toHaveBeenCalled();
     });
 

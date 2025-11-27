@@ -7,21 +7,15 @@ import {
   type Request,
   type Deps,
 } from './trigger-integration-profile-workflow.use-case';
-import {
-  IntegrationProfile,
-  IntegrationProfileType,
-  TargetService,
-  DataSourceType,
-  ScheduleType,
-} from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { TemporalClientService } from '@adapters/temporal-client/temporal-client.service';
+import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 describe('TriggerIntegrationProfileWorkflow Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
   let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: TemporalClientService;
+  let mockTemporalClient: ITemporalClient;
   let deps: Deps;
   let useCase: TriggerIntegrationProfileWorkflow;
   let mockContext: Ctx;
@@ -36,11 +30,12 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
     mockProfile = IntegrationProfile.create(
       {
         tenantId: mockTenantId,
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: true,
-        targetService: TargetService.Cad,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig: {
           host: 'localhost',
           port: 5432,
@@ -50,7 +45,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
           dbType: 'postgresql',
           query: 'SELECT * FROM incidents',
         },
-        scheduleType: ScheduleType.Interval,
+        scheduleType: 'interval',
         scheduleConfig: {
           intervalValue: 5,
           intervalUnit: 'minutes',
@@ -73,7 +68,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       save: vi.fn(),
       findById: vi.fn(),
       findMany: vi.fn(),
-      delete: vi.fn(),
     } as unknown as IIntegrationProfileRepository;
 
     mockAuthService = {
@@ -87,7 +81,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       deleteSchedule: vi.fn(),
       startWorkflow: vi.fn(),
       executeWorkflow: vi.fn(),
-    } as unknown as TemporalClientService;
+    } as unknown as ITemporalClient;
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -180,7 +174,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         expect.objectContaining({
           profileId: mockProfile.id.attributes.value,
           profileName: 'Test Profile',
-          dataSourceType: DataSourceType.Database,
+          dataSourceType: 'database',
           dataSourceConfig: expect.any(Object),
         }),
       );
@@ -202,9 +196,10 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       const inactiveProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -233,9 +228,10 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       const profileWithoutWorkflow = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -343,11 +339,12 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       const webServiceProfile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetService: TargetService.Cad,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: DataSourceType.WebService,
+          dataSourceType: 'web_service',
           webServiceConfig: {
             endpointUrl: 'https://api.example.com/data',
             serviceType: 'rest',

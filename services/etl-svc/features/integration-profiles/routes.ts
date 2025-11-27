@@ -6,7 +6,6 @@ import { getIntegrationProfileRoute } from './get-integration-profile.route';
 import { updateIntegrationProfileRoute } from './update-integration-profile.route';
 import { deleteIntegrationProfileRoute } from './delete-integration-profile.route';
 import { triggerIntegrationProfileWorkflowRoute } from './trigger-integration-profile-workflow.route';
-import { testRunIntegrationProfileRoute } from './test-run-integration-profile.route';
 
 export interface IntegrationProfileRoutesOptions {
   mediator: ETLServiceMediator;

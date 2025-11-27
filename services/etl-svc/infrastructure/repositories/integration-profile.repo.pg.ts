@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import type {
   IntegrationProfileType,
-  TargetService,
+  TargetEntityType,
   DataSourceType,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
@@ -15,6 +15,7 @@ import {
   type FileLocationConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
+import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 import type {
   IIntegrationProfileRepository,
   PaginatedResult,
@@ -32,7 +33,18 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   constructor(
     private readonly db: Kysely<ETLDatabase>,
     private readonly encryptionKey: string,
-  ) {}
+  ) {
+    // Fail-fast validation: reject empty or weak encryption keys
+    if (!encryptionKey || encryptionKey.trim() === '') {
+      throw new Error('Encryption key cannot be empty. Service cannot start with invalid encryption configuration.');
+    }
+    if (encryptionKey.length < 32) {
+      throw new Error(
+        `Encryption key must be at least 32 characters for adequate security (current length: ${encryptionKey.length}). ` +
+          'Service cannot start with weak encryption key.',
+      );
+    }
+  }
 
   async save(entity: IntegrationProfile): Promise<IntegrationProfile> {
     const existing = await this.db
@@ -67,7 +79,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .set({
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          targetService: entity.attributes.targetService ?? null,
+          targetEntityType: entity.attributes.targetEntityType ?? null,
+          shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -76,6 +89,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           updatedAt: entity.updatedAt,
@@ -112,7 +126,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           tenantId: entity.attributes.tenantId.attributes.value,
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          targetService: entity.attributes.targetService ?? null,
+          targetEntityType: entity.attributes.targetEntityType ?? null,
+          shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -121,6 +136,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           createdAt: entity.createdAt,
@@ -187,19 +203,6 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     };
   }
 
-  async delete(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    await this.db
-      .updateTable('etl.integration_profiles')
-      .set({
-        isDeleted: true,
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .execute();
-  }
-
   private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {
     const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
       row.dbConfig ? decryptDatabaseConfig(row.dbConfig as DatabaseConfig, this.encryptionKey) : Promise.resolve(null),
@@ -219,7 +222,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         tenantId: new UUID(row.tenantId),
         type: row.type as IntegrationProfileType,
         isActive: row.isActive,
-        targetService: row.targetService ? (row.targetService as TargetService) : null,
+        targetEntityType: (row.targetEntityType as TargetEntityType | null) ?? null,
+        shouldBatchEntities: row.shouldBatchEntities,
         profileName: row.profileName ?? null,
         dataSourceType: (row.dataSourceType as DataSourceType | null) ?? null,
         dbConfig,
@@ -228,6 +232,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         fileLocationConfig,
         scheduleType: (row.scheduleType as ScheduleType | null) ?? null,
         scheduleConfig: (row.scheduleConfig as ScheduleConfig | null) ?? null,
+        fieldMappings: (row.fieldMappings as FieldMappingsConfig | null) ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,
         temporalScheduleId: row.temporalScheduleId ?? null,
       },

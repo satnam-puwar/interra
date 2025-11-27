@@ -6,8 +6,6 @@
  */
 
 import type { ETLDatabase } from '@infrastructure/database/database';
-import { PgODSRepository } from '@infrastructure/repositories/ods.repo.pg';
-import type { IODSRepository } from '@domain/repositories/ods.repo.interface';
 import { PgIntegrationProfileRepository } from '@infrastructure/repositories/integration-profile.repo.pg';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import { TemporalClientService } from '@infrastructure/temporal/temporal-client.service';
@@ -27,7 +25,7 @@ import {
   type IEventLogPublisher,
 } from '@intterra/event-log';
 import type { ServiceConfig } from '@src/config';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
@@ -47,7 +45,7 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
       createEventPublisherMiddleware({
         publisher: eventLogPublisher,
         logPublishErrors: true,
-        throwOnPublishError: false,
+        throwOnPublishError: true,
       }),
     ],
   });
@@ -55,7 +53,6 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
 
 export interface ETLServiceDIContainer extends Deps {
   db: Kysely<ETLDatabase>;
-  odsRepository: IODSRepository;
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
   eventLogPublisher: IEventLogPublisher;
@@ -76,8 +73,8 @@ async function createDatabase(config: ServiceConfig, logger: BaseLogger): Promis
   });
 
   try {
-    // Test database connection
-    await db.selectFrom('etl.integration_profiles').selectAll().limit(1).execute();
+    // Test database connection with simple connectivity probe
+    await sql`SELECT 1`.execute(db);
     logger.info('✅ Database connection successful');
     return db;
   } catch (error) {
@@ -148,13 +145,11 @@ export async function createServiceLayers(config: ServiceConfig, logger: BaseLog
   ]);
 
   // Create repositories
-  const odsRepository = new PgODSRepository(db);
   const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);
 
   // Return DI container
   return {
     db,
-    odsRepository,
     integrationProfileRepository,
     authorizationService,
     eventLogPublisher,

@@ -1,5 +1,6 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 import type {
   DatabaseConfig,
   WebServiceConfig,
@@ -7,29 +8,19 @@ import type {
   FileLocationConfig,
   ScheduleConfig,
 } from '@domain/schemas/configuration.schemas';
+import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 
-export enum IntegrationProfileType {
-  CloudPull = 'cloud_pull',
-}
+export const INTEGRATION_PROFILE_TYPES = ['cloud_pull'] as const;
+export type IntegrationProfileType = (typeof INTEGRATION_PROFILE_TYPES)[number];
 
-export enum TargetService {
-  Cad = 'cad',
-  Attachment = 'attachment',
-  Incident = 'incident',
-}
+export const TARGET_ENTITY_TYPES = ['incident'] as const;
+export type TargetEntityType = (typeof TARGET_ENTITY_TYPES)[number];
 
-export enum DataSourceType {
-  Database = 'database',
-  WebService = 'web_service',
-  ESRIService = 'esri_service',
-  FileLocation = 'file_location',
-}
+export const DATA_SOURCE_TYPES = ['database', 'web_service', 'esri_service', 'file_location'] as const;
+export type DataSourceType = (typeof DATA_SOURCE_TYPES)[number];
 
-export enum ScheduleType {
-  Interval = 'interval',
-  SpecificTime = 'specific_time',
-  OneTime = 'one_time',
-}
+export const SCHEDULE_TYPES = ['interval', 'specific_time', 'one_time'] as const;
+export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
 
 // Re-export types from schemas for backward compatibility
 export type { DatabaseConfig, WebServiceConfig, ESRIConfig, FileLocationConfig, ScheduleConfig };
@@ -38,7 +29,8 @@ export interface IntegrationProfileAttributes {
   tenantId: UUID;
   type: IntegrationProfileType;
   isActive: boolean;
-  targetService?: TargetService | null;
+  targetEntityType?: TargetEntityType | null;
+  shouldBatchEntities: boolean;
   // For type=cloud_pull
   profileName?: string | null;
   dataSourceType?: DataSourceType | null;
@@ -48,6 +40,8 @@ export interface IntegrationProfileAttributes {
   fileLocationConfig?: FileLocationConfig | null;
   scheduleType?: ScheduleType | null;
   scheduleConfig?: ScheduleConfig | null;
+  // Field mappings with transformations
+  fieldMappings?: FieldMappingsConfig | null;
   // Workflow tracking - only store IDs, query status from Temporal
   temporalWorkflowId?: string | null;
   temporalScheduleId?: string | null;
@@ -68,6 +62,11 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
+  delete(userId: UUID): void {
+    this.isDeleted = true;
+    this.touch(userId);
+  }
+
   setTemporalWorkflowId(workflowId: string, userId: UUID): void {
     this.attributes.temporalWorkflowId = workflowId;
     this.touch(userId);
@@ -84,6 +83,11 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
+  updateFieldMappings(fieldMappings: FieldMappingsConfig, userId: UUID): void {
+    this.attributes.fieldMappings = fieldMappings;
+    this.touch(userId);
+  }
+
   /**
    * Validate database configuration
    * Requirements: Must have either query OR storedProcedure
@@ -96,7 +100,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       config.storedProcedure.trim().length > 0;
 
     if (!hasQuery && !hasStoredProcedure) {
-      throw new Error('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+      throw new BadValueError('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
     }
   }
 
@@ -105,13 +109,8 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    * Requirements: Must have fileNamingPattern
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
-    const hasfileNamingPattern =
-      config.fileNamingPattern !== undefined &&
-      config.fileNamingPattern !== null &&
-      config.fileNamingPattern.trim().length > 0;
-
-    if (!hasfileNamingPattern) {
-      throw new Error(
+    if (!config.fileNamingPattern?.trim()) {
+      throw new BadValueError(
         'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
       );
     }
@@ -124,17 +123,17 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
   ): void {
     // Validate configuration based on data source type
     switch (dataSourceType) {
-      case DataSourceType.Database:
+      case 'database':
         IntegrationProfile.validateDatabaseConfig(config as DatabaseConfig);
         this.attributes.dbConfig = config as DatabaseConfig;
         break;
-      case DataSourceType.WebService:
+      case 'web_service':
         this.attributes.webServiceConfig = config as WebServiceConfig;
         break;
-      case DataSourceType.ESRIService:
+      case 'esri_service':
         this.attributes.esriConfig = config as ESRIConfig;
         break;
-      case DataSourceType.FileLocation:
+      case 'file_location':
         IntegrationProfile.validateFileLocationConfig(config as FileLocationConfig);
         this.attributes.fileLocationConfig = config as FileLocationConfig;
         break;
@@ -150,7 +149,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
   getWorkflowConfig(): Record<string, unknown> {
     // Validate data source type is set
     if (this.attributes.dataSourceType === null || this.attributes.dataSourceType === undefined) {
-      throw new Error(
+      throw new BadValueError(
         `Cannot generate workflow config for profile ${this.id.attributes.value}: dataSourceType is not set`,
       );
     }
@@ -160,44 +159,19 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     let configFieldName: string;
 
     switch (this.attributes.dataSourceType) {
-      case DataSourceType.Database:
+      case 'database':
         dataSourceConfig = this.attributes.dbConfig;
         configFieldName = 'dbConfig';
         break;
-      case DataSourceType.WebService:
+      case 'web_service':
         dataSourceConfig = this.attributes.webServiceConfig;
         configFieldName = 'webServiceConfig';
         break;
-      case DataSourceType.ESRIService:
-        // Map esriConfig fields to match activity expectations
-        if (this.attributes.esriConfig) {
-          const { serviceUrl, credentials, whereClause, outFields, pagingConfig, layerId } = this.attributes.esriConfig;
-
-          // Build query params from ESRI-specific fields
-          const queryParams: Record<string, string> = {};
-          if (whereClause !== undefined && whereClause !== null && whereClause !== '') {
-            queryParams.where = whereClause;
-          }
-          if (outFields && outFields.length > 0) {
-            queryParams.outFields = outFields.join(',');
-          }
-          if (layerId !== undefined) {
-            queryParams.layerId = String(layerId);
-          }
-
-          dataSourceConfig = {
-            endpointUrl: serviceUrl, // Map serviceUrl to endpointUrl
-            authMethod: credentials?.username !== undefined ? 'token' : 'none',
-            credentials: credentials ?? undefined,
-            queryParams: Object.keys(queryParams).length > 0 ? queryParams : undefined,
-            pagingConfig: pagingConfig ?? undefined,
-          };
-        } else {
-          dataSourceConfig = null;
-        }
+      case 'esri_service':
+        dataSourceConfig = this.attributes.esriConfig;
         configFieldName = 'esriConfig';
         break;
-      case DataSourceType.FileLocation:
+      case 'file_location':
         dataSourceConfig = this.attributes.fileLocationConfig;
         configFieldName = 'fileLocationConfig';
         break;
@@ -205,7 +179,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
     // Validate that the config exists for the selected data source type
     if (!dataSourceConfig) {
-      throw new Error(
+      throw new BadValueError(
         `Cannot generate workflow config for profile ${this.id.attributes.value}: ${configFieldName} is not set for dataSourceType '${this.attributes.dataSourceType}'. Please update the profile with the required configuration before creating a schedule or triggering the workflow.`,
       );
     }
@@ -214,7 +188,8 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileId: this.id.attributes.value,
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
-      targetService: this.attributes.targetService ?? null,
+      targetEntityType: this.attributes.targetEntityType ?? null,
+      shouldBatchEntities: this.attributes.shouldBatchEntities,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,
@@ -225,6 +200,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       fileLocationConfig: this.attributes.fileLocationConfig ?? null,
       scheduleType: this.attributes.scheduleType ?? null,
       scheduleConfig: this.attributes.scheduleConfig ?? null,
+      fieldMappings: this.attributes.fieldMappings ?? null,
     };
   }
 }

@@ -3,6 +3,8 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
+import type { PaginatedResult } from '@domain/repositories/integration-profile.repo.interface';
 
 export const key = 'integration-profile.list' as const;
 
@@ -19,7 +21,8 @@ export type Response = {
     tenantId: string;
     type: string;
     isActive: boolean;
-    targetService: string | null;
+    targetEntityType: string | null;
+    shouldBatchEntities: boolean;
     // Cloud Pull fields
     profileName: string | null;
     dataSourceType: string | null;
@@ -45,24 +48,29 @@ export type Deps = {
 /**
  * Helper: Find profiles with pagination
  */
-const findProfiles = async (repository: IIntegrationProfileRepository, request: Request, tenantId: UUID) => {
+const findProfiles = async (
+  repository: IIntegrationProfileRepository,
+  request: Request,
+  tenantId: UUID,
+): Promise<PaginatedResult<IntegrationProfile>> => {
   try {
     return await repository.findMany(request, tenantId);
   } catch (error) {
-    throw new Error(`Failed to fetch profiles: ${error}`);
+    throw new Error(`Failed to fetch profiles: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
 /**
  * Helper: Format profiles response
  */
-const formatProfilesResponse = (result: any): Response => ({
-  profiles: result.data.map((profile: any) => ({
+const formatProfilesResponse = (result: PaginatedResult<IntegrationProfile>): Response => ({
+  profiles: result.data.map((profile: IntegrationProfile) => ({
     id: profile.id.attributes.value,
     tenantId: profile.attributes.tenantId.attributes.value,
     type: profile.attributes.type,
     isActive: profile.attributes.isActive,
-    targetService: profile.attributes.targetService ?? null,
+    targetEntityType: profile.attributes.targetEntityType ?? null,
+    shouldBatchEntities: profile.attributes.shouldBatchEntities,
     profileName: profile.attributes.profileName ?? null,
     dataSourceType: profile.attributes.dataSourceType ?? null,
     dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,

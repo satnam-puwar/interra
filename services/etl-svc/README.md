@@ -2,28 +2,26 @@
 
 ## Overview
 
-The ETL Service is responsible for extracting, transforming, and loading (ETL) data from various external sources into the Horizon platform's Operational Data Store (ODS). It provides a flexible, configuration-driven approach to data integration with support for multiple data source types.
-
-**Current Status**: This is PR #2 - Domain Layer & Data Persistence. Domain entities, schemas, repositories, migrations, and database setup are now complete. Integration profile features and Temporal workflows will be added in PR #3.
+The ETL Service is responsible for extracting, transforming, and loading (ETL) data from various external sources into the Horizon platform. It provides a flexible, configuration-driven approach to data integration with support for multiple data source types.
 
 ### Key Responsibilities
 
-- **Extract**: Pull data from external sources (APIs, databases, file systems, cloud storage)
-- **Transform**: Apply field mappings, data transformations, and validation rules
-- **Load**: Persist transformed data into the ODS with proper entity relationships
+- **Extract**: Pull data from external sources (databases, web services, ESRI services, file storage)
+- **Transform**: Apply field mappings and data transformations defined in integration profiles
+- **Load**: Persist transformed data using Temporal activities of other services orchestrated by the ETL process. For batching and storing intermediate results, S3 will be utilized.
 - **Orchestration**: Use Temporal workflows for reliable, fault-tolerant ETL processes
-- **Configuration**: Manage integration profiles that define how data is processed
+- **Configuration**: Manage integration profiles with field mappings and transformation rules
 
 ### Service Boundaries
 
-- **Owns**: Integration configurations, field mappings, transformation rules, ETL orchestration
-- **Uses**: Event Log service (for audit trail), ODS database (for data storage), Temporal (for workflow orchestration)
+- **Owns**: Integration profile configurations, field mappings, transformation rules, ETL orchestration
+- **Uses**: Event Log service (audit trail), PostgreSQL (data persistence), Temporal (workflow orchestration)
 
 ---
 
 ## Architecture
 
-This service follows Clean Architecture principles with clear separation of concerns:
+This service follows Domain-Driven Design (DDD) principles with clean layer separation:
 
 ### Layer Structure
 
@@ -33,37 +31,23 @@ This service follows Clean Architecture principles with clear separation of conc
 │  (HTTP Server, Temporal Client, Temporal Worker)           │
 ├─────────────────────────────────────────────────────────────┤
 │                        Features Layer                       │
-│  (Use Cases, Route Handlers, Business Logic)               │
+│  (Use Cases with Mediator Pattern)                         │
 ├─────────────────────────────────────────────────────────────┤
 │                        Domain Layer                         │
-│  (Entities, Repositories Interfaces, Schemas)              │
+│  (Entities, Repository Interfaces, TypeBox Schemas)        │
 ├─────────────────────────────────────────────────────────────┤
 │                     Infrastructure Layer                    │
-│  (Database, Repositories, Temporal Workflows/Activities)   │
+│  (PostgreSQL Repositories, Temporal Workflows)             │
 └─────────────────────────────────────────────────────────────┘
-```
-
-### Component Interactions
-
-```
-HTTP Request → Fastify Server → Route Handler → Use Case → Repository → Database
-                                      ↓
-                                  Mediator (with middleware: logging, timing, events)
-                                      ↓
-                                Event Log Service
-
-Temporal Schedule → Workflow → Activities → Repository → Database
-                       ↓                         ↓
-                   Orchestration            Extract/Transform/Load
 ```
 
 ### Key Patterns
 
-1. **Mediator Pattern**: All use cases go through a centralized mediator for consistent middleware execution
-2. **Repository Pattern**: Domain defines interfaces, infrastructure provides PostgreSQL implementations
-3. **Dependency Injection**: Bootstrap creates and wires all dependencies into a DI container
-4. **Event Sourcing**: Use cases emit domain events that are published to the event log
-5. **Workflow-based ETL**: Temporal workflows coordinate long-running, fault-tolerant ETL processes
+1. **Mediator Pattern**: All use cases execute through a centralized mediator with middleware (logging, timing, events)
+2. **Repository Pattern**: Single `save` method pattern - domain entities control their state
+3. **Dependency Injection**: Bootstrap wires all dependencies via constructor injection
+4. **TypeBox Validation**: Runtime schema validation for configurations and transformations
+5. **JSONB Storage**: Field mappings and transformations stored as validated JSONB in PostgreSQL
 
 ---
 
@@ -74,107 +58,134 @@ services/etl-svc/
 ├── adapters/                           # External interfaces
 │   ├── http/
 │   │   └── server.ts                   # Fastify HTTP server setup
-│   ├── temporal-client/
-│   │   └── temporal-client.service.ts  # Temporal client wrapper
 │   └── worker/
 │       └── worker.ts                   # Temporal worker setup
 │
-├── domain/                             # Core business domain (Complete in PR #2)
-│   ├── entities/                       # Domain entities with business logic
-│   │   ├── integration-profile.entity.ts
-│   │   ├── ods-entity.entity.ts
-│   │   ├── field-mapping.entity.ts
-│   │   └── transformation.entity.ts
-│   ├── schemas/                        # TypeBox validation schemas
-│   │   ├── configuration.schemas.ts
-│   │   ├── data-source.schemas.ts
-│   │   ├── entity.schemas.ts
-│   │   ├── schedule.schemas.ts
-│   │   └── index.ts
-│   └── repositories/                   # Repository interfaces
-│       ├── integration-profile.repo.interface.ts
-│       ├── ods.repo.interface.ts
-│       ├── field-mapping.repo.interface.ts
-│       └── transformation.repo.interface.ts
+├── domain/                             # Core business domain
+│   ├── entities/
+│   │   └── integration-profile.entity.ts   # Integration profile with field mappings
+│   ├── schemas/
+│   │   ├── configuration.schemas.ts        # Data source and schedule configs
+│   │   ├── data-source.schemas.ts          # Database, web service, ESRI, file configs
+│   │   ├── field-mapping.schemas.ts        # Field mappings with 19 transformation types
+│   │   └── schedule.schemas.ts             # Schedule configuration
+│   ├── repositories/
+│   │   └── integration-profile.repo.interface.ts
+│   └── ports/
+│       └── temporal-client.port.ts
 │
-├── features/                           # Business features / use cases
-│   ├── health/                         # Health check endpoints (complete)
+├── features/                           # Business features
+│   ├── health/                         # Health check endpoints
 │   │   ├── check-health/
 │   │   │   ├── check-health.route.ts
 │   │   │   ├── check-health.schema.ts
 │   │   │   └── check-health.use-case.ts
 │   │   └── routes.ts
-│   ├── integration-profiles/           # Integration management (PR #3)
-│   │   └── index.ts                    # Placeholder for PR #3
 │   └── use-cases.ts                    # Use case registry
 │
 ├── infrastructure/                     # Technical implementations
-│   ├── database/                       # Database setup (Complete in PR #2)
-│   │   ├── database.ts                 # Kysely setup and connection
-│   │   ├── migrations/                 # SQL migration files
-│   │   └── schemas/                    # Kysely table schemas
-│   ├── repositories/                   # Repository implementations (Complete in PR #2)
+│   ├── database/
+│   │   ├── database.ts                     # Kysely setup
+│   │   ├── db-testcontainer.ts             # Test container setup
+│   │   ├── migrations/
+│   │   │   └── V20251127.1__init.sql       # Initial schema
+│   │   └── schemas/
+│   │       ├── base-entity-table.ts
+│   │       └── integration-profile.schema.ts
+│   ├── repositories/
 │   │   ├── integration-profile.repo.pg.ts
-│   │   ├── ods.repo.pg.ts
-│   │   ├── field-mapping.repo.pg.ts
-│   │   └── transformation.repo.pg.ts
-│   ├── temporal/                       # Temporal workflows and activities (PR #3)
-│   │   ├── workflows/
-│   │   │   └── index.ts                # Placeholder for workflows
-│   │   └── activities/
-│   │       └── index.ts                # Placeholder for activities
-│   └── utils/                          # Infrastructure utilities
-│       └── encryption.ts               # Encryption/decryption helpers
+│   │   └── integration-profile.repo.pg.spec.ts  # Integration tests
+│   ├── temporal/
+│   │   └── temporal-client.service.ts
+│   └── utils/
+│       ├── encryption.ts                   # Credential encryption/decryption
+│       └── encryption.spec.ts
 │
-├── bootstrap.ts                        # Dependency injection setup
+├── bootstrap.ts                        # Dependency injection and mediator setup
 ├── config.ts                           # Configuration management
 ├── main.ts                             # Application entry point
 ├── service-name.ts                     # Service identifier
-├── package.json                        # Dependencies
-├── tsconfig.json                       # TypeScript configuration
-├── Dockerfile                          # Container image for service
-├── Dockerfile.migrations               # Container for running migrations
-└── README.md                           # This file
+├── package.json
+├── tsconfig.json
+├── vitest.config.ts
+├── Dockerfile
+├── Dockerfile.migrations
+└── README.md
 ```
 
 ---
 
-## API Specification
+## Data Model
 
-### Current Endpoints (PR #1)
+### Integration Profile
 
-#### Health Check
-```
-GET /health
-Response: 200 OK
+The central entity that defines how data is extracted, transformed, and loaded:
+
+```typescript
 {
-  "status": "ok",
-  "service": "etl-svc",
-  "timestamp": "2025-11-21T12:00:00.000Z"
+  id: UUID,
+  tenantId: UUID,
+  type: "cloud_pull",
+  isActive: boolean,
+  targetEntityType: "incident",
+  shouldBatchEntities: boolean,
+  
+  // Data source configuration (one of):
+  dataSourceType: "database" | "web_service" | "esri_service" | "file_location",
+  dbConfig?: DatabaseConfig,          // PostgreSQL, MySQL, MSSQL, Oracle
+  webServiceConfig?: WebServiceConfig, // REST/SOAP APIs
+  esriConfig?: ESRIConfig,            // ArcGIS services
+  fileLocationConfig?: FileLocationConfig, // SFTP, S3, Azure Storage
+  
+  // Schedule configuration
+  scheduleType?: "interval" | "specific_time" | "one_time",
+  scheduleConfig?: ScheduleConfig,
+  
+  // Field mappings with transformations (JSONB)
+  fieldMappings?: [
+    {
+      sourcePath: string,
+      destinationPath: string,
+      transformations?: [
+        {
+          transformation: TransformationType,
+          order: number,
+          args: Record<string, unknown>
+        }
+      ]
+    }
+  ],
+  
+  // Temporal workflow integration
+  temporalWorkflowId?: string,
+  temporalScheduleId?: string
 }
 ```
 
-### Planned Endpoints (PR #3)
+### Transformation Types (19 total)
 
-The following endpoints will be implemented in PR #3:
+**String Transformations:**
+- `Trim`, `Concatenate`, `Split`, `Substring`, `Replace`, `CaseTransform`
 
-#### Integration Profiles Management
-- `POST /integration-profiles` - Create new integration profile
-- `GET /integration-profiles` - List integration profiles (with filtering)
-- `GET /integration-profiles/:id` - Get specific integration profile
-- `PUT /integration-profiles/:id` - Update integration profile
-- `DELETE /integration-profiles/:id` - Delete integration profile
-- `POST /integration-profiles/:id/trigger` - Manually trigger ETL workflow
+**Type Conversions:**
+- `ToString`, `ToInteger`, `ToFloat`, `ToBoolean`
 
-All endpoints require authorization. Detailed request/response schemas will be added in PR #3.
+**Date/Time:**
+- `ToDate`, `DateOffset`, `DateFormat`, `TimezoneConvert`
+
+**Geospatial:**
+- `GeocodeAddress`, `ReverseGeocode`, `DeriveDistrict`
+
+**Conditional:**
+- `DefaultValue`, `Coalesce`
+
+Each transformation type has a strongly-typed schema with specific arguments validated by TypeBox.
 
 ---
 
 ## Configuration
 
 ### Environment Variables
-
-Create a `.env` file in the service directory (see `.env.sample` for template):
 
 ```bash
 # Server
@@ -193,151 +204,72 @@ TEMPORAL_TASK_QUEUE=etl-queue
 # Event Log
 EVENT_LOG_SERVICE_URL=http://localhost:3001
 
-# Authorization
-AUTH_ENABLED=false  # Set to true for production
-
-# Encryption
-ENCRYPTION_KEY=your-32-character-encryption-key
+# Encryption (32-byte hex key)
+ENCRYPTION_KEY=your-64-character-hex-encryption-key
 ```
-
-### Configuration Schema
-
-See `config.ts` for the full configuration schema with validation.
 
 ---
 
-## Development Setup
+## Development
 
 ### Prerequisites
 
-- Node.js 20+
-- pnpm 8+
-- Docker & Docker Compose (for dependencies)
+- Node.js 22+
+- pnpm 9+
+- Docker & Docker Compose
 - PostgreSQL 15+
-- Temporal Server (local or cloud)
+- Temporal Server
 
-### Installation
+### Setup
 
 ```bash
-# From workspace root
-cd services/etl-svc
-
 # Install dependencies
 pnpm install
 
-# Copy environment template
-cp .env.sample .env
-# Edit .env with your local settings
-
-# Start dependencies (from horizon-platform root)
+# Start dependencies
 docker-compose up -d postgres temporal
 
-# Run database migrations (PR #2 will add these)
-# pnpm run migrate:latest
+# Run migrations
+pnpm --filter @intterra/etl-svc migrate
+
+# Start service in dev mode
+pnpm --filter @intterra/etl-svc dev
 ```
-
-### Running Locally
-
-```bash
-# Development mode with auto-reload (both server + worker)
-pnpm run dev
-
-# Production mode
-pnpm run build
-pnpm start
-
-# Run tests
-pnpm test
-
-# Run tests in watch mode
-pnpm test:watch
-```
-
-#### Run Modes
-
-The service supports three run modes to allow independent operation of the HTTP server and Temporal worker.
-
-**From service directory (`services/etl-svc`):**
-
-```bash
-# Run both HTTP server and Temporal worker (default)
-pnpm start
-# or explicitly:
-pnpm start:both
-
-# Run HTTP server only (no worker)
-pnpm start:server
-
-# Run Temporal worker only (no HTTP server)
-pnpm start:worker
-```
-
-**Development mode with auto-reload:**
-
-```bash
-# Watch mode - both server + worker
-pnpm dev
-
-# Watch mode - server only
-pnpm dev:server
-
-# Watch mode - worker only
-pnpm dev:worker
-```
-
-**From workspace root:**
-
-```bash
-# Run both (default)
-pnpm start:etl-svc
-
-# Run server only
-pnpm start:etl-svc -- --mode=server
-
-# Run worker only
-pnpm start:etl-svc -- --mode=worker
-```
-
-**Use Cases:**
-- **`--mode=both`** (default): Use for development and simple deployments where both components run in a single process
-- **`--mode=server`**: Run HTTP server only (no worker). Server can still trigger workflows via Temporal client
-- **`--mode=worker`**: Run Temporal worker only (no HTTP server). Processes workflows triggered by schedules or HTTP requests
-
-**Benefits:**
-- Independent failure domains (if worker fails, HTTP server continues serving requests and vice versa)
-- Independent scaling (scale HTTP servers and workers separately based on load)
-- Resource allocation (deploy workers on machines with different resources than HTTP servers)
-- Graceful shutdown handling for both modes
-
-**Failure Handling:**
-- **Server-only mode (`--mode=server`)**: If HTTP server fails, process exits
-- **Worker-only mode (`--mode=worker`)**: If worker fails, process exits
-- **Both mode (`--mode=both`)**: If either component fails, **coordinated graceful shutdown** of both components occurs
-  - This ensures both components stay in sync and prevents partial failures
-  - The orchestrator (Kubernetes, Docker, systemd) should be configured to restart the process
-  - This design prioritizes consistency over partial availability
 
 ### Testing
 
 ```bash
-# Unit tests
-pnpm test
+# Run all tests (including integration tests with Testcontainers)
+pnpm --filter @intterra/etl-svc test
 
-# Integration tests (PR #3)
-pnpm test:integration
+# Run specific test file
+pnpm --filter @intterra/etl-svc test integration-profile.repo.pg.spec.ts
 
-# E2E tests (PR #3)
-pnpm test:e2e
+# Watch mode
+pnpm --filter @intterra/etl-svc test:watch
 
-# Coverage report
-pnpm test:coverage
+# Coverage
+pnpm --filter @intterra/etl-svc test:coverage
+```
+
+### Code Quality
+
+```bash
+# Lint
+pnpm lint
+
+# Type check
+pnpm type-check
+
+# Both
+pnpm lint  # Also runs type-check
 ```
 
 ---
 
 ## Deployment
 
-### Docker Build
+### Docker
 
 ```bash
 # Build service image
@@ -345,205 +277,87 @@ docker build -t etl-svc:latest -f Dockerfile .
 
 # Build migrations image
 docker build -t etl-svc-migrations:latest -f Dockerfile.migrations .
+
+# Run with Docker Compose
+docker-compose --profile etl up
 ```
 
-### Docker Compose
+### Run Modes
 
-The service is configured in `horizon-platform/docker-compose.yml`:
+The service supports independent operation of HTTP server and Temporal worker:
 
-```yaml
-etl-svc-api:
-  image: etl-svc:latest
-  ports:
-    - "3004:3004"
-  environment:
-    - NODE_ENV=production
-    - DATABASE_URL=...
-    - TEMPORAL_ADDRESS=temporal:7233
-  depends_on:
-    - postgres
-    - temporal
+```bash
+# Run both server and worker (default)
+pnpm start
+
+# Run HTTP server only
+pnpm start -- --mode=server
+
+# Run Temporal worker only
+pnpm start -- --mode=worker
 ```
 
-### Kubernetes (Production)
+**Production Recommendation**: Deploy server and worker as separate deployments in Kubernetes for independent scaling and failure isolation.
 
-Deployment manifests will be added in a separate infrastructure repository.
-
-#### Recommended Deployment Patterns
-
-**Pattern 1: Separate Server and Worker Deployments (Recommended for Production)**
-
-```yaml
-# etl-svc-server deployment
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: etl-svc-server
-spec:
-  replicas: 3  # Scale HTTP servers independently
-  template:
-    spec:
-      containers:
-      - name: etl-svc
-        image: etl-svc:latest
-        args: ["--mode=server"]
-        resources:
-          requests:
-            memory: "256Mi"
-            cpu: "250m"
 ---
-# etl-svc-worker deployment
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: etl-svc-worker
-spec:
-  replicas: 2  # Scale workers independently based on workflow load
-  template:
-    spec:
-      containers:
-      - name: etl-svc
-        image: etl-svc:latest
-        args: ["--mode=worker"]
-        resources:
-          requests:
-            memory: "512Mi"  # Workers may need more resources
-            cpu: "500m"
-```
+
+## Key Design Decisions
+
+### Why JSONB for Field Mappings?
+
+Instead of separate `field_mappings` and `transformations` tables, we store them as JSONB:
 
 **Benefits:**
-- Independent scaling based on HTTP vs workflow processing needs
-- Worker failures don't impact HTTP server availability
-- Can deploy workers on different node pools with appropriate resources
-- Easier to monitor and debug issues
+- ✅ Atomic operations - entire config updated together
+- ✅ No joins needed - single query retrieves complete profile
+- ✅ TypeBox validation - strong typing at application layer
+- ✅ Simpler code - one repository instead of three
+- ✅ Better performance - GIN indexes on JSONB, no cascading deletes
+- ✅ Easier versioning - entire config is one atomic unit
 
-**Pattern 2: Combined Deployment (Simpler)**
+**Trade-offs:**
+- ❌ Can't query individual transformations with SQL (but we don't need to)
+- ❌ More data duplication (acceptable for this use case)
 
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: etl-svc
-spec:
-  replicas: 2
-  template:
-    spec:
-      containers:
-      - name: etl-svc
-        image: etl-svc:latest
-        args: ["--mode=both"]  # or omit (default)
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "500m"
-```
+### Why Single `save()` Method?
+
+Following DDD principles, repositories have one `save()` method instead of separate `create()`, `update()`, `delete()`:
 
 **Benefits:**
-- Simpler deployment configuration
-- Fewer moving parts
-- Good for development/staging environments
-- Automatic restart on component failure
+- ✅ Domain entity controls its state via business methods (`activate()`, `deactivate()`, etc.)
+- ✅ Repository is just a persistence mechanism
+- ✅ Simpler interface and less coordination
+- ✅ `touch()` method automatically handles audit fields
 
-**Restart Policies:**
+### Why Encrypted JSONB for Credentials?
 
-For all modes, configure appropriate restart policies:
-```yaml
-spec:
-  restartPolicy: Always  # Kubernetes will restart on failure
-  # Or for Docker:
-  restart: unless-stopped
-```
+Database passwords, API keys, and other credentials are encrypted before storing in JSONB:
 
----
-
-## Roadmap
-
-### ✅ PR #1: Service Skeleton & Infrastructure (Complete)
-
-- [x] HTTP server with Fastify
-- [x] Health check endpoints
-- [x] Temporal client wrapper
-- [x] Temporal worker setup (skeleton)
-- [x] Configuration management
-- [x] Dependency injection container
-- [x] Directory structure with placeholders
-- [x] Comprehensive README
-
-### ✅ PR #2: Domain Layer & Data Persistence (Current)
-
-- [x] Domain entities: IntegrationProfile, ODSEntity, FieldMapping, Transformation
-- [x] TypeBox schemas for validation
-- [x] Repository interfaces
-- [x] PostgreSQL repository implementations
-- [x] Database migrations
-- [x] Kysely database setup
-- [x] Repository unit tests
-
-### 📋 PR #3: Use Cases, Workflows & Activities (Next)
-
-- [ ] Integration Profile use cases (CRUD)
-- [ ] HTTP routes for integration profiles
-- [ ] Temporal workflows (CloudPullWorkflow, etc.)
-- [ ] Temporal activities (Extract, Transform, Load)
-- [ ] ETL orchestration logic
-- [ ] Integration tests
-- [ ] E2E tests
-- [ ] Complete API documentation
-
----
-
-## Contributing
-
-### Code Style
-
-- Follow existing TypeScript patterns
-- Use clean architecture principles
-- Write tests for new features
-- Document public APIs
-- Follow conventional commits
-
-### Adding a New Use Case
-
-1. Create use case file in `features/<feature-name>/`
-2. Define input/output schemas with TypeBox
-3. Implement use case logic
-4. Register use case in `features/use-cases.ts`
-5. Add route handler in `features/<feature-name>/routes.ts`
-6. Write unit tests
-
-### Adding a New Temporal Workflow
-
-1. Define workflow in `infrastructure/temporal/workflows/`
-2. Create required activities in `infrastructure/temporal/activities/`
-3. Register workflow/activities in `adapters/worker/worker.ts`
-4. Add workflow tests with mock activities
-5. Add integration tests
+**Benefits:**
+- ✅ Credentials encrypted at rest
+- ✅ Automatic encryption/decryption in repository
+- ✅ Uses AES-256-GCM for strong encryption
+- ✅ Per-service encryption keys
 
 ---
 
 ## Troubleshooting
 
 ### Service won't start
-
-- Check DATABASE_URL is correct
-- Verify Temporal server is running
-- Check logs for specific error messages
-
-### Database connection fails
-
-- Ensure PostgreSQL is running
-- Check network connectivity
-- Verify credentials in `.env`
-- Run migrations if needed (PR #2)
-
-### Temporal connection fails
-
-- Verify Temporal server address
-- Check namespace exists
-- Ensure task queue is configured
+- Check `DATABASE_URL` is correct
+- Verify Temporal server is running at `TEMPORAL_ADDRESS`
+- Check logs for specific errors
 
 ### Tests failing
+- Ensure Docker is running (Testcontainers needs it)
+- Run `pnpm install` to update dependencies
+- Check if port conflicts exist (tests use dynamic ports)
 
-- Run `pnpm install` to ensure dependencies are up to date
-- Check `.env.test` configuration
-- Verify test database is accessible
+### Type errors
+- Run `pnpm type-check` to see all errors
+- Ensure all imports use correct paths with aliases (`@domain`, `@infrastructure`)
+
+### ESLint errors
+- Run `pnpm lint` to see errors
+- Most can be auto-fixed with `pnpm lint --fix`
+- Follow naming conventions: `camelCase` for variables, `UPPER_CASE` for constants
