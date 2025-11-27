@@ -73,9 +73,10 @@ When using **`extractEventPublishContext()`** with Fastify, UUID objects are aut
 
 ```typescript
 import { extractEventPublishContext, buildEvent } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 // UUID objects automatically extracted from authenticated request
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // context.userId and context.tenantId are UUID objects
 const event = buildEvent(context, {
@@ -89,11 +90,12 @@ When using the **builder pattern**, pass UUID objects directly:
 ```typescript
 import { createEvent } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from '@src/service-name';
 
 const event = createEvent()
   .withUserId(new UUID('123e4567-e89b-12d3-a456-426614174000'))
   .withTenantId(new UUID('123e4567-e89b-12d3-a456-426614174001'))
-  .withService('identity-svc')
+  .withService(SERVICE_NAME)
   .withEventType('user.login')
   .build();
 ```
@@ -108,6 +110,7 @@ Use `buildEvent()` with context and details. Extract context once from the reque
 
 ```typescript
 import { buildEvent, extractEventPublishContext } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 interface UserLoginData {
   loginMethod: string;
@@ -116,7 +119,7 @@ interface UserLoginData {
 }
 
 // Extract context from Fastify request (contains UUID objects)
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Create event with context and details
 const event = buildEvent<UserLoginData>(context, {
@@ -136,11 +139,12 @@ Use `createEvent()` for a fluent API. This is useful when you need to conditiona
 ```typescript
 import { createEvent } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from '@src/service-name';
 
 const event = createEvent<UserLoginData>()
   .withUserId(new UUID('123e4567-e89b-12d3-a456-426614174000'))
   .withTenantId(new UUID('123e4567-e89b-12d3-a456-426614174001'))
-  .withService('identity-svc')
+  .withService(SERVICE_NAME)
   .withEventType('user.login')
   .withEventData({
     loginMethod: 'password',
@@ -163,6 +167,7 @@ import {
   buildEvent,
   extractEventPublishContext,
 } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 // Load configuration from environment
 const config = getEventLogClientConfig();
@@ -178,7 +183,7 @@ interface UserLoginData {
 }
 
 // Extract context from request (or create manually)
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Create event with context and details
 const event = buildEvent<UserLoginData>(context, {
@@ -209,9 +214,10 @@ Extract context once and reuse it to publish multiple related events:
 
 ```typescript
 import { buildEvent, extractEventPublishContext } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 // Extract context once from your request
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Create multiple events with the same context
 const loginEvent = buildEvent(context, {
@@ -235,10 +241,11 @@ The `extractEventPublishContext()` helper extracts event context from Fastify re
 
 ```typescript
 import { extractEventPublishContext, buildEvent } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 // Usage in route handler
 fastify.post('/login', async (request, reply) => {
-  const context = extractEventPublishContext(request, 'identity-svc');
+  const context = extractEventPublishContext(request, SERVICE_NAME);
 
   // ... perform login logic ...
 
@@ -256,7 +263,7 @@ fastify.post('/login', async (request, reply) => {
 Some events don't require event data (e.g., logout, session expiry):
 
 ```typescript
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Simple logout event (no data)
 const logoutEvent = buildEvent(context, {
@@ -277,7 +284,7 @@ await publisher.publish(sessionExpiredEvent);
 Publish multiple events efficiently with batch operations:
 
 ```typescript
-const context = extractEventPublishContext(request, 'incident-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Create multiple related events
 const events = [
@@ -310,10 +317,12 @@ results.forEach((result, index) => {
 ### Authentication Flow with Multiple Events
 
 ```typescript
+import { SERVICE_NAME } from '@src/service-name';
+
 fastify.post<{
   Body: { email: string; password: string };
 }>('/auth/login', async (request, reply) => {
-  const context = extractEventPublishContext(request, 'identity-svc');
+  const context = extractEventPublishContext(request, SERVICE_NAME);
 
   try {
     const user = await authenticateUser(request.body.email, request.body.password);
@@ -363,10 +372,12 @@ fastify.post<{
 ### Conditional Event Publishing
 
 ```typescript
+import { SERVICE_NAME } from '@src/service-name';
+
 fastify.post<{
   Body: { title: string; description: string; severity: string };
 }>('/incidents', async (request, reply) => {
-  const context = extractEventPublishContext(request, 'incident-svc');
+  const context = extractEventPublishContext(request, SERVICE_NAME);
 
   const incident = await createIncident(request.body);
 
@@ -436,8 +447,10 @@ async function processRetentionPolicyJob() {
 ### Simple Logout Handler
 
 ```typescript
+import { SERVICE_NAME } from '@src/service-name';
+
 fastify.post('/auth/logout', async (request, reply) => {
-  const context = extractEventPublishContext(request, 'identity-svc');
+  const context = extractEventPublishContext(request, SERVICE_NAME);
 
   await terminateSession(request.session.id);
 
@@ -463,6 +476,7 @@ import {
   getEventLogClientConfig,
   type IEventLogPublisher,
 } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -489,7 +503,7 @@ fastify.register(eventLogPlugin);
 
 // Use in routes
 fastify.post('/users/:id/actions', async (request, reply) => {
-  const context = extractEventPublishContext(request, 'my-service');
+  const context = extractEventPublishContext(request, SERVICE_NAME);
 
   await fastify.eventLogPublisher.publish(
     buildEvent(context, {
@@ -524,7 +538,7 @@ import { extractEventPublishContext, buildEvent } from '@intterra/event-log';
 
 await fastify.register(fastifyEventsPlugin, {
   publisher: eventLogPublisher,
-  serviceName: 'identity-svc',
+  serviceName: SERVICE_NAME,
   logPublishErrors: true, // Default: true - log errors when publishing fails
   throwOnPublishError: false, // Default: false - don't break requests on publish errors
 });
@@ -532,7 +546,7 @@ await fastify.register(fastifyEventsPlugin, {
 // Extract event context in route handlers for manual publishing
 fastify.post('/users', async (request, reply) => {
   // Extract event context from request when needed for manual publishing
-  const eventContext = extractEventPublishContext(request, 'identity-svc');
+  const eventContext = extractEventPublishContext(request, SERVICE_NAME);
   
   // Use for manual event publishing
   await publisher.publish(
@@ -700,6 +714,7 @@ Event callbacks receive the full Fastify request, reply, and error objects, allo
 
 ```typescript
 import { extractEventPublishContext, buildEvent } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 fastify.put<{ Params: { id: string }; Body: UpdateData }>(
   '/users/:id',
@@ -725,7 +740,7 @@ fastify.put<{ Params: { id: string }; Body: UpdateData }>(
     const user = await updateUser(request.params.id, request.body);
 
     // Extract event context for manual publishing
-    const eventContext = extractEventPublishContext(request, 'identity-svc');
+    const eventContext = extractEventPublishContext(request, SERVICE_NAME);
     await publisher.publish(
       buildEvent(eventContext, {
         eventType: 'user.profile.updated',
@@ -743,10 +758,12 @@ fastify.put<{ Params: { id: string }; Body: UpdateData }>(
 Control how the plugin handles publishing failures:
 
 ```typescript
+import { SERVICE_NAME } from '@src/service-name';
+
 // Option 1: Silent failures (default) - log but don't throw
 await fastify.register(fastifyEventsPlugin, {
   publisher: eventLogPublisher,
-  serviceName: 'identity-svc',
+  serviceName: SERVICE_NAME,
   logPublishErrors: true, // Log to request.log.error
   throwOnPublishError: false, // Don't throw, continue processing
 });
@@ -754,14 +771,14 @@ await fastify.register(fastifyEventsPlugin, {
 // Option 2: Throw on failures - break the request if publishing fails
 await fastify.register(fastifyEventsPlugin, {
   publisher: eventLogPublisher,
-  serviceName: 'identity-svc',
+  serviceName: SERVICE_NAME,
   throwOnPublishError: true, // Throw error, fail the request
 });
 
 // Option 3: Completely silent - no logging
 await fastify.register(fastifyEventsPlugin, {
   publisher: eventLogPublisher,
-  serviceName: 'identity-svc',
+  serviceName: SERVICE_NAME,
   logPublishErrors: false, // Don't log errors
   throwOnPublishError: false, // Don't throw errors
 });
@@ -779,13 +796,14 @@ For manual event publishing in route handlers, use `extractEventPublishContext()
 
 ```typescript
 import { extractEventPublishContext, buildEvent } from '@intterra/event-log';
+import { SERVICE_NAME } from '@src/service-name';
 
 // Usage in route handlers
 fastify.post('/users', async (request, reply) => {
   const user = await createUser(request.body);
 
   // Extract event context from request
-  const eventContext = extractEventPublishContext(request, 'identity-svc');
+  const eventContext = extractEventPublishContext(request, SERVICE_NAME);
   await publisher.publish(
     buildEvent(eventContext, {
       eventType: 'user.profile.created',
@@ -801,7 +819,7 @@ fastify.post('/incidents', async (request, reply) => {
   const incident = await createIncident(request.body);
 
   // Extract context once and reuse for multiple events
-  const eventContext = extractEventPublishContext(request, 'incident-svc');
+  const eventContext = extractEventPublishContext(request, SERVICE_NAME);
   const events = [
     buildEvent(eventContext, {
       eventType: 'incident.created',
@@ -1081,6 +1099,8 @@ Both approaches have value depending on your use case:
 **Example - Hybrid Approach:**
 
 ```typescript
+import { SERVICE_NAME } from '@src/service-name';
+
 // Route handler with automatic HTTP lifecycle events
 fastify.post(
   '/users',
@@ -1114,7 +1134,7 @@ class CreateUserUseCase {
     const context = {
       userId: user.id,
       tenantId: user.tenantId,
-      service: 'identity-svc',
+      service: SERVICE_NAME,
     };
 
     await this.eventPublisher.publish(
@@ -1150,6 +1170,7 @@ When you need to conditionally add optional fields, use the builder pattern:
 ```typescript
 import { createEvent } from '@intterra/event-log';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { SERVICE_NAME } from '@src/service-name';
 
 interface UserLoginData {
   loginMethod: 'password' | 'oauth' | 'sso';
@@ -1169,7 +1190,7 @@ function publishLoginEvent(
   const builder = createEvent<UserLoginData>()
     .withUserId(userId)
     .withTenantId(tenantId)
-    .withService('identity-svc')
+    .withService(SERVICE_NAME)
     .withEventType('user.login')
     .withEventData({
       loginMethod: 'password',
@@ -1225,6 +1246,7 @@ async function publishWithRetry(event: Event<unknown>, maxAttempts = 3) {
 import { MockEventLogPublisher, buildEvent } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { describe, it, expect, beforeEach } from 'vitest';
+import { SERVICE_NAME } from '@src/service-name';
 
 describe('UserService', () => {
   let mockPublisher: MockEventLogPublisher;
@@ -1243,7 +1265,7 @@ describe('UserService', () => {
     const context = {
       userId: new UUID(),
       tenantId: new UUID(),
-      service: 'identity-svc',
+      service: SERVICE_NAME,
     };
 
     const event = buildEvent<UserCreatedData>(context, {
@@ -1331,9 +1353,10 @@ Then use them with full type safety:
 ```typescript
 import { buildEvent, extractEventPublishContext } from '@intterra/event-log';
 import type { UserLoginData } from './types/events';
+import { SERVICE_NAME } from '@src/service-name';
 
 // Extract context from Fastify request
-const context = extractEventPublishContext(request, 'identity-svc');
+const context = extractEventPublishContext(request, SERVICE_NAME);
 
 // Type-safe event creation
 const event = buildEvent<UserLoginData>(context, {
