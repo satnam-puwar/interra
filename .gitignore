@@ -8,3 +8,4 @@ dist
 /.pnpm-store/
 local.settings.json
 **/dist/
+.DS_Store
