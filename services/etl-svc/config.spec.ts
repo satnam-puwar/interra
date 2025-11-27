@@ -102,5 +102,57 @@ describe('loadConfig', () => {
     expect(config.temporal.address).toBe('temporal.example.com:7233');
     expect(config.temporal.namespace).toBe('production');
     expect(config.auth.enabled).toBe(true);
+    expect(config.encryption.key).toBe('test-encryption-key-32-characters!');
+  });
+
+  it('should throw ConfigurationError when ENCRYPTION_KEY is missing in production', () => {
+    // Clear all env vars
+    delete process.env.NODE_ENV;
+    delete process.env.ENCRYPTION_KEY;
+
+    // Set production mode without encryption key
+    process.env.NODE_ENV = 'production';
+
+    expect(() => loadConfig()).toThrow('ENCRYPTION_KEY environment variable must be non-empty in production');
+  });
+
+  it('should throw ConfigurationError when ENCRYPTION_KEY is empty string in production', () => {
+    // Clear all env vars
+    delete process.env.NODE_ENV;
+    delete process.env.ENCRYPTION_KEY;
+
+    // Set production mode with empty encryption key
+    process.env.NODE_ENV = 'production';
+    process.env.ENCRYPTION_KEY = '';
+
+    expect(() => loadConfig()).toThrow('ENCRYPTION_KEY environment variable must be non-empty in production');
+  });
+
+  it('should throw ConfigurationError when ENCRYPTION_KEY is shorter than 32 characters in production', () => {
+    // Clear all env vars
+    delete process.env.NODE_ENV;
+    delete process.env.ENCRYPTION_KEY;
+
+    // Set production mode with short encryption key
+    process.env.NODE_ENV = 'production';
+    process.env.ENCRYPTION_KEY = 'short-key';
+
+    expect(() => loadConfig()).toThrow(
+      'ENCRYPTION_KEY must be at least 32 characters long in production for adequate security',
+    );
+  });
+
+  it('should accept valid ENCRYPTION_KEY with 32 or more characters in production', () => {
+    // Clear all env vars
+    delete process.env.NODE_ENV;
+    delete process.env.ENCRYPTION_KEY;
+
+    // Set production mode with valid encryption key (32+ characters)
+    process.env.NODE_ENV = 'production';
+    process.env.ENCRYPTION_KEY = 'test-encryption-key-32-characters!';
+
+    const config = loadConfig();
+
+    expect(config.encryption.key).toBe('test-encryption-key-32-characters!');
   });
 });

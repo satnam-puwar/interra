@@ -94,7 +94,9 @@ export function loadConfig(): ServiceConfig {
       throw new ConfigurationError('ENCRYPTION_KEY environment variable must be non-empty in production');
     }
     if (prodKey.length < 32) {
-      throw new ConfigurationError('ENCRYPTION_KEY must be at least 32 characters long in production for adequate security');
+      throw new ConfigurationError(
+        'ENCRYPTION_KEY must be at least 32 characters long in production for adequate security',
+      );
     }
   }
 
