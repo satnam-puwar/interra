@@ -3,42 +3,40 @@ import { Type, type Static } from '@sinclair/typebox';
 /**
  * Transformation types that can be applied to field mappings
  */
-export enum Transformation {
+export const TRANSFORMATIONS = [
   // String transformations
-  Trim = 'Trim',
-  Concatenate = 'Concatenate',
-  Split = 'Split',
-  Substring = 'Substring',
-  Replace = 'Replace',
-  CaseTransform = 'CaseTransform',
-
+  'Trim',
+  'Concatenate',
+  'Split',
+  'Substring',
+  'Replace',
+  'CaseTransform',
   // Type conversions
-  ToString = 'ToString',
-  ToInteger = 'ToInteger',
-  ToFloat = 'ToFloat',
-  ToBoolean = 'ToBoolean',
-
+  'ToString',
+  'ToInteger',
+  'ToFloat',
+  'ToBoolean',
   // Date/time transformations
-  ToDate = 'ToDate',
-  DateOffset = 'DateOffset',
-  DateFormat = 'DateFormat',
-  TimezoneConvert = 'TimezoneConvert',
-
+  'ToDate',
+  'DateOffset',
+  'DateFormat',
+  'TimezoneConvert',
   // Geospatial transformations
-  GeocodeAddress = 'GeocodeAddress',
-  ReverseGeocode = 'ReverseGeocode',
-  DeriveDistrict = 'DeriveDistrict',
-
+  'GeocodeAddress',
+  'ReverseGeocode',
+  'DeriveDistrict',
   // Conditional/default transformations
-  DefaultValue = 'DefaultValue',
-  Coalesce = 'Coalesce',
-}
+  'DefaultValue',
+  'Coalesce',
+] as const;
+
+export type Transformation = (typeof TRANSFORMATIONS)[number];
 
 /**
  * Base transformation schema with common fields
  */
 const baseTransformationSchema = Type.Object({
-  transformation: Type.Enum(Transformation),
+  transformation: Type.Union(TRANSFORMATIONS.map(t => Type.Literal(t))),
   order: Type.Integer({ minimum: 0 }),
 });
 
@@ -48,7 +46,7 @@ const baseTransformationSchema = Type.Object({
 export const trimTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Trim),
+    transformation: Type.Literal('Trim'),
     args: Type.Object({
       characters: Type.Optional(Type.String()),
     }),
@@ -61,7 +59,7 @@ export const trimTransformationSchema = Type.Intersect([
 export const concatenateTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Concatenate),
+    transformation: Type.Literal('Concatenate'),
     args: Type.Object({
       fields: Type.Array(Type.String(), { minItems: 2 }),
       separator: Type.Optional(Type.String()),
@@ -75,7 +73,7 @@ export const concatenateTransformationSchema = Type.Intersect([
 export const splitTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Split),
+    transformation: Type.Literal('Split'),
     args: Type.Object({
       delimiter: Type.String(),
       index: Type.Optional(Type.Integer({ minimum: 0 })),
@@ -89,7 +87,7 @@ export const splitTransformationSchema = Type.Intersect([
 export const substringTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Substring),
+    transformation: Type.Literal('Substring'),
     args: Type.Object({
       start: Type.Integer({ minimum: 0 }),
       length: Type.Optional(Type.Integer({ minimum: 1 })),
@@ -103,7 +101,7 @@ export const substringTransformationSchema = Type.Intersect([
 export const replaceTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Replace),
+    transformation: Type.Literal('Replace'),
     args: Type.Object({
       pattern: Type.String(),
       replacement: Type.String(),
@@ -119,7 +117,7 @@ export const replaceTransformationSchema = Type.Intersect([
 export const caseTransformTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.CaseTransform),
+    transformation: Type.Literal('CaseTransform'),
     args: Type.Object({
       case: Type.Union([
         Type.Literal('upper'),
@@ -139,7 +137,7 @@ export const caseTransformTransformationSchema = Type.Intersect([
 export const toStringTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ToString),
+    transformation: Type.Literal('ToString'),
     args: Type.Object({
       format: Type.Optional(Type.String()),
     }),
@@ -152,7 +150,7 @@ export const toStringTransformationSchema = Type.Intersect([
 export const toIntegerTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ToInteger),
+    transformation: Type.Literal('ToInteger'),
     args: Type.Object({
       radix: Type.Optional(Type.Integer({ minimum: 2, maximum: 36 })),
       fallback: Type.Optional(Type.Integer()),
@@ -166,7 +164,7 @@ export const toIntegerTransformationSchema = Type.Intersect([
 export const toFloatTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ToFloat),
+    transformation: Type.Literal('ToFloat'),
     args: Type.Object({
       precision: Type.Optional(Type.Integer({ minimum: 0 })),
       fallback: Type.Optional(Type.Number()),
@@ -180,7 +178,7 @@ export const toFloatTransformationSchema = Type.Intersect([
 export const toBooleanTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ToBoolean),
+    transformation: Type.Literal('ToBoolean'),
     args: Type.Object({
       trueValues: Type.Optional(Type.Array(Type.String())),
       falseValues: Type.Optional(Type.Array(Type.String())),
@@ -195,7 +193,7 @@ export const toBooleanTransformationSchema = Type.Intersect([
 export const toDateTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ToDate),
+    transformation: Type.Literal('ToDate'),
     args: Type.Object({
       inputFormat: Type.Optional(Type.String()),
       timezone: Type.Optional(Type.String()),
@@ -209,7 +207,7 @@ export const toDateTransformationSchema = Type.Intersect([
 export const dateOffsetTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.DateOffset),
+    transformation: Type.Literal('DateOffset'),
     args: Type.Object({
       years: Type.Optional(Type.Integer()),
       months: Type.Optional(Type.Integer()),
@@ -227,7 +225,7 @@ export const dateOffsetTransformationSchema = Type.Intersect([
 export const dateFormatTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.DateFormat),
+    transformation: Type.Literal('DateFormat'),
     args: Type.Object({
       format: Type.String(),
       timezone: Type.Optional(Type.String()),
@@ -241,7 +239,7 @@ export const dateFormatTransformationSchema = Type.Intersect([
 export const timezoneConvertTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.TimezoneConvert),
+    transformation: Type.Literal('TimezoneConvert'),
     args: Type.Object({
       fromTimezone: Type.String(),
       toTimezone: Type.String(),
@@ -255,7 +253,7 @@ export const timezoneConvertTransformationSchema = Type.Intersect([
 export const geocodeAddressTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.GeocodeAddress),
+    transformation: Type.Literal('GeocodeAddress'),
     args: Type.Object({
       provider: Type.Optional(Type.String()),
       addressFields: Type.Optional(Type.Array(Type.String())),
@@ -269,7 +267,7 @@ export const geocodeAddressTransformationSchema = Type.Intersect([
 export const reverseGeocodeTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.ReverseGeocode),
+    transformation: Type.Literal('ReverseGeocode'),
     args: Type.Object({
       latField: Type.String(),
       lonField: Type.String(),
@@ -284,7 +282,7 @@ export const reverseGeocodeTransformationSchema = Type.Intersect([
 export const deriveDistrictTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.DeriveDistrict),
+    transformation: Type.Literal('DeriveDistrict'),
     args: Type.Object({
       latField: Type.String(),
       lonField: Type.String(),
@@ -299,7 +297,7 @@ export const deriveDistrictTransformationSchema = Type.Intersect([
 export const defaultValueTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.DefaultValue),
+    transformation: Type.Literal('DefaultValue'),
     args: Type.Object({
       value: Type.Unknown(),
     }),
@@ -312,7 +310,7 @@ export const defaultValueTransformationSchema = Type.Intersect([
 export const coalesceTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
-    transformation: Type.Literal(Transformation.Coalesce),
+    transformation: Type.Literal('Coalesce'),
     args: Type.Object({
       fields: Type.Array(Type.String(), { minItems: 2 }),
     }),

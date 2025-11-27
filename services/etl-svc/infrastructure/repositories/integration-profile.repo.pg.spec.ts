@@ -1,15 +1,10 @@
 import {
   IntegrationProfile,
-  IntegrationProfileType,
-  DataSourceType,
-  ScheduleType,
-  TargetEntityType,
   type DatabaseConfig,
   type WebServiceConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
-import { Transformation } from '@domain/schemas/field-mapping.schemas';
 import type { ETLDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -59,10 +54,10 @@ describe('PgIntegrationProfileRepository', () => {
     return IntegrationProfile.create(
       {
         tenantId: testTenantId,
-        type: IntegrationProfileType.CloudPull,
+        type: 'cloud_pull',
         isActive: false,
         shouldBatchEntities: false,
-        targetEntityType: TargetEntityType.Incident,
+        targetEntityType: 'incident',
         ...overrides,
       },
       {
@@ -87,7 +82,7 @@ describe('PgIntegrationProfileRepository', () => {
       expect(saved.id.attributes.value).toBe(profile.id.attributes.value);
       expect(saved.attributes.tenantId.attributes.value).toBe(testTenantId.attributes.value);
       expect(saved.attributes.profileName).toBe('Test Profile');
-      expect(saved.attributes.type).toBe(IntegrationProfileType.CloudPull);
+      expect(saved.attributes.type).toBe('cloud_pull');
       expect(saved.attributes.isActive).toBe(false);
     });
 
@@ -103,14 +98,14 @@ describe('PgIntegrationProfileRepository', () => {
       };
 
       const profile = createBasicProfile({
-        profileName: 'Database Integration',
-        dataSourceType: DataSourceType.Database,
+        profileName: 'DB Profile',
+        dataSourceType: 'database',
         dbConfig,
       });
 
       const saved = await repository.save(profile);
 
-      expect(saved.attributes.dataSourceType).toBe(DataSourceType.Database);
+      expect(saved.attributes.dataSourceType).toBe('database');
       expect(saved.attributes.dbConfig).toEqual(dbConfig);
       expect(saved.attributes.dbConfig?.password).toBe('test_password'); // Decrypted
     });
@@ -128,14 +123,14 @@ describe('PgIntegrationProfileRepository', () => {
       };
 
       const profile = createBasicProfile({
-        profileName: 'Web Service Integration',
-        dataSourceType: DataSourceType.WebService,
+        profileName: 'WS Profile',
+        dataSourceType: 'web_service',
         webServiceConfig,
       });
 
       const saved = await repository.save(profile);
 
-      expect(saved.attributes.dataSourceType).toBe(DataSourceType.WebService);
+      expect(saved.attributes.dataSourceType).toBe('web_service');
       expect(saved.attributes.webServiceConfig).toEqual(webServiceConfig);
       expect(saved.attributes.webServiceConfig?.credentials?.apiKey).toBe('secret-key-123'); // Decrypted
     });
@@ -147,14 +142,14 @@ describe('PgIntegrationProfileRepository', () => {
       };
 
       const profile = createBasicProfile({
-        profileName: 'Scheduled Integration',
-        scheduleType: ScheduleType.Interval,
+        profileName: 'Scheduled Profile',
+        scheduleType: 'interval',
         scheduleConfig,
       });
 
       const saved = await repository.save(profile);
 
-      expect(saved.attributes.scheduleType).toBe(ScheduleType.Interval);
+      expect(saved.attributes.scheduleType).toBe('interval');
       expect(saved.attributes.scheduleConfig).toEqual(scheduleConfig);
     });
 
@@ -188,7 +183,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'createdAt',
           transformations: [
             {
-              transformation: Transformation.ToDate,
+              transformation: 'ToDate',
               order: 0,
               args: {
                 inputFormat: 'YYYY-MM-DD',
@@ -202,12 +197,12 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'name',
           transformations: [
             {
-              transformation: Transformation.Trim,
+              transformation: 'Trim',
               order: 0,
               args: {},
             },
             {
-              transformation: Transformation.CaseTransform,
+              transformation: 'CaseTransform',
               order: 1,
               args: {
                 case: 'title',
@@ -236,7 +231,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'location.address',
           transformations: [
             {
-              transformation: Transformation.Concatenate,
+              transformation: 'Concatenate',
               order: 0,
               args: {
                 fields: ['street', 'city', 'state', 'zip'],
@@ -250,7 +245,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'location.coordinates',
           transformations: [
             {
-              transformation: Transformation.GeocodeAddress,
+              transformation: 'GeocodeAddress',
               order: 0,
               args: {
                 provider: 'google',
@@ -264,7 +259,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'priorityLevel',
           transformations: [
             {
-              transformation: Transformation.Replace,
+              transformation: 'Replace',
               order: 0,
               args: {
                 pattern: 'high',
@@ -274,7 +269,7 @@ describe('PgIntegrationProfileRepository', () => {
               },
             },
             {
-              transformation: Transformation.ToInteger,
+              transformation: 'ToInteger',
               order: 1,
               args: {
                 radix: 10,
@@ -294,7 +289,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       expect(saved.attributes.fieldMappings).toEqual(fieldMappings);
       expect(saved.attributes.fieldMappings?.[2].transformations?.[0].args).toHaveProperty('pattern');
-      expect(saved.attributes.fieldMappings?.[2].transformations?.[1].transformation).toBe(Transformation.ToInteger);
+      expect(saved.attributes.fieldMappings?.[2].transformations?.[1].transformation).toBe('ToInteger');
     });
 
     it('should create profile with all transformation types', async () => {
@@ -303,11 +298,11 @@ describe('PgIntegrationProfileRepository', () => {
           sourcePath: 'field1',
           destinationPath: 'output1',
           transformations: [
-            { transformation: Transformation.Trim, order: 0, args: {} },
-            { transformation: Transformation.Split, order: 1, args: { delimiter: ',' } },
-            { transformation: Transformation.Substring, order: 2, args: { start: 0, length: 10 } },
-            { transformation: Transformation.DefaultValue, order: 3, args: { value: 'N/A' } },
-            { transformation: Transformation.Coalesce, order: 4, args: { fields: ['field1', 'field2'] } },
+            { transformation: 'Trim', order: 0, args: {} },
+            { transformation: 'Split', order: 1, args: { delimiter: ',' } },
+            { transformation: 'Substring', order: 2, args: { start: 0, length: 10 } },
+            { transformation: 'DefaultValue', order: 3, args: { value: 'N/A' } },
+            { transformation: 'Coalesce', order: 4, args: { fields: ['field1', 'field2'] } },
           ],
         },
       ];
@@ -343,7 +338,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'new.destination',
           transformations: [
             {
-              transformation: Transformation.Trim,
+              transformation: 'Trim',
               order: 0,
               args: {},
             },
@@ -371,7 +366,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       const profile = createBasicProfile({
         profileName: 'Encrypted Profile',
-        dataSourceType: DataSourceType.Database,
+        dataSourceType: 'database',
         dbConfig,
       });
 
@@ -432,7 +427,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'test.dest',
           transformations: [
             {
-              transformation: Transformation.Trim,
+              transformation: 'Trim',
               order: 0,
               args: {},
             },
@@ -543,7 +538,7 @@ describe('PgIntegrationProfileRepository', () => {
           destinationPath: 'occurredAt',
           transformations: [
             {
-              transformation: Transformation.ToDate,
+              transformation: 'ToDate',
               order: 0,
               args: {
                 inputFormat: 'MM/DD/YYYY HH:mm:ss',
@@ -551,7 +546,7 @@ describe('PgIntegrationProfileRepository', () => {
               },
             },
             {
-              transformation: Transformation.TimezoneConvert,
+              transformation: 'TimezoneConvert',
               order: 1,
               args: {
                 fromTimezone: 'America/Los_Angeles',
@@ -559,7 +554,7 @@ describe('PgIntegrationProfileRepository', () => {
               },
             },
             {
-              transformation: Transformation.DateFormat,
+              transformation: 'DateFormat',
               order: 2,
               args: {
                 format: 'ISO8601',

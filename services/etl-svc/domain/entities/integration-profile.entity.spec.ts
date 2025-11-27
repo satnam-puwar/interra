@@ -2,10 +2,6 @@ import { describe, it, expect } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   IntegrationProfile,
-  IntegrationProfileType,
-  TargetEntityType,
-  DataSourceType,
-  ScheduleType,
   type DatabaseConfig,
   type ScheduleConfig,
   type WebServiceConfig,
@@ -35,9 +31,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -52,9 +48,9 @@ describe('IntegrationProfile Entity', () => {
 
       expect(profile).toBeInstanceOf(IntegrationProfile);
       expect(profile.attributes.tenantId).toBe(mockTenantId);
-      expect(profile.attributes.type).toBe(IntegrationProfileType.CloudPull);
+      expect(profile.attributes.type).toBe('cloud_pull');
       expect(profile.attributes.isActive).toBe(false);
-      expect(profile.attributes.targetEntityType).toBe(TargetEntityType.Incident);
+      expect(profile.attributes.targetEntityType).toBe('incident');
       expect(profile.attributes.shouldBatchEntities).toBe(false);
     });
 
@@ -62,14 +58,14 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
           profileName: 'Test Integration',
-          dataSourceType: DataSourceType.Database,
+          dataSourceType: 'database',
           dbConfig: mockDatabaseConfig,
-          scheduleType: ScheduleType.Interval,
+          scheduleType: 'interval',
           scheduleConfig: mockScheduleConfig,
         },
         {
@@ -83,9 +79,9 @@ describe('IntegrationProfile Entity', () => {
       );
 
       expect(profile.attributes.profileName).toBe('Test Integration');
-      expect(profile.attributes.dataSourceType).toBe(DataSourceType.Database);
+      expect(profile.attributes.dataSourceType).toBe('database');
       expect(profile.attributes.dbConfig).toEqual(mockDatabaseConfig);
-      expect(profile.attributes.scheduleType).toBe(ScheduleType.Interval);
+      expect(profile.attributes.scheduleType).toBe('interval');
       expect(profile.attributes.scheduleConfig).toEqual(mockScheduleConfig);
     });
   });
@@ -95,9 +91,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -126,9 +122,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -153,9 +149,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -181,9 +177,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -209,9 +205,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -229,9 +225,9 @@ describe('IntegrationProfile Entity', () => {
         intervalUnit: 'minutes',
       };
 
-      profile.updateCloudPullSchedule(ScheduleType.Interval, newScheduleConfig, mockUserId);
+      profile.updateCloudPullSchedule('interval', newScheduleConfig, mockUserId);
 
-      expect(profile.attributes.scheduleType).toBe(ScheduleType.Interval);
+      expect(profile.attributes.scheduleType).toBe('interval');
       expect(profile.attributes.scheduleConfig).toEqual(newScheduleConfig);
       expect(profile.updatedBy).toBe(mockUserId);
     });
@@ -242,9 +238,9 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
         {
@@ -257,9 +253,9 @@ describe('IntegrationProfile Entity', () => {
         },
       );
 
-      profile.updateDataSourceConfig(DataSourceType.Database, mockDatabaseConfig, mockUserId);
+      profile.updateDataSourceConfig('database', mockDatabaseConfig, mockUserId);
 
-      expect(profile.attributes.dataSourceType).toBe(DataSourceType.Database);
+      expect(profile.attributes.dataSourceType).toBe('database');
       expect(profile.attributes.dbConfig).toEqual(mockDatabaseConfig);
       expect(profile.attributes.webServiceConfig).toBeUndefined();
       expect(profile.attributes.esriConfig).toBeUndefined();
@@ -271,11 +267,11 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
-          dataSourceType: DataSourceType.Database,
+          dataSourceType: 'database',
           dbConfig: mockDatabaseConfig,
         },
         {
@@ -294,9 +290,9 @@ describe('IntegrationProfile Entity', () => {
         authMethod: 'none',
       };
 
-      profile.updateDataSourceConfig(DataSourceType.WebService, webServiceConfig, mockUserId);
+      profile.updateDataSourceConfig('web_service', webServiceConfig, mockUserId);
 
-      expect(profile.attributes.dataSourceType).toBe(DataSourceType.WebService);
+      expect(profile.attributes.dataSourceType).toBe('web_service');
       expect(profile.attributes.webServiceConfig).toEqual(webServiceConfig);
     });
   });
@@ -306,14 +302,14 @@ describe('IntegrationProfile Entity', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
-          type: IntegrationProfileType.CloudPull,
+          type: 'cloud_pull',
           isActive: true,
-          targetEntityType: TargetEntityType.Incident,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
           profileName: 'Test Profile',
-          dataSourceType: DataSourceType.Database,
+          dataSourceType: 'database',
           dbConfig: mockDatabaseConfig,
-          scheduleType: ScheduleType.Interval,
+          scheduleType: 'interval',
           scheduleConfig: mockScheduleConfig,
         },
         {
@@ -329,14 +325,14 @@ describe('IntegrationProfile Entity', () => {
       const workflowConfig = profile.getWorkflowConfig();
 
       expect(workflowConfig.profileId).toBe(profile.id.attributes.value);
-      expect(workflowConfig.profileType).toBe(IntegrationProfileType.CloudPull);
+      expect(workflowConfig.profileType).toBe('cloud_pull');
       expect(workflowConfig.tenantId).toBe(mockTenantId.attributes.value);
-      expect(workflowConfig.targetEntityType).toBe(TargetEntityType.Incident);
+      expect(workflowConfig.targetEntityType).toBe('incident');
       expect(workflowConfig.shouldBatchEntities).toBe(false);
       expect(workflowConfig.profileName).toBe('Test Profile');
-      expect(workflowConfig.dataSourceType).toBe(DataSourceType.Database);
+      expect(workflowConfig.dataSourceType).toBe('database');
       expect(workflowConfig.dbConfig).toEqual(mockDatabaseConfig);
-      expect(workflowConfig.scheduleType).toBe(ScheduleType.Interval);
+      expect(workflowConfig.scheduleType).toBe('interval');
       expect(workflowConfig.scheduleConfig).toEqual(mockScheduleConfig);
     });
   });
@@ -347,9 +343,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -368,7 +364,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.Database, dbConfigWithQuery, mockUserId);
+          profile.updateDataSourceConfig('database', dbConfigWithQuery, mockUserId);
         }).not.toThrow();
         expect(profile.attributes.dbConfig).toEqual(dbConfigWithQuery);
       });
@@ -377,9 +373,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -398,7 +394,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.Database, dbConfigWithStoredProc, mockUserId);
+          profile.updateDataSourceConfig('database', dbConfigWithStoredProc, mockUserId);
         }).not.toThrow();
         expect(profile.attributes.dbConfig).toEqual(dbConfigWithStoredProc);
       });
@@ -407,9 +403,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -429,7 +425,7 @@ describe('IntegrationProfile Entity', () => {
         delete (invalidDbConfig as any).query;
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
+          profile.updateDataSourceConfig('database', invalidDbConfig, mockUserId);
         }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
       });
 
@@ -437,9 +433,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -458,7 +454,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.Database, invalidDbConfig, mockUserId);
+          profile.updateDataSourceConfig('database', invalidDbConfig, mockUserId);
         }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
       });
     });
@@ -468,9 +464,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -496,7 +492,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.FileLocation, fileLocationConfig, mockUserId);
+          profile.updateDataSourceConfig('file_location', fileLocationConfig, mockUserId);
         }).not.toThrow();
         expect(profile.attributes.fileLocationConfig).toEqual(fileLocationConfig);
       });
@@ -505,9 +501,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -533,7 +529,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
+          profile.updateDataSourceConfig('file_location', invalidFileConfig, mockUserId);
         }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
 
@@ -541,9 +537,9 @@ describe('IntegrationProfile Entity', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
-            type: IntegrationProfileType.CloudPull,
+            type: 'cloud_pull',
             isActive: true,
-            targetEntityType: TargetEntityType.Incident,
+            targetEntityType: 'incident',
             shouldBatchEntities: false,
           },
           {
@@ -569,7 +565,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
+          profile.updateDataSourceConfig('file_location', invalidFileConfig, mockUserId);
         }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
     });
