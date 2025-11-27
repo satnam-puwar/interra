@@ -31,6 +31,7 @@ describe('loadConfig', () => {
     process.env.TEMPORAL_ADDRESS = 'temporal.example.com:7233';
     process.env.TEMPORAL_NAMESPACE = 'production';
     process.env.AUTH_ENABLED = 'true';
+    process.env.ENCRYPTION_KEY = 'test-encryption-key-32-characters!';
 
     const config = loadConfig();
 
