@@ -1,4 +1,3 @@
-/* eslint-disable check-file/filename-naming-convention */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { loadConfig } from './config';
 
