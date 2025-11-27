@@ -10,6 +10,3 @@ export * from './data-source.schemas';
 
 // Schedule schemas
 export * from './schedule.schemas';
-
-// Entity schemas
-export * from './entity.schemas';

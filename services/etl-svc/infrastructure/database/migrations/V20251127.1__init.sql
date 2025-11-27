@@ -1,9 +1,37 @@
+-- Create the ETL schema
+CREATE SCHEMA IF NOT EXISTS etl;
+
+-- Create the extensions, handling various environments
+-- including those without superuser privileges (e.g., Azure Cosmos DB for PostgreSQL).
+DO $$
+BEGIN
+  -- Works on local Docker, self-hosted, RDS, etc.
+  EXECUTE 'CREATE EXTENSION IF NOT EXISTS "uuid-ossp"';
+  EXECUTE 'CREATE EXTENSION IF NOT EXISTS pgcrypto';
+
+EXCEPTION
+  WHEN insufficient_privilege THEN
+    -- On Azure Cosmos DB for PostgreSQL (no superuser), use the helper:
+    BEGIN
+      PERFORM create_extension('uuid-ossp');
+      PERFORM create_extension('pgcrypto');
+    EXCEPTION
+      WHEN undefined_function THEN
+        RAISE EXCEPTION
+          'CREATE EXTENSION failed (no superuser) and create_extension() helper was not found. Are you on Cosmos DB for PostgreSQL?';
+    END;
+END$$;
+
+-- ====================================================================
+-- Integration Profiles Table
+-- ====================================================================
 CREATE TABLE IF NOT EXISTS "etl"."integration_profiles" (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id UUID NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('cloud_pull')),
     is_active BOOLEAN NOT NULL DEFAULT FALSE,
-    destination_service TEXT CHECK (destination_service IN ('attachment', 'cad', 'incident')),
+    target_entity_type TEXT CHECK (target_entity_type IN ('incident')),
+    should_batch_entities BOOLEAN NOT NULL DEFAULT FALSE,
     
     -- Cloud Pull Configuration
     profile_name TEXT,
@@ -14,6 +42,9 @@ CREATE TABLE IF NOT EXISTS "etl"."integration_profiles" (
     file_location_config JSONB,
     schedule_type TEXT CHECK (schedule_type IN ('interval', 'specific_time', 'one_time')),
     schedule_config JSONB,
+    
+    -- Field Mappings with Transformations (stored as JSONB array)
+    field_mappings JSONB,
     
     -- Temporal Workflow Integration
     temporal_workflow_id TEXT,
@@ -31,7 +62,7 @@ CREATE TABLE IF NOT EXISTS "etl"."integration_profiles" (
 CREATE INDEX idx_integration_profiles_tenant ON "etl"."integration_profiles" (tenant_id, is_deleted);
 CREATE INDEX idx_integration_profiles_active ON "etl"."integration_profiles" (is_active, is_deleted) WHERE is_active = TRUE AND is_deleted = FALSE;
 CREATE INDEX idx_integration_profiles_type ON "etl"."integration_profiles" (type, tenant_id);
-CREATE INDEX idx_integration_profiles_destination ON "etl"."integration_profiles" (destination_service);
+CREATE INDEX idx_integration_profiles_target_entity_type ON "etl"."integration_profiles" (target_entity_type);
 CREATE INDEX idx_integration_profiles_temporal_workflow ON "etl"."integration_profiles" (temporal_workflow_id) WHERE temporal_workflow_id IS NOT NULL;
 CREATE INDEX idx_integration_profiles_temporal_schedule ON "etl"."integration_profiles" (temporal_schedule_id) WHERE temporal_schedule_id IS NOT NULL;
 
@@ -41,6 +72,7 @@ CREATE INDEX idx_integration_profiles_web_service_config ON "etl"."integration_p
 CREATE INDEX idx_integration_profiles_esri_config ON "etl"."integration_profiles" USING GIN (esri_config) WHERE esri_config IS NOT NULL;
 CREATE INDEX idx_integration_profiles_file_location_config ON "etl"."integration_profiles" USING GIN (file_location_config) WHERE file_location_config IS NOT NULL;
 CREATE INDEX idx_integration_profiles_schedule_config ON "etl"."integration_profiles" USING GIN (schedule_config) WHERE schedule_config IS NOT NULL;
+CREATE INDEX idx_integration_profiles_field_mappings ON "etl"."integration_profiles" USING GIN (field_mappings) WHERE field_mappings IS NOT NULL;
 
 -- Trigger to update updated_at timestamp
 CREATE OR REPLACE FUNCTION "etl".trigger_integration_profiles_updated_at()

@@ -23,7 +23,6 @@ describe('loadConfig', () => {
     expect(config.server.host).toBe('0.0.0.0');
     expect(config.temporal.address).toBe('localhost:7233');
     expect(config.temporal.namespace).toBe('default');
-    expect(config.temporal.taskQueue).toBe('etl-task-queue');
   });
 
   it('should use environment variables when provided', () => {

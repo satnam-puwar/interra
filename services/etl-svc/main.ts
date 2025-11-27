@@ -74,7 +74,6 @@ async function startTemporalWorker(
     config,
     {
       db: diContainer.db,
-      odsRepository: diContainer.odsRepository,
     },
     logger,
   );
@@ -97,22 +96,17 @@ async function startTemporalWorker(
 /**
  * Start Temporal Worker (blocking - for worker-only mode)
  */
-async function startTemporalWorkerBlocking(
-  config: ServiceConfig,
-  diContainer: ETLServiceDIContainer,
-): Promise<Worker> {
+async function startTemporalWorkerBlocking(config: ServiceConfig, diContainer: ETLServiceDIContainer): Promise<Worker> {
   const worker = await createTemporalWorker(
     config,
     {
       db: diContainer.db,
-      odsRepository: diContainer.odsRepository,
     },
     logger,
   );
   logger.info('✅ Temporal worker created');
   return worker;
 }
-
 
 /**
  * Initialize common service layers

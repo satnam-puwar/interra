@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   IntegrationProfile,
   IntegrationProfileType,
-  DestinationService,
+  TargetEntityType,
   DataSourceType,
   ScheduleType,
   type DatabaseConfig,
@@ -37,7 +37,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -53,7 +54,8 @@ describe('IntegrationProfile Entity', () => {
       expect(profile.attributes.tenantId).toBe(mockTenantId);
       expect(profile.attributes.type).toBe(IntegrationProfileType.CloudPull);
       expect(profile.attributes.isActive).toBe(false);
-      expect(profile.attributes.destinationService).toBe(DestinationService.Cad);
+      expect(profile.attributes.targetEntityType).toBe(TargetEntityType.Incident);
+      expect(profile.attributes.shouldBatchEntities).toBe(false);
     });
 
     it('should create a profile with full cloud pull configuration', () => {
@@ -62,7 +64,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
           profileName: 'Test Integration',
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
@@ -94,7 +97,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -124,7 +128,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -150,7 +155,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -177,7 +183,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -204,7 +211,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -236,7 +244,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -264,7 +273,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: false,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
         },
@@ -298,7 +308,8 @@ describe('IntegrationProfile Entity', () => {
           tenantId: mockTenantId,
           type: IntegrationProfileType.CloudPull,
           isActive: true,
-          destinationService: DestinationService.Cad,
+          targetEntityType: TargetEntityType.Incident,
+          shouldBatchEntities: false,
           profileName: 'Test Profile',
           dataSourceType: DataSourceType.Database,
           dbConfig: mockDatabaseConfig,
@@ -320,7 +331,8 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.profileId).toBe(profile.id.attributes.value);
       expect(workflowConfig.profileType).toBe(IntegrationProfileType.CloudPull);
       expect(workflowConfig.tenantId).toBe(mockTenantId.attributes.value);
-      expect(workflowConfig.destinationService).toBe(DestinationService.Cad);
+      expect(workflowConfig.targetEntityType).toBe(TargetEntityType.Incident);
+      expect(workflowConfig.shouldBatchEntities).toBe(false);
       expect(workflowConfig.profileName).toBe('Test Profile');
       expect(workflowConfig.dataSourceType).toBe(DataSourceType.Database);
       expect(workflowConfig.dbConfig).toEqual(mockDatabaseConfig);
@@ -337,7 +349,8 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -366,7 +379,8 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -395,7 +409,8 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -424,7 +439,8 @@ describe('IntegrationProfile Entity', () => {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -448,13 +464,14 @@ describe('IntegrationProfile Entity', () => {
     });
 
     describe('File Location configuration', () => {
-      it('should accept file location config with filePattern', () => {
+      it('should accept file location config with fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -470,7 +487,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: '*.csv',
+          fileNamingPattern: '*.csv',
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -484,13 +501,14 @@ describe('IntegrationProfile Entity', () => {
         expect(profile.attributes.fileLocationConfig).toEqual(fileLocationConfig);
       });
 
-      it('should reject file location config without filePattern', () => {
+      it('should reject file location config without fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -506,7 +524,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: undefined as unknown as string,
+          fileNamingPattern: undefined as unknown as string,
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -516,16 +534,17 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
-        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
 
-      it('should reject file location config with empty filePattern', () => {
+      it('should reject file location config with empty fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
             type: IntegrationProfileType.CloudPull,
             isActive: true,
-            destinationService: DestinationService.Cad,
+            targetEntityType: TargetEntityType.Incident,
+            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -541,7 +560,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          filePattern: '   ', // Empty/whitespace only
+          fileNamingPattern: '   ', // Empty/whitespace only
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -551,7 +570,7 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSourceConfig(DataSourceType.FileLocation, invalidFileConfig, mockUserId);
-        }).toThrow('Invalid File Location configuration: "filePattern" is required');
+        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
     });
   });

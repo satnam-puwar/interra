@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import type {
   IntegrationProfileType,
-  DestinationService,
+  TargetEntityType,
   DataSourceType,
   ScheduleType,
 } from '@domain/entities/integration-profile.entity';
@@ -15,6 +15,7 @@ import {
   type FileLocationConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
+import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 import type {
   IIntegrationProfileRepository,
   PaginatedResult,
@@ -67,7 +68,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         .set({
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          destinationService: entity.attributes.destinationService ?? null,
+          targetEntityType: entity.attributes.targetEntityType ?? null,
+          shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -76,6 +78,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           updatedAt: entity.updatedAt,
@@ -112,7 +115,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           tenantId: entity.attributes.tenantId.attributes.value,
           type: entity.attributes.type,
           isActive: entity.attributes.isActive,
-          destinationService: entity.attributes.destinationService ?? null,
+          targetEntityType: entity.attributes.targetEntityType ?? null,
+          shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
           dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
@@ -121,6 +125,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
           scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           createdAt: entity.createdAt,
@@ -234,7 +239,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         tenantId: new UUID(row.tenantId),
         type: row.type as IntegrationProfileType,
         isActive: row.isActive,
-        destinationService: row.destinationService ? (row.destinationService as DestinationService) : null,
+        targetEntityType: row.targetEntityType ? (row.targetEntityType as TargetEntityType) : null,
+        shouldBatchEntities: row.shouldBatchEntities,
         profileName: row.profileName ?? null,
         dataSourceType: (row.dataSourceType as DataSourceType | null) ?? null,
         dbConfig,
@@ -243,6 +249,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         fileLocationConfig,
         scheduleType: (row.scheduleType as ScheduleType | null) ?? null,
         scheduleConfig: (row.scheduleConfig as ScheduleConfig | null) ?? null,
+        fieldMappings: (row.fieldMappings as FieldMappingsConfig | null) ?? null,
         temporalWorkflowId: row.temporalWorkflowId ?? null,
         temporalScheduleId: row.temporalScheduleId ?? null,
       },

@@ -15,7 +15,10 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
-    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts",
+    "check:types": "tsc --noEmit",
+    "check:eslint": "eslint . --ext .ts",
+    "check:eslint-fix": "eslint . --ext .ts --fix"
   },
   "keywords": [],
   "author": "",

@@ -7,14 +7,13 @@ import type {
   FileLocationConfig,
   ScheduleConfig,
 } from '@domain/schemas/configuration.schemas';
+import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 
 export enum IntegrationProfileType {
   CloudPull = 'cloud_pull',
 }
 
-export enum DestinationService {
-  Cad = 'cad',
-  Attachment = 'attachment',
+export enum TargetEntityType {
   Incident = 'incident',
 }
 
@@ -38,7 +37,8 @@ export interface IntegrationProfileAttributes {
   tenantId: UUID;
   type: IntegrationProfileType;
   isActive: boolean;
-  destinationService?: DestinationService | null;
+  targetEntityType?: TargetEntityType | null;
+  shouldBatchEntities: boolean;
   // For type=cloud_pull
   profileName?: string | null;
   dataSourceType?: DataSourceType | null;
@@ -48,6 +48,8 @@ export interface IntegrationProfileAttributes {
   fileLocationConfig?: FileLocationConfig | null;
   scheduleType?: ScheduleType | null;
   scheduleConfig?: ScheduleConfig | null;
+  // Field mappings with transformations
+  fieldMappings?: FieldMappingsConfig | null;
   // Workflow tracking - only store IDs, query status from Temporal
   temporalWorkflowId?: string | null;
   temporalScheduleId?: string | null;
@@ -84,6 +86,11 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
+  updateFieldMappings(fieldMappings: FieldMappingsConfig, userId: UUID): void {
+    this.attributes.fieldMappings = fieldMappings;
+    this.touch(userId);
+  }
+
   /**
    * Validate database configuration
    * Requirements: Must have either query OR storedProcedure
@@ -102,14 +109,13 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   /**
    * Validate file location configuration
-   * Requirements: Must have filePattern
+   * Requirements: Must have fileNamingPattern
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
-    const hasFilePattern =
-      config.filePattern !== undefined && config.filePattern !== null && config.filePattern.trim().length > 0;
-
-    if (!hasFilePattern) {
-      throw new Error('Invalid File Location configuration: "filePattern" is required (e.g., "*.csv", "data_*.json")');
+    if (!config.fileNamingPattern?.trim()) {
+      throw new Error(
+        'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
+      );
     }
   }
 
@@ -185,7 +191,8 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileId: this.id.attributes.value,
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
-      destinationService: this.attributes.destinationService ?? null,
+      targetEntityType: this.attributes.targetEntityType ?? null,
+      shouldBatchEntities: this.attributes.shouldBatchEntities,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,
@@ -195,6 +202,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       fileLocationConfig: this.attributes.fileLocationConfig ?? null,
       scheduleType: this.attributes.scheduleType ?? null,
       scheduleConfig: this.attributes.scheduleConfig ?? null,
+      fieldMappings: this.attributes.fieldMappings ?? null,
     };
   }
 }

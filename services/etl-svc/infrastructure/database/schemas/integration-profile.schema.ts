@@ -7,6 +7,7 @@ import type {
   FileLocationConfig,
   ScheduleConfig,
 } from '@domain/schemas/configuration.schemas';
+import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 
 /**
  * Integration Profile table schema
@@ -22,8 +23,11 @@ export interface IntegrationProfilesTable extends EntityTable {
   /** Whether this integration profile is actively running */
   isActive: boolean;
 
-  /** Target service where synced entities should be sent */
-  destinationService: 'attachment' | 'cad' | 'incident' | null;
+  /** Target entity type where synced entities should be transformed to */
+  targetEntityType: 'incident' | null;
+
+  /** Whether to batch entities during ETL processing */
+  shouldBatchEntities: boolean;
 
   // ===== Cloud Pull Configuration =====
 
@@ -50,6 +54,9 @@ export interface IntegrationProfilesTable extends EntityTable {
 
   /** Schedule details (interval value, time, frequency) */
   scheduleConfig: ColumnType<ScheduleConfig | null, string | null, string | null>;
+
+  /** Field mappings with transformations (stored as JSONB) */
+  fieldMappings: ColumnType<FieldMappingsConfig | null, string | null, string | null>;
 
   // ===== Temporal Workflow Integration =====
 
