@@ -83,13 +83,15 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
-          webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
-          esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
-          fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
+          dbConfig: dbConfig !== null ? JSON.stringify(dbConfig) : null,
+          webServiceConfig: webServiceConfig !== null ? JSON.stringify(webServiceConfig) : null,
+          esriConfig: esriConfig !== null ? JSON.stringify(esriConfig) : null,
+          fileLocationConfig: fileLocationConfig !== null ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
-          scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
-          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
+          scheduleConfig:
+            entity.attributes.scheduleConfig !== null ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings:
+            entity.attributes.fieldMappings !== undefined ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           updatedAt: entity.updatedAt,
@@ -130,13 +132,15 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
           shouldBatchEntities: entity.attributes.shouldBatchEntities,
           profileName: entity.attributes.profileName ?? null,
           dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
-          webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
-          esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
-          fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
+          dbConfig: dbConfig !== null ? JSON.stringify(dbConfig) : null,
+          webServiceConfig: webServiceConfig !== null ? JSON.stringify(webServiceConfig) : null,
+          esriConfig: esriConfig !== null ? JSON.stringify(esriConfig) : null,
+          fileLocationConfig: fileLocationConfig !== null ? JSON.stringify(fileLocationConfig) : null,
           scheduleType: entity.attributes.scheduleType ?? null,
-          scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
-          fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
+          scheduleConfig:
+            entity.attributes.scheduleConfig !== null ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+          fieldMappings:
+            entity.attributes.fieldMappings !== undefined ? JSON.stringify(entity.attributes.fieldMappings) : null,
           temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
           temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
           createdAt: entity.createdAt,
@@ -177,7 +181,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       .where('tenantId', '=', tenantId.attributes.value)
       .where('isDeleted', '=', false);
 
-    if (type) {
+    if (type !== undefined) {
       query = query.where('type', '=', type as IntegrationProfile['attributes']['type']);
     }
 

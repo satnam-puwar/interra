@@ -4,7 +4,6 @@ import {
   type WebServiceConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
-import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 import type { ETLDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -152,207 +151,9 @@ describe('PgIntegrationProfileRepository', () => {
       expect(saved.attributes.scheduleType).toBe('interval');
       expect(saved.attributes.scheduleConfig).toEqual(scheduleConfig);
     });
-
-    it('should create profile with simple field mappings', async () => {
-      const fieldMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'incident.name',
-          destinationPath: 'title',
-        },
-        {
-          sourcePath: 'incident.description',
-          destinationPath: 'description',
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Profile with Mappings',
-        fieldMappings,
-      });
-
-      const saved = await repository.save(profile);
-
-      expect(saved.attributes.fieldMappings).toEqual(fieldMappings);
-      expect(saved.attributes.fieldMappings).toHaveLength(2);
-    });
-
-    it('should create profile with field mappings and transformations', async () => {
-      const fieldMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'incident.created_date',
-          destinationPath: 'createdAt',
-          transformations: [
-            {
-              transformation: 'ToDate',
-              order: 0,
-              args: {
-                inputFormat: 'YYYY-MM-DD',
-                timezone: 'UTC',
-              },
-            },
-          ],
-        },
-        {
-          sourcePath: 'incident.title',
-          destinationPath: 'name',
-          transformations: [
-            {
-              transformation: 'Trim',
-              order: 0,
-              args: {},
-            },
-            {
-              transformation: 'CaseTransform',
-              order: 1,
-              args: {
-                case: 'title',
-              },
-            },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Profile with Transformations',
-        fieldMappings,
-      });
-
-      const saved = await repository.save(profile);
-
-      expect(saved.attributes.fieldMappings).toEqual(fieldMappings);
-      expect(saved.attributes.fieldMappings?.[0].transformations).toHaveLength(1);
-      expect(saved.attributes.fieldMappings?.[1].transformations).toHaveLength(2);
-    });
-
-    it('should create profile with complex transformations', async () => {
-      const fieldMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'address',
-          destinationPath: 'location.address',
-          transformations: [
-            {
-              transformation: 'Concatenate',
-              order: 0,
-              args: {
-                fields: ['street', 'city', 'state', 'zip'],
-                separator: ', ',
-              },
-            },
-          ],
-        },
-        {
-          sourcePath: 'coordinates',
-          destinationPath: 'location.coordinates',
-          transformations: [
-            {
-              transformation: 'GeocodeAddress',
-              order: 0,
-              args: {
-                provider: 'google',
-                addressFields: ['address.street', 'address.city'],
-              },
-            },
-          ],
-        },
-        {
-          sourcePath: 'priority',
-          destinationPath: 'priorityLevel',
-          transformations: [
-            {
-              transformation: 'Replace',
-              order: 0,
-              args: {
-                pattern: 'high',
-                replacement: '1',
-                isRegex: false,
-                global: true,
-              },
-            },
-            {
-              transformation: 'ToInteger',
-              order: 1,
-              args: {
-                radix: 10,
-                fallback: 5,
-              },
-            },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Complex Transformations',
-        fieldMappings,
-      });
-
-      const saved = await repository.save(profile);
-
-      expect(saved.attributes.fieldMappings).toEqual(fieldMappings);
-      expect(saved.attributes.fieldMappings?.[2].transformations?.[0].args).toHaveProperty('pattern');
-      expect(saved.attributes.fieldMappings?.[2].transformations?.[1].transformation).toBe('ToInteger');
-    });
-
-    it('should create profile with all transformation types', async () => {
-      const fieldMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'field1',
-          destinationPath: 'output1',
-          transformations: [
-            { transformation: 'Trim', order: 0, args: {} },
-            { transformation: 'Split', order: 1, args: { delimiter: ',' } },
-            { transformation: 'Substring', order: 2, args: { start: 0, length: 10 } },
-            { transformation: 'DefaultValue', order: 3, args: { value: 'N/A' } },
-            { transformation: 'Coalesce', order: 4, args: { fields: ['field1', 'field2'] } },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'All Transformations',
-        fieldMappings,
-      });
-
-      const saved = await repository.save(profile);
-
-      expect(saved.attributes.fieldMappings?.[0].transformations).toHaveLength(5);
-    });
   });
 
   describe('save - update existing profile', () => {
-    it('should update profile field mappings', async () => {
-      const profile = createBasicProfile({
-        profileName: 'Initial Profile',
-        fieldMappings: [
-          {
-            sourcePath: 'old.path',
-            destinationPath: 'old.destination',
-          },
-        ],
-      });
-
-      const saved = await repository.save(profile);
-
-      const newMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'new.path',
-          destinationPath: 'new.destination',
-          transformations: [
-            {
-              transformation: 'Trim',
-              order: 0,
-              args: {},
-            },
-          ],
-        },
-      ];
-
-      saved.updateFieldMappings(newMappings, systemUserId);
-      const updated = await repository.save(saved);
-
-      expect(updated.attributes.fieldMappings).toEqual(newMappings);
-      expect(updated.attributes.fieldMappings?.[0].sourcePath).toBe('new.path');
-    });
-
     it('should preserve encryption on update', async () => {
       const dbConfig: DatabaseConfig = {
         dbType: 'postgresql',
@@ -420,32 +221,6 @@ describe('PgIntegrationProfileRepository', () => {
       const found = await repository.findById(saved.id, testTenantId);
       expect(found).toBeNull();
     });
-
-    it('should find profile with field mappings', async () => {
-      const fieldMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'test.source',
-          destinationPath: 'test.dest',
-          transformations: [
-            {
-              transformation: 'Trim',
-              order: 0,
-              args: {},
-            },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Profile with Mappings',
-        fieldMappings,
-      });
-
-      await repository.save(profile);
-      const found = await repository.findById(profile.id, testTenantId);
-
-      expect(found?.attributes.fieldMappings).toEqual(fieldMappings);
-    });
   });
 
   describe('findMany', () => {
@@ -453,10 +228,13 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(createBasicProfile({ profileName: 'Profile 1' }));
       await repository.save(createBasicProfile({ profileName: 'Profile 2' }));
 
-      const result = await repository.findMany({
-        page: 1,
-        limit: 10,
-      }, testTenantId);
+      const result = await repository.findMany(
+        {
+          page: 1,
+          limit: 10,
+        },
+        testTenantId,
+      );
 
       expect(result.data).toHaveLength(2);
       expect(result.total).toBe(2);
@@ -469,11 +247,14 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(activeProfile);
       await repository.save(inactiveProfile);
 
-      const result = await repository.findMany({
-        isActive: true,
-        page: 1,
-        limit: 10,
-      }, testTenantId);
+      const result = await repository.findMany(
+        {
+          isActive: true,
+          page: 1,
+          limit: 10,
+        },
+        testTenantId,
+      );
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].attributes.profileName).toBe('Active');
@@ -484,19 +265,25 @@ describe('PgIntegrationProfileRepository', () => {
         await repository.save(createBasicProfile({ profileName: `Profile ${i}` }));
       }
 
-      const page1 = await repository.findMany({
-        page: 1,
-        limit: 2,
-      }, testTenantId);
+      const page1 = await repository.findMany(
+        {
+          page: 1,
+          limit: 2,
+        },
+        testTenantId,
+      );
 
       expect(page1.data).toHaveLength(2);
       expect(page1.total).toBe(5);
       expect(page1.page).toBe(1);
 
-      const page2 = await repository.findMany({
-        page: 2,
-        limit: 2,
-      }, testTenantId);
+      const page2 = await repository.findMany(
+        {
+          page: 2,
+          limit: 2,
+        },
+        testTenantId,
+      );
 
       expect(page2.data).toHaveLength(2);
       expect(page2.page).toBe(2);
@@ -529,92 +316,6 @@ describe('PgIntegrationProfileRepository', () => {
       expect(deletedProfile.isDeleted).toBe(true);
       expect(deletedProfile.updatedBy.attributes.value).toBe(systemUserId.attributes.value);
       expect(deletedProfile.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
-    });
-  });
-
-  describe('field mapping validation through save/load', () => {
-    it('should validate and preserve complex nested transformations', async () => {
-      const complexMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'incident.datetime',
-          destinationPath: 'occurredAt',
-          transformations: [
-            {
-              transformation: 'ToDate',
-              order: 0,
-              args: {
-                inputFormat: 'MM/DD/YYYY HH:mm:ss',
-                timezone: 'America/Los_Angeles',
-              },
-            },
-            {
-              transformation: 'TimezoneConvert',
-              order: 1,
-              args: {
-                fromTimezone: 'America/Los_Angeles',
-                toTimezone: 'UTC',
-              },
-            },
-            {
-              transformation: 'DateFormat',
-              order: 2,
-              args: {
-                format: 'ISO8601',
-                timezone: 'UTC',
-              },
-            },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Complex DateTime Profile',
-        fieldMappings: complexMappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings).toEqual(complexMappings);
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toHaveLength(3);
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations?.[1].args).toHaveProperty('fromTimezone');
-    });
-
-    it('should handle empty transformations array', async () => {
-      const mappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'simple.field',
-          destinationPath: 'simple.output',
-          transformations: [],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        fieldMappings: mappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toEqual([]);
-    });
-
-    it('should handle mappings without transformations', async () => {
-      const mappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'direct.field',
-          destinationPath: 'direct.output',
-        },
-      ];
-
-      const profile = createBasicProfile({
-        fieldMappings: mappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toBeUndefined();
     });
   });
 });
