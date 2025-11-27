@@ -25,7 +25,7 @@ import {
   type IEventLogPublisher,
 } from '@intterra/event-log';
 import type { ServiceConfig } from '@src/config';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
@@ -73,8 +73,8 @@ async function createDatabase(config: ServiceConfig, logger: BaseLogger): Promis
   });
 
   try {
-    // Test database connection
-    await db.selectFrom('etl.integration_profiles').selectAll().limit(1).execute();
+    // Test database connection with simple connectivity probe
+    await sql`SELECT 1`.execute(db);
     logger.info('✅ Database connection successful');
     return db;
   } catch (error) {

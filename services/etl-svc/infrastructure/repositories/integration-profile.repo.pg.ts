@@ -33,7 +33,18 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   constructor(
     private readonly db: Kysely<ETLDatabase>,
     private readonly encryptionKey: string,
-  ) {}
+  ) {
+    // Fail-fast validation: reject empty or weak encryption keys
+    if (!encryptionKey || encryptionKey.trim() === '') {
+      throw new Error('Encryption key cannot be empty. Service cannot start with invalid encryption configuration.');
+    }
+    if (encryptionKey.length < 32) {
+      throw new Error(
+        `Encryption key must be at least 32 characters for adequate security (current length: ${encryptionKey.length}). ` +
+          'Service cannot start with weak encryption key.',
+      );
+    }
+  }
 
   async save(entity: IntegrationProfile): Promise<IntegrationProfile> {
     const existing = await this.db
@@ -205,19 +216,6 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       page,
       limit,
     };
-  }
-
-  async delete(id: UUID, tenantId: UUID, userId: UUID): Promise<void> {
-    await this.db
-      .updateTable('etl.integration_profiles')
-      .set({
-        isDeleted: true,
-        updatedAt: new Date(),
-        updatedBy: userId.attributes.value,
-      })
-      .where('id', '=', id.attributes.value)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .execute();
   }
 
   private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {

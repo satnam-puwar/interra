@@ -1,5 +1,6 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 import type {
   DatabaseConfig,
   WebServiceConfig,
@@ -61,6 +62,11 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
+  delete(userId: UUID): void {
+    this.isDeleted = true;
+    this.touch(userId);
+  }
+
   setTemporalWorkflowId(workflowId: string, userId: UUID): void {
     this.attributes.temporalWorkflowId = workflowId;
     this.touch(userId);
@@ -94,7 +100,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       config.storedProcedure.trim().length > 0;
 
     if (!hasQuery && !hasStoredProcedure) {
-      throw new Error('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+      throw new BadValueError('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
     }
   }
 
@@ -104,7 +110,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
     if (!config.fileNamingPattern?.trim()) {
-      throw new Error(
+      throw new BadValueError(
         'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
       );
     }
@@ -143,7 +149,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
   getWorkflowConfig(): Record<string, unknown> {
     // Validate data source type is set
     if (this.attributes.dataSourceType === null || this.attributes.dataSourceType === undefined) {
-      throw new Error(
+      throw new BadValueError(
         `Cannot generate workflow config for profile ${this.id.attributes.value}: dataSourceType is not set`,
       );
     }
@@ -173,7 +179,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
     // Validate that the config exists for the selected data source type
     if (!dataSourceConfig) {
-      throw new Error(
+      throw new BadValueError(
         `Cannot generate workflow config for profile ${this.id.attributes.value}: ${configFieldName} is not set for dataSourceType '${this.attributes.dataSourceType}'. Please update the profile with the required configuration before creating a schedule or triggering the workflow.`,
       );
     }

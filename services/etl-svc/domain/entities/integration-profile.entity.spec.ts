@@ -144,6 +144,38 @@ describe('IntegrationProfile Entity', () => {
     });
   });
 
+  describe('delete', () => {
+    it('should mark profile as deleted and update audit fields', async () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: true,
+          targetEntityType: 'incident',
+          shouldBatchEntities: false,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      const beforeDelete = profile.updatedAt;
+      // Small delay to ensure timestamp difference
+      await new Promise(resolve => setTimeout(resolve, 10));
+
+      profile.delete(mockUserId);
+
+      expect(profile.isDeleted).toBe(true);
+      expect(profile.updatedBy).toBe(mockUserId);
+      expect(profile.updatedAt.getTime()).toBeGreaterThan(beforeDelete.getTime());
+    });
+  });
+
   describe('setTemporalWorkflowId', () => {
     it('should set the temporal workflow ID', () => {
       const profile = IntegrationProfile.create(

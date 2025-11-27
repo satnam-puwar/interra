@@ -414,7 +414,8 @@ describe('PgIntegrationProfileRepository', () => {
       const profile = createBasicProfile();
       const saved = await repository.save(profile);
 
-      await repository.delete(saved.id, testTenantId, systemUserId);
+      saved.delete(systemUserId);
+      await repository.save(saved);
 
       const found = await repository.findById(saved.id, testTenantId);
       expect(found).toBeNull();
@@ -506,27 +507,32 @@ describe('PgIntegrationProfileRepository', () => {
     });
   });
 
-  describe('delete', () => {
-    it('should soft delete profile', async () => {
+  describe('delete via entity lifecycle method', () => {
+    it('should soft delete profile using entity.delete() and save()', async () => {
       const profile = createBasicProfile({ profileName: 'To Delete' });
       const saved = await repository.save(profile);
 
-      await repository.delete(saved.id, testTenantId, systemUserId);
+      saved.delete(systemUserId);
+      await repository.save(saved);
 
       const found = await repository.findById(saved.id, testTenantId);
       expect(found).toBeNull();
     });
 
-    it('should not delete profile from different tenant', async () => {
-      const profile = createBasicProfile({ profileName: 'Protected Profile' });
+    it('should update audit fields when entity is deleted', async () => {
+      const profile = createBasicProfile({ profileName: 'Audit Test' });
       const saved = await repository.save(profile);
+      const originalUpdatedAt = saved.updatedAt;
 
-      const differentTenantId = new UUID();
-      await repository.delete(saved.id, differentTenantId, systemUserId);
+      // Wait a bit to ensure timestamp difference
+      await new Promise(resolve => setTimeout(resolve, 10));
 
-      // Profile should still exist for original tenant
-      const found = await repository.findById(saved.id, testTenantId);
-      expect(found).not.toBeNull();
+      saved.delete(systemUserId);
+      const deletedProfile = await repository.save(saved);
+
+      expect(deletedProfile.isDeleted).toBe(true);
+      expect(deletedProfile.updatedBy.attributes.value).toBe(systemUserId.attributes.value);
+      expect(deletedProfile.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
     });
   });
 

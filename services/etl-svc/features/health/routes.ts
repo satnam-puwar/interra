@@ -11,5 +11,5 @@ export const healthRoutes: FastifyPluginCallback<HealthRoutesOptions> = (fastify
   // Register routes
   fastify.register(livenessRoute);
   fastify.register(readyRoute, { mediator: options.mediator });
-  done;
+  done();
 };
