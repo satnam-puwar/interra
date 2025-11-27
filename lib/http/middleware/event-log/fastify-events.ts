@@ -91,7 +91,7 @@ async function publishStageEvent(
  * // Register the plugin
  * await fastify.register(fastifyEventsPlugin, {
  *   publisher: eventLogPublisher,
- *   serviceName: 'identity-svc',
+ *   serviceName: SERVICE_NAME,
  * });
  *
  * // Configure events on a route with static data
