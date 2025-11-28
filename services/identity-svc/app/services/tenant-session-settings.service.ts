@@ -21,7 +21,7 @@ export class TenantSessionSettingsService implements ITenantSessionSettingsServi
   async getTenantSessionSettings(principal: Principal, tenantId: UUID): Promise<TenantSessionSettings> {
     await this.authz.enforceOrThrow(principal, 'tenant-session-settings:get', {
       kind: 'tenant-session-settings',
-      tenant: principal.tenantId,
+      tenant: tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${tenantId.attributes.value}`,
     });
@@ -38,7 +38,7 @@ export class TenantSessionSettingsService implements ITenantSessionSettingsServi
   ): Promise<TenantSessionSettings> {
     await this.authz.enforceOrThrow(principal, 'tenant-session-settings:update', {
       kind: 'tenant-session-settings',
-      tenant: principal.tenantId,
+      tenant: payload.tenantId,
       service: SERVICE_NAME,
       uri: `tenant/${payload.tenantId.attributes.value}`,
     });
