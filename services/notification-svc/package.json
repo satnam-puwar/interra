@@ -1,0 +1,41 @@
+{
+  "name": "@intterra/notification-svc",
+  "version": "1.0.0",
+  "description": "Notification Service - Multi-channel notification management",
+  "main": "main.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --tsconfig ./tsconfig.json --inspect=0.0.0.0:9231 main.ts",
+    "build": "tsx ../../esbuild.config.ts --service=notification-svc",
+    "test": "vitest --config ../../vitest.config.ts --run",
+    "test:watch": "vitest --config ../../vitest.config.ts --watch",
+    "lint": "eslint . --config ../../eslint.config.ts",
+    "type-check": "tsc -b"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@azure/identity": "^4.4.1",
+    "@azure/service-bus": "^7.9.4",
+    "@fastify/cors": "^11.1.0",
+    "@fastify/multipart": "^9.1.0",
+    "@intterra/authz": "workspace:*",
+    "@intterra/errors": "workspace:*",
+    "@intterra/event-log": "workspace:*",
+    "@intterra/http": "workspace:*",
+    "@intterra/mediator": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@sinclair/typebox": "^0.34.40",
+    "dotenv": "^17.2.1",
+    "fastify": "^5.5.0",
+    "kysely": "^0.28.5",
+    "pg": "^8.16.3",
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+    "@types/dotenv": "^8.2.3",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.15.5"
+  }
+}
