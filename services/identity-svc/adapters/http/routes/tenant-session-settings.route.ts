@@ -21,7 +21,7 @@ const tenantParamsSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
 });
 
-const tenantSessionSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+export const tenantSessionSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   const { tenantSessionSettingsService } = fastify.diContainer;
 
   // === Get tenant session settings ===
@@ -108,5 +108,3 @@ const tenantSessionSettingsRoutes: FastifyPluginCallback = (fastify: FastifyInst
     },
   );
 };
-
-export default tenantSessionSettingsRoutes;

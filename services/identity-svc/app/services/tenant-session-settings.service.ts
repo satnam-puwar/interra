@@ -36,7 +36,7 @@ export class TenantSessionSettingsService implements ITenantSessionSettingsServi
     principal: Principal,
     payload: SetTenantSessionSettingsRequest,
   ): Promise<TenantSessionSettings> {
-    await this.authz.enforceOrThrow(principal, 'tenant-session-settings:create', {
+    await this.authz.enforceOrThrow(principal, 'tenant-session-settings:update', {
       kind: 'tenant-session-settings',
       tenant: principal.tenantId,
       service: SERVICE_NAME,

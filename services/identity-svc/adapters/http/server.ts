@@ -20,7 +20,7 @@ import passwordPolicyRoutes from './routes/password-policy';
 import roleRoutes from './routes/roles';
 import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
-import tenantSessionSettingsRoutes from './routes/tenant-session-settings.route';
+import { tenantSessionSettingsRoutes } from './routes/tenant-session-settings.route';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import user2FaRoutes from './routes/user-2fa.route';
 import userMfaRoutes from './routes/user-mfa';
