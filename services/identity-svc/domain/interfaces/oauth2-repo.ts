@@ -169,8 +169,6 @@ export interface GetUserActionsPayload {
 export interface UserAction {
   id: string;
   name: string;
-  active: boolean;
-  preventingLogin: boolean;
   userActionId: string;
 }
 
