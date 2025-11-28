@@ -6,7 +6,7 @@ export interface IntegrationProfileSearchCriteria {
   limit?: number;
   type?: string;
   isActive?: boolean;
-  tenantId?: UUID;
+  tenantIds?: UUID[];
 }
 
 export interface PaginatedResult<T> {
@@ -18,6 +18,6 @@ export interface PaginatedResult<T> {
 
 export interface IIntegrationProfileRepository {
   save(entity: IntegrationProfile): Promise<IntegrationProfile>;
-  findById(id: UUID, tenantId?: UUID): Promise<IntegrationProfile | null>;
+  findById(id: UUID, tenantId: UUID): Promise<IntegrationProfile | null>;
   findMany(criteria: IntegrationProfileSearchCriteria): Promise<PaginatedResult<IntegrationProfile>>;
 }

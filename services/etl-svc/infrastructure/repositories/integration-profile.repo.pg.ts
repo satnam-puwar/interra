@@ -36,10 +36,12 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   ) {
     // Fail-fast validation: reject empty or weak encryption keys
     if (!encryptionKey || encryptionKey.trim() === '') {
-      throw new Error('Encryption key cannot be empty. Service cannot start with invalid encryption configuration.');
+      throw new BadValueError(
+        'Encryption key cannot be empty. Service cannot start with invalid encryption configuration.',
+      );
     }
     if (encryptionKey.length < 32) {
-      throw new Error(
+      throw new BadValueError(
         `Encryption key must be at least 32 characters for adequate security (current length: ${encryptionKey.length}). ` +
           'Service cannot start with weak encryption key.',
       );
@@ -134,33 +136,30 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     return await this.mapToEntity(result);
   }
 
-  async findById(id: UUID, tenantId?: UUID): Promise<IntegrationProfile | null> {
-    let query = this.db
+  async findById(id: UUID, tenantId: UUID): Promise<IntegrationProfile | null> {
+    const result = await this.db
       .selectFrom('etl.integration_profiles')
       .selectAll()
       .where('id', '=', id.attributes.value)
-      .where('isDeleted', '=', false);
-
-    if (tenantId) {
-      query = query.where('tenantId', '=', tenantId.attributes.value);
-    }
-
-    const result = await query.executeTakeFirst();
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .executeTakeFirst();
 
     return result ? await this.mapToEntity(result) : null;
   }
 
   async findMany(criteria: IntegrationProfileSearchCriteria): Promise<PaginatedResult<IntegrationProfile>> {
-    const { page = 1, limit = 10, type, isActive, tenantId } = criteria;
+    const { page = 1, limit = 10, type, isActive, tenantIds } = criteria;
     const offset = (page - 1) * limit;
 
     let query = this.db.selectFrom('etl.integration_profiles').where('isDeleted', '=', false);
 
-    if (tenantId !== undefined) {
-      query = query.where('tenantId', '=', tenantId.attributes.value);
+    if (tenantIds !== undefined && tenantIds.length > 0) {
+      const tenantIdValues = tenantIds.map(id => id.attributes.value);
+      query = query.where('tenantId', 'in', tenantIdValues);
     }
 
-    if (type !== undefined && type.length > 0) {
+    if (type !== undefined) {
       query = query.where('type', '=', type as IntegrationProfile['attributes']['type']);
     }
 
@@ -200,7 +199,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         tenantId: new UUID(row.tenantId),
         type: row.type as IntegrationProfileType,
         isActive: row.isActive,
-        targetEntityType: row.targetEntityType ? (row.targetEntityType as TargetEntityType) : null,
+        targetEntityType: (row.targetEntityType as TargetEntityType | null) ?? null,
         shouldBatchEntities: row.shouldBatchEntities,
         profileName: row.profileName,
         dataSourceType: row.dataSourceType as DataSourceType | null,
