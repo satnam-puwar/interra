@@ -113,6 +113,7 @@ describe('group routes', () => {
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
       staffTenantRepo: {} as any,
+      tenantSessionSettingsService: {} as any,
       eventLogPublisher: mockEventPublisher,
       passwordValidationService: createMockPasswordValidationService(),
     };
@@ -1869,6 +1870,7 @@ describe('group routes', () => {
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,
+        tenantSessionSettingsService: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),
         passwordValidationService: createMockPasswordValidationService(),
       };

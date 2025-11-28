@@ -20,6 +20,7 @@ import type {
   IStaffTenantRepository,
   ITenantRepository,
   ITenantService,
+  ITenantSessionSettingsService,
   ITermsAndConditionsRepository,
   ITermsAndConditionsService,
   IUser2FaRepository,
@@ -426,6 +427,13 @@ export function createMockPasswordValidationService(): MockedObject<PasswordVali
   } as unknown as MockedObject<PasswordValidationService>;
 }
 
+export function createMockTenantSessionSettingsService(): MockedObject<ITenantSessionSettingsService> {
+  return {
+    setTenantSessionSettings: vi.fn(),
+    getTenantSessionSettings: vi.fn(),
+  };
+}
+
 export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier> {
   return {
     sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
@@ -454,6 +462,7 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     invitationService: createMockInvitationService(),
     notificationService: createMockNotificationService(),
     staffTenantRepo: createMockStaffTenantRepository(),
+    tenantSessionSettingsService: createMockTenantSessionSettingsService(),
     eventLogPublisher: createMockEventLogPublisher(),
     defaultPasswordPolicy: createMockDefaultPasswordPolicyService(),
     passwordValidationService: createMockPasswordValidationService(),

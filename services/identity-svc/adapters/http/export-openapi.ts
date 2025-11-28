@@ -94,6 +94,7 @@ function createContainerStub(): IdentityServiceDIContainer {
     notificationService: createServiceStub('notificationService'),
     staffTenantRepo: createServiceStub('staffTenantRepo'),
     user2FaService: createServiceStub('user2FaService'),
+    tenantSessionSettingsService: createServiceStub('tenantSessionSettingsService'),
     eventLogPublisher: createServiceStub('eventLogPublisher'),
     passwordValidationService: createServiceStub('passwordValidationService'),
   };
