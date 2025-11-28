@@ -66,14 +66,6 @@ CREATE INDEX idx_integration_profiles_target_entity_type ON "etl"."integration_p
 CREATE INDEX idx_integration_profiles_temporal_workflow ON "etl"."integration_profiles" (temporal_workflow_id) WHERE temporal_workflow_id IS NOT NULL;
 CREATE INDEX idx_integration_profiles_temporal_schedule ON "etl"."integration_profiles" (temporal_schedule_id) WHERE temporal_schedule_id IS NOT NULL;
 
--- GIN indexes for JSONB config queries
-CREATE INDEX idx_integration_profiles_db_config ON "etl"."integration_profiles" USING GIN (db_config) WHERE db_config IS NOT NULL;
-CREATE INDEX idx_integration_profiles_web_service_config ON "etl"."integration_profiles" USING GIN (web_service_config) WHERE web_service_config IS NOT NULL;
-CREATE INDEX idx_integration_profiles_esri_config ON "etl"."integration_profiles" USING GIN (esri_config) WHERE esri_config IS NOT NULL;
-CREATE INDEX idx_integration_profiles_file_location_config ON "etl"."integration_profiles" USING GIN (file_location_config) WHERE file_location_config IS NOT NULL;
-CREATE INDEX idx_integration_profiles_schedule_config ON "etl"."integration_profiles" USING GIN (schedule_config) WHERE schedule_config IS NOT NULL;
-CREATE INDEX idx_integration_profiles_field_mappings ON "etl"."integration_profiles" USING GIN (field_mappings) WHERE field_mappings IS NOT NULL;
-
 -- Trigger to update updated_at timestamp
 CREATE OR REPLACE FUNCTION "etl".trigger_integration_profiles_updated_at()
 RETURNS TRIGGER AS $$
