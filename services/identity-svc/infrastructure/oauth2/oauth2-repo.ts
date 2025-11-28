@@ -815,7 +815,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const queryParams = new URLSearchParams({
         userId: payload.authId.attributes.value,
         active: 'true',
-        preventingLogin: 'true',
       }).toString();
 
       const getActionsResponse = await fetch(`${this.config.baseUrl}/api/user/action?${queryParams}`, {

@@ -381,6 +381,12 @@ export class UserService implements IUserService {
     if (!user) {
       throw new NotFoundError(`User with ID ${payload.userId.attributes.value} not found`);
     }
+    if (user.attributes.isLocked === false) {
+      return {
+        isLocked: false,
+        message: 'Account is not locked',
+      };
+    }
 
     // Get tenant external auth ID for FusionAuth API calls
     const tenant = await this.tenantRepo.getById(payload.tenantId);
@@ -397,18 +403,15 @@ export class UserService implements IUserService {
       tenantExternalAuthId: tenant.attributes.externalAuthId.attributes.value,
     });
 
-    // Find any active lock action
-    const matchingAction = actions.find(action => action.active === true && action.preventingLogin === true);
-
-    // If no matching active action found, account is already unlocked
-    if (matchingAction === undefined || matchingAction === null) {
-      // Update entity state to unlock the account
+    if (actions.length === 0) {
+      // No actions found, unlock the account directly
       user.updateLockStatus(false, principal.userId);
+      user.updatedBy = principal.userId;
       await this.userRepo.save(user);
 
       return {
         isLocked: false,
-        message: 'Account unlocked successfully',
+        message: 'Account already unlocked',
       };
     }
 
@@ -416,7 +419,7 @@ export class UserService implements IUserService {
     await this.externalAuthRepository.unlockAccount({
       authId: principalUser.attributes.authId,
       tenantExternalAuthId: tenant.attributes.externalAuthId.attributes.value,
-      actionId: matchingAction.id,
+      actionId: actions[0].id,
     });
 
     // Update entity state to unlock the account
