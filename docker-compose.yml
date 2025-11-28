@@ -23,6 +23,7 @@ services:
         "event-log",
         "cad",
         "proximity-alerts",
+        "etl",
       ]
     restart: unless-stopped
     ports:
@@ -57,6 +58,7 @@ services:
         "attachment",
         "cad",
         "proximity-alerts",
+        "etl",
       ]
     depends_on:
       dev-pg-1:
@@ -66,7 +68,7 @@ services:
       PGPASSWORD: local-dev
       PG_HOST: dev-pg-1
       # Controls which databases will be created if they do not exist
-      PG_DATABASES: identity,public_users,authz,incident,event_log,attachment,cad,proximity
+      PG_DATABASES: identity,public_users,authz,incident,event_log,attachment,cad,proximity,etl
     volumes:
       - ${HOST_PROJECT_PATH:-.}/scripts/create-databases.sh:/scripts/create-databases.sh
     entrypoint: ["/bin/sh", "/scripts/create-databases.sh"]
@@ -78,7 +80,7 @@ services:
     container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
     profiles:
-      ["db", "identity", "incident", "users", "event-log", "attachment", "cad", "proximity-alerts"]
+      ["db", "identity", "incident", "users", "event-log", "attachment", "cad", "proximity-alerts", "etl"]
     restart: unless-stopped
     ports:
       - 6379:6379
@@ -435,6 +437,29 @@ services:
       cad-svc-migrate:
         condition: service_completed_successfully
 
+  etl-svc-migrate:
+    container_name: horizon-platform-etl-svc-migrate
+    build:
+      context: ${HOST_PROJECT_PATH:-.}/services/etl-svc
+      dockerfile: Dockerfile.migrations
+    profiles: ["etl", "migrations"]
+    environment:
+      - FLYWAY_URL=jdbc:postgresql://dev-pg-1:5432/etl
+      - FLYWAY_USER=local-admin
+      - FLYWAY_PASSWORD=local-dev
+      - FLYWAY_LOCATIONS=filesystem:/flyway/sql
+      - FLYWAY_SCHEMAS=etl
+    volumes:
+      # mounting migrations from host for dev convenience to avoid rebuilding image on every change
+      - ${HOST_PROJECT_PATH:-.}/services/etl-svc/infrastructure/database/migrations:/flyway/sql
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      dev-pg-1-create-databases:
+        condition: service_completed_successfully
+
   proximity-alerts-migrate:
     container_name: horizon-platform-proximity-alerts-migrate
     build:
@@ -458,6 +483,46 @@ services:
       dev-pg-1-create-databases:
         condition: service_completed_successfully
 
+  etl-svc-api:
+    container_name: horizon-platform-etl-svc-api
+    image: node:22
+    profiles: ["etl"]
+    working_dir: /app
+    environment:
+      # Enable Node debugging & TS source-maps
+      NODE_OPTIONS: --enable-source-maps
+      # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
+      NODE_ENV: development
+      PORT: 3000
+    env_file:
+      - ./services/etl-svc/.env
+    # Expose app port + unique debug port
+    ports:
+      - 3010:3000
+      - 9232:9232
+    command: >
+      sh -c "
+      corepack enable &&
+      corepack prepare pnpm@latest --activate &&
+      rm -rf node_modules/.pnpm &&
+      pnpm install --frozen-lockfile &&
+      pnpm serve:etl-svc
+      "
+    volumes:
+      - ${HOST_PROJECT_PATH:-.}:/app:cached
+      - /app/node_modules
+      - /app/services/etl-svc/node_modules
+      - pnpm-store:/root/.local/share/pnpm/store
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      etl-svc-migrate:
+        condition: service_completed_successfully
+      temporal:
+        condition: service_healthy
+
   proximity-alerts-af2:
     container_name: horizon-platform-proximity-alerts-af2
     platform: linux/amd64
@@ -476,3 +541,44 @@ services:
         condition: service_healthy
       proximity-alerts-migrate:
         condition: service_completed_successfully
+
+  # Temporal Server with auto-setup
+  temporal:
+    container_name: horizon-platform-temporal
+    image: temporalio/auto-setup:1.25.2
+    profiles: ["etl", "temporal"]
+    ports:
+      - 7233:7233
+    environment:
+      - DB=postgres12_pgx
+      - DB_PORT=5432
+      - POSTGRES_USER=local-admin
+      - POSTGRES_PWD=local-dev
+      - POSTGRES_SEEDS=dev-pg-1
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "tctl", "--address", "temporal:7233", "workflow", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Temporal Web UI
+  temporal-ui:
+    container_name: horizon-platform-temporal-ui
+    image: temporalio/ui:2.31.1
+    profiles: ["etl", "temporal"]
+    ports:
+      - 8233:8080
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_CORS_ORIGINS=http://localhost:3000
+    networks:
+      - horizon
+    depends_on:
+      temporal:
+        condition: service_healthy
