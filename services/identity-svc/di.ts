@@ -13,6 +13,7 @@ import type {
   IStaffService,
   IStaffTenantRepository,
   ITenantService,
+  ITenantSessionSettingsService,
   ITermsAndConditionsService,
   IUser2FaService,
   IUserMfaService,
@@ -29,6 +30,7 @@ import {
   PasswordPolicyService,
   RoleService,
   TenantService,
+  TenantSessionSettingsService,
   UserMfaService,
   UserService,
 } from '@app/services';
@@ -52,6 +54,7 @@ import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-rep
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
+import { PgTenantSessionSettingsRepo } from '@infrastructure/repositories/pg-tenant-session-settings-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
@@ -94,6 +97,7 @@ export interface IdentityServiceDIContainer {
   notificationService: INotificationService;
   staffTenantRepo: IStaffTenantRepository;
   user2FaService: IUser2FaService;
+  tenantSessionSettingsService: ITenantSessionSettingsService;
   eventLogPublisher: IEventLogPublisher;
   passwordValidationService: PasswordValidationService;
 }
@@ -143,6 +147,7 @@ export async function createIdentityServiceContainer({
   const passwordPolicyRepo = new PgPasswordRepo(db);
   const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
+  const tenantSessionSettingsRepo = new PgTenantSessionSettingsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
@@ -230,6 +235,11 @@ export async function createIdentityServiceContainer({
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
   const user2FaService = new User2FaService(authorizationService, user2FaRepo);
+  const tenantSessionSettingsService = new TenantSessionSettingsService(
+    authorizationService,
+    tenantSessionSettingsRepo,
+    tenantRepo,
+  );
 
   const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
   const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
@@ -268,6 +278,7 @@ export async function createIdentityServiceContainer({
     notificationService,
     staffTenantRepo,
     user2FaService,
+    tenantSessionSettingsService,
     eventLogPublisher: eventLogPublisher,
     passwordValidationService,
   };

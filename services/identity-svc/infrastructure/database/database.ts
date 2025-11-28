@@ -16,6 +16,7 @@ import type {
   TermsAndConditionsTranslationsTable,
 } from './schemas/terms-and-conditions-table';
 import type { TenantTncSettingsTable } from './schemas/tenant-tnc-settings-table';
+import type { TenantSessionSettingsTable } from './schemas/tenant-session-settings-table';
 import type { UserMfaTable } from './schemas/user-mfa-table';
 import type { InvitationsTable } from './schemas/invitations-table';
 import type { InvitationRolesTable } from './schemas/invitation-roles-table';
@@ -50,6 +51,7 @@ export interface IdentityDatabase {
   'identity.terms_and_conditions': TermsAndConditionsTable;
   'identity.terms_and_conditions_translations': TermsAndConditionsTranslationsTable;
   'identity.tenant_tnc_settings': TenantTncSettingsTable;
+  'identity.tenant_session_settings': TenantSessionSettingsTable;
   'identity.user_mfa': UserMfaTable;
   'identity.invitations': InvitationsTable;
   'identity.invitation_roles': InvitationRolesTable;

@@ -1,4 +1,4 @@
-import { type CreateTenantRequestDTO, transformTenantToDTO } from '@app/dtos/tenant';
+import { type CreateTenantRequestDTO, transformTenantToDTO } from '@app/dtos';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import type { Principal, Resource } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';

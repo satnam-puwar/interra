@@ -20,6 +20,7 @@ import passwordPolicyRoutes from './routes/password-policy';
 import roleRoutes from './routes/roles';
 import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
+import tenantSessionSettingsRoutes from './routes/tenant-session-settings.route';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
 import user2FaRoutes from './routes/user-2fa.route';
 import userMfaRoutes from './routes/user-mfa';
@@ -57,6 +58,7 @@ export async function registerIdentityRoutes(fastify: FastifyInstance): Promise<
   await fastify.register(moduleRoutes, { prefix: '/modules' });
   await fastify.register(defaultPasswordPolicyRoutes, { prefix: '/tenants/default-password-policy' });
   await fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
+  await fastify.register(tenantSessionSettingsRoutes, { prefix: '/tenants/:tenantId/session-settings' });
   await fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
   await fastify.register(invitationRoutes, { prefix: '/invitations' });
   await fastify.register(guestInvitationRoutes, { prefix: '/guest-invitations' });

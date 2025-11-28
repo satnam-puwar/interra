@@ -9,3 +9,4 @@ export * from './module';
 export * from './password-policy';
 export * from './user-mfa';
 export * from './invitation';
+export * from './tenant-session-settings.service';
