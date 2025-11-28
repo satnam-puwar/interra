@@ -2,7 +2,7 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type { PaginatedResult } from '@domain/repositories/integration-profile.repo.interface';
 
@@ -13,6 +13,7 @@ export type Request = {
   limit?: number;
   type?: string;
   isActive?: boolean;
+  tenantIds?: string[];
 };
 
 export type Response = {
@@ -51,10 +52,10 @@ export type Deps = {
 const findProfiles = async (
   repository: IIntegrationProfileRepository,
   request: Request,
-  tenantId: UUID,
 ): Promise<PaginatedResult<IntegrationProfile>> => {
   try {
-    return await repository.findMany(request, tenantId);
+    const tenantIds = request.tenantIds?.map(id => new UUID(id));
+    return await repository.findMany({ ...request, tenantIds });
   } catch (error) {
     throw new Error(`Failed to fetch profiles: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -94,14 +95,13 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
 
   constructor(private readonly deps: Deps) {}
 
-  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { resolvedTenantId } = ctx;
+  handle: Handler<Ctx, Request, Response> = async (_ctx, request) => {
     const { integrationProfileRepository } = this.deps;
 
-    // TODO: Add authorization check
+    // TODO: Add authorization check - super admin only
     // await authorizationService.enforceOrThrow(principal, 'integration-profile:list', resource);
 
-    const result = await findProfiles(integrationProfileRepository, request, resolvedTenantId);
+    const result = await findProfiles(integrationProfileRepository, request);
     return formatProfilesResponse(result);
   };
 }

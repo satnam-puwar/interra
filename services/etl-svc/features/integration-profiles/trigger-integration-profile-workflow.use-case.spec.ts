@@ -232,6 +232,17 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
           isActive: true,
           targetEntityType: 'incident',
           shouldBatchEntities: false,
+          dataSourceType: 'database',
+          dbConfig: {
+            host: 'localhost',
+            port: 5432,
+            database: 'test_db',
+            username: 'user',
+            password: 'pass',
+            dbType: 'postgresql',
+            query: 'SELECT * FROM test',
+          },
+          temporalWorkflowId: null,
         },
         {
           id: new UUID(),

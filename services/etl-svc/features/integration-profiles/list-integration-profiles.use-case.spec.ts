@@ -154,7 +154,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(result.total).toBe(3);
       expect(result.page).toBe(1);
       expect(result.limit).toBe(10);
-      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.any(Object), mockTenantId);
+      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.any(Object));
     });
 
     it('should list profiles with pagination', async () => {
@@ -176,10 +176,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(result.total).toBe(3);
       expect(result.page).toBe(2);
       expect(result.limit).toBe(2);
-      expect(mockRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 2, limit: 2 }),
-        mockTenantId,
-      );
+      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.objectContaining({ page: 2, limit: 2 }));
     });
 
     it('should filter profiles by type', async () => {
@@ -197,10 +194,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profiles).toHaveLength(3);
-      expect(mockRepository.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'cloud_pull' }),
-        mockTenantId,
-      );
+      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.objectContaining({ type: 'cloud_pull' }));
     });
 
     it('should filter profiles by isActive status', async () => {
@@ -222,7 +216,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(result.profiles).toHaveLength(2);
       expect(result.total).toBe(2);
       expect(result.profiles.every(p => p.isActive)).toBe(true);
-      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.objectContaining({ isActive: true }), mockTenantId);
+      expect(mockRepository.findMany).toHaveBeenCalledWith(expect.objectContaining({ isActive: true }));
     });
 
     it('should filter inactive profiles', async () => {
@@ -244,6 +238,33 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(result.profiles).toHaveLength(1);
       expect(result.total).toBe(1);
       expect(result.profiles[0].isActive).toBe(false);
+    });
+
+    it('should filter profiles by tenantIds', async () => {
+      const tenantId1 = new UUID();
+      const tenantId2 = new UUID();
+      const request: Request = {
+        tenantIds: [tenantId1.attributes.value, tenantId2.attributes.value],
+      };
+
+      vi.mocked(mockRepository.findMany).mockResolvedValue({
+        data: mockProfiles,
+        total: 3,
+        page: 1,
+        limit: 10,
+      });
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profiles).toHaveLength(3);
+      expect(mockRepository.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantIds: expect.arrayContaining([
+            expect.objectContaining({ attributes: { value: tenantId1.attributes.value } }),
+            expect.objectContaining({ attributes: { value: tenantId2.attributes.value } }),
+          ]),
+        }),
+      );
     });
 
     it('should return empty list when no profiles exist', async () => {
@@ -279,7 +300,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile).toHaveProperty('tenantId');
       expect(profile).toHaveProperty('type');
       expect(profile).toHaveProperty('isActive');
-      expect(profile).toHaveProperty('targetService');
+      expect(profile).toHaveProperty('targetEntityType');
       expect(profile).toHaveProperty('profileName');
       expect(profile).toHaveProperty('dataSourceType');
       expect(profile).toHaveProperty('dbConfig');
@@ -409,7 +430,6 @@ describe('ListIntegrationProfiles Use Case', () => {
           page: 1,
           limit: 5,
         }),
-        mockTenantId,
       );
     });
 

@@ -228,13 +228,11 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(createBasicProfile({ profileName: 'Profile 1' }));
       await repository.save(createBasicProfile({ profileName: 'Profile 2' }));
 
-      const result = await repository.findMany(
-        {
-          page: 1,
-          limit: 10,
-        },
-        testTenantId,
-      );
+      const result = await repository.findMany({
+        page: 1,
+        limit: 10,
+        tenantIds: [testTenantId],
+      });
 
       expect(result.data).toHaveLength(2);
       expect(result.total).toBe(2);
@@ -247,14 +245,12 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(activeProfile);
       await repository.save(inactiveProfile);
 
-      const result = await repository.findMany(
-        {
-          isActive: true,
-          page: 1,
-          limit: 10,
-        },
-        testTenantId,
-      );
+      const result = await repository.findMany({
+        isActive: true,
+        page: 1,
+        limit: 10,
+        tenantIds: [testTenantId],
+      });
 
       expect(result.data).toHaveLength(1);
       expect(result.data[0].attributes.profileName).toBe('Active');
@@ -265,25 +261,21 @@ describe('PgIntegrationProfileRepository', () => {
         await repository.save(createBasicProfile({ profileName: `Profile ${i}` }));
       }
 
-      const page1 = await repository.findMany(
-        {
-          page: 1,
-          limit: 2,
-        },
-        testTenantId,
-      );
+      const page1 = await repository.findMany({
+        page: 1,
+        limit: 2,
+        tenantIds: [testTenantId],
+      });
 
       expect(page1.data).toHaveLength(2);
       expect(page1.total).toBe(5);
       expect(page1.page).toBe(1);
 
-      const page2 = await repository.findMany(
-        {
-          page: 2,
-          limit: 2,
-        },
-        testTenantId,
-      );
+      const page2 = await repository.findMany({
+        page: 2,
+        limit: 2,
+        tenantIds: [testTenantId],
+      });
 
       expect(page2.data).toHaveLength(2);
       expect(page2.page).toBe(2);

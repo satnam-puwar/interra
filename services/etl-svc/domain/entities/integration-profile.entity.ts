@@ -62,11 +62,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  delete(userId: UUID): void {
-    this.isDeleted = true;
-    this.touch(userId);
-  }
-
   setTemporalWorkflowId(workflowId: string, userId: UUID): void {
     this.attributes.temporalWorkflowId = workflowId;
     this.touch(userId);

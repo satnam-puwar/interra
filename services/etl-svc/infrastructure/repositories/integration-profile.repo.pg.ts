@@ -57,103 +57,81 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
         throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
       }
-
-      // Encrypt configs before saving
-      const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
-        entity.attributes.dbConfig
-          ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.webServiceConfig
-          ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.esriConfig
-          ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.fileLocationConfig
-          ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
-          : Promise.resolve(null),
-      ]);
-
-      const result = await this.db
-        .updateTable('etl.integration_profiles')
-        .set({
-          type: entity.attributes.type,
-          isActive: entity.attributes.isActive,
-          targetEntityType: entity.attributes.targetEntityType ?? null,
-          shouldBatchEntities: entity.attributes.shouldBatchEntities,
-          profileName: entity.attributes.profileName ?? null,
-          dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: dbConfig !== null ? JSON.stringify(dbConfig) : null,
-          webServiceConfig: webServiceConfig !== null ? JSON.stringify(webServiceConfig) : null,
-          esriConfig: esriConfig !== null ? JSON.stringify(esriConfig) : null,
-          fileLocationConfig: fileLocationConfig !== null ? JSON.stringify(fileLocationConfig) : null,
-          scheduleType: entity.attributes.scheduleType ?? null,
-          scheduleConfig:
-            entity.attributes.scheduleConfig !== null ? JSON.stringify(entity.attributes.scheduleConfig) : null,
-          fieldMappings:
-            entity.attributes.fieldMappings !== undefined ? JSON.stringify(entity.attributes.fieldMappings) : null,
-          temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
-          temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
-          updatedAt: entity.updatedAt,
-          updatedBy: entity.updatedBy.attributes.value,
-          isDeleted: entity.isDeleted,
-        })
-        .where('id', '=', entity.id.attributes.value)
-        .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return await this.mapToEntity(result);
-    } else {
-      // Encrypt configs before saving
-      const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
-        entity.attributes.dbConfig
-          ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.webServiceConfig
-          ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.esriConfig
-          ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
-          : Promise.resolve(null),
-        entity.attributes.fileLocationConfig
-          ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
-          : Promise.resolve(null),
-      ]);
-
-      const result = await this.db
-        .insertInto('etl.integration_profiles')
-        .values({
-          id: entity.id.attributes.value,
-          tenantId: entity.attributes.tenantId.attributes.value,
-          type: entity.attributes.type,
-          isActive: entity.attributes.isActive,
-          targetEntityType: entity.attributes.targetEntityType ?? null,
-          shouldBatchEntities: entity.attributes.shouldBatchEntities,
-          profileName: entity.attributes.profileName ?? null,
-          dataSourceType: entity.attributes.dataSourceType ?? null,
-          dbConfig: dbConfig !== null ? JSON.stringify(dbConfig) : null,
-          webServiceConfig: webServiceConfig !== null ? JSON.stringify(webServiceConfig) : null,
-          esriConfig: esriConfig !== null ? JSON.stringify(esriConfig) : null,
-          fileLocationConfig: fileLocationConfig !== null ? JSON.stringify(fileLocationConfig) : null,
-          scheduleType: entity.attributes.scheduleType ?? null,
-          scheduleConfig:
-            entity.attributes.scheduleConfig !== null ? JSON.stringify(entity.attributes.scheduleConfig) : null,
-          fieldMappings:
-            entity.attributes.fieldMappings !== undefined ? JSON.stringify(entity.attributes.fieldMappings) : null,
-          temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
-          temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
-          createdAt: entity.createdAt,
-          updatedAt: entity.updatedAt,
-          createdBy: entity.createdBy.attributes.value,
-          updatedBy: entity.updatedBy.attributes.value,
-          isDeleted: entity.isDeleted,
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow();
-
-      return await this.mapToEntity(result);
     }
+
+    // Encrypt configs before saving
+    const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
+      entity.attributes.dbConfig
+        ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      entity.attributes.webServiceConfig
+        ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      entity.attributes.esriConfig
+        ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
+        : Promise.resolve(null),
+      entity.attributes.fileLocationConfig
+        ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
+        : Promise.resolve(null),
+    ]);
+
+    const result = existing
+      ? await this.db
+          .updateTable('etl.integration_profiles')
+          .set({
+            type: entity.attributes.type,
+            isActive: entity.attributes.isActive,
+            targetEntityType: entity.attributes.targetEntityType ?? null,
+            shouldBatchEntities: entity.attributes.shouldBatchEntities,
+            profileName: entity.attributes.profileName ?? null,
+            dataSourceType: entity.attributes.dataSourceType ?? null,
+            dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
+            webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
+            esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
+            fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
+            scheduleType: entity.attributes.scheduleType ?? null,
+            scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+            fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
+            temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
+            temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
+            updatedAt: entity.updatedAt,
+            updatedBy: entity.updatedBy.attributes.value,
+            isDeleted: entity.isDeleted,
+          })
+          .where('id', '=', entity.id.attributes.value)
+          .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
+          .returningAll()
+          .executeTakeFirstOrThrow()
+      : await this.db
+          .insertInto('etl.integration_profiles')
+          .values({
+            id: entity.id.attributes.value,
+            tenantId: entity.attributes.tenantId.attributes.value,
+            type: entity.attributes.type,
+            isActive: entity.attributes.isActive,
+            targetEntityType: entity.attributes.targetEntityType ?? null,
+            shouldBatchEntities: entity.attributes.shouldBatchEntities,
+            profileName: entity.attributes.profileName ?? null,
+            dataSourceType: entity.attributes.dataSourceType ?? null,
+            dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
+            webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
+            esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
+            fileLocationConfig: fileLocationConfig ? JSON.stringify(fileLocationConfig) : null,
+            scheduleType: entity.attributes.scheduleType ?? null,
+            scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
+            fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
+            temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
+            temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
+            createdAt: entity.createdAt,
+            updatedAt: entity.updatedAt,
+            createdBy: entity.createdBy.attributes.value,
+            updatedBy: entity.updatedBy.attributes.value,
+            isDeleted: entity.isDeleted,
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+
+    return await this.mapToEntity(result);
   }
 
   async findById(id: UUID, tenantId: UUID): Promise<IntegrationProfile | null> {
@@ -168,18 +146,16 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     return result ? await this.mapToEntity(result) : null;
   }
 
-  async findMany(
-    criteria: IntegrationProfileSearchCriteria,
-    tenantId: UUID,
-  ): Promise<PaginatedResult<IntegrationProfile>> {
-    const { page = 1, limit = 10, type, isActive } = criteria;
+  async findMany(criteria: IntegrationProfileSearchCriteria): Promise<PaginatedResult<IntegrationProfile>> {
+    const { page = 1, limit = 10, type, isActive, tenantIds } = criteria;
     const offset = (page - 1) * limit;
 
-    let query = this.db
-      .selectFrom('etl.integration_profiles')
-      .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false);
+    let query = this.db.selectFrom('etl.integration_profiles').where('isDeleted', '=', false);
+
+    if (tenantIds !== undefined && tenantIds.length > 0) {
+      const tenantIdValues = tenantIds.map(id => id.attributes.value);
+      query = query.where('tenantId', 'in', tenantIdValues);
+    }
 
     if (type !== undefined) {
       query = query.where('type', '=', type as IntegrationProfile['attributes']['type']);
@@ -190,13 +166,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     }
 
     const [results, countResult] = await Promise.all([
-      query.orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
-      this.db
-        .selectFrom('etl.integration_profiles')
-        .select(eb => eb.fn.countAll<number>().as('count'))
-        .where('tenantId', '=', tenantId.attributes.value)
-        .where('isDeleted', '=', false)
-        .executeTakeFirstOrThrow(),
+      query.selectAll().orderBy('createdAt', 'desc').limit(limit).offset(offset).execute(),
+      query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirstOrThrow(),
     ]);
 
     return {
@@ -228,17 +199,17 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         isActive: row.isActive,
         targetEntityType: (row.targetEntityType as TargetEntityType | null) ?? null,
         shouldBatchEntities: row.shouldBatchEntities,
-        profileName: row.profileName ?? null,
-        dataSourceType: (row.dataSourceType as DataSourceType | null) ?? null,
+        profileName: row.profileName,
+        dataSourceType: row.dataSourceType as DataSourceType | null,
         dbConfig,
         webServiceConfig,
         esriConfig,
         fileLocationConfig,
-        scheduleType: (row.scheduleType as ScheduleType | null) ?? null,
-        scheduleConfig: (row.scheduleConfig as ScheduleConfig | null) ?? null,
-        fieldMappings: (row.fieldMappings as FieldMappingsConfig | null) ?? null,
-        temporalWorkflowId: row.temporalWorkflowId ?? null,
-        temporalScheduleId: row.temporalScheduleId ?? null,
+        scheduleType: row.scheduleType as ScheduleType | null,
+        scheduleConfig: row.scheduleConfig as ScheduleConfig | null,
+        fieldMappings: row.fieldMappings as FieldMappingsConfig | null,
+        temporalWorkflowId: row.temporalWorkflowId,
+        temporalScheduleId: row.temporalScheduleId,
       },
       {
         id: new UUID(row.id),
@@ -246,7 +217,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         updatedAt: row.updatedAt,
         createdBy: new UUID(row.createdBy),
         updatedBy: new UUID(row.updatedBy),
-        isDeleted: row.isDeleted ?? false,
+        isDeleted: row.isDeleted,
       },
     );
   }
