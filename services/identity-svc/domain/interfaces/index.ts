@@ -34,4 +34,5 @@ export type * from './email-service';
 export type * from './permission-repo';
 export type * from './user-2fa-repo';
 export type * from './user-2fa-service';
+export type * from './bulk-user.service';
 /* v8 ignore end */

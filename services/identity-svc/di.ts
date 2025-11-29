@@ -11,12 +11,12 @@ import type {
   IPasswordPolicyService,
   IRoleService,
   IStaffService,
-  IStaffTenantRepository,
   ITenantService,
   ITermsAndConditionsService,
   IUser2FaService,
   IUserMfaService,
   IUserService,
+  IBulkUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
@@ -32,6 +32,7 @@ import {
   UserMfaService,
   UserService,
 } from '@app/services';
+import { BulkUserService } from '@app/services/bulk-user';
 import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
 import { EntraUserService } from '@app/services/entra';
 import { InvitationService } from '@app/services/invitation';
@@ -69,6 +70,7 @@ import {
 import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
+import { WelcomeNotifier } from '@app/notifications/welcome-notifier';
 import type { ServiceConfig } from './config';
 
 // Define the DI container interface
@@ -92,8 +94,10 @@ export interface IdentityServiceDIContainer {
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
-  staffTenantRepo: IStaffTenantRepository;
+  bulkUserService: IBulkUserService;
+  staffTenantRepo: PgStaffTenantRepo;
   user2FaService: IUser2FaService;
+  welcomeNotifier: WelcomeNotifier;
   eventLogPublisher: IEventLogPublisher;
   passwordValidationService: PasswordValidationService;
 }
@@ -234,6 +238,7 @@ export async function createIdentityServiceContainer({
   const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
   const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
+  const welcomeNotifier = new WelcomeNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,
     roleRepo,
@@ -244,6 +249,9 @@ export async function createIdentityServiceContainer({
     userRepo,
     tenantRepo,
   );
+
+  // Initialize bulk user service (without external auth for direct bulk uploads)
+  const bulkUserService = new BulkUserService(authorizationService, userRepo, roleRepo, groupRepo);
 
   // Return configured container
   // Provide the initialized services in the DI container.
@@ -266,8 +274,10 @@ export async function createIdentityServiceContainer({
     termsAndConditionsService,
     invitationService,
     notificationService,
+    bulkUserService,
     staffTenantRepo,
     user2FaService,
+    welcomeNotifier,
     eventLogPublisher: eventLogPublisher,
     passwordValidationService,
   };

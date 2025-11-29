@@ -82,6 +82,8 @@ export interface IUserRepository {
   getByUsername(username: string): Promise<User | null>;
   delete(id: UUID): Promise<void>;
   getUsers(query: UserListQueryData): Promise<UserListData>;
+  getByEmails(emails: string[], tenantId: UUID): Promise<User[]>;
+  getByUsernames(usernames: string[], tenantId: UUID): Promise<User[]>;
   getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]>;
   savePasswordResetRequest(userId: UUID, initiatedBy: UUID, status: 'success' | 'failed'): Promise<void>;
   assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void>;

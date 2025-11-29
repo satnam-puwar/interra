@@ -21,9 +21,10 @@ import roleRoutes from './routes/roles';
 import staffRoutes from './routes/staff';
 import intterraTenantRoutes from './routes/tenants';
 import termsAndConditionsRoutes from './routes/terms-and-conditions';
-import user2FaRoutes from './routes/user-2fa.route';
-import userMfaRoutes from './routes/user-mfa';
 import userRoutes from './routes/users';
+import bulkUserUploadRoutes from './routes/bulk-user-upload';
+import userMfaRoutes from './routes/user-mfa';
+import user2FaRoutes from './routes/user-2fa.route';
 
 export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
@@ -55,14 +56,19 @@ export async function registerIdentityRoutes(fastify: FastifyInstance): Promise<
   await fastify.register(staffRoutes, { prefix: '/staff' });
   await fastify.register(roleRoutes, { prefix: '/roles' });
   await fastify.register(moduleRoutes, { prefix: '/modules' });
-  await fastify.register(defaultPasswordPolicyRoutes, { prefix: '/tenants/default-password-policy' });
+  await fastify.register(defaultPasswordPolicyRoutes, {
+    prefix: '/tenants/default-password-policy',
+  });
   await fastify.register(passwordPolicyRoutes, { prefix: '/tenants/:tenantId/password-policy' });
-  await fastify.register(termsAndConditionsRoutes, { prefix: '/tenants/:tenantId/terms-and-conditions' });
+  await fastify.register(termsAndConditionsRoutes, {
+    prefix: '/tenants/:tenantId/terms-and-conditions',
+  });
   await fastify.register(invitationRoutes, { prefix: '/invitations' });
   await fastify.register(guestInvitationRoutes, { prefix: '/guest-invitations' });
   await fastify.register(userMfaRoutes, { prefix: '/users' });
   await fastify.register(notificationRoutes, { prefix: '/users' });
   await fastify.register(user2FaRoutes, { prefix: '/users/2fa' });
+  await fastify.register(bulkUserUploadRoutes, { prefix: '/users/bulk-upload' });
 }
 
 async function registerIdentityPlugins(
