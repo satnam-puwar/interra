@@ -43,7 +43,11 @@ export interface GetPIIAccessLogRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getPIIAccessLogRoute: FastifyPluginCallbackTypebox<GetPIIAccessLogRouteOptions> = (fastify, opts, done) => {
+export const getPIIAccessLogRoute: FastifyPluginCallbackTypebox<GetPIIAccessLogRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { mediator } = opts;
 
   fastify.route<{

@@ -46,7 +46,11 @@ export interface GetRetentionPolicyRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getRetentionPolicyRoute: FastifyPluginCallbackTypebox<GetRetentionPolicyRouteOptions> = (fastify, opts, done) => {
+export const getRetentionPolicyRoute: FastifyPluginCallbackTypebox<GetRetentionPolicyRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { mediator } = opts;
 
   fastify.route<{

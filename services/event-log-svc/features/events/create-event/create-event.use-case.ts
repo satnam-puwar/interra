@@ -58,7 +58,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
     const { logger, principal: systemPrincipal } = ctx;
     const { piiClassifier, eventLogRepository, piiHandler } = this.deps;
 
-    logger.info(`🔔 Processing create event log message, processingId=${processingId.attributes.value}`);
+    logger.info(`Processing create event log message, processingId=${processingId.attributes.value}`);
 
     try {
       // Validate message format

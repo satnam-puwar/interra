@@ -49,7 +49,11 @@ export interface CreateEventTypeRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const createEventTypeRoute: FastifyPluginCallbackTypebox<CreateEventTypeRouteOptions> = (fastify, opts, done) => {
+export const createEventTypeRoute: FastifyPluginCallbackTypebox<CreateEventTypeRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { mediator } = opts;
 
   fastify.route<{

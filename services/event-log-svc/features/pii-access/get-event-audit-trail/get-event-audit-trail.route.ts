@@ -35,7 +35,11 @@ export interface GetEventAuditTrailRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getEventAuditTrail: FastifyPluginCallbackTypebox<GetEventAuditTrailRouteOptions> = (fastify, opts, done) => {
+export const getEventAuditTrail: FastifyPluginCallbackTypebox<GetEventAuditTrailRouteOptions> = (
+  fastify,
+  opts,
+  done,
+) => {
   const { mediator } = opts;
 
   fastify.route<{
