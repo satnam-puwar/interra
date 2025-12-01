@@ -7,6 +7,7 @@ import intterraOpenApi from '@intterra/http/openapi';
 import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
 import type { ServiceConfig } from '@src/config';
 import { attachmentServiceRoutes } from '@src/features/routes';
+import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
 
@@ -87,7 +88,7 @@ async function registerAttachmentPlugins(
 
   await fastify.register(fastifyEvents, {
     publisher: diContainer.eventLogPublisher,
-    serviceName: 'identity-svc',
+    serviceName: SERVICE_NAME,
     logPublishErrors: true,
     throwOnPublishError: false,
   });
