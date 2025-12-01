@@ -476,3 +476,5 @@ services:
         condition: service_healthy
       proximity-alerts-migrate:
         condition: service_completed_successfully
+      dev-redis-1:
+        condition: service_started
