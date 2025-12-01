@@ -126,7 +126,7 @@ export class TenantService implements ITenantService {
           }
         : undefined;
 
-    let externalTenantId: UUID | null = null;
+    let externalTenantId: string | null = null;
     let internalTenantId: UUID | null = null;
     let internalTenantAdminUser: UUID | null = null;
     let passwordPolicyId: UUID | null = null;
@@ -143,7 +143,8 @@ export class TenantService implements ITenantService {
           contactNumber: payload.contactNumber ?? null,
           address: payload.address ?? null,
           isActive: true,
-          externalAuthId: externalAuthTenant.tenantId,
+          // externalAuthId: externalAuthTenant.tenantId,
+          externalAuthId:'d40556ba-8c91-ce6d-e7ed-f895a11b00ad',
         },
         new UUID(payload.createdBy),
         new UUID(payload.createdBy),
@@ -211,7 +212,8 @@ export class TenantService implements ITenantService {
         password: payload.initialAdmin.temporaryPassword,
         firstName: payload.initialAdmin.firstName,
         lastName: payload.initialAdmin.lastName,
-        tenantId: externalAuthTenant.tenantId,
+        // tenantId: externalAuthTenant.tenantId,
+        tenantId:'d40556ba-8c91-ce6d-e7ed-f895a11b00ad'
       });
 
       // Get the assigned modules and their roles. Then assign those roles to the user

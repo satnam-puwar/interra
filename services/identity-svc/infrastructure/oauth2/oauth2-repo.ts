@@ -5,8 +5,7 @@ import type {
   AuthUrlResponse,
   Oauth2Data,
   ExchangeCodeResponse,
-  Oauth2CreatePayload,
-  Oauth2CreateResponse,
+  Oauth2CreateResponseData,
   ForgetPasswordPayload,
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
@@ -144,7 +143,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData> {
     try {
       const userData = {
         user: {
@@ -166,7 +165,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         headers: {
           Authorization: this.config.superKey,
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
+          'X-FusionAuth-TenantId': payload.tenantId,
         },
         body: JSON.stringify(userData),
       });
@@ -256,7 +255,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalStaff(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
       throw new UnauthorizedError('API key is not configured or is invalid');
     }
@@ -641,7 +640,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const data = await response.json();
 
       return {
-        tenantId: new UUID(data.tenant.id),
+        tenantId: data.tenant.id,
         tenantName: data.tenant.name,
       };
     } catch (error) {
@@ -737,9 +736,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async deleteExternalTenant(tenantId: UUID): Promise<void> {
+  async deleteExternalTenant(tenantId: string): Promise<void> {
     try {
-      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId}`, {
         method: 'DELETE',
         headers: {
           Authorization: this.config.superKey,

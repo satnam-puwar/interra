@@ -88,7 +88,7 @@ export interface AuthUserCreatePayloadData {
   password: string;
   firstName: string;
   lastName: string;
-  tenantId: UUID;
+  tenantId: string;
 }
 
 export interface Oauth2CreateResponseData {
@@ -97,7 +97,7 @@ export interface Oauth2CreateResponseData {
 }
 
 export interface AuthTenantResponseData {
-  tenantId: UUID;
+  tenantId: string;
   tenantName: string;
 }
 
@@ -175,6 +175,6 @@ export interface IOauth2Repository {
   createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
   updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
-  deleteExternalTenant(tenantId: UUID): Promise<void>;
+  deleteExternalTenant(tenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
 }

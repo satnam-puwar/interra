@@ -219,12 +219,12 @@ describe('ExternalAuthRepository', () => {
   });
 
   describe('createAuthExternalUser', () => {
-    const payload: Oauth2CreatePayload = {
+    const payload: AuthUserCreatePayloadData = {
       email: 'test@example.com',
       password: 'pw',
       firstName: 'J',
       lastName: 'D',
-      tenantId: new UUID(),
+      tenantId: 'd40556ba-8c91-ce6d-e7ed-f895a11b00ad',
     };
     const apiRes = { user: { id: new UUID().attributes.value } };
 
@@ -246,7 +246,7 @@ describe('ExternalAuthRepository', () => {
           headers: expect.objectContaining({
             Authorization: 'test-super-key',
             'Content-Type': 'application/json',
-            'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
+            'X-FusionAuth-TenantId': payload.tenantId,
           }),
         }),
       );
@@ -287,7 +287,7 @@ describe('ExternalAuthRepository', () => {
       try {
         const res = await repository.createExternalTenant('Acme');
         expect(res.tenantId).toBeDefined();
-        expect(res.tenantId.attributes.value).toBe(apiRes.tenant.id);
+        expect(res.tenantId).toBe(apiRes.tenant.id);
         expect(res.tenantName).toBe('Acme');
       } catch (err) {
         console.error('DEBUG createExternalTenant failure:', err);
