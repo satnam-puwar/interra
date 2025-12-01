@@ -19,6 +19,7 @@ export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Resp
 
   handle: Handler<Ctx, void, Response> = async (ctx, _request) => {
     const { dbService } = this.deps;
+
     const checks: Record<string, 'healthy' | 'unhealthy'> = {
       database: 'healthy',
     };
@@ -26,6 +27,7 @@ export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Resp
 
     try {
       const dbResult = await dbService.isHealthy();
+
       if (dbResult === false) {
         logger.error('Database health check reported unhealthy');
         checks.database = 'unhealthy';
