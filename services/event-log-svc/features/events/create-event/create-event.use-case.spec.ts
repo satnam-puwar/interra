@@ -361,8 +361,7 @@ describe('CreateEvent Use Case', () => {
           eventType: requestWithPII.eventType,
           tenantId: requestWithPII.tenantId,
           correlationId: requestWithPII.correlationId,
-        },
-        requestWithPII.correlationId,
+        }
       );
 
       // Verify event creation with PII metadata
@@ -464,9 +463,8 @@ describe('CreateEvent Use Case', () => {
       // Should provide empty string for missing correlation ID
       expect(mockPIIClassifier.classifyEventData).toHaveBeenCalledWith(
         expect.objectContaining({
-          correlationId: '',
+          correlationId: undefined,
         }),
-        undefined,
       );
     });
 

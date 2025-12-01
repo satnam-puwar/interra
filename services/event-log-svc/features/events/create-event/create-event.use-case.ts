@@ -75,7 +75,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
             tenantId: message.tenantId,
             correlationId: message.correlationId,
           };
-          piiClassificationResult = await piiClassifier.classifyEventData(classificationRequest, message.correlationId);
+          piiClassificationResult = await piiClassifier.classifyEventData(classificationRequest);
 
           logger.info(`PII classification completed`, {
             eventType: message.eventType,

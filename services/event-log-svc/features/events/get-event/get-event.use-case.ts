@@ -12,7 +12,7 @@ export const key = 'event.get' as const;
 
 export type Request = {
   id: UUID;
-  piiLevel?: PIILevel;
+  piiLevel?: PIILevel | undefined;
 };
 
 export type Response = {

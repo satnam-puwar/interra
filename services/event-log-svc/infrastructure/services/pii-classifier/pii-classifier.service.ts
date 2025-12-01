@@ -17,7 +17,7 @@ export class PIIClassifierService implements IPIIClassifier {
     private readonly authService: IAuthorizationService,
   ) {}
 
-  async classifyEventData(request: PIIClassificationRequest, correlationId?: string): Promise<PIIClassificationResult> {
+  async classifyEventData(request: PIIClassificationRequest): Promise<PIIClassificationResult> {
     const tenantId = new UUID(request.tenantId);
 
     // Get active rules for this tenant, service, and event type
@@ -28,7 +28,7 @@ export class PIIClassifierService implements IPIIClassifier {
 
     // Process each field in the event data
     if (request.eventData != null) {
-      await this.processObjectFields(request.eventData, '', rules, classifications, correlationId);
+      await this.processObjectFields(request.eventData, '', rules, classifications, request.correlationId);
     }
 
     // Update highest sensitivity level
