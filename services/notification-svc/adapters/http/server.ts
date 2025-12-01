@@ -93,10 +93,7 @@ export async function buildServer(opts: {
   diContainer: NotificationServiceDIContainer;
   mediator: NotificationServiceMediator;
 }): Promise<FastifyInstance> {
-  // const fastify = await createOpenApiServer({ config: opts.config });
-  const fastify = Fastify({
-    logger: true,
-  }).withTypeProvider<TypeBoxTypeProvider>();
+  const fastify = await createOpenApiServer({ config: opts.config });
 
   await registerNotificationPlugins(fastify, {
     config: opts.config,
