@@ -20,7 +20,6 @@ export function buildFastifyTestServer(): FastifyInstance {
  * - Registers authentication middleware (`fastifyAuthn`) with:
  *   - `ignoreRoute`: Ignores authentication for documentation, favicon, and robots.txt routes.
  *   - `validateToken`: Dummy implementation that always returns `true` for tests.
- *   - `mapPayload`: Maps the raw token payload to an `AppTokenPayload` object, throwing an `UnauthorizedError` if the payload is invalid.
  * - Registers authorization middleware (`fastifyAuthz`) with a mock service that always authorizes requests.
  *
  * @returns {FastifyInstance} A Fastify instance configured for testing with mocked authentication and authorization.

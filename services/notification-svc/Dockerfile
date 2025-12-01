@@ -25,7 +25,7 @@ RUN pnpm run build:notification-svc
 FROM node:22-alpine AS runtime
 
 # Expose default port
-EXPOSE 3005
+EXPOSE 3007
 
 WORKDIR /app
 

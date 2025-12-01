@@ -19,7 +19,7 @@
     "serve:identity-svc": "tsx watch --tsconfig ./services/identity-svc/tsconfig.json --inspect=0.0.0.0:9229 services/identity-svc/main.ts",
     "serve:incident-svc": "tsx watch --tsconfig ./services/incident-svc/tsconfig.json --inspect=0.0.0.0:9228 services/incident-svc/main.ts",
     "serve:public-users": "tsx watch --tsconfig ./services/public-users/tsconfig.json --inspect=0.0.0.0:9230 services/public-users/main.ts",
-    "serve:notification-svc": "tsx watch --tsconfig ./services/notification-svc/tsconfig.json --inspect=0.0.0.0:9231 services/notification-svc/main.ts",
+    "serve:notification-svc": "tsx watch --tsconfig ./services/notification-svc/tsconfig.json --inspect=0.0.0.0:9233 services/notification-svc/main.ts",
     "start:attachment-svc": "tsx --tsconfig ./services/attachment-svc/tsconfig.json services/attachment-svc/main.ts",
     "start:cad-svc": "tsx --tsconfig ./services/cad-svc/tsconfig.json services/cad-svc/main.ts",
     "start:etl-svc": "tsx --tsconfig ./services/etl-svc/tsconfig.json services/etl-svc/main.ts",

@@ -42,12 +42,6 @@ async function startServer(): Promise<void> {
         await fastify.close();
         fastify.log.info('Server closed');
 
-        // Close database connection
-        if (container?.dbService != null) {
-          await container.dbService?.close();
-          fastify.log.info('Database connection closed');
-        }
-
         process.exit(0);
       } catch (error) {
         fastify.log.error('Error during graceful shutdown:', error);

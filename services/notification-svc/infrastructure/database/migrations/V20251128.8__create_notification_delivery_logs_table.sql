@@ -11,6 +11,5 @@ CREATE TABLE notification.notification_delivery_logs (
   delivered_at TIMESTAMP
 );
 
-CREATE INDEX idx_delivery_logs_payload ON notification.notification_delivery_logs(payload_id);
 CREATE INDEX idx_delivery_logs_user ON notification.notification_delivery_logs(user_id);
 CREATE INDEX idx_delivery_logs_status ON notification.notification_delivery_logs(status) WHERE status = 'PENDING';
