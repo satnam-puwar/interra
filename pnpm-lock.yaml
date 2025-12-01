@@ -604,12 +604,6 @@ importers:
       '@types/dotenv':
         specifier: ^8.2.3
         version: 8.2.3
-      '@types/node':
-        specifier: ^22.0.0
-        version: 22.17.0
-      '@types/pg':
-        specifier: ^8.15.5
-        version: 8.15.5
 
   services/proximity-alerts:
     dependencies:

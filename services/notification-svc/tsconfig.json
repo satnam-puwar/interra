@@ -1,15 +1,17 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": ".",
     "outDir": "./dist",
     "baseUrl": ".",
     "paths": {
+      "@src/*": ["./../notification-svc/*"],
       "@domain/*": ["./domain/*"],
+      "@app/*": ["./app/*"],
+      "@config/*": ["infrastructure/config/*"],
+      "@features/*": ["./features/*"],
+      "@services/*": ["./services/*"],
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
-      "@features/*": ["./features/*"],
-      "@src/*": ["./*"],
       "@tests/*": ["./tests/*"]
     }
   },
