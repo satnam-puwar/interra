@@ -10,7 +10,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 
 const retentionPolicyResponseSchema = Type.Object({
@@ -25,7 +26,7 @@ export interface SetDefaultRetentionPolicyRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const setDefaultRetentionPolicyRoute: FastifyPluginCallback<SetDefaultRetentionPolicyRouteOptions> = (
+export const setDefaultRetentionPolicyRoute: FastifyPluginCallbackTypebox<SetDefaultRetentionPolicyRouteOptions> = (
   fastify,
   opts,
   done,

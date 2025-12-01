@@ -53,8 +53,10 @@ export class PiiHandlerService implements IPIIHandler {
     if (event.piiClassification) {
       for (const piiField of event.piiClassification) {
         if (maskedEventData[piiField.field] !== undefined) {
+          const fieldValue = maskedEventData[piiField.field];
+          const stringValue = typeof fieldValue === 'string' ? fieldValue : JSON.stringify(fieldValue);
           maskedEventData[piiField.field] = this.applyMasking(
-            maskedEventData[piiField.field] as string,
+            stringValue,
             piiField.maskingStrategy,
           );
         }

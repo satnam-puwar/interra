@@ -7,7 +7,8 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { tenantHeaderSchema } from '@intterra/http';
@@ -69,7 +70,7 @@ export interface SearchEventsRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const searchEventsRoute: FastifyPluginCallback<SearchEventsRouteOptions> = (fastify, opts, done) => {
+export const searchEventsRoute: FastifyPluginCallbackTypebox<SearchEventsRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{

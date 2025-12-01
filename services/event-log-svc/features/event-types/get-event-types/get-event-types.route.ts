@@ -10,7 +10,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 
 const eventTypeQuerySchema = Type.Object({
   service: Type.Optional(Type.String()),
@@ -53,7 +54,7 @@ export interface GetEventTypesRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getEventTypesRoute: FastifyPluginCallback<GetEventTypesRouteOptions> = (fastify, opts, done) => {
+export const getEventTypesRoute: FastifyPluginCallbackTypebox<GetEventTypesRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{

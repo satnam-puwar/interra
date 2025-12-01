@@ -2,7 +2,7 @@ import { extractCtxFromRequest } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 
 // Define the readiness check response schema
 const readinessSchema = Type.Object({
@@ -28,7 +28,7 @@ export interface ReadyRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const readyRoute: FastifyPluginCallback<ReadyRouteOptions> = (fastify, opts, done) => {
+export const readyRoute: FastifyPluginCallbackTypebox<ReadyRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.get(

@@ -10,7 +10,8 @@ import {
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 
 const classificationRuleSchema = Type.Object({
@@ -64,7 +65,7 @@ export interface GetClassificationRulesRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getClassificationRulesRoute: FastifyPluginCallback<GetClassificationRulesRouteOptions> = (
+export const getClassificationRulesRoute: FastifyPluginCallbackTypebox<GetClassificationRulesRouteOptions> = (
   fastify,
   opts,
   done,

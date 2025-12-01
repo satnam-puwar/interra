@@ -1,4 +1,3 @@
-import type { PIILevel } from '@domain/entities';
 import type { Resource } from '@intterra/authz';
 import {
   describeResource,
@@ -11,7 +10,8 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { v4 as uuidv4 } from 'uuid';
 
 const eventIdParamsSchema = Type.Object({
@@ -58,7 +58,7 @@ export interface GetEventRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getEventRoute: FastifyPluginCallback<GetEventRouteOptions> = (fastify, opts, done) => {
+export const getEventRoute: FastifyPluginCallbackTypebox<GetEventRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{
@@ -101,7 +101,7 @@ export const getEventRoute: FastifyPluginCallback<GetEventRouteOptions> = (fasti
       // Execute use case through mediator
       const { event } = await mediator.execute('event.get', ctx, {
         id: new UUID(id),
-        piiLevel: piiLevel as PIILevel,
+        piiLevel,
       });
 
       return reply.send({

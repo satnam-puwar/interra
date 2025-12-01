@@ -7,7 +7,8 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { v4 as uuidv4 } from 'uuid';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -65,7 +66,7 @@ export interface ListPIIAccessLogsRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const listPIIAccessLogsRoute: FastifyPluginCallback<ListPIIAccessLogsRouteOptions> = (fastify, opts, done) => {
+export const listPIIAccessLogsRoute: FastifyPluginCallbackTypebox<ListPIIAccessLogsRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
   fastify.route<{ Querystring: typeof accessLogSearchQuerySchema }>({

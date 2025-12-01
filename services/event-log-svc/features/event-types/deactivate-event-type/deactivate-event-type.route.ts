@@ -7,7 +7,8 @@ import {
   tenantResolutionMiddleware,
 } from '@intterra/http';
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
 import { tenantHeaderSchema } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -31,7 +32,7 @@ export interface DeactivateEventTypeRouteOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const deactivateEventTypeRoute: FastifyPluginCallback<DeactivateEventTypeRouteOptions> = (
+export const deactivateEventTypeRoute: FastifyPluginCallbackTypebox<DeactivateEventTypeRouteOptions> = (
   fastify,
   opts,
   done,

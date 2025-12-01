@@ -9,7 +9,8 @@ import {
 import { Type } from '@sinclair/typebox';
 import type { EventLogServiceMediator } from '@src/bootstrap';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { FastifyRequest } from 'fastify';
 
 const complianceReportSchema = Type.Object({
   startDate: Type.String({ format: 'date-time' }),
@@ -57,7 +58,7 @@ export interface GetPIIComplianceReportOptions {
   mediator: EventLogServiceMediator;
 }
 
-export const getPIIComplianceReportRoute: FastifyPluginCallback<GetPIIComplianceReportOptions> = (
+export const getPIIComplianceReportRoute: FastifyPluginCallbackTypebox<GetPIIComplianceReportOptions> = (
   fastify,
   opts,
   done,

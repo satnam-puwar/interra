@@ -56,7 +56,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
     const processingId = new UUID();
     const startTime = Date.now();
     const { logger, principal: systemPrincipal } = ctx;
-    const { piiClassifier, eventLogRepository, authorizationService, piiHandler } = this.deps;
+    const { piiClassifier, eventLogRepository, piiHandler } = this.deps;
 
     logger.info(`🔔 Processing create event log message, processingId=${processingId.attributes.value}`);
 
@@ -73,7 +73,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
             service: message.service,
             eventType: message.eventType,
             tenantId: message.tenantId,
-            correlationId: message.correlationId ?? '',
+            correlationId: message.correlationId,
           };
           piiClassificationResult = await piiClassifier.classifyEventData(classificationRequest, message.correlationId);
 
@@ -119,7 +119,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
       };
 
       // validate permission to perform this action
-      await CreateEvent.enforceEventCreate(systemPrincipal, createRequest.tenantId, authorizationService);
+      await this.enforceEventCreate(systemPrincipal, createRequest.tenantId);
 
       // Create the event log entry
       const eventLog = await eventLogRepository.create(createRequest);
@@ -194,11 +194,8 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
     }
   };
 
-  private static async enforceEventCreate(
-    principal: Principal,
-    tenantId: UUID,
-    authorizationService: IAuthorizationService,
-  ): Promise<void> {
+  private async enforceEventCreate(principal: Principal, tenantId: UUID): Promise<void> {
+    const { authorizationService } = this.deps;
     const targetTenant = tenantId ?? principal.tenantId;
     const tenantString = targetTenant.attributes.value;
 
