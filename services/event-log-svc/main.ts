@@ -35,9 +35,9 @@ async function startServer(): Promise<void> {
     if (container.serviceBusConsumer != null) {
       try {
         await container.serviceBusConsumer.start();
-        fastify.log.info('✅ ServiceBusConsumer started successfully');
+        fastify.log.info('ServiceBusConsumer started successfully');
       } catch (error) {
-        fastify.log.warn('⚠️ Failed to start ServiceBusConsumer, continuing without it:', error);
+        fastify.log.warn('Failed to start ServiceBusConsumer, continuing without it:', error);
       }
     }
 

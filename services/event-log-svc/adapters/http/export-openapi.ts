@@ -45,7 +45,7 @@ async function main(): Promise<void> {
       outputDir: path.join(repoRoot, 'dist', 'openapi'),
     });
 
-    console.log('✓ Export complete!');
+    console.log('Export complete!');
     process.exit(0);
   } catch (error) {
     console.error('Failed to export OpenAPI spec:', error);

@@ -80,9 +80,9 @@ export async function createEventLogServiceContainer({
   // Test database connection
   try {
     await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
-    logger.info('✅ Database connection successful');
+    logger.info('Database connection successful');
   } catch (error) {
-    logger.error('❌ Database connection failed:', error);
+    logger.error('Database connection failed:', error);
     throw error;
   }
 
@@ -199,7 +199,7 @@ async function createServiceBusConsumer({
 }): Promise<IServiceBusConsumer | undefined> {
   // Return undefined if no connection string provided
   if (serviceBusConfig?.connectionString == null || serviceBusConfig.connectionString.length === 0) {
-    logger.warn('⚠️ ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided or empty');
+    logger.warn('ServiceBusConsumer not configured: AZURE_SERVICE_BUS_CONNECTION_STRING not provided or empty');
     return undefined;
   }
 
@@ -245,10 +245,10 @@ async function createServiceBusConsumer({
       logger,
     );
 
-    logger.info('✅ ServiceBusConsumer configured');
+    logger.info('ServiceBusConsumer configured');
     return consumer;
   } catch (error) {
-    logger.warn('⚠️ Failed to configure ServiceBusConsumer:', error);
+    logger.warn('Failed to configure ServiceBusConsumer:', error);
     throw error;
   }
 }

@@ -1,5 +1,5 @@
 import type { CreatePIIAccessLogRequest } from '@domain/entities/pii-access-log.entity';
-import type { PIIClassificationRequest } from '@domain/entities/pii-classification.entity';
+import type { PIIClassificationRequest, PIIClassificationResult } from '@domain/entities/pii-classification.entity';
 import type { IPIIClassifier, IPIIHandler } from '@domain/interfaces';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
 import type { IAuthorizationService, Principal, Resource } from '@intterra/authz/src/authorization-service.types';
@@ -65,7 +65,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
       const message = CreateEvent.validateRequest(request);
 
       // Classify PII in event data before storing (if classification service is available)
-      let piiClassificationResult;
+      let piiClassificationResult: PIIClassificationResult | null = null;
       if (message.eventData != null) {
         try {
           const classificationRequest: PIIClassificationRequest = {
@@ -77,7 +77,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
           };
           piiClassificationResult = await piiClassifier.classifyEventData(classificationRequest, message.correlationId);
 
-          logger.info(`🔍 PII classification completed`, {
+          logger.info(`PII classification completed`, {
             eventType: message.eventType,
             totalPIIFields: piiClassificationResult.totalPIIFields,
             highestSensitivityLevel: piiClassificationResult.highestSensitivityLevel,
@@ -87,7 +87,7 @@ export class CreateEvent implements KeyedUseCase<Ctx, typeof key, Request, void>
           });
         } catch (piiError) {
           // Log PII classification error but continue with event processing
-          logger.warn('❗PII classification failed', {
+          logger.warn('PII classification failed', {
             error: piiError instanceof Error ? piiError.message : 'Unknown error',
             processingId: processingId.attributes.value,
           });

@@ -259,5 +259,5 @@ export interface PIIClassificationRequest {
   service: string;
   eventType: string;
   tenantId: string;
-  correlationId?: string;
+  correlationId?: string | undefined;
 }
