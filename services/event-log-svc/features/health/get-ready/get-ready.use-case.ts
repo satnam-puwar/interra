@@ -10,9 +10,16 @@ export type Deps = {
   serviceBusConsumer?: IServiceBusConsumer | undefined;
 };
 
+export type CheckStatus = 'healthy' | 'unhealthy';
+
+export type ReadyChecks = {
+  database: CheckStatus;
+  serviceBus: CheckStatus;
+};
+
 export type Response = {
   ready: boolean;
-  checks: Record<string, 'healthy' | 'unhealthy'>;
+  checks: ReadyChecks;
 };
 
 export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Response> {
@@ -22,7 +29,7 @@ export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Resp
   handle: Handler<Ctx, void, Response> = async (ctx, _request) => {
     const { dbService, serviceBusConsumer } = this.deps;
 
-    const checks: Record<string, 'healthy' | 'unhealthy'> = {
+    const checks: ReadyChecks = {
       serviceBus: 'healthy',
       database: 'healthy',
     };
@@ -53,7 +60,7 @@ export class GetReadyUseCase implements KeyedUseCase<Ctx, typeof key, void, Resp
       checks.serviceBus = 'unhealthy';
     }
 
-    const ready = Object.values(checks).every(status => status === 'healthy');
+    const ready = checks.database === 'healthy' && checks.serviceBus === 'healthy';
 
     return {
       ready,

@@ -354,15 +354,13 @@ describe('CreateEvent Use Case', () => {
       await useCase.handle(mockCtx, requestWithPII);
 
       // Verify PII classification was called
-      expect(mockPIIClassifier.classifyEventData).toHaveBeenCalledWith(
-        {
-          eventData: requestWithPII.eventData,
-          service: requestWithPII.service,
-          eventType: requestWithPII.eventType,
-          tenantId: requestWithPII.tenantId,
-          correlationId: requestWithPII.correlationId,
-        }
-      );
+      expect(mockPIIClassifier.classifyEventData).toHaveBeenCalledWith({
+        eventData: requestWithPII.eventData,
+        service: requestWithPII.service,
+        eventType: requestWithPII.eventType,
+        tenantId: requestWithPII.tenantId,
+        correlationId: requestWithPII.correlationId,
+      });
 
       // Verify event creation with PII metadata
       expect(mockEventLogRepository.create).toHaveBeenCalledWith(

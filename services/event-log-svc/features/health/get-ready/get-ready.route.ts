@@ -5,22 +5,22 @@ import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 
 // Define the readiness check response schema
+const healthStatusSchema = Type.Union([Type.Literal('healthy'), Type.Literal('unhealthy')]);
+const checkStatusSchema = Type.Object({
+  database: healthStatusSchema,
+  serviceBus: healthStatusSchema,
+});
+
 const readinessSchema = Type.Object({
   status: Type.Literal('ready'),
-  checks: Type.Object({
-    database: Type.String(),
-    storage: Type.String(),
-  }),
+  checks: checkStatusSchema,
   timestamp: Type.String({ format: 'date-time' }),
 });
 
 // Define the not ready response schema
 const notReadySchema = Type.Object({
   status: Type.Literal('not_ready'),
-  checks: Type.Object({
-    database: Type.String(),
-    storage: Type.String(),
-  }),
+  checks: checkStatusSchema,
   timestamp: Type.String({ format: 'date-time' }),
 });
 
