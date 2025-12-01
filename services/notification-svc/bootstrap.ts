@@ -75,9 +75,9 @@ export async function createNotificationServiceContainer({
   // Test database connection
   try {
     await db.selectFrom('notification.notification_feed').selectAll().limit(1).execute();
-    console.log('✅ Database connection successful');
+    logger.info('Database connection successful');
   } catch (error) {
-    console.error('❌ Database connection failed:', error);
+    logger.error('Database connection failed', { error });
     throw error;
   }
 
@@ -91,7 +91,7 @@ export async function createNotificationServiceContainer({
   // Create authorization service
   let authorizationService: IAuthorizationService;
   if (config.auth.casbinIgnoreAuthorization === true) {
-    console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
+    logger.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
   } else {
     const enforcerSettings = getDefaultPGEnforcerOptions();

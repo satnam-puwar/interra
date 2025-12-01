@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "tsx watch --tsconfig ./tsconfig.json --inspect=0.0.0.0:9231 main.ts",
     "build": "tsx ../../esbuild.config.ts --service=notification-svc",
-    "test": "vitest --config ../../vitest.config.ts --run",
-    "test:watch": "vitest --config ../../vitest.config.ts --watch",
+    "test": "vitest --config ./vitest.config.ts --run",
+    "test:watch": "vitest --config ./vitest.config.ts --watch",
     "lint": "eslint . --config ../../eslint.config.ts",
     "type-check": "tsc -b",
     "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"

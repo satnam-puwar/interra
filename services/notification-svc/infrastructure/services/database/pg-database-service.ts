@@ -17,8 +17,9 @@ export class PgDatabaseService implements IDatabaseService {
   async close(): Promise<void> {
     try {
       await this.db.destroy();
-    } catch {
-      // Handle error
+    } catch (error) {
+      // Log the error for debugging purposes
+      console.error('Failed to close database connection:', error);
     }
   }
 }

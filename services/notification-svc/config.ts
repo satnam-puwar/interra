@@ -137,7 +137,7 @@ export function loadEnvironment(): ServiceConfig {
       allowedOrigins,
     },
     logging: {
-      logLevel: env.LOG_LEVEL?.trim() != null ? env.LOG_LEVEL.trim() : 'info',
+      logLevel: env.LOG_LEVEL?.trim() ?? 'info',
     },
     openApi: getOpenApiInfo(),
   };
