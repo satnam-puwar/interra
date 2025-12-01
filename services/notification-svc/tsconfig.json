@@ -9,9 +9,10 @@
       "@infrastructure/*": ["./infrastructure/*"],
       "@adapters/*": ["./adapters/*"],
       "@features/*": ["./features/*"],
-      "@src/*": ["./*"]
+      "@src/*": ["./*"],
+      "@tests/*": ["./tests/*"]
     }
   },
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist", "**/*.spec.ts"]
+  "include": ["./**/*.ts"],
+  "exclude": ["node_modules", "dist"]
 }
