@@ -49,7 +49,7 @@ describe('Event Log Server', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 

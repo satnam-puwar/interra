@@ -32,7 +32,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -44,7 +44,7 @@ describe('health routes', () => {
       expect(body.status).toBe('ready');
       expect(body.checks).toEqual({
         database: 'healthy',
-        storage: 'healthy',
+        serviceBus: 'healthy',
       });
       expect(typeof body.timestamp).toBe('string');
 
@@ -53,12 +53,12 @@ describe('health routes', () => {
       expect(new Date(body.timestamp).toISOString()).toBe(body.timestamp);
     });
 
-    it('returns unhealthy status when storage client is unhealthy', async () => {
+    it('returns unhealthy status when serviceBus client is unhealthy', async () => {
       useCases['health.getReady'].handle.mockResolvedValue({
         ready: false,
         checks: {
           database: 'healthy',
-          storage: 'unhealthy',
+          serviceBus: 'unhealthy',
         },
       });
 
@@ -70,17 +70,17 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'healthy',
-        storage: 'unhealthy',
+        serviceBus: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
     });
 
-    it('returns unhealthy status when storage client throws error', async () => {
+    it('returns unhealthy status when serviceBus client throws error', async () => {
       useCases['health.getReady'].handle.mockResolvedValue({
         ready: false,
         checks: {
           database: 'healthy',
-          storage: 'unhealthy',
+          serviceBus: 'unhealthy',
         },
       });
 
@@ -92,7 +92,7 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'healthy',
-        storage: 'unhealthy',
+        serviceBus: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
     });
@@ -102,7 +102,7 @@ describe('health routes', () => {
         ready: false,
         checks: {
           database: 'unhealthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -114,17 +114,17 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'unhealthy',
-        storage: 'healthy',
+        serviceBus: 'healthy',
       });
       expect(typeof body.timestamp).toBe('string');
     });
 
-    it('returns unhealthy status when both database and storage are unhealthy', async () => {
+    it('returns unhealthy status when both database and serviceBus are unhealthy', async () => {
       useCases['health.getReady'].handle.mockResolvedValue({
         ready: false,
         checks: {
           database: 'unhealthy',
-          storage: 'unhealthy',
+          serviceBus: 'unhealthy',
         },
       });
 
@@ -136,7 +136,7 @@ describe('health routes', () => {
       expect(body.status).toBe('not_ready');
       expect(body.checks).toEqual({
         database: 'unhealthy',
-        storage: 'unhealthy',
+        serviceBus: 'unhealthy',
       });
       expect(typeof body.timestamp).toBe('string');
     });
@@ -146,7 +146,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -154,7 +154,7 @@ describe('health routes', () => {
 
       const body = JSON.parse(res.body);
       expect(Object.keys(body).sort()).toEqual(['checks', 'status', 'timestamp']);
-      expect(Object.keys(body.checks).sort()).toEqual(['database', 'storage']);
+      expect(Object.keys(body.checks).sort()).toEqual(['database', 'serviceBus']);
     });
 
     it('timestamp is recent', async () => {
@@ -162,7 +162,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -182,7 +182,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -202,7 +202,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -235,7 +235,7 @@ describe('health routes', () => {
         ready: true,
         checks: {
           database: 'healthy',
-          storage: 'healthy',
+          serviceBus: 'healthy',
         },
       });
 
@@ -251,7 +251,7 @@ describe('health routes', () => {
       expect(body.status).toBe('ready');
       expect(body.checks).toMatchObject({
         database: expect.any(String),
-        storage: expect.any(String),
+        serviceBus: expect.any(String),
       });
     });
   });
