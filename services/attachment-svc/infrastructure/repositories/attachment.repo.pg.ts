@@ -76,7 +76,6 @@ export class PgAttachmentRepository implements IAttachmentRepository {
   async findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')
-      .selectAll('attachment.attachments')
       .where('attachment.attachments.tenantId', '=', criteria.tenantId.attributes.value);
 
     if (!(criteria.includeDeleted ?? false)) {
@@ -104,10 +103,17 @@ export class PgAttachmentRepository implements IAttachmentRepository {
         .where('al.isDeleted', '=', false);
     }
 
-    if (criteria.cursor !== undefined && criteria.cursor !== null) {
+    // build the query for the page data
+    let pageDataQuery = query
+      .selectAll('attachment.attachments')
+      .orderBy('attachment.attachments.createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
+      .orderBy('attachment.attachments.id', 'asc');
+
+    // Handle cursor-based pagination
+    if (criteria.cursor != null) {
       const cursorData = PgAttachmentRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where(eb =>
+        pageDataQuery = pageDataQuery.where(eb =>
           eb.or([
             eb('attachment.attachments.createdAt', '>', cursorData.createdAt),
             eb.and([
@@ -117,7 +123,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
           ]),
         );
       } else {
-        query = query.where(eb =>
+        pageDataQuery = pageDataQuery.where(eb =>
           eb.or([
             eb('attachment.attachments.createdAt', '<', cursorData.createdAt),
             eb.and([
@@ -129,14 +135,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       }
     }
 
-    // Apply ordering
-    query = query
-      .orderBy('attachment.attachments.createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
-      .orderBy('attachment.attachments.id', 'asc');
-
     // Fetch one more than limit to check if there are more results
     const limit = Math.min(criteria.limit, 1000);
-    const results = await query.limit(limit + 1).execute();
+
+    // Get the data rows matching the filters
+    const results = await pageDataQuery.limit(limit + 1).execute();
 
     const hasMore = results.length > limit;
     const data = results.slice(0, limit).map(r => PgAttachmentRepository.mapToEntity(r));
@@ -149,13 +152,19 @@ export class PgAttachmentRepository implements IAttachmentRepository {
           })
         : undefined;
 
+    let totalCount = data.length;
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
+
     return {
       data,
       pagination: {
         limit,
         hasMore,
         nextCursor,
-        totalCount: undefined, // Not calculated for performance
+        totalCount,
       },
     };
   }

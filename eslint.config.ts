@@ -146,6 +146,7 @@ export default [
       '@typescript-eslint/explicit-function-return-type': 'error',
       '@typescript-eslint/class-methods-use-this': 'error',
       '@typescript-eslint/dot-notation': 'error',
+      '@typescript-eslint/no-unnecessary-condition': 'warn',
       '@typescript-eslint/naming-convention': [
         'error',
         {

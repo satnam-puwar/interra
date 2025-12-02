@@ -1,20 +1,15 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type {
-  PIIAccessLog,
-  CreatePIIAccessLogRequest,
-  PIIAccessLogSearchCriteria,
-  PaginatedPIIAccessLogResult,
-} from '../entities/pii-access-log.entity';
+import type { PIIAccessLog, PIIAccessLogSearchCriteria, PaginatedResult } from '@domain/entities';
 
 export interface IPIIAccessLogRepository {
-  create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog>;
-  findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null>;
-  findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult>;
-  findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
-  findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]>;
+  create(request: PIIAccessLog): Promise<PIIAccessLog>;
+  findById(id: UUID, tenantId: UUID): Promise<PIIAccessLog | null>;
+  findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedResult<PIIAccessLog>>;
+  findByEventLogId(eventLogId: UUID, tenantId: UUID): Promise<PIIAccessLog[]>;
+  findByPrincipalId(principalId: UUID, tenantId: UUID): Promise<PIIAccessLog[]>;
   findHighRiskAccesses(minRiskScore: number, tenantId: UUID, limit?: number): Promise<PIIAccessLog[]>;
   getAccessStats(
-    principalId: string,
+    principalId: UUID,
     tenantId: UUID,
     periodHours: number,
   ): Promise<{
