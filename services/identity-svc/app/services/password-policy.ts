@@ -79,7 +79,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
 
     if (tenant.attributes.externalAuthId) {
       // Sync to FusionAuth first - if this fails, we don't update our DB
-      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(tenant.attributes.externalAuthId, {
+      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(new UUID(tenant.attributes.externalAuthId), {
         minLength: payload.minLength,
         maxLength,
         requireUppercase: payload.requireUppercase,

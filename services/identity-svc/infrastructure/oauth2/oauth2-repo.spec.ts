@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
 import { UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
-import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
+import type { Oauth2Data, ForgetPasswordPayload, AuthUserCreatePayloadData } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 const mockFetch = vi.fn();
@@ -1160,12 +1160,12 @@ describe('ExternalAuthRepository', () => {
     });
   });
   describe('createAuthExternalStaff', () => {
-    const payload: Oauth2CreatePayload = {
+    const payload: AuthUserCreatePayloadData = {
       email: 'staff@example.com',
       password: 'pw',
       firstName: 'Staff',
       lastName: 'User',
-      tenantId: new UUID(),
+      tenantId: new UUID().attributes.value,
     };
 
     it('should use existing user if found and send magic email', async () => {
