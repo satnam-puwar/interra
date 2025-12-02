@@ -53,7 +53,7 @@ export class PgTenantSessionSettingsRepo implements ITenantSessionSettingsReposi
           maxConcurrentSessions: settings.attributes.maxConcurrentSessions,
           maxInactivePeriodSeconds: settings.attributes.maxInactivePeriodSeconds,
           updatedBy: settings.updatedBy.attributes.value,
-          updatedAt: new Date(),
+          updatedAt: settings.updatedAt,
         }),
       )
       .returning([

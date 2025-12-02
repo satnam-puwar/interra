@@ -37,6 +37,24 @@ describe('PgTenantSessionSettingsRepo', () => {
     repo = new PgTenantSessionSettingsRepo(db);
   });
 
+  async function createTenant(tenantId: UUID): Promise<void> {
+    await db
+      .insertInto('identity.tenants')
+      .values({
+        id: tenantId.attributes.value,
+        name: `Test Tenant ${tenantId.attributes.value.substring(0, 8)}`,
+        contactEmail: `test-${tenantId.attributes.value.substring(0, 8)}@example.com`,
+        contactNumber: null,
+        address: null,
+        externalAuthId: new UUID().attributes.value,
+        isActive: true,
+        isPublic: false,
+        createdBy: systemUserId,
+        updatedBy: systemUserId,
+      })
+      .execute();
+  }
+
   function createMockTenantSessionSettings(
     tenantId: UUID,
     overrides?: { maxConcurrentSessions?: number; maxInactivePeriodSeconds?: number },
@@ -66,6 +84,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should retrieve existing settings for tenant', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 10,
         maxInactivePeriodSeconds: 7200,
@@ -87,6 +106,7 @@ describe('PgTenantSessionSettingsRepo', () => {
     it('should return null for different tenant', async () => {
       const tenantId1 = new UUID();
       const tenantId2 = new UUID();
+      await createTenant(tenantId1);
 
       const settings = createMockTenantSessionSettings(tenantId1);
       await repo.save(settings);
@@ -99,6 +119,7 @@ describe('PgTenantSessionSettingsRepo', () => {
   describe('save - insert (create)', () => {
     it('should insert new settings when none exist', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 5,
         maxInactivePeriodSeconds: 3600,
@@ -121,6 +142,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should preserve metadata fields on insert', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const actorId = new UUID();
       const settings = TenantSessionSettings.create(
         {
@@ -149,6 +171,7 @@ describe('PgTenantSessionSettingsRepo', () => {
   describe('save - update (upsert)', () => {
     it('should update existing settings using upsert', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const initialSettings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 5,
         maxInactivePeriodSeconds: 3600,
@@ -194,6 +217,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should handle partial updates correctly', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const initialSettings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 5,
         maxInactivePeriodSeconds: 3600,
@@ -220,6 +244,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should handle multiple saves (upserts) correctly', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId);
       const saved1 = await repo.save(settings);
       const originalId = saved1.id.attributes.value;
@@ -247,6 +272,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should return the saved entity with all fields', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId);
       const saved = await repo.save(settings);
 
@@ -268,6 +294,7 @@ describe('PgTenantSessionSettingsRepo', () => {
   describe('edge cases', () => {
     it('should handle minimum valid values', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 1,
         maxInactivePeriodSeconds: 1,
@@ -280,6 +307,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should handle large values', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 1000,
         maxInactivePeriodSeconds: 86400, // 24 hours
@@ -292,6 +320,7 @@ describe('PgTenantSessionSettingsRepo', () => {
 
     it('should handle concurrent updates for same tenant', async () => {
       const tenantId = new UUID();
+      await createTenant(tenantId);
       const settings1 = createMockTenantSessionSettings(tenantId, {
         maxConcurrentSessions: 5,
         maxInactivePeriodSeconds: 3600,
