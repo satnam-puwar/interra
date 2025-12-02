@@ -16,7 +16,7 @@ export interface InvitationAttributes {
 }
 
 export class Invitation extends Entity<InvitationAttributes> {
-  static create(attributes: InvitationAttributes, createdBy: UUID, updatedBy: UUID): Invitation {
+  static create(attributes: InvitationAttributes, createdBy: UUID, updatedBy: UUID, id: UUID): Invitation {
     return new Invitation(
       {
         tenantId: attributes.tenantId,
@@ -31,6 +31,7 @@ export class Invitation extends Entity<InvitationAttributes> {
         groupIds: attributes.groupIds ?? [],
       },
       {
+        id: id,
         createdBy,
         updatedBy,
       },

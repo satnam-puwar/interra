@@ -31,9 +31,9 @@ describe('health routes', () => {
       expect(body.status).toBe('alive');
       expect(body.service).toBe(SERVICE_NAME);
       expect(body.version).toBe('1.0.0');
-      expect(typeof body.uptime_seconds).toBe('number');
+      expect(typeof body.uptimeSeconds).toBe('number');
       expect(typeof body.timestamp).toBe('string');
-      expect(body.uptime_seconds).toBeGreaterThanOrEqual(0);
+      expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
 
       // Check timestamp is valid ISO string
       expect(() => new Date(body.timestamp)).not.toThrow();
@@ -44,15 +44,15 @@ describe('health routes', () => {
       const res = await fastify.inject({ method: 'GET', url: '/live' });
 
       const body = JSON.parse(res.body);
-      expect(Object.keys(body).sort()).toEqual(['service', 'status', 'timestamp', 'uptime_seconds', 'version']);
+      expect(Object.keys(body).sort()).toEqual(['service', 'status', 'timestamp', 'uptimeSeconds', 'version']);
     });
 
     it('uptime is a valid number', async () => {
       const res = await fastify.inject({ method: 'GET', url: '/live' });
 
       const body = JSON.parse(res.body);
-      expect(Number.isFinite(body.uptime_seconds)).toBe(true);
-      expect(body.uptime_seconds).toBeGreaterThanOrEqual(0);
+      expect(Number.isFinite(body.uptimeSeconds)).toBe(true);
+      expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
     });
 
     it('responds quickly', async () => {
@@ -98,7 +98,7 @@ describe('health routes', () => {
       const body1 = JSON.parse(res1.body);
       const body2 = JSON.parse(res2.body);
 
-      expect(body2.uptime_seconds).toBeGreaterThanOrEqual(body1.uptime_seconds);
+      expect(body2.uptimeSeconds).toBeGreaterThanOrEqual(body1.uptimeSeconds);
     });
   });
 
@@ -124,7 +124,7 @@ describe('health routes', () => {
       expect(body).toMatchObject({
         status: expect.any(String),
         service: expect.any(String),
-        uptime_seconds: expect.any(Number),
+        uptimeSeconds: expect.any(Number),
         timestamp: expect.any(String),
         version: expect.any(String),
       });

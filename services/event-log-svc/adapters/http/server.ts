@@ -1,15 +1,14 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
+import { eventLogServiceRoutes } from '@features/routes';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
 import intterraOpenApi from '@intterra/http/openapi';
+import type { EventLogServiceDIContainer } from '@src/bootstrap';
 import { type ServiceConfig } from 'config/environment';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import type { EventLogServiceDIContainer } from '../../di';
-import { registerEventLogRoutes } from './routes';
-import { healthRoutes } from './routes/health.route';
 
 export interface EventLogRouteRegistrationOptions {
   container: EventLogServiceDIContainer;
@@ -26,24 +25,6 @@ export async function createOpenApiServer({ config }: { config: ServiceConfig })
   await fastify.register(intterraOpenApi, config.openApi);
 
   return fastify;
-}
-
-export async function registerEventLogHttpRoutes(
-  fastify: FastifyInstance,
-  { container }: EventLogRouteRegistrationOptions,
-): Promise<void> {
-  await fastify.register(healthRoutes, {
-    databaseService: container.databaseService,
-    ...(container.serviceBusConsumer != null && { serviceBusConsumer: container.serviceBusConsumer }),
-  });
-
-  await registerEventLogRoutes(fastify, {
-    retentionPolicyService: container.retentionPolicyService,
-    piiAccessLogService: container.piiAccessLogService,
-    piiClassificationService: container.piiClassificationService,
-    eventTypeService: container.eventTypeService,
-    eventService: container.eventService,
-  });
 }
 
 async function registerEventLogPlugins(
@@ -102,10 +83,19 @@ export async function buildServer({
 }): Promise<FastifyInstance> {
   const fastify = await createOpenApiServer({ config });
 
+  // register plugins
   await registerEventLogPlugins(fastify, { config, container });
-  await registerEventLogHttpRoutes(fastify, { container });
+
+  // register routes
+  await fastify.register(eventLogServiceRoutes, { mediator: container.mediator });
+
+  fastify.addHook('onClose', async () => {
+    await container.dbService?.close();
+    await container.eventLogPublisher?.close();
+    await container.serviceBusConsumer?.stop();
+  });
 
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }
