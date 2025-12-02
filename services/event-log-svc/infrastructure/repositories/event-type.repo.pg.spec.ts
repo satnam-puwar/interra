@@ -271,7 +271,7 @@ describe('PgEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(3);
-      expect(result.hasMore).toBe(false);
+      expect(result.pagination.hasMore).toBe(false);
       expect(
         result.data.every(
           eventType => eventType.attributes.tenantId.attributes.value === testTenantId.attributes.value,
@@ -320,8 +320,8 @@ describe('PgEventTypeRepository', () => {
       const result = await repository.findMany(criteria, testTenantId);
 
       expect(result.data).toHaveLength(2);
-      expect(result.hasMore).toBe(true);
-      expect(result.nextCursor).toBeDefined();
+      expect(result.pagination.hasMore).toBe(true);
+      expect(result.pagination.nextCursor).toBeDefined();
     });
   });
 

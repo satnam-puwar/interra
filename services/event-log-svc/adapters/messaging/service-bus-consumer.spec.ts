@@ -1,10 +1,16 @@
-import { describe, it, beforeEach, afterEach, expect, vi, type MockedObject } from 'vitest';
-import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './service-bus-consumer';
-import type { CreateLogMessageHandler } from './handlers/create-log.handler';
-import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
-import type { SystemUserConfig } from '../../config/environment';
-import type { Logger } from 'pino';
 import type { ServiceBusClient, ServiceBusReceiver } from '@azure/service-bus';
+import type { IEventLogProcessingRepository } from '@domain/repositories/event-log-processing.repo';
+import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { SystemUserConfig } from '@src/config/environment';
+import {
+  buildMockMediator,
+  createMockEventLogProcessingRepository,
+  buildMockedRuntimeUseCases,
+} from '@src/tests/fixtures';
+import type { Logger } from 'pino';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockedObject } from 'vitest';
+import { ServiceBusConsumer, type ServiceBusConsumerConfig } from './service-bus-consumer';
+import type { AllUseCases, UseCaseKey } from '@src/features/use-cases';
 
 function createMockReceiver(): MockedObject<ServiceBusReceiver> {
   return {
@@ -51,43 +57,13 @@ function createMockServiceBusClient(mockReceiver: ServiceBusReceiver): MockedObj
   } as unknown as MockedObject<ServiceBusClient>;
 }
 
-function createMockEventLogProcessingRepository(): MockedObject<IEventLogProcessingRepository> {
-  return {
-    create: vi.fn().mockResolvedValue({
-      id: 'test-processing-record-id',
-      messageId: 'test-message-id',
-      correlationId: 'test-correlation-id',
-      tenantId: '550e8400-e29b-41d4-a716-446655440001',
-      service: 'test-service',
-      eventType: 'test.event',
-      processingStatus: 'pending',
-      messageSize: 100,
-      maxRetries: 3,
-      retryCount: 0,
-      createdAt: new Date(),
-      createdBy: '550e8400-e29b-41d4-a716-446655440000',
-      updatedAt: new Date(),
-      updatedBy: '550e8400-e29b-41d4-a716-446655440000',
-    }),
-    findByMessageId: vi.fn().mockResolvedValue(null),
-    update: vi.fn().mockResolvedValue(undefined),
-    isMessageProcessed: vi.fn().mockResolvedValue(false),
-    findReadyForRetry: vi.fn().mockResolvedValue([]),
-    cleanupOldRecords: vi.fn().mockResolvedValue(0),
-  };
-}
-
-function createMockCreateLogMessageHandler(): MockedObject<CreateLogMessageHandler> {
-  return {
-    handle: vi.fn().mockResolvedValue(undefined),
-  } as unknown as MockedObject<CreateLogMessageHandler>;
-}
-
 describe('ServiceBusConsumer', () => {
   let consumer: ServiceBusConsumer;
   let mockClient: ServiceBusClient;
   let mockReceiver: ServiceBusReceiver;
-  let mockMessageHandler: CreateLogMessageHandler;
+  let mockMediator: EventLogServiceMediator;
+  let mockUseCases: Record<UseCaseKey, MockedObject<AllUseCases>>;
+  let mockCreateEventUseCase: ReturnType<typeof vi.fn>;
   let mockProcessingRepository: IEventLogProcessingRepository;
   let mockSystemUserConfig: SystemUserConfig;
   let mockLogger: Logger;
@@ -99,8 +75,40 @@ describe('ServiceBusConsumer', () => {
 
     mockReceiver = createMockReceiver();
     mockClient = createMockServiceBusClient(mockReceiver);
-    mockMessageHandler = createMockCreateLogMessageHandler();
+
+    // Create a simple mock mediator with just the execute method
+    mockCreateEventUseCase = vi.fn().mockResolvedValue(undefined);
+
+    // Only mock the use cases needed for this test
+    mockUseCases = buildMockedRuntimeUseCases({
+      'event.create': {
+        handle: mockCreateEventUseCase,
+      },
+    } as Record<UseCaseKey, MockedObject<AllUseCases>>);
+    mockMediator = buildMockMediator(mockUseCases);
     mockProcessingRepository = createMockEventLogProcessingRepository();
+
+    // Override the repository mock to return a proper processing record
+    vi.mocked(mockProcessingRepository.create).mockResolvedValue({
+      id: 'test-processing-record-id',
+      messageId: 'test-message-id',
+      correlationId: 'test-correlation-id',
+      tenantId: '550e8400-e29b-41d4-a716-446655440001',
+      service: 'test-service',
+      eventType: 'test.event',
+      processingStatus: 'pending',
+      messageSize: 100,
+      maxRetries: 3,
+      retryCount: 0,
+      errorMessage: null,
+      errorDetails: null,
+      receivedAt: new Date(),
+      startedAt: null,
+      completedAt: null,
+      nextRetryAt: null,
+      createdEventId: null,
+      processingDurationMs: null,
+    });
 
     mockSystemUserConfig = {
       userId: '550e8400-e29b-41d4-a716-446655440000',
@@ -123,7 +131,7 @@ describe('ServiceBusConsumer', () => {
       mockClient,
       mockReceiver,
       config,
-      mockMessageHandler,
+      mockMediator,
       mockProcessingRepository,
       mockSystemUserConfig,
       mockLogger,
@@ -189,7 +197,7 @@ describe('ServiceBusConsumer', () => {
         mockClient,
         mockReceiver,
         config,
-        mockMessageHandler,
+        mockMediator,
         mockProcessingRepository,
         mockSystemUserConfig,
         mockLogger,
@@ -248,13 +256,24 @@ describe('ServiceBusConsumer', () => {
       // Process message
       await messageProcessor(mockMessage);
 
-      expect(mockMessageHandler.handle).toHaveBeenCalledWith(mockMessage.body, mockMessage.applicationProperties);
+      expect(mockCreateEventUseCase).toHaveBeenCalledWith(
+        expect.objectContaining({
+          principal: expect.objectContaining({
+            authenticated: true,
+            userId: expect.any(Object),
+            tenantId: expect.any(Object),
+          }),
+          resolvedTenantId: expect.any(Object),
+          logger: expect.any(Object),
+        }),
+        mockMessage.body,
+      );
       expect(mockReceiver.completeMessage).toHaveBeenCalledWith(mockMessage);
     });
 
     it('should abandon message on processing error', async () => {
-      // Make handler throw error
-      vi.mocked(mockMessageHandler.handle).mockRejectedValueOnce(new Error('Processing failed'));
+      // Make the use case throw error
+      mockCreateEventUseCase.mockRejectedValueOnce(new Error('Processing failed'));
 
       await consumer.start();
 

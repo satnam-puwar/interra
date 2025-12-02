@@ -4,13 +4,13 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
 import { sql } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
-import type { EventLogDatabase } from '../../infrastructure/database/database';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import type {
   CreateEventLogProcessingRequest,
   EventLogProcessingRecord,
   IEventLogProcessingRepository,
   UpdateEventLogProcessingRequest,
-} from '../../domain/repositories/event-log-processing.repo';
+} from '@domain/repositories/event-log-processing.repo';
 
 export class PgEventLogProcessingRepository implements IEventLogProcessingRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
