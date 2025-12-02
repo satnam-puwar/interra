@@ -95,7 +95,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      const body: User2FaRequest = (() => {
+      const body: User2FaRequest = ((): User2FaRequest => {
         switch (request.body.method) {
           case 'email':
             return {
@@ -152,7 +152,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      const body: UserActivate2FaRequest = (() => {
+      const body: UserActivate2FaRequest = ((): UserActivate2FaRequest => {
         switch (request.body.method) {
           case 'email':
             return {

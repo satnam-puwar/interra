@@ -33,7 +33,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    */
   async sendEmailCode(body: UserCodeRequest): Promise<Send2FaCodeResponse> {
     // Email method validations
-    if (body.email === undefined || body.email === null || body.email.trim() === '') {
+    if (body.email.trim() === '') {
       throw new BadValueError('Email is required for email method');
     }
 
@@ -123,13 +123,13 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   async activate2Fa(body: User2FaActivateRequest): Promise<Activate2FaResponse> {
     // Validate required fields based on method
     if (body.method === 'email') {
-      if (body.email === undefined || body.email === null || body.email.trim() === '') {
+      if (body.email.trim() === '') {
         throw new BadValueError('Email is required for email method');
       }
     }
 
     if (body.method === 'authenticator') {
-      if (body.secret === undefined || body.secret === null || body.secret.trim() === '') {
+      if (body.secret.trim() === '') {
         throw new BadValueError(
           'Secret is required for authenticator method. Call generateTotpSecret first to get the secret.',
         );

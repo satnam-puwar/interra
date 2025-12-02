@@ -7,7 +7,6 @@ import type {
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
-import { NotFoundError, BadValueError } from '@intterra/errors';
 
 function createMockPrincipal(): Principal {
   return {

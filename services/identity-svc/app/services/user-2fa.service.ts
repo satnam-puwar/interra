@@ -13,7 +13,7 @@ import type {
   User2FaActivateRequest,
   User2FaDeactivateRequest,
 } from '@domain/interfaces/user-2fa-service';
-import { BadValueError, NotFoundError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 
 export class User2FaService implements IUser2FaService {
   constructor(
@@ -31,30 +31,26 @@ export class User2FaService implements IUser2FaService {
     });
 
     // Handle method-specific logic in service layer
-    if (body.method === 'authenticator') {
-      // For authenticator method, generate TOTP secret directly
-      return await this.user2FaRepo.generateTotpSecret(body.tenantId);
+    switch (body.method) {
+      case 'authenticator':
+        // For authenticator method, generate TOTP secret directly
+        return await this.user2FaRepo.generateTotpSecret(body.tenantId);
+      case 'email':
+        // Get authId from user repository
+        const userData = await this.userRepo.getById(body.userId);
+        if (userData === null) {
+          throw new NotFoundError('User not found');
+        }
+
+        const emailRequest: UserCodeRequest = {
+          tenantId: body.tenantId,
+          authId: userData.attributes.authId,
+          method: body.method,
+          email: body.email,
+        };
+        // Send email code through repository
+        return await this.user2FaRepo.sendEmailCode(emailRequest);
     }
-
-    // Email method validations
-    if (body.method === 'email') {
-      // Get authId from user repository
-      const userData = await this.userRepo.getById(body.userId);
-      if (userData === null) {
-        throw new NotFoundError('User not found');
-      }
-
-      const emailRequest: UserCodeRequest = {
-        tenantId: body.tenantId,
-        authId: userData.attributes.authId,
-        method: body.method,
-        email: body.email,
-      };
-      // Send email code through repository
-      return await this.user2FaRepo.sendEmailCode(emailRequest);
-    }
-
-    throw new BadValueError('Invalid 2FA method');
   }
 
   async activate2Fa(principal: Principal, body: UserActivate2FaRequest): Promise<Activate2FaResponse> {
@@ -71,7 +67,7 @@ export class User2FaService implements IUser2FaService {
       throw new NotFoundError('User not found');
     }
 
-    const activateRequest: User2FaActivateRequest = (() => {
+    const activateRequest: User2FaActivateRequest = ((): User2FaActivateRequest => {
       switch (body.method) {
         case 'email':
           return {
