@@ -1,7 +1,7 @@
 services:
   # VS Code devcontainer (your shell/tools live here)
   workspace:
-    image: mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm
+    image: mcr.microsoft.com/devcontainers/javascript-node:1-24-bookworm
     working_dir: /workspaces/horizon-platform
     user: node
     command: sleep infinity
