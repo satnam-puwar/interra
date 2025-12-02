@@ -1,5 +1,5 @@
 import type { Kysely, Selectable } from 'kysely';
-import { sql } from 'kysely';
+import { sql, NoResultError } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import type {
   IInvitationRepository,
@@ -1066,9 +1066,12 @@ export class PgInvitationRepo implements IInvitationRepository {
           .where('isDeleted', '=', false)
           .returningAll()
           .executeTakeFirstOrThrow();
-      } catch {
-        // In case the invitation does not exist at the time of usage
-        throw new NotFoundError(`Invitation ${id.attributes.value} not found`);
+      } catch (err) {
+        if (err instanceof NoResultError) {
+          // In case the invitation does not exist at the time of usage
+          throw new NotFoundError(`Invitation ${id.attributes.value} not found`);
+        }
+        throw err;
       }
 
       await trx
