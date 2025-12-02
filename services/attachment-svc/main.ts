@@ -50,7 +50,7 @@ async function startServer(): Promise<void> {
 
         process.exit(0);
       } catch (error) {
-        fastify.log.error('Error during graceful shutdown:', error);
+        fastify.log.error(error, 'Error during graceful shutdown');
         process.exit(1);
       }
     };
