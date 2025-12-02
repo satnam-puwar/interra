@@ -1,12 +1,12 @@
 /* v8 ignore start */
-import * as dotenv from 'dotenv';
-import path from 'path';
-import { fileURLToPath } from 'url';
-import type { FastifyInstance } from 'fastify';
-import { pino, type BaseLogger } from 'pino';
-import { buildServer } from './adapters/http/server';
-import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './di';
 import { getConfigFromEnvironment } from 'config/environment';
+import * as dotenv from 'dotenv';
+import type { FastifyInstance } from 'fastify';
+import path from 'path';
+import { pino, type BaseLogger } from 'pino';
+import { fileURLToPath } from 'url';
+import { buildServer } from './adapters/http/server';
+import { createEventLogServiceContainer, type EventLogServiceDIContainer } from './bootstrap';
 
 // Load environment variables from the .env file located in the current directory.
 const currentFilename = fileURLToPath(import.meta.url);
@@ -35,9 +35,9 @@ async function startServer(): Promise<void> {
     if (container.serviceBusConsumer != null) {
       try {
         await container.serviceBusConsumer.start();
-        fastify.log.info('✅ ServiceBusConsumer started successfully');
+        fastify.log.info('ServiceBusConsumer started successfully');
       } catch (error) {
-        fastify.log.warn('⚠️ Failed to start ServiceBusConsumer, continuing without it:', error);
+        fastify.log.warn('Failed to start ServiceBusConsumer, continuing without it:', error);
       }
     }
 
@@ -61,8 +61,8 @@ async function startServer(): Promise<void> {
         fastify.log.info('Server closed');
 
         // Close database connection
-        if (container?.databaseService != null) {
-          await container.databaseService.close();
+        if (container?.dbService != null) {
+          await container.dbService.close();
           fastify.log.info('Database connection closed');
         }
 

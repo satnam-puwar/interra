@@ -1,6 +1,3 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Kysely, SelectQueryBuilder } from 'kysely';
-import { v4 as uuidv4 } from 'uuid';
 import type {
   AggregationCriteria,
   AggregationResult,
@@ -9,10 +6,13 @@ import type {
   EventSearchCriteria,
   PaginatedResult,
   PIIClassification,
-} from '@domain/entities/event-log.entity';
+} from '@domain/entities';
 import type { IEventLogRepository } from '@domain/repositories/event-log.repo';
-import type { EventLogDatabase } from '../database/database';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Kysely, SelectQueryBuilder } from 'kysely';
+import { v4 as uuidv4 } from 'uuid';
 
 export class PgEventLogRepository implements IEventLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
@@ -25,8 +25,8 @@ export class PgEventLogRepository implements IEventLogRepository {
       .insertInto('event_log.event_logs')
       .values({
         id,
-        userId: request.userId,
-        tenantId: request.tenantId,
+        userId: request.userId.attributes.value,
+        tenantId: request.tenantId.attributes.value,
         service: request.service,
         eventType: request.eventType,
         eventData: request.eventData ?? null,
@@ -62,9 +62,9 @@ export class PgEventLogRepository implements IEventLogRepository {
       .executeTakeFirstOrThrow();
 
     return {
-      id: result.id,
-      userId: result.userId,
-      tenantId: result.tenantId,
+      id: new UUID(result.id),
+      userId: new UUID(result.userId),
+      tenantId: new UUID(result.tenantId),
       service: result.service,
       eventType: result.eventType,
       eventData: result.eventData ?? undefined,
@@ -97,7 +97,7 @@ export class PgEventLogRepository implements IEventLogRepository {
             encryptedFields: result.encryptionMetadata.encryptedFields as string[],
             keyVersion: result.encryptionMetadata.keyVersion as string,
             algorithm: 'A256GCM',
-            tenantId: result.encryptionMetadata.tenantId as string,
+            tenantId: new UUID(result.encryptionMetadata.tenantId as string),
             encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
           }
         : undefined,
@@ -105,19 +105,19 @@ export class PgEventLogRepository implements IEventLogRepository {
     };
   }
 
-  async findById(id: string, tenantId: UUID): Promise<EventLog | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<EventLog | null> {
     const result = await this.db
       .selectFrom('event_log.event_logs')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value) // Enforce tenant isolation
       .executeTakeFirst();
 
     return result
       ? {
-          id: result.id,
-          userId: result.userId,
-          tenantId: result.tenantId,
+          id: new UUID(result.id),
+          userId: new UUID(result.userId),
+          tenantId: new UUID(result.tenantId),
           service: result.service,
           eventType: result.eventType,
           eventData: result.eventData ?? undefined,
@@ -150,7 +150,7 @@ export class PgEventLogRepository implements IEventLogRepository {
                 encryptedFields: result.encryptionMetadata.encryptedFields as string[],
                 keyVersion: result.encryptionMetadata.keyVersion as string,
                 algorithm: 'A256GCM',
-                tenantId: result.encryptionMetadata.tenantId as string,
+                tenantId: new UUID(result.encryptionMetadata.tenantId as string),
                 encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
               }
             : undefined,
@@ -160,15 +160,11 @@ export class PgEventLogRepository implements IEventLogRepository {
   }
 
   async findMany(criteria: EventSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventLog>> {
-    let query = this.db
-      .selectFrom('event_log.event_logs')
-      .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
-      .orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+    let query = this.db.selectFrom('event_log.event_logs').where('tenantId', '=', tenantId.attributes.value);
 
     // Apply filters
     if (criteria.userId !== undefined && criteria.userId !== null) {
-      query = query.where('userId', '=', criteria.userId);
+      query = query.where('userId', '=', criteria.userId.attributes.value);
     }
 
     if (criteria.service !== undefined && criteria.service !== null) {
@@ -191,21 +187,27 @@ export class PgEventLogRepository implements IEventLogRepository {
       query = query.where('occurredAt', '<=', criteria.toDate);
     }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
       const cursor = PgEventLogRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where('createdAt', '>', cursor.createdAt);
+        pageDataQuery = pageDataQuery.where('createdAt', '>', cursor.createdAt);
       } else {
-        query = query.where('createdAt', '<', cursor.createdAt);
+        pageDataQuery = pageDataQuery.where('createdAt', '<', cursor.createdAt);
       }
     }
 
-    // Limit results (add 1 to check if there are more)
-    const results = await query.limit(criteria.limit + 1).execute();
+    // Apply limit
+    const limit = Math.min(criteria.limit ?? 50, 100);
 
-    const hasMore = results.length > criteria.limit;
-    const data = hasMore ? results.slice(0, criteria.limit) : results;
+    // Limit results (add 1 to check if there are more)
+    const results = await pageDataQuery.limit(limit + 1).execute();
+
+    const hasMore = results.length > limit;
+    const data = hasMore ? results.slice(0, limit) : results;
 
     const nextCursor = hasMore
       ? PgEventLogRepository.encodeCursor({
@@ -214,12 +216,19 @@ export class PgEventLogRepository implements IEventLogRepository {
         })
       : undefined;
 
+    let totalCount = data.length;
+
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
+
     return {
       data: data.map(result => {
         return {
-          id: result.id,
-          userId: result.userId,
-          tenantId: result.tenantId,
+          id: new UUID(result.id),
+          userId: new UUID(result.userId),
+          tenantId: new UUID(result.tenantId),
           service: result.service,
           eventType: result.eventType,
           eventData: result.eventData ?? undefined,
@@ -252,7 +261,7 @@ export class PgEventLogRepository implements IEventLogRepository {
                 encryptedFields: result.encryptionMetadata.encryptedFields as string[],
                 keyVersion: result.encryptionMetadata.keyVersion as string,
                 algorithm: 'A256GCM',
-                tenantId: result.encryptionMetadata.tenantId as string,
+                tenantId: new UUID(result.encryptionMetadata.tenantId as string),
                 encryptedAt: new Date(result.encryptionMetadata.encryptedAt as string),
               }
             : undefined,
@@ -260,9 +269,10 @@ export class PgEventLogRepository implements IEventLogRepository {
         };
       }),
       pagination: {
-        limit: criteria.limit,
+        limit,
         hasMore,
-        ...(nextCursor !== undefined ? { nextCursor } : {}),
+        totalCount,
+        nextCursor,
       },
     };
   }

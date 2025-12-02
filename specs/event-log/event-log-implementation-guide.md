@@ -359,7 +359,7 @@ export class EventLogAuthorizationClient implements IEventLogAuthorizationClient
       service: 'event-log-svc'
     };
     
-    await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'coarse');
+    await this.authService.enforceOrThrow(principal, 'aggregate', resource, 'fine');
   }
 }
 ```
@@ -626,7 +626,7 @@ export class EventService {
     criteria: EventSearchCriteria, 
     principal: Principal,
     tenantId?: string,
-    piiLevel: 'masked' | 'partial' | 'decrypted' = 'masked'
+    piiLevel: PIILevel = 'masked'
   ): Promise<PaginatedResult<EventLog>> {
     const targetTenant = tenantId || principal.tenantId;
     

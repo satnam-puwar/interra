@@ -24,8 +24,8 @@ describe('GET /live liveness route', () => {
     const body = JSON.parse(res.payload);
     expect(body).toHaveProperty('status', 'alive');
     expect(body).toHaveProperty('service', SERVICE_NAME);
-    expect(typeof body.uptime_seconds).toBe('number');
-    expect(body.uptime_seconds).toBeGreaterThanOrEqual(0);
+    expect(typeof body.uptimeSeconds).toBe('number');
+    expect(body.uptimeSeconds).toBeGreaterThanOrEqual(0);
     expect(body).toHaveProperty('version');
 
     // timestamp should be a valid ISO date-time and within a few seconds of now

@@ -390,9 +390,15 @@ importers:
       '@intterra/errors':
         specifier: workspace:*
         version: link:../../lib/errors
+      '@intterra/event-log':
+        specifier: workspace:*
+        version: link:../../lib/event-log
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/mediator':
+        specifier: workspace:*
+        version: link:../../lib/mediator
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -613,6 +619,18 @@ importers:
       vitest:
         specifier: ^3.2.4
         version: 3.2.4(@types/debug@4.1.12)(@types/node@24.3.1)(jiti@2.5.1)(terser@5.44.1)(tsx@4.20.5)(yaml@2.8.0)
+
+  services/proximity-alerts/adapters/azure-functions/af1-incident-processor:
+    dependencies:
+      '@azure/functions':
+        specifier: ^4.0.0
+        version: 4.8.0
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
+      pino:
+        specifier: ^9.5.0
+        version: 9.7.0
 
   services/proximity-alerts/adapters/azure-functions/af2-location-processor:
     dependencies:
