@@ -1,3 +1,7 @@
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export type PIILevel = 'masked' | 'partial' | 'decrypted';
+
 export interface PIIClassification {
   field: string;
   level: 'direct' | 'quasi' | 'sensitive';
@@ -11,14 +15,14 @@ export interface EncryptionMetadata {
   encryptedFields: string[];
   keyVersion: string;
   algorithm: 'A256GCM';
-  tenantId: string;
+  tenantId: UUID;
   encryptedAt: Date;
 }
 
 export interface EventLog {
-  id: string;
-  userId: string;
-  tenantId: string;
+  id: UUID;
+  userId: UUID;
+  tenantId: UUID;
   service: string;
   eventType: string;
   eventData?: Record<string, unknown> | undefined;
@@ -36,8 +40,8 @@ export interface EventLog {
 }
 
 export interface CreateEventLogRequest {
-  userId: string;
-  tenantId: string;
+  userId: UUID;
+  tenantId: UUID;
   service: string;
   eventType: string;
   eventData?: Record<string, unknown> | undefined;
@@ -50,8 +54,8 @@ export interface CreateEventLogRequest {
 }
 
 export interface EventSearchCriteria {
-  tenantId: string;
-  userId?: string;
+  tenantId: UUID;
+  userId?: UUID;
   service?: string;
   eventType?: string;
   fromDate?: Date;
@@ -62,18 +66,8 @@ export interface EventSearchCriteria {
   sortOrder: 'asc' | 'desc';
 }
 
-export interface PaginatedResult<T> {
-  data: T[];
-  pagination: {
-    limit: number;
-    hasMore: boolean;
-    nextCursor?: string;
-    totalCount?: number;
-  };
-}
-
 export interface AggregationCriteria {
-  tenantId: string;
+  tenantId: UUID;
   aggregationType: 'daily_counts' | 'hourly_counts' | 'service_summary' | 'event_type_summary';
   service?: string;
   eventType?: string;
