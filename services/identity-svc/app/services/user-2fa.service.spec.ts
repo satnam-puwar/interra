@@ -7,7 +7,7 @@ import type {
   UserActivate2FaRequest,
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
-import { BadValueError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 
 function createMockPrincipal(): Principal {
   return {
@@ -112,61 +112,98 @@ describe('User2FaService', () => {
       });
     });
 
-    it('throws BadValueError when email is missing for email method', async () => {
-      const body = {
+    it('throws NotFoundError when user is not found for email method', async () => {
+      mockUserRepo.getById.mockResolvedValue(null);
+      const body: User2FaRequest = {
         tenantId: principal.tenantId,
         userId: principal.userId,
-        method: 'email' as const,
-        email: '',
-      };
-      await expect(service.send2FaCode(principal, body)).rejects.toThrow(BadValueError);
-      await expect(service.send2FaCode(principal, body)).rejects.toThrow('Email is required for email method');
-    });
-
-    it('throws BadValueError when userId is null for email method', async () => {
-      const body = {
-        tenantId: principal.tenantId,
-        userId: null as any,
-        method: 'email' as const,
+        method: 'email',
         email: 'user@example.com',
       };
-      await expect(service.send2FaCode(principal, body)).rejects.toThrow(BadValueError);
-      await expect(service.send2FaCode(principal, body)).rejects.toThrow('User ID is required');
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow('User not found');
     });
   });
 
-  it('calls enforceOrThrow and activate2Fa for activate2Fa', async () => {
-    const authId = new UUID();
-    mockUserRepo.getById.mockResolvedValue({
-      attributes: {
-        authId: authId,
-      },
+  describe('activate2Fa', () => {
+    it('calls enforceOrThrow and activate2Fa for email method', async () => {
+      const authId = new UUID();
+      mockUserRepo.getById.mockResolvedValue({
+        attributes: {
+          authId: authId,
+        },
+      });
+      const body: UserActivate2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+        code: '123456',
+      };
+      mockRepo.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
+      const result = await service.activate2Fa(principal, body);
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        '2fa-activation:create',
+        expect.objectContaining({ id: principal.userId.attributes.value }),
+      );
+      expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
+      expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: body.tenantId,
+          method: 'email',
+          code: body.code,
+          email: body.email,
+          authId: authId,
+        }),
+      );
+      expect(result).toEqual({ recoveryCodes: ['abc', 'def'] });
     });
-    const body: UserActivate2FaRequest = {
-      tenantId: principal.tenantId,
-      userId: principal.userId,
-      method: 'email',
-      email: 'user@example.com',
-      code: '123456',
-    };
-    mockRepo.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
-    const result = await service.activate2Fa(principal, body);
-    expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
-      principal,
-      '2fa-activation:create',
-      expect.objectContaining({ id: principal.userId.attributes.value }),
-    );
-    expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
-    expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: body.tenantId,
-        method: body.method,
-        code: body.code,
-        email: body.email,
-        authId: authId,
-      }),
-    );
-    expect(result).toEqual({ recoveryCodes: ['abc', 'def'] });
+
+    it('calls enforceOrThrow and activate2Fa for authenticator method', async () => {
+      const authId = new UUID();
+      mockUserRepo.getById.mockResolvedValue({
+        attributes: {
+          authId: authId,
+        },
+      });
+      const body: UserActivate2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'authenticator',
+        code: '123456',
+        secret: 'test-secret',
+      };
+      mockRepo.activate2Fa.mockResolvedValue({ recoveryCodes: ['abc', 'def'] });
+      const result = await service.activate2Fa(principal, body);
+      expect(mockAuthz.enforceOrThrow).toHaveBeenCalledWith(
+        principal,
+        '2fa-activation:create',
+        expect.objectContaining({ id: principal.userId.attributes.value }),
+      );
+      expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
+      expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tenantId: body.tenantId,
+          method: 'authenticator',
+          code: body.code,
+          secret: body.secret,
+          authId: authId,
+        }),
+      );
+      expect(result).toEqual({ recoveryCodes: ['abc', 'def'] });
+    });
+
+    it('throws NotFoundError when user is not found', async () => {
+      mockUserRepo.getById.mockResolvedValue(null);
+      const body: UserActivate2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+        code: '123456',
+      };
+      await expect(service.activate2Fa(principal, body)).rejects.toThrow('User not found');
+    });
   });
 
   it('calls enforceOrThrow and deactivate2Fa for deactivate2Fa', async () => {

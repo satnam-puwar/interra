@@ -38,21 +38,10 @@ export class User2FaService implements IUser2FaService {
 
     // Email method validations
     if (body.method === 'email') {
-      if (body.userId === null || body.userId === undefined) {
-        throw new BadValueError('User ID is required');
-      }
-      if (body.email === undefined || body.email === null || body.email.trim() === '') {
-        throw new BadValueError('Email is required for email method');
-      }
-
       // Get authId from user repository
       const userData = await this.userRepo.getById(body.userId);
-      if (userData === undefined || userData === null) {
+      if (userData === null) {
         throw new NotFoundError('User not found');
-      }
-
-      if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
-        throw new BadValueError('User authentication ID is missing');
       }
 
       const emailRequest: UserCodeRequest = {
@@ -78,22 +67,30 @@ export class User2FaService implements IUser2FaService {
 
     // Get authId from user repository
     const userData = await this.userRepo.getById(body.userId);
-    if (userData === undefined || userData === null) {
+    if (userData === null) {
       throw new NotFoundError('User not found');
     }
 
-    if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
-      throw new BadValueError('User authentication ID is missing');
-    }
-
-    const activateRequest: User2FaActivateRequest = {
-      tenantId: body.tenantId,
-      method: body.method,
-      code: body.code,
-      ...(body.method === 'email' && { email: body.email }),
-      ...(body.method === 'authenticator' && { secret: body.secret }),
-      authId: userData.attributes.authId,
-    };
+    const activateRequest: User2FaActivateRequest = (() => {
+      switch (body.method) {
+        case 'email':
+          return {
+            tenantId: body.tenantId,
+            method: 'email',
+            email: body.email,
+            code: body.code,
+            authId: userData.attributes.authId,
+          };
+        case 'authenticator':
+          return {
+            tenantId: body.tenantId,
+            method: 'authenticator',
+            code: body.code,
+            secret: body.secret,
+            authId: userData.attributes.authId,
+          };
+      }
+    })();
 
     return await this.user2FaRepo.activate2Fa(activateRequest);
   }
@@ -108,12 +105,8 @@ export class User2FaService implements IUser2FaService {
 
     // Get authId from user repository
     const userData = await this.userRepo.getById(principal.userId);
-    if (userData === undefined || userData === null) {
+    if (userData === null) {
       throw new NotFoundError('User not found');
-    }
-
-    if (userData.attributes.authId === null || userData.attributes.authId === undefined) {
-      throw new BadValueError('User authentication ID is missing');
     }
 
     const deactivateRequest: User2FaDeactivateRequest = {

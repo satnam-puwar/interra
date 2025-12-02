@@ -1,12 +1,19 @@
 import type { Principal } from '@intterra/authz'; // Adjust import path as needed
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
-export type User2FaRequest = {
-  tenantId: UUID;
-  userId: UUID;
-  method: 'email' | 'authenticator';
-  email?: string | undefined;
-};
+export type User2FaRequest =
+  | {
+      tenantId: UUID;
+      userId: UUID;
+      method: 'email';
+      email: string;
+    }
+  | {
+      tenantId: UUID;
+      userId: UUID;
+      method: 'authenticator';
+      email?: never;
+    };
 
 export type UserCodeRequest = {
   tenantId: UUID;
@@ -14,23 +21,42 @@ export type UserCodeRequest = {
   method: 'email';
   email: string;
 };
-export interface UserActivate2FaRequest {
-  tenantId: UUID;
-  userId: UUID;
-  code: string;
-  email?: string; // Optional for authenticator method
-  method: 'email' | 'authenticator';
-  secret?: string;
-}
 
-export interface User2FaActivateRequest {
-  tenantId: UUID;
-  authId: UUID;
-  method: 'email' | 'authenticator';
-  code: string;
-  email?: string; // Optional for authenticator method
-  secret?: string;
-}
+export type UserActivate2FaRequest =
+  | {
+      tenantId: UUID;
+      userId: UUID;
+      method: 'email';
+      email: string;
+      code: string;
+      secret?: never;
+    }
+  | {
+      tenantId: UUID;
+      userId: UUID;
+      method: 'authenticator';
+      code: string;
+      secret: string;
+      email?: never;
+    };
+
+export type User2FaActivateRequest =
+  | {
+      tenantId: UUID;
+      authId: UUID;
+      method: 'email';
+      email: string;
+      code: string;
+      secret?: never;
+    }
+  | {
+      tenantId: UUID;
+      authId: UUID;
+      method: 'authenticator';
+      code: string;
+      secret: string;
+      email?: never;
+    };
 
 export interface UserDeactivate2FaRequest {
   tenantId: UUID;
