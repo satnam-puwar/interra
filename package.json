@@ -39,6 +39,7 @@
     "build:af2": "pnpm run build:af2-di && pnpm run build:af2-func",
     "build:af2-di": "tsx esbuild.config.ts --service=proximity-alerts-af2-di",
     "build:af2-func": "tsx esbuild.config.ts --service=proximity-alerts-af2-func",
+    "build:af1-func": "tsx esbuild.config.ts --service=proximity-alerts-af1-func",
     "generateToken": "tsx ./services/identity-svc/scripts/jwt/create-jwt.ts",
     "openapi:export:all": "pnpm -r openapi:export"
   },

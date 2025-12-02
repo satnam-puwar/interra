@@ -1,14 +1,7 @@
-import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { Kysely } from 'kysely';
-import { v4 as uuidv4 } from 'uuid';
-import type {
-  PIIAccessLog,
-  CreatePIIAccessLogRequest,
-  PIIAccessLogSearchCriteria,
-  PaginatedPIIAccessLogResult,
-  PIIAccessType,
-} from '@domain/entities/pii-access-log.entity';
+import type { PaginatedResult, PIIAccessLog, PIIAccessLogSearchCriteria, PIIAccessType } from '@domain/entities';
 import type { IPIIAccessLogRepository } from '@domain/repositories/pii-access-log.repo';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Kysely } from 'kysely';
 import type { EventLogDatabase } from '../database/database';
 
 type PIIAccessLogRow = {
@@ -32,39 +25,24 @@ type PIIAccessLogRow = {
 export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   constructor(private readonly db: Kysely<EventLogDatabase>) {}
 
-  async create(request: CreatePIIAccessLogRequest): Promise<PIIAccessLog> {
-    const id = uuidv4();
+  async create(request: PIIAccessLog): Promise<PIIAccessLog> {
     const now = new Date();
 
     const result = await this.db
       .insertInto('event_log.pii_access_log')
       .values({
-        id,
-        eventLogId: request.eventLogId,
-        principalId: request.principalId,
-        tenantId: request.tenantId,
+        id: request.id.attributes.value,
+        eventLogId: request.eventLogId.attributes.value,
+        principalId: request.principalId.attributes.value,
+        tenantId: request.tenantId.attributes.value,
         accessType: request.accessType,
         piiFields: JSON.stringify(request.piiFields),
-        accessReason:
-          request.accessReason !== null && request.accessReason !== undefined && request.accessReason.trim() !== ''
-            ? request.accessReason
-            : null,
-        ipAddress:
-          request.ipAddress !== null && request.ipAddress !== undefined && request.ipAddress.trim() !== ''
-            ? request.ipAddress
-            : null,
-        userAgent:
-          request.userAgent !== null && request.userAgent !== undefined && request.userAgent.trim() !== ''
-            ? request.userAgent
-            : null,
-        sessionId:
-          request.sessionId !== null && request.sessionId !== undefined && request.sessionId.trim() !== ''
-            ? request.sessionId
-            : null,
+        accessReason: request.accessReason != null && request.accessReason.trim() !== '' ? request.accessReason : null,
+        ipAddress: request.ipAddress != null && request.ipAddress.trim() !== '' ? request.ipAddress : null,
+        userAgent: request.userAgent != null && request.userAgent.trim() !== '' ? request.userAgent : null,
+        sessionId: request.sessionId != null && request.sessionId.trim() !== '' ? request.sessionId : null,
         correlationId:
-          request.correlationId !== null && request.correlationId !== undefined && request.correlationId.trim() !== ''
-            ? request.correlationId
-            : null,
+          request.correlationId != null && request.correlationId.trim() !== '' ? request.correlationId : null,
         accessedAt: now,
         riskScore: request.riskScore ?? null,
         complianceFlags: request.complianceFlags ?? null,
@@ -92,31 +70,27 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return PgPIIAccessLogRepository.mapRowToEntity(result);
   }
 
-  async findById(id: string, tenantId: UUID): Promise<PIIAccessLog | null> {
+  async findById(id: UUID, tenantId: UUID): Promise<PIIAccessLog | null> {
     const result = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .executeTakeFirst();
 
     return result ? PgPIIAccessLogRepository.mapRowToEntity(result) : null;
   }
 
-  async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedPIIAccessLogResult> {
-    let query = this.db
-      .selectFrom('event_log.pii_access_log')
-      .selectAll()
-      .where('tenantId', '=', tenantId.attributes.value)
-      .orderBy('accessedAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+  async findMany(criteria: PIIAccessLogSearchCriteria, tenantId: UUID): Promise<PaginatedResult<PIIAccessLog>> {
+    let query = this.db.selectFrom('event_log.pii_access_log').where('tenantId', '=', tenantId.attributes.value);
 
     // Apply filters
     if (criteria.eventLogId !== undefined && criteria.eventLogId !== null) {
-      query = query.where('eventLogId', '=', criteria.eventLogId);
+      query = query.where('eventLogId', '=', criteria.eventLogId.attributes.value);
     }
 
     if (criteria.principalId !== undefined && criteria.principalId !== null) {
-      query = query.where('principalId', '=', criteria.principalId);
+      query = query.where('principalId', '=', criteria.principalId.attributes.value);
     }
 
     if (criteria.accessType !== undefined && criteria.accessType !== null) {
@@ -149,52 +123,53 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     //   query = query.where('complianceFlags', '?', criteria.complianceFlag);
     // }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('accessedAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor !== undefined && criteria.cursor !== null) {
       const cursorDate = new Date(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where('accessedAt', '>', cursorDate);
+        pageDataQuery = pageDataQuery.where('accessedAt', '>', cursorDate);
       } else {
-        query = query.where('accessedAt', '<', cursorDate);
+        pageDataQuery = pageDataQuery.where('accessedAt', '<', cursorDate);
       }
     }
 
     const limit = Math.min(criteria.limit ?? 50, 100);
-    const results = await query.limit(limit + 1).execute();
+    const results = await pageDataQuery.limit(limit + 1).execute();
 
-    const hasNextPage = results.length > limit;
-    const items = (hasNextPage ? results.slice(0, -1) : results).map(row =>
-      PgPIIAccessLogRepository.mapRowToEntity(row),
-    );
+    const hasMore = results.length > limit;
+    const items = (hasMore ? results.slice(0, -1) : results).map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
 
-    const nextCursor: string | undefined =
-      hasNextPage && items.length > 0 ? items[items.length - 1]!.accessedAt.toISOString() : undefined;
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1]!.accessedAt.toISOString() : undefined;
 
     // Get total count (this could be optimized with caching)
-    const totalCountResult = await this.db
-      .selectFrom('event_log.pii_access_log')
-      .select(eb => eb.fn.count<number>('id').as('count'))
-      .where('tenantId', '=', tenantId.attributes.value)
-      .executeTakeFirstOrThrow();
+    let totalCount = items.length;
 
-    const result: PaginatedPIIAccessLogResult = {
-      items,
-      totalCount: totalCountResult.count,
-      hasNextPage,
-    };
-
-    if (nextCursor !== undefined && nextCursor !== null && nextCursor !== '') {
-      result.nextCursor = nextCursor;
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
     }
+
+    const result: PaginatedResult<PIIAccessLog> = {
+      data: items,
+      pagination: {
+        limit,
+        hasMore,
+        totalCount: totalCount,
+        nextCursor,
+      },
+    };
 
     return result;
   }
 
-  async findByEventLogId(eventLogId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
+  async findByEventLogId(eventLogId: UUID, tenantId: UUID): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('eventLogId', '=', eventLogId)
+      .where('eventLogId', '=', eventLogId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('accessedAt', 'desc')
       .execute();
@@ -202,11 +177,11 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
     return results.map(row => PgPIIAccessLogRepository.mapRowToEntity(row));
   }
 
-  async findByPrincipalId(principalId: string, tenantId: UUID): Promise<PIIAccessLog[]> {
+  async findByPrincipalId(principalId: UUID, tenantId: UUID): Promise<PIIAccessLog[]> {
     const results = await this.db
       .selectFrom('event_log.pii_access_log')
       .selectAll()
-      .where('principalId', '=', principalId)
+      .where('principalId', '=', principalId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .orderBy('accessedAt', 'desc')
       .limit(100) // Limit for performance
@@ -230,7 +205,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
   }
 
   async getAccessStats(
-    principalId: string,
+    principalId: UUID,
     tenantId: UUID,
     periodHours: number,
   ): Promise<{
@@ -249,7 +224,7 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
         eb.fn.avg<number>('riskScore').as('averageRiskScore'),
         eb.fn.count<number>('id').filterWhere('riskScore', '>=', 70).as('highRiskAccesses'),
       ])
-      .where('principalId', '=', principalId)
+      .where('principalId', '=', principalId.attributes.value)
       .where('tenantId', '=', tenantId.attributes.value)
       .where('accessedAt', '>=', startDate)
       .executeTakeFirstOrThrow();
@@ -264,10 +239,10 @@ export class PgPIIAccessLogRepository implements IPIIAccessLogRepository {
 
   private static mapRowToEntity(row: PIIAccessLogRow): PIIAccessLog {
     const entity: PIIAccessLog = {
-      id: row.id,
-      eventLogId: row.eventLogId,
-      principalId: row.principalId,
-      tenantId: row.tenantId,
+      id: new UUID(row.id),
+      eventLogId: new UUID(row.eventLogId),
+      principalId: new UUID(row.principalId),
+      tenantId: new UUID(row.tenantId),
       accessType: row.accessType as PIIAccessType,
       piiFields: typeof row.piiFields === 'string' ? JSON.parse(row.piiFields) : row.piiFields,
       accessedAt: row.accessedAt,
