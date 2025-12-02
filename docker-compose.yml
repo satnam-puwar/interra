@@ -672,7 +672,7 @@ services:
     # Expose app port + unique debug port
     ports:
       - 3007:3000
-      - 9233:9231
+      - 9233:9233
     command: >
       sh -c "
       corepack enable &&
