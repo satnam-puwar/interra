@@ -7,10 +7,7 @@ import { TenantSessionSettingsService } from './tenant-session-settings.service'
 import type { ITenantSessionSettingsRepository } from '@domain/interfaces/tenant-session-settings-repo';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import { Tenant } from '@domain/entities/tenant';
-import {
-  createMockAuthorizationService,
-  createMockTenantRepository,
-} from 'tests/fixtures';
+import { createMockAuthorizationService, createMockTenantRepository } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
 
 function createMockTenantSessionSettingsRepository(): MockedObject<ITenantSessionSettingsRepository> {
@@ -91,25 +88,19 @@ describe('TenantSessionSettingsService', () => {
       const result = await service.getTenantSessionSettings(principal, tenantId);
 
       expect(result).toBe(settings);
-      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
-        principal,
-        'tenant-session-settings:get',
-        {
-          kind: 'tenant-session-settings',
-          tenant: tenantId,
-          service: 'identity',
-          uri: `tenant/${tenantId.attributes.value}`,
-        },
-      );
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'tenant-session-settings:get', {
+        kind: 'tenant-session-settings',
+        tenant: tenantId,
+        service: 'identity',
+        uri: `tenant/${tenantId.attributes.value}`,
+      });
       expect(tenantSessionSettingsRepo.getTenantSessionSettings).toHaveBeenCalledWith(tenantId);
     });
 
     it('should throw NotFoundError when settings do not exist', async () => {
       tenantSessionSettingsRepo.getTenantSessionSettings.mockResolvedValue(null);
 
-      await expect(service.getTenantSessionSettings(principal, tenantId)).rejects.toThrow(
-        NotFoundError,
-      );
+      await expect(service.getTenantSessionSettings(principal, tenantId)).rejects.toThrow(NotFoundError);
       await expect(service.getTenantSessionSettings(principal, tenantId)).rejects.toThrow(
         'No existing tenant session settings found for tenant',
       );
@@ -150,16 +141,12 @@ describe('TenantSessionSettingsService', () => {
       const result = await service.setTenantSessionSettings(principal, request);
 
       expect(result).toBe(newSettings);
-      expect(authz.enforceOrThrow).toHaveBeenCalledWith(
-        principal,
-        'tenant-session-settings:update',
-        {
-          kind: 'tenant-session-settings',
-          tenant: tenantId,
-          service: 'identity',
-          uri: `tenant/${tenantId.attributes.value}`,
-        },
-      );
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'tenant-session-settings:update', {
+        kind: 'tenant-session-settings',
+        tenant: tenantId,
+        service: 'identity',
+        uri: `tenant/${tenantId.attributes.value}`,
+      });
       expect(tenantRepo.getById).toHaveBeenCalledWith(tenantId);
       expect(tenantSessionSettingsRepo.getTenantSessionSettings).toHaveBeenCalledWith(tenantId);
       expect(tenantSessionSettingsRepo.save).toHaveBeenCalled();
@@ -291,4 +278,3 @@ describe('TenantSessionSettingsService', () => {
     });
   });
 });
-

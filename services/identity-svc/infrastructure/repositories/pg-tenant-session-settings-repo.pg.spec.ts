@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll, beforeAll, beforeEach, afterEach } from 'vitest';
-import { Kysely, PostgresDialect, sql } from 'kysely';
+import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -323,4 +323,3 @@ describe('PgTenantSessionSettingsRepo', () => {
     });
   });
 });
-

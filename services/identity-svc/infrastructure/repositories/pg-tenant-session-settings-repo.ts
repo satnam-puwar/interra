@@ -68,7 +68,7 @@ export class PgTenantSessionSettingsRepo implements ITenantSessionSettingsReposi
       ])
       .executeTakeFirst();
 
-    if (savedSettings === null || savedSettings === undefined) {
+    if (!savedSettings) {
       throw new NotFoundError('Failed to save tenant session settings');
     }
 

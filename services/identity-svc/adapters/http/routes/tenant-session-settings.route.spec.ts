@@ -10,10 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import { tenantSessionSettingsRoutes } from './tenant-session-settings.route';
-import {
-  createMockTenantSessionSettingsService,
-  createMockAuthorizationService,
-} from 'tests/fixtures';
+import { createMockTenantSessionSettingsService, createMockAuthorizationService } from 'tests/fixtures';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -46,7 +43,7 @@ describe('tenant session settings routes', () => {
     tenantId: tenant1Id,
   };
 
-  function createMockTenantSessionSettings() {
+  function createMockTenantSessionSettings(): any {
     const mockSettings = {
       id: new UUID(),
       createdAt: new Date('2023-01-01T00:00:00.000Z'),
@@ -147,10 +144,7 @@ describe('tenant session settings routes', () => {
         maxInactivePeriodSeconds: 3600,
       });
 
-      expect(mockTenantSessionSettingsService.getTenantSessionSettings).toHaveBeenCalledWith(
-        principal,
-        tenant1Id,
-      );
+      expect(mockTenantSessionSettingsService.getTenantSessionSettings).toHaveBeenCalledWith(principal, tenant1Id);
     });
 
     it('should return 404 when settings not found', async () => {
@@ -253,14 +247,11 @@ describe('tenant session settings routes', () => {
         maxInactivePeriodSeconds: 7200,
       });
 
-      expect(mockTenantSessionSettingsService.setTenantSessionSettings).toHaveBeenCalledWith(
-        principal,
-        {
-          tenantId: tenant1Id,
-          maxConcurrentSessions: 10,
-          maxInactivePeriodSeconds: 7200,
-        },
-      );
+      expect(mockTenantSessionSettingsService.setTenantSessionSettings).toHaveBeenCalledWith(principal, {
+        tenantId: tenant1Id,
+        maxConcurrentSessions: 10,
+        maxInactivePeriodSeconds: 7200,
+      });
     });
 
     it('should return 400 for invalid request body', async () => {
@@ -405,4 +396,3 @@ describe('tenant session settings routes', () => {
     });
   });
 });
-
