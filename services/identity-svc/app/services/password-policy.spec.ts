@@ -61,7 +61,7 @@ describe('PasswordPolicyService', () => {
       (tenantRepo.getById as any).mockResolvedValue({
         id: tenantId,
         attributes: {
-          externalAuthId: new UUID(),
+          externalAuthId: new UUID().attributes.value,
           name: 'Test Tenant',
         },
       });
@@ -103,7 +103,7 @@ describe('PasswordPolicyService', () => {
       (tenantRepo.getById as any).mockResolvedValue({
         id: tenantId,
         attributes: {
-          externalAuthId: new UUID(),
+          externalAuthId: new UUID().attributes.value,
           name: 'Test Tenant',
         },
       });
