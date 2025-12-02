@@ -71,12 +71,14 @@ describe('tenant session settings routes', () => {
     return mockSettings;
   }
 
+  let mockDiContainer: IdentityServiceDIContainer;
+
   beforeEach(async () => {
     mockAuthorizationService = createMockAuthorizationService();
     mockTenantSessionSettingsService = createMockTenantSessionSettingsService();
 
     // Mock the complete DI container
-    const mockDiContainer: IdentityServiceDIContainer = {
+    mockDiContainer = {
       externalUserService: {} as any,
       termsAndConditionsService: {} as any,
       externalAuthRepo: {} as any,
@@ -168,9 +170,36 @@ describe('tenant session settings routes', () => {
     });
 
     it('should return 403 when user lacks permission', async () => {
-      mockAuthorizationService.enforceOrThrow = vi.fn().mockRejectedValue(new ForbiddenError('Forbidden'));
+      // Create a new server instance with a different authorization service
+      const testFastify = buildFastifyTestServer();
+      const forbiddenAuthz = {
+        can: vi.fn().mockResolvedValue(false),
+        enforceOrThrow: vi.fn().mockRejectedValue(new ForbiddenError('Forbidden')),
+      } as any;
 
-      const res = await fastify.inject({
+      const testDiContainer: IdentityServiceDIContainer = {
+        ...mockDiContainer,
+        authorizationService: forbiddenAuthz,
+      };
+
+      testFastify.decorate('diContainer', testDiContainer);
+      testFastify.decorateRequest('diContainer', {
+        getter: () => testDiContainer,
+      });
+
+      testFastify.addHook('preHandler', async (request, _) => {
+        request.userPayload = mockUserPayload;
+        request.principal = principal;
+      });
+
+      testFastify.register(fastifyAuthz, {
+        authorizationService: forbiddenAuthz,
+      });
+
+      testFastify.register(tenantSessionSettingsRoutes, { prefix: '/tenants/:tenantId/session-settings' });
+      await testFastify.ready();
+
+      const res = await testFastify.inject({
         method: 'GET',
         url: `/tenants/${tenant1Id.attributes.value}/session-settings`,
         headers: {
@@ -179,6 +208,7 @@ describe('tenant session settings routes', () => {
       });
 
       expect(res.statusCode).toBe(403);
+      await testFastify.close();
     });
 
     it('should return 400 for invalid tenant ID format', async () => {
@@ -290,9 +320,36 @@ describe('tenant session settings routes', () => {
     });
 
     it('should return 403 when user lacks permission', async () => {
-      mockAuthorizationService.enforceOrThrow = vi.fn().mockRejectedValue(new ForbiddenError('Forbidden'));
+      // Create a new server instance with a different authorization service
+      const testFastify = buildFastifyTestServer();
+      const forbiddenAuthz = {
+        can: vi.fn().mockResolvedValue(false),
+        enforceOrThrow: vi.fn().mockRejectedValue(new ForbiddenError('Forbidden')),
+      } as any;
 
-      const res = await fastify.inject({
+      const testDiContainer: IdentityServiceDIContainer = {
+        ...mockDiContainer,
+        authorizationService: forbiddenAuthz,
+      };
+
+      testFastify.decorate('diContainer', testDiContainer);
+      testFastify.decorateRequest('diContainer', {
+        getter: () => testDiContainer,
+      });
+
+      testFastify.addHook('preHandler', async (request, _) => {
+        request.userPayload = mockUserPayload;
+        request.principal = principal;
+      });
+
+      testFastify.register(fastifyAuthz, {
+        authorizationService: forbiddenAuthz,
+      });
+
+      testFastify.register(tenantSessionSettingsRoutes, { prefix: '/tenants/:tenantId/session-settings' });
+      await testFastify.ready();
+
+      const res = await testFastify.inject({
         method: 'PUT',
         url: `/tenants/${tenant1Id.attributes.value}/session-settings`,
         payload: validUpdateRequest,
@@ -303,6 +360,7 @@ describe('tenant session settings routes', () => {
       });
 
       expect(res.statusCode).toBe(403);
+      await testFastify.close();
     });
 
     it('should return 400 for invalid tenant ID format', async () => {
