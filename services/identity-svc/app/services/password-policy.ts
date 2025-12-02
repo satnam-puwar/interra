@@ -77,23 +77,26 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       throw new NotFoundError('Tenant not found');
     }
 
-    if (tenant.attributes.externalAuthId) {
+    if (tenant.attributes.externalAuthId !== null && tenant.attributes.externalAuthId.trim() !== '') {
       // Sync to FusionAuth first - if this fails, we don't update our DB
-      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(new UUID(tenant.attributes.externalAuthId), {
-        minLength: payload.minLength,
-        maxLength,
-        requireUppercase: payload.requireUppercase,
-        requireLowercase: payload.requireLowercase,
-        requireNumber: payload.requireNumber,
-        requireSpecialChar: payload.requireSpecialChar,
-        enforceHistory: payload.history.enabled,
-        historyCount: payload.history.count ?? undefined,
-        enableMaxAge: payload.maxAge.enabled,
-        maxAgeDays: payload.maxAge.days ?? undefined,
-        enableMinAge: payload.minAge.enabled,
-        minAgeDays: payload.minAge.days ?? undefined,
-        requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
-      });
+      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(
+        new UUID(tenant.attributes.externalAuthId),
+        {
+          minLength: payload.minLength,
+          maxLength,
+          requireUppercase: payload.requireUppercase,
+          requireLowercase: payload.requireLowercase,
+          requireNumber: payload.requireNumber,
+          requireSpecialChar: payload.requireSpecialChar,
+          enforceHistory: payload.history.enabled,
+          historyCount: payload.history.count ?? undefined,
+          enableMaxAge: payload.maxAge.enabled,
+          maxAgeDays: payload.maxAge.days ?? undefined,
+          enableMinAge: payload.minAge.enabled,
+          minAgeDays: payload.minAge.days ?? undefined,
+          requireChangeOnFirstLogin: payload.requireChangeOnFirstLogin,
+        },
+      );
     }
 
     // Only save to DB if FusionAuth sync succeeded (or tenant has no externalAuthId)
