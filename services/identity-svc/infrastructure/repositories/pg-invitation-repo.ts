@@ -1050,19 +1050,26 @@ export class PgInvitationRepo implements IInvitationRepository {
       },
       new UUID(invitation.createdBy),
       new UUID(invitation.updatedBy),
+      new UUID(invitation.id),
     );
   }
 
   async useInvitation(id: UUID, userId: UUID): Promise<void> {
     await this._client.transaction().execute(async trx => {
-      await trx
-        .updateTable('identity.invitations')
-        .set({
-          lastUsedAt: new Date(),
-        })
-        .where('id', '=', id.attributes.value)
-        .where('isDeleted', '=', false)
-        .execute();
+      try {
+        await trx
+          .updateTable('identity.invitations')
+          .set({
+            lastUsedAt: new Date(),
+          })
+          .where('id', '=', id.attributes.value)
+          .where('isDeleted', '=', false)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      } catch {
+        // In case the invitation does not exist at the time of usage
+        throw new NotFoundError(`Invitation ${id.attributes.value} not found`);
+      }
 
       await trx
         .insertInto('identity.invitation_usages')
@@ -1136,6 +1143,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         },
         new UUID(row.createdBy),
         new UUID(row.updatedBy),
+        new UUID(row.id),
       );
 
       return entity;
