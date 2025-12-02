@@ -482,7 +482,9 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
       await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -494,7 +496,9 @@ describe('ExternalAuthRepository', () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
       await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
