@@ -143,8 +143,7 @@ export class TenantService implements ITenantService {
           contactNumber: payload.contactNumber ?? null,
           address: payload.address ?? null,
           isActive: true,
-          // externalAuthId: externalAuthTenant.tenantId,
-          externalAuthId:'d40556ba-8c91-ce6d-e7ed-f895a11b00ad',
+          externalAuthId: externalAuthTenant.tenantId,
         },
         new UUID(payload.createdBy),
         new UUID(payload.createdBy),
@@ -212,8 +211,7 @@ export class TenantService implements ITenantService {
         password: payload.initialAdmin.temporaryPassword,
         firstName: payload.initialAdmin.firstName,
         lastName: payload.initialAdmin.lastName,
-        // tenantId: externalAuthTenant.tenantId,
-        tenantId:'d40556ba-8c91-ce6d-e7ed-f895a11b00ad'
+        tenantId: externalAuthTenant.tenantId,
       });
 
       // Get the assigned modules and their roles. Then assign those roles to the user

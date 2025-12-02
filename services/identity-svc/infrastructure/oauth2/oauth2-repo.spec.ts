@@ -464,7 +464,7 @@ describe('ExternalAuthRepository', () => {
     it('should successfully delete tenant', async () => {
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await expect(repository.deleteExternalTenant(tenantId)).resolves.toBeUndefined();
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -481,8 +481,8 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow('Failed to delete external auth tenant');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -493,8 +493,8 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch throws network error', async () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow('Failed to delete external auth tenant');
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -506,7 +506,7 @@ describe('ExternalAuthRepository', () => {
       const specificTenantId = new UUID();
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await repository.deleteExternalTenant(specificTenantId);
+      await repository.deleteExternalTenant(specificTenantId.attributes.value);
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${specificTenantId.attributes.value}`,
@@ -517,7 +517,7 @@ describe('ExternalAuthRepository', () => {
     it('should include correct headers and use DELETE method', async () => {
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await repository.deleteExternalTenant(tenantId);
+      await repository.deleteExternalTenant(tenantId.attributes.value);
 
       expect(mockFetch).toHaveBeenCalledWith(
         expect.any(String),
