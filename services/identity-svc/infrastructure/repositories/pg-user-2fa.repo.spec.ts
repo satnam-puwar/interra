@@ -119,13 +119,13 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('throws when trying to activate authenticator method without secret', async () => {
-    const body: User2FaActivateRequest = {
+    const body = {
       tenantId: tenantId,
       authId: userId,
-      method: 'authenticator',
+      method: 'authenticator' as const,
       code: '123456',
-      // secret is missing
-    };
+      // secret is missing - intentionally invalid for testing
+    } as User2FaActivateRequest;
     await expect(repo.activate2Fa(body)).rejects.toThrow(
       'Secret is required for authenticator method. Call generateTotpSecret first to get the secret.',
     );
