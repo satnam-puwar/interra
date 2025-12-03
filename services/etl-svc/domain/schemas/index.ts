@@ -1,18 +1,15 @@
 /**
- * Domain Schemas
+ * Domain Schemas Index
  *
- * This directory will contain TypeBox schemas for domain validation.
- *
- * Planned schemas for PR #2:
- * - Configuration schemas for different data source types
- * - Entity schemas for validation
- * - Schedule schemas for integration timing
- * - Data source type definitions
- *
- * Schemas will be used for:
- * - Request/response validation
- * - Domain entity validation
- * - Type-safe API contracts
+ * Central export point for all domain schemas.
+ * Import schemas from this file for convenience.
  */
 
-export {};
+// Data source schemas
+export * from './data-source.schemas';
+
+// Field mapping schemas
+export * from './field-mapping.schemas';
+
+// Schedule schemas
+export * from './schedule.schemas';

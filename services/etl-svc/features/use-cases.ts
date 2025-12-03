@@ -27,7 +27,7 @@ import {
 } from './health/use-cases';
 
 export type Ctx = CommonContext;
-export type Deps = HealthDeps; // Will be extended in PR #2 with repository dependencies
+export type Deps = HealthDeps;
 
 export type RuntimeUseCases = HealthBuiltUseCases[number];
 
@@ -41,4 +41,5 @@ export type UseCaseMap = {
 
 export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
   return [...healthRuntimeUseCases(deps)];
+  // Integration profiles use cases will be added in PR #3
 }
