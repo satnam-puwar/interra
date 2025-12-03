@@ -95,25 +95,28 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      const body: User2FaRequest = ((): User2FaRequest => {
-        switch (request.body.method) {
-          case 'email':
-            return {
-              tenantId: resolvedTenantId!,
-              userId: new UUID(request.body.userId),
-              method: 'email',
-              email: request.body.email,
-            };
-          case 'authenticator':
-            return {
-              tenantId: resolvedTenantId!,
-              userId: new UUID(request.body.userId),
-              method: 'authenticator',
-            };
-        }
-      })();
-      const result = await user2FaService.send2FaCode(principal, body);
-      // Ensure we return the full result including secret fields
+      const { body } = request;
+
+      let user2FaRequest: User2FaRequest;
+      switch (body.method) {
+        case 'email':
+          user2FaRequest = {
+            tenantId: resolvedTenantId!,
+            userId: new UUID(body.userId),
+            method: 'email',
+            email: body.email,
+          };
+          break;
+        case 'authenticator':
+          user2FaRequest = {
+            tenantId: resolvedTenantId!,
+            userId: new UUID(body.userId),
+            method: 'authenticator',
+          };
+          break;
+      }
+
+      const result = await user2FaService.send2FaCode(principal, user2FaRequest);
       return reply.code(200).send(result);
     },
   );
@@ -152,27 +155,31 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
-      const body: UserActivate2FaRequest = ((): UserActivate2FaRequest => {
-        switch (request.body.method) {
-          case 'email':
-            return {
-              tenantId: resolvedTenantId!,
-              userId: new UUID(request.body.userId),
-              method: 'email',
-              email: request.body.email,
-              code: request.body.code,
-            };
-          case 'authenticator':
-            return {
-              tenantId: resolvedTenantId!,
-              userId: new UUID(request.body.userId),
-              method: 'authenticator',
-              code: request.body.code,
-              secret: request.body.secret,
-            };
-        }
-      })();
-      const result = await user2FaService.activate2Fa(principal, body);
+      const { body } = request;
+
+      let activateRequest: UserActivate2FaRequest;
+      switch (body.method) {
+        case 'email':
+          activateRequest = {
+            tenantId: resolvedTenantId,
+            userId: new UUID(body.userId),
+            method: 'email',
+            email: body.email,
+            code: body.code,
+          };
+          break;
+        case 'authenticator':
+          activateRequest = {
+            tenantId: resolvedTenantId,
+            userId: new UUID(body.userId),
+            method: 'authenticator',
+            code: body.code,
+            secret: body.secret,
+          };
+          break;
+      }
+
+      const result = await user2FaService.activate2Fa(principal, activateRequest);
       return reply.code(200).send(result);
     },
   );
@@ -213,7 +220,7 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal, resolvedTenantId } = request;
       const body: UserDeactivate2FaRequest = {
-        tenantId: resolvedTenantId!,
+        tenantId: resolvedTenantId,
         userId: new UUID(request.body.userId),
         method: request.body.method,
         code: request.body.code,

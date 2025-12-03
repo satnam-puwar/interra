@@ -67,26 +67,27 @@ export class User2FaService implements IUser2FaService {
       throw new NotFoundError('User not found');
     }
 
-    const activateRequest: User2FaActivateRequest = ((): User2FaActivateRequest => {
-      switch (body.method) {
-        case 'email':
-          return {
-            tenantId: body.tenantId,
-            method: 'email',
-            email: body.email,
-            code: body.code,
-            authId: userData.attributes.authId,
-          };
-        case 'authenticator':
-          return {
-            tenantId: body.tenantId,
-            method: 'authenticator',
-            code: body.code,
-            secret: body.secret,
-            authId: userData.attributes.authId,
-          };
-      }
-    })();
+    let activateRequest: User2FaActivateRequest;
+    switch (body.method) {
+      case 'email':
+        activateRequest = {
+          tenantId: body.tenantId,
+          method: 'email',
+          email: body.email,
+          code: body.code,
+          authId: userData.attributes.authId,
+        };
+        break;
+      case 'authenticator':
+        activateRequest = {
+          tenantId: body.tenantId,
+          method: 'authenticator',
+          code: body.code,
+          secret: body.secret,
+          authId: userData.attributes.authId,
+        };
+        break;
+    }
 
     return await this.user2FaRepo.activate2Fa(activateRequest);
   }
