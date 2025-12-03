@@ -127,18 +127,8 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   updateSchedule(scheduleType: ScheduleType, scheduleConfig: ScheduleConfig, userId: UUID): void {
     // Use type assertion to update the discriminated union
-    (
-      this.attributes as IntegrationProfileBaseAttributes & {
-        scheduleType: ScheduleType;
-        scheduleConfig: ScheduleConfig;
-      }
-    ).scheduleType = scheduleType;
-    (
-      this.attributes as IntegrationProfileBaseAttributes & {
-        scheduleType: ScheduleType;
-        scheduleConfig: ScheduleConfig;
-      }
-    ).scheduleConfig = scheduleConfig;
+    this.attributes.scheduleType = scheduleType;
+    this.attributes.scheduleConfig = scheduleConfig;
     this.touch(userId);
   }
 
@@ -168,7 +158,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
    * Requirements: Must have fileNamingPattern
    */
   private static validateFileLocationConfig(config: FileLocationConfig): void {
-    if (!config.fileNamingPattern?.trim()) {
+    if (!config.fileNamingPattern.trim()) {
       throw new BadValueError(
         'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
       );
@@ -191,10 +181,8 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     }
 
     // Update the discriminated union fields
-    (this.attributes as IntegrationProfileBaseAttributes & typeof dataSource).dataSourceType =
-      dataSource.dataSourceType;
-    (this.attributes as IntegrationProfileBaseAttributes & typeof dataSource).dataSourceConfig =
-      dataSource.dataSourceConfig;
+    this.attributes.dataSourceType = dataSource.dataSourceType;
+    this.attributes.dataSourceConfig = dataSource.dataSourceConfig;
     this.touch(userId);
   }
 
