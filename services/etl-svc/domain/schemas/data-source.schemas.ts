@@ -20,9 +20,9 @@ export const dataSourceTypeSchema = Type.Union([
 export type DataSourceType = Static<typeof dataSourceTypeSchema>;
 
 // ===== Database Configuration Schema =====
-// NOTE: Either 'query' OR 'storedProcedure' MUST be provided (validated in use case logic)
+// Either 'query' OR 'storedProcedure' MUST be provided (enforced by union type)
 
-export const databaseConfigSchema = Type.Object({
+const databaseConfigBase = {
   dbType: Type.Union([
     Type.Literal('postgresql'),
     Type.Literal('mysql'),
@@ -34,11 +34,14 @@ export const databaseConfigSchema = Type.Object({
   database: Type.String({ minLength: 1 }),
   username: Type.String({ minLength: 1 }),
   password: Type.String({ minLength: 1 }), // Securely stored via encryption
-  query: Type.Optional(Type.String({ minLength: 1 })), // SQL Query - at least one of query or storedProcedure required
-  storedProcedure: Type.Optional(Type.String({ minLength: 1 })), // Stored Procedure name - at least one of query or storedProcedure required
   schema: Type.Optional(Type.String()),
   ssl: Type.Optional(Type.Boolean()),
-});
+};
+
+export const databaseConfigSchema = Type.Union([
+  Type.Object({ ...databaseConfigBase, query: Type.String({ minLength: 1 }) }),
+  Type.Object({ ...databaseConfigBase, storedProcedure: Type.String({ minLength: 1 }) }),
+]);
 
 export type DatabaseConfig = Static<typeof databaseConfigSchema>;
 
@@ -100,38 +103,93 @@ export type ESRIConfig = Static<typeof esriConfigSchema>;
 
 // ===== File Location Configuration Schema =====
 
-export const fileLocationCredentialsSchema = Type.Object({
-  // SFTP
-  username: Type.Optional(Type.String()),
+// SFTP Credentials
+export const sftpCredentialsSchema = Type.Object({
+  username: Type.String({ minLength: 1 }),
   password: Type.Optional(Type.String()),
   privateKey: Type.Optional(Type.String()),
-  // S3
-  accessKeyId: Type.Optional(Type.String()),
-  secretAccessKey: Type.Optional(Type.String()),
-  region: Type.Optional(Type.String()),
-  // Azure Storage
-  accountName: Type.Optional(Type.String()),
-  accountKey: Type.Optional(Type.String()),
-  sasToken: Type.Optional(Type.String()),
-  connectionString: Type.Optional(Type.String()),
 });
+
+export type SftpCredentials = Static<typeof sftpCredentialsSchema>;
+
+// S3 Credentials
+export const s3CredentialsSchema = Type.Object({
+  accessKeyId: Type.String({ minLength: 1 }),
+  secretAccessKey: Type.String({ minLength: 1 }),
+  region: Type.String({ minLength: 1 }),
+});
+
+export type S3Credentials = Static<typeof s3CredentialsSchema>;
+
+// Azure Storage Credentials (supports multiple auth methods)
+export const azureStorageCredentialsSchema = Type.Union([
+  Type.Object({
+    accountName: Type.String({ minLength: 1 }),
+    accountKey: Type.String({ minLength: 1 }),
+  }),
+  Type.Object({
+    accountName: Type.String({ minLength: 1 }),
+    sasToken: Type.String({ minLength: 1 }),
+  }),
+  Type.Object({
+    connectionString: Type.String({ minLength: 1 }),
+  }),
+]);
+
+export type AzureStorageCredentials = Static<typeof azureStorageCredentialsSchema>;
+
+// File Location Credentials Union
+export const fileLocationCredentialsSchema = Type.Union([
+  sftpCredentialsSchema,
+  s3CredentialsSchema,
+  azureStorageCredentialsSchema,
+]);
 
 export type FileLocationCredentials = Static<typeof fileLocationCredentialsSchema>;
 
-export const fileLocationConfigSchema = Type.Object({
-  locationType: Type.Union([
-    Type.Literal('sftp'),
-    Type.Literal('s3'),
-    Type.Literal('azure_storage'),
-    Type.Literal('azure_blob'),
-  ]),
-  host: Type.Optional(Type.String()), // Required for SFTP
-  port: Type.Optional(Type.Number({ minimum: 1, maximum: 65535 })), // Required for SFTP
-  path: Type.String({ minLength: 1 }), // File path or directory
-  bucket: Type.Optional(Type.String()), // Required for S3
-  container: Type.Optional(Type.String()), // Required for Azure Storage
-  fileNamingPattern: Type.String({ minLength: 1 }), // File naming pattern/convention (REQUIRED) - e.g., '*.csv', 'data_*.json'
-  credentials: Type.Optional(fileLocationCredentialsSchema), // Securely stored via encryption
+// SFTP Location Config
+const sftpLocationConfigSchema = Type.Object({
+  locationType: Type.Literal('sftp'),
+  host: Type.String({ minLength: 1 }),
+  port: Type.Number({ minimum: 1, maximum: 65535, default: 22 }),
+  path: Type.String({ minLength: 1 }),
+  fileNamingPattern: Type.String({ minLength: 1 }),
+  credentials: sftpCredentialsSchema,
 });
+
+// S3 Location Config
+const s3LocationConfigSchema = Type.Object({
+  locationType: Type.Literal('s3'),
+  bucket: Type.String({ minLength: 1 }),
+  path: Type.String({ minLength: 1 }),
+  fileNamingPattern: Type.String({ minLength: 1 }),
+  credentials: s3CredentialsSchema,
+});
+
+// Azure Storage Location Config
+const azureStorageLocationConfigSchema = Type.Object({
+  locationType: Type.Literal('azure_storage'),
+  container: Type.String({ minLength: 1 }),
+  path: Type.String({ minLength: 1 }),
+  fileNamingPattern: Type.String({ minLength: 1 }),
+  credentials: azureStorageCredentialsSchema,
+});
+
+// Azure Blob Location Config (same structure as Azure Storage)
+const azureBlobLocationConfigSchema = Type.Object({
+  locationType: Type.Literal('azure_blob'),
+  container: Type.String({ minLength: 1 }),
+  path: Type.String({ minLength: 1 }),
+  fileNamingPattern: Type.String({ minLength: 1 }),
+  credentials: azureStorageCredentialsSchema,
+});
+
+// Union of all file location configs (discriminated by locationType)
+export const fileLocationConfigSchema = Type.Union([
+  sftpLocationConfigSchema,
+  s3LocationConfigSchema,
+  azureStorageLocationConfigSchema,
+  azureBlobLocationConfigSchema,
+]);
 
 export type FileLocationConfig = Static<typeof fileLocationConfigSchema>;

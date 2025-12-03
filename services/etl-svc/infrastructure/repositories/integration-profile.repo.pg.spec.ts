@@ -100,14 +100,14 @@ describe('PgIntegrationProfileRepository', () => {
       const profile = createBasicProfile({
         profileName: 'DB Profile',
         dataSourceType: 'database',
-        dbConfig,
+        dataSourceConfig: dbConfig,
       });
 
       const saved = await repository.save(profile);
 
       expect(saved.attributes.dataSourceType).toBe('database');
-      expect(saved.attributes.dbConfig).toEqual(dbConfig);
-      expect(saved.attributes.dbConfig?.password).toBe('test_password'); // Decrypted
+      expect(saved.attributes.dataSourceConfig).toEqual(dbConfig);
+      expect((saved.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('test_password'); // Decrypted
     });
 
     it('should create profile with web service configuration', async () => {
@@ -125,14 +125,14 @@ describe('PgIntegrationProfileRepository', () => {
       const profile = createBasicProfile({
         profileName: 'WS Profile',
         dataSourceType: 'web_service',
-        webServiceConfig,
+        dataSourceConfig: webServiceConfig,
       });
 
       const saved = await repository.save(profile);
 
       expect(saved.attributes.dataSourceType).toBe('web_service');
-      expect(saved.attributes.webServiceConfig).toEqual(webServiceConfig);
-      expect(saved.attributes.webServiceConfig?.credentials?.apiKey).toBe('secret-key-123'); // Decrypted
+      expect(saved.attributes.dataSourceConfig).toEqual(webServiceConfig);
+      expect((saved.attributes.dataSourceConfig as WebServiceConfig)?.credentials?.apiKey).toBe('secret-key-123'); // Decrypted
     });
 
     it('should create profile with schedule configuration', async () => {
@@ -199,7 +199,6 @@ describe('PgIntegrationProfileRepository', () => {
             {
               transformation: 'Trim',
               order: 0,
-              args: {},
             },
             {
               transformation: 'CaseTransform',
@@ -298,7 +297,7 @@ describe('PgIntegrationProfileRepository', () => {
           sourcePath: 'field1',
           destinationPath: 'output1',
           transformations: [
-            { transformation: 'Trim', order: 0, args: {} },
+            { transformation: 'Trim', order: 0 },
             { transformation: 'Split', order: 1, args: { delimiter: ',' } },
             { transformation: 'Substring', order: 2, args: { start: 0, length: 10 } },
             { transformation: 'DefaultValue', order: 3, args: { value: 'N/A' } },
@@ -340,7 +339,6 @@ describe('PgIntegrationProfileRepository', () => {
             {
               transformation: 'Trim',
               order: 0,
-              args: {},
             },
           ],
         },
@@ -367,7 +365,7 @@ describe('PgIntegrationProfileRepository', () => {
       const profile = createBasicProfile({
         profileName: 'Encrypted Profile',
         dataSourceType: 'database',
-        dbConfig,
+        dataSourceConfig: dbConfig,
       });
 
       const saved = await repository.save(profile);
@@ -376,7 +374,7 @@ describe('PgIntegrationProfileRepository', () => {
       const updated = await repository.save(saved);
 
       expect(updated.attributes.isActive).toBe(true);
-      expect(updated.attributes.dbConfig?.password).toBe('original_password'); // Still decrypted correctly
+      expect((updated.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('original_password'); // Still decrypted correctly
     });
 
     it('should not allow updating to different tenant', async () => {
@@ -430,7 +428,6 @@ describe('PgIntegrationProfileRepository', () => {
             {
               transformation: 'Trim',
               order: 0,
-              args: {},
             },
           ],
         },
@@ -454,7 +451,7 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(createBasicProfile({ profileName: 'Profile 2' }));
 
       const result = await repository.findMany({
-        tenantId: testTenantId,
+        tenantIds: [testTenantId],
         page: 1,
         limit: 10,
       });
@@ -471,7 +468,7 @@ describe('PgIntegrationProfileRepository', () => {
       await repository.save(inactiveProfile);
 
       const result = await repository.findMany({
-        tenantId: testTenantId,
+        tenantIds: [testTenantId],
         isActive: true,
         page: 1,
         limit: 10,
@@ -487,7 +484,7 @@ describe('PgIntegrationProfileRepository', () => {
       }
 
       const page1 = await repository.findMany({
-        tenantId: testTenantId,
+        tenantIds: [testTenantId],
         page: 1,
         limit: 2,
       });
@@ -497,7 +494,7 @@ describe('PgIntegrationProfileRepository', () => {
       expect(page1.page).toBe(1);
 
       const page2 = await repository.findMany({
-        tenantId: testTenantId,
+        tenantIds: [testTenantId],
         page: 2,
         limit: 2,
       });

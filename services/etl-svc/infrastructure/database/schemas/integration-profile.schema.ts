@@ -58,11 +58,11 @@ export interface IntegrationProfilesTable extends EntityTable {
   /** Field mappings with transformations (stored as JSONB) */
   fieldMappings: ColumnType<FieldMappingsConfig | null, string | null, string | null>;
 
-  // ===== Temporal Workflow Integration =====
+  // ===== Workflow Integration =====
 
-  /** Temporal workflow ID for this integration's execution logic */
-  temporalWorkflowId: string | null;
+  /** Workflow ID for this integration's execution logic */
+  workflowId: string | null;
 
-  /** Temporal schedule ID for automated recurring execution */
-  temporalScheduleId: string | null;
+  /** Schedule ID for automated recurring execution */
+  scheduleId: string | null;
 }

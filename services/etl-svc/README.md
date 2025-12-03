@@ -156,9 +156,9 @@ The central entity that defines how data is extracted, transformed, and loaded:
     }
   ],
   
-  // Temporal workflow integration
-  temporalWorkflowId?: string,
-  temporalScheduleId?: string
+  // Workflow integration
+  workflowId?: string,
+  scheduleId?: string
 }
 ```
 

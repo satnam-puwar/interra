@@ -33,10 +33,9 @@ export const TRANSFORMATIONS = [
 export type Transformation = (typeof TRANSFORMATIONS)[number];
 
 /**
- * Base transformation schema with common fields
+ * Base transformation schema with common fields.
  */
 const baseTransformationSchema = Type.Object({
-  transformation: Type.Union(TRANSFORMATIONS.map(t => Type.Literal(t))),
   order: Type.Integer({ minimum: 0 }),
 });
 
@@ -47,9 +46,7 @@ export const trimTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('Trim'),
-    args: Type.Object({
-      characters: Type.Optional(Type.String()),
-    }),
+    args: Type.Optional(Type.Object({ characters: Type.String() })),
   }),
 ]);
 
@@ -138,9 +135,7 @@ export const toStringTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('ToString'),
-    args: Type.Object({
-      format: Type.Optional(Type.String()),
-    }),
+    args: Type.Optional(Type.Object({ format: Type.String() })),
   }),
 ]);
 
@@ -151,10 +146,12 @@ export const toIntegerTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('ToInteger'),
-    args: Type.Object({
-      radix: Type.Optional(Type.Integer({ minimum: 2, maximum: 36 })),
-      fallback: Type.Optional(Type.Integer()),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        radix: Type.Integer({ minimum: 2, maximum: 36 }),
+        fallback: Type.Integer(),
+      }),
+    ),
   }),
 ]);
 
@@ -165,10 +162,12 @@ export const toFloatTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('ToFloat'),
-    args: Type.Object({
-      precision: Type.Optional(Type.Integer({ minimum: 0 })),
-      fallback: Type.Optional(Type.Number()),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        precision: Type.Integer({ minimum: 0 }),
+        fallback: Type.Number(),
+      }),
+    ),
   }),
 ]);
 
@@ -179,11 +178,13 @@ export const toBooleanTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('ToBoolean'),
-    args: Type.Object({
-      trueValues: Type.Optional(Type.Array(Type.String())),
-      falseValues: Type.Optional(Type.Array(Type.String())),
-      fallback: Type.Optional(Type.Boolean()),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        trueValues: Type.Array(Type.String()),
+        falseValues: Type.Array(Type.String()),
+        fallback: Type.Boolean(),
+      }),
+    ),
   }),
 ]);
 
@@ -194,10 +195,12 @@ export const toDateTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('ToDate'),
-    args: Type.Object({
-      inputFormat: Type.Optional(Type.String()),
-      timezone: Type.Optional(Type.String()),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        inputFormat: Type.String(),
+        timezone: Type.String(),
+      }),
+    ),
   }),
 ]);
 
@@ -208,14 +211,16 @@ export const dateOffsetTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('DateOffset'),
-    args: Type.Object({
-      years: Type.Optional(Type.Integer()),
-      months: Type.Optional(Type.Integer()),
-      days: Type.Optional(Type.Integer()),
-      hours: Type.Optional(Type.Integer()),
-      minutes: Type.Optional(Type.Integer()),
-      seconds: Type.Optional(Type.Integer()),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        years: Type.Integer(),
+        months: Type.Integer(),
+        days: Type.Integer(),
+        hours: Type.Integer(),
+        minutes: Type.Integer(),
+        seconds: Type.Integer(),
+      }),
+    ),
   }),
 ]);
 
@@ -254,10 +259,12 @@ export const geocodeAddressTransformationSchema = Type.Intersect([
   baseTransformationSchema,
   Type.Object({
     transformation: Type.Literal('GeocodeAddress'),
-    args: Type.Object({
-      provider: Type.Optional(Type.String()),
-      addressFields: Type.Optional(Type.Array(Type.String())),
-    }),
+    args: Type.Optional(
+      Type.Object({
+        provider: Type.String(),
+        addressFields: Type.Array(Type.String()),
+      }),
+    ),
   }),
 ]);
 

@@ -64,7 +64,7 @@ describe('IntegrationProfile Entity', () => {
           shouldBatchEntities: false,
           profileName: 'Test Integration',
           dataSourceType: 'database',
-          dbConfig: mockDatabaseConfig,
+          dataSourceConfig: mockDatabaseConfig,
           scheduleType: 'interval',
           scheduleConfig: mockScheduleConfig,
         },
@@ -80,7 +80,7 @@ describe('IntegrationProfile Entity', () => {
 
       expect(profile.attributes.profileName).toBe('Test Integration');
       expect(profile.attributes.dataSourceType).toBe('database');
-      expect(profile.attributes.dbConfig).toEqual(mockDatabaseConfig);
+      expect(profile.attributes.dataSourceConfig).toEqual(mockDatabaseConfig);
       expect(profile.attributes.scheduleType).toBe('interval');
       expect(profile.attributes.scheduleConfig).toEqual(mockScheduleConfig);
     });
@@ -176,8 +176,8 @@ describe('IntegrationProfile Entity', () => {
     });
   });
 
-  describe('setTemporalWorkflowId', () => {
-    it('should set the temporal workflow ID', () => {
+  describe('setWorkflowId', () => {
+    it('should set the workflow ID', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
@@ -197,15 +197,15 @@ describe('IntegrationProfile Entity', () => {
       );
 
       const workflowId = 'workflow-123';
-      profile.setTemporalWorkflowId(workflowId, mockUserId);
+      profile.setWorkflowId(workflowId, mockUserId);
 
-      expect(profile.attributes.temporalWorkflowId).toBe(workflowId);
+      expect(profile.attributes.workflowId).toBe(workflowId);
       expect(profile.updatedBy).toBe(mockUserId);
     });
   });
 
-  describe('setTemporalScheduleId', () => {
-    it('should set the temporal schedule ID', () => {
+  describe('setScheduleId', () => {
+    it('should set the schedule ID', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
@@ -225,14 +225,14 @@ describe('IntegrationProfile Entity', () => {
       );
 
       const scheduleId = 'schedule-123';
-      profile.setTemporalScheduleId(scheduleId, mockUserId);
+      profile.setScheduleId(scheduleId, mockUserId);
 
-      expect(profile.attributes.temporalScheduleId).toBe(scheduleId);
+      expect(profile.attributes.scheduleId).toBe(scheduleId);
       expect(profile.updatedBy).toBe(mockUserId);
     });
   });
 
-  describe('updateCloudPullSchedule', () => {
+  describe('updateSchedule', () => {
     it('should update schedule type and config', () => {
       const profile = IntegrationProfile.create(
         {
@@ -257,7 +257,7 @@ describe('IntegrationProfile Entity', () => {
         intervalUnit: 'minutes',
       };
 
-      profile.updateCloudPullSchedule('interval', newScheduleConfig, mockUserId);
+      profile.updateSchedule('interval', newScheduleConfig, mockUserId);
 
       expect(profile.attributes.scheduleType).toBe('interval');
       expect(profile.attributes.scheduleConfig).toEqual(newScheduleConfig);
@@ -265,7 +265,7 @@ describe('IntegrationProfile Entity', () => {
     });
   });
 
-  describe('updateDataSourceConfig', () => {
+  describe('updateDataSource', () => {
     it('should update database configuration', () => {
       const profile = IntegrationProfile.create(
         {
@@ -285,17 +285,14 @@ describe('IntegrationProfile Entity', () => {
         },
       );
 
-      profile.updateDataSourceConfig('database', mockDatabaseConfig, mockUserId);
+      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: mockDatabaseConfig }, mockUserId);
 
       expect(profile.attributes.dataSourceType).toBe('database');
-      expect(profile.attributes.dbConfig).toEqual(mockDatabaseConfig);
-      expect(profile.attributes.webServiceConfig).toBeUndefined();
-      expect(profile.attributes.esriConfig).toBeUndefined();
-      expect(profile.attributes.fileLocationConfig).toBeUndefined();
+      expect(profile.attributes.dataSourceConfig).toEqual(mockDatabaseConfig);
       expect(profile.updatedBy).toBe(mockUserId);
     });
 
-    it('should clear other data source configs when updating', () => {
+    it('should replace data source config when updating to a different type', () => {
       const profile = IntegrationProfile.create(
         {
           tenantId: mockTenantId,
@@ -304,7 +301,7 @@ describe('IntegrationProfile Entity', () => {
           targetEntityType: 'incident',
           shouldBatchEntities: false,
           dataSourceType: 'database',
-          dbConfig: mockDatabaseConfig,
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -322,10 +319,10 @@ describe('IntegrationProfile Entity', () => {
         authMethod: 'none',
       };
 
-      profile.updateDataSourceConfig('web_service', webServiceConfig, mockUserId);
+      profile.updateDataSource({ dataSourceType: 'web_service', dataSourceConfig: webServiceConfig }, mockUserId);
 
       expect(profile.attributes.dataSourceType).toBe('web_service');
-      expect(profile.attributes.webServiceConfig).toEqual(webServiceConfig);
+      expect(profile.attributes.dataSourceConfig).toEqual(webServiceConfig);
     });
   });
 
@@ -340,7 +337,7 @@ describe('IntegrationProfile Entity', () => {
           shouldBatchEntities: false,
           profileName: 'Test Profile',
           dataSourceType: 'database',
-          dbConfig: mockDatabaseConfig,
+          dataSourceConfig: mockDatabaseConfig,
           scheduleType: 'interval',
           scheduleConfig: mockScheduleConfig,
         },
@@ -363,7 +360,7 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.shouldBatchEntities).toBe(false);
       expect(workflowConfig.profileName).toBe('Test Profile');
       expect(workflowConfig.dataSourceType).toBe('database');
-      expect(workflowConfig.dbConfig).toEqual(mockDatabaseConfig);
+      expect(workflowConfig.dataSourceConfig).toEqual(mockDatabaseConfig);
       expect(workflowConfig.scheduleType).toBe('interval');
       expect(workflowConfig.scheduleConfig).toEqual(mockScheduleConfig);
     });
@@ -396,9 +393,9 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('database', dbConfigWithQuery, mockUserId);
+          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: dbConfigWithQuery }, mockUserId);
         }).not.toThrow();
-        expect(profile.attributes.dbConfig).toEqual(dbConfigWithQuery);
+        expect(profile.attributes.dataSourceConfig).toEqual(dbConfigWithQuery);
       });
 
       it('should accept database config with storedProcedure', () => {
@@ -426,9 +423,12 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('database', dbConfigWithStoredProc, mockUserId);
+          profile.updateDataSource(
+            { dataSourceType: 'database', dataSourceConfig: dbConfigWithStoredProc },
+            mockUserId,
+          );
         }).not.toThrow();
-        expect(profile.attributes.dbConfig).toEqual(dbConfigWithStoredProc);
+        expect(profile.attributes.dataSourceConfig).toEqual(dbConfigWithStoredProc);
       });
 
       it('should reject database config without query or storedProcedure', () => {
@@ -454,10 +454,10 @@ describe('IntegrationProfile Entity', () => {
           ...mockDatabaseConfig,
           // Omit query and storedProcedure to test validation
         };
-        delete (invalidDbConfig as any).query;
+        delete (invalidDbConfig as { query?: string }).query;
 
         expect(() => {
-          profile.updateDataSourceConfig('database', invalidDbConfig, mockUserId);
+          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: invalidDbConfig }, mockUserId);
         }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
       });
 
@@ -486,7 +486,7 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('database', invalidDbConfig, mockUserId);
+          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: invalidDbConfig }, mockUserId);
         }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
       });
     });
@@ -524,9 +524,12 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('file_location', fileLocationConfig, mockUserId);
+          profile.updateDataSource(
+            { dataSourceType: 'file_location', dataSourceConfig: fileLocationConfig },
+            mockUserId,
+          );
         }).not.toThrow();
-        expect(profile.attributes.fileLocationConfig).toEqual(fileLocationConfig);
+        expect(profile.attributes.dataSourceConfig).toEqual(fileLocationConfig);
       });
 
       it('should reject file location config without fileNamingPattern', () => {
@@ -561,7 +564,10 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('file_location', invalidFileConfig, mockUserId);
+          profile.updateDataSource(
+            { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
+            mockUserId,
+          );
         }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
 
@@ -597,7 +603,10 @@ describe('IntegrationProfile Entity', () => {
         };
 
         expect(() => {
-          profile.updateDataSourceConfig('file_location', invalidFileConfig, mockUserId);
+          profile.updateDataSource(
+            { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
+            mockUserId,
+          );
         }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
       });
     });
