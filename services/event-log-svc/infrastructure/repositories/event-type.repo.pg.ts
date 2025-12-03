@@ -1,11 +1,11 @@
-import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities/event-type.entity';
+import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities';
 import { EventType as EventTypeEntity } from '@domain/entities/event-type.entity';
 import type { IEventTypeRepository } from '@domain/repositories/event-type.repo';
+import type { EventLogDatabase } from '@infrastructure/database/database';
 import { BadValueError } from '@intterra/errors';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { UUID as UUIDClass } from '@intterra/shared-domain/value-objects';
 import type { Kysely } from 'kysely';
-import type { EventLogDatabase } from '../database/database';
 
 type EventTypeRow = {
   tenantId: string;
@@ -126,10 +126,8 @@ export class PgEventTypeRepository implements IEventTypeRepository {
   async findMany(criteria: EventTypeSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventType>> {
     let query = this.db
       .selectFrom('event_log.event_types')
-      .selectAll()
       .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .orderBy('createdAt', 'desc');
+      .where('isDeleted', '=', false);
 
     // Apply filters
     if (criteria.service !== undefined && criteria.service !== null) {
@@ -140,29 +138,46 @@ export class PgEventTypeRepository implements IEventTypeRepository {
       query = query.where('isActive', '=', criteria.isActive);
     }
 
+    // build the query for the page data
+    let pageDataQuery = query.selectAll().orderBy('createdAt', 'desc');
+
     // Handle cursor-based pagination
     if (criteria.cursor != null) {
       const cursor = PgEventTypeRepository.decodeCursor(criteria.cursor);
-      query = query.where('createdAt', '<', cursor.createdAt);
+      pageDataQuery = pageDataQuery.where('createdAt', '<', cursor.createdAt);
     }
 
-    // Limit results (add 1 to check if there are more)
-    const results = await query.limit(criteria.limit + 1).execute();
+    // Apply limit
+    const limit = Math.min(criteria.limit ?? 50, 100);
 
-    const hasMore = results.length > criteria.limit;
-    const data = hasMore ? results.slice(0, criteria.limit) : results;
+    // Limit results (add 1 to check if there are more)
+    const results = await pageDataQuery.limit(limit + 1).execute();
+
+    const hasMore = results.length > limit;
+    const data = hasMore ? results.slice(0, limit) : results;
 
     const nextCursor = hasMore
       ? PgEventTypeRepository.encodeCursor({
           createdAt: data[data.length - 1].createdAt,
           id: data[data.length - 1].id,
         })
-      : '';
+      : undefined;
+
+    let totalCount = data.length;
+
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
 
     return {
       data: data.map(result => PgEventTypeRepository.mapToEventType(result)),
-      hasMore,
-      nextCursor,
+      pagination: {
+        limit,
+        hasMore,
+        totalCount,
+        nextCursor,
+      },
     };
   }
 
