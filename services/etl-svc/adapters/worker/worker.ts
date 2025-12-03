@@ -12,9 +12,8 @@ import type { BaseLogger } from 'pino';
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface TemporalWorkerDependencies {
-  // Will be populated in next PR:
+  // Will be populated in future PRs:
   // db?: Kysely<ETLDatabase>;
-  // odsRepository?: IODSRepository;
   // integrationProfileRepository?: IIntegrationProfileRepository;
 }
 

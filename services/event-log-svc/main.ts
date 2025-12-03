@@ -37,7 +37,7 @@ async function startServer(): Promise<void> {
         await container.serviceBusConsumer.start();
         fastify.log.info('ServiceBusConsumer started successfully');
       } catch (error) {
-        fastify.log.warn('Failed to start ServiceBusConsumer, continuing without it:', error);
+        fastify.log.warn(error, 'Failed to start ServiceBusConsumer, continuing without it');
       }
     }
 
@@ -68,7 +68,7 @@ async function startServer(): Promise<void> {
 
         process.exit(0);
       } catch (error) {
-        fastify.log.error('Error during graceful shutdown:', error);
+        fastify.log.error(error, 'Error during graceful shutdown');
         process.exit(1);
       }
     };

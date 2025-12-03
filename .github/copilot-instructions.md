@@ -8,7 +8,7 @@ This is a **TypeScript monorepo** using **pnpm workspaces** for building scalabl
 
 ### Core Technologies
 
-- **Runtime**: Node.js 22+
+- **Runtime**: Node.js 24+
 - **Language**: TypeScript 5.9+ (strict mode enabled)
 - **Package Manager**: **pnpm** (NOT npm or yarn)
 - **Web Framework**: **Fastify** (NOT Express)
@@ -653,6 +653,7 @@ Repositories follow a specific pattern that promotes domain-driven design princi
 #### The Single Save Method Pattern
 
 **Prefer a single `save` method** that handles both insert and update operations. This approach:
+
 - Keeps the repository interface simple and focused
 - Puts business logic in the domain entity, not the repository
 - Makes the repository a pure persistence mechanism
@@ -705,7 +706,7 @@ export class PgEventTypeRepository implements IEventTypeRepository {
         })
         .where('id', '=', entity.id.attributes.value)
         .where('tenantId', '=', entity.attributes.tenantId.attributes.value)
-        .returning(['id', 'tenantId', /* ... all fields ... */])
+        .returning(['id', 'tenantId' /* ... all fields ... */])
         .executeTakeFirstOrThrow();
 
       return this.mapToEntity(result);
@@ -718,7 +719,7 @@ export class PgEventTypeRepository implements IEventTypeRepository {
           tenantId: entity.attributes.tenantId.attributes.value,
           // ... all entity fields
         })
-        .returning(['id', 'tenantId', /* ... all fields ... */])
+        .returning(['id', 'tenantId' /* ... all fields ... */])
         .executeTakeFirstOrThrow();
 
       return this.mapToEntity(result);
@@ -1001,7 +1002,7 @@ export class Attachment extends Entity<AttachmentAttributes> {
 - **Strict mode enabled**: All strict type checking rules are on
 - **Project references**: Services and libs use TS project references
 - **Path aliases**: Configured via tsconfig and resolved by `vite-tsconfig-paths`
-- **Base config**: `@tsconfig/node22`
+- **Base config**: `@tsconfig/node24`
 
 ```typescript
 // tsconfig paths work in imports

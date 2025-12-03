@@ -2,14 +2,14 @@
  * Bootstrap & Dependency Injection
  *
  * This file creates and wires up all service dependencies.
- * Currently provides minimal setup for skeleton (PR #1).
- * Will be extended in PR #2 with database and repositories.
- * Will be extended in PR #3 with full use case registration.
+ * Includes database setup, repositories, and service layer integration.
  */
 
+import type { ETLDatabase } from '@infrastructure/database/database';
+import { PgIntegrationProfileRepository } from '@infrastructure/repositories/integration-profile.repo.pg';
+import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import { TemporalClientService } from '@infrastructure/temporal/temporal-client.service';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { ITemporalClient } from '@domain/ports';
 import {
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationService,
@@ -25,6 +25,8 @@ import {
   type IEventLogPublisher,
 } from '@intterra/event-log';
 import type { ServiceConfig } from '@src/config';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
+import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 
@@ -49,20 +51,36 @@ export function buildMediator(deps: Deps): ETLServiceMediator {
   });
 }
 
-/**
- * DI Container Interface
- * Will be extended in PR #2 with database and repositories
- */
 export interface ETLServiceDIContainer extends Deps {
+  db: Kysely<ETLDatabase>;
+  integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
   eventLogPublisher: IEventLogPublisher;
-  temporalClient: ITemporalClient;
-  // PR #2 will add:
-  // db: Kysely<ETLDatabase>;
-  // odsRepository: IODSRepository;
-  // integrationProfileRepository: IIntegrationProfileRepository;
-  // fieldMappingRepository: IFieldMappingRepository;
-  // transformationRepository: ITransformationRepository;
+  temporalClient: TemporalClientService;
+}
+
+/**
+ * Create Database
+ */
+async function createDatabase(config: ServiceConfig, logger: BaseLogger): Promise<Kysely<ETLDatabase>> {
+  const db = new Kysely<ETLDatabase>({
+    dialect: new PostgresDialect({
+      pool: new pg.Pool({
+        connectionString: config.db.pgConnectionString,
+      }),
+    }),
+    plugins: [new CamelCasePlugin()],
+  });
+
+  try {
+    // Test database connection with simple connectivity probe
+    await sql`SELECT 1`.execute(db);
+    logger.info('✅ Database connection successful');
+    return db;
+  } catch (error) {
+    logger.error({ err: error }, '❌ Database connection failed');
+    throw new Error('Database connection failed');
+  }
 }
 
 /**
@@ -100,7 +118,7 @@ async function createEventPublisher(): Promise<IEventLogPublisher> {
 /**
  * Create Temporal Client
  */
-async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<ITemporalClient> {
+async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<TemporalClientService> {
   const temporalClient = new TemporalClientService(config, logger);
 
   try {
@@ -115,22 +133,24 @@ async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): 
 }
 
 /**
- * Create all services and compose them into DI container
- *
- * PR #2 will add database connection and repository creation
- * PR #3 will add full use case dependency wiring
+ * Create all services and compose them
  */
 export async function createServiceLayers(config: ServiceConfig, logger: BaseLogger): Promise<ETLServiceDIContainer> {
   // Create all services in parallel where possible
-  const [authorizationService, eventLogPublisher, temporalClient] = await Promise.all([
+  const [db, authorizationService, eventLogPublisher, temporalClient] = await Promise.all([
+    createDatabase(config, logger),
     createAuthorizationService(config, logger),
     createEventPublisher(),
     createTemporalClient(config, logger),
   ]);
 
+  // Create repositories
+  const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);
+
   // Return DI container
-  // PR #2 will add database and repository instances here
   return {
+    db,
+    integrationProfileRepository,
     authorizationService,
     eventLogPublisher,
     temporalClient,
