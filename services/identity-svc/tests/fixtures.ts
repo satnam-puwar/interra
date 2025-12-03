@@ -199,7 +199,8 @@ export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> 
 
 export function createMockUser2FaRepository(): MockedObject<IUser2FaRepository> {
   return {
-    send2FaCode: vi.fn(),
+    sendEmailCode: vi.fn(),
+    generateTotpSecret: vi.fn(),
     activate2Fa: vi.fn(),
     deactivate2Fa: vi.fn(),
   };

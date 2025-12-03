@@ -1,5 +1,5 @@
 import type { Kysely, Selectable } from 'kysely';
-import { sql } from 'kysely';
+import { sql, NoResultError } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import type {
   IInvitationRepository,
@@ -1050,19 +1050,29 @@ export class PgInvitationRepo implements IInvitationRepository {
       },
       new UUID(invitation.createdBy),
       new UUID(invitation.updatedBy),
+      new UUID(invitation.id),
     );
   }
 
   async useInvitation(id: UUID, userId: UUID): Promise<void> {
     await this._client.transaction().execute(async trx => {
-      await trx
-        .updateTable('identity.invitations')
-        .set({
-          lastUsedAt: new Date(),
-        })
-        .where('id', '=', id.attributes.value)
-        .where('isDeleted', '=', false)
-        .execute();
+      try {
+        await trx
+          .updateTable('identity.invitations')
+          .set({
+            lastUsedAt: new Date(),
+          })
+          .where('id', '=', id.attributes.value)
+          .where('isDeleted', '=', false)
+          .returningAll()
+          .executeTakeFirstOrThrow();
+      } catch (err) {
+        if (err instanceof NoResultError) {
+          // In case the invitation does not exist at the time of usage
+          throw new NotFoundError(`Invitation ${id.attributes.value} not found`);
+        }
+        throw err;
+      }
 
       await trx
         .insertInto('identity.invitation_usages')
@@ -1136,6 +1146,7 @@ export class PgInvitationRepo implements IInvitationRepository {
         },
         new UUID(row.createdBy),
         new UUID(row.updatedBy),
+        new UUID(row.id),
       );
 
       return entity;
