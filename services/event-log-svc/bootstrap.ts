@@ -82,7 +82,7 @@ export async function createEventLogServiceContainer({
     await db.selectNoFrom(eb => eb.val(1).as('test')).executeTakeFirst();
     logger.info('Database connection successful');
   } catch (error) {
-    logger.error('Database connection failed:', error);
+    logger.error(error, 'Database connection failed');
     throw error;
   }
 
@@ -108,7 +108,7 @@ export async function createEventLogServiceContainer({
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
       } catch (err) {
-        logger.warn('[authz] Redis watcher init failed; continuing without it.', err);
+        logger.warn(err, '[authz] Redis watcher init failed; continuing without it.');
       }
     }
   }
@@ -248,7 +248,7 @@ async function createServiceBusConsumer({
     logger.info('ServiceBusConsumer configured');
     return consumer;
   } catch (error) {
-    logger.warn('Failed to configure ServiceBusConsumer:', error);
+    logger.warn(error, 'Failed to configure ServiceBusConsumer');
     throw error;
   }
 }

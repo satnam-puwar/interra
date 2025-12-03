@@ -14,29 +14,26 @@
     "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "dependencies": {
-    "@azure/service-bus": "^7.9.4",
+    "@azure/service-bus": "^7.9.5",
     "@fastify/cors": "^11.1.0",
-    "@fastify/type-provider-typebox": "^5.2.0",
+    "@fastify/type-provider-typebox": "^6.1.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
-    "@sinclair/typebox": "^0.34.40",
-    "fastify": "^5.5.0",
-    "kysely": "^0.28.5",
+    "@sinclair/typebox": "^0.34.41",
+    "fastify": "^5.6.2",
+    "kysely": "^0.28.8",
     "pg": "^8.16.3",
-    "pino": "^9.5.0",
-    "uuid": "^11.1.0"
+    "pino": "^10.1.0",
+    "uuid": "^13.0.0"
   },
   "devDependencies": {
-    "@fastify/swagger": "^9.5.1",
-    "@testcontainers/postgresql": "^11.5.1",
-    "@types/node": "^22.0.0",
-    "@types/pg": "^8.15.5",
-    "@types/uuid": "^11.0.0",
-    "dotenv": "^16.4.5",
-    "testcontainers": "^11.5.1"
+    "@fastify/swagger": "^9.6.1",
+    "@testcontainers/postgresql": "^11.9.0",
+    "@types/pg": "^8.15.6",
+    "testcontainers": "^11.9.0"
   }
 }

@@ -34,6 +34,7 @@ export function createMockPrincipal(overrides: Partial<Principal> = {}): Princip
 export function createMockLogger(): BaseLogger {
   return {
     level: 'info',
+    msgPrefix: '',
     info: vi.fn(),
     warn: vi.fn(),
     error: vi.fn(),
