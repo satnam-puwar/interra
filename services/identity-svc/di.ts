@@ -233,7 +233,7 @@ export async function createIdentityServiceContainer({
   );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
-  const user2FaService = new User2FaService(authorizationService, user2FaRepo);
+  const user2FaService = new User2FaService(authorizationService, user2FaRepo, userRepo);
 
   const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
   const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);

@@ -2,7 +2,7 @@ import { Client, Connection } from '@temporalio/client';
 import { TASK_QUEUES } from '@intterra/temporal-contracts';
 import type { BaseLogger } from 'pino';
 import type { ServiceConfig } from '@src/config';
-import type { ITemporalClient, ScheduleConfig } from '@domain/ports';
+import type { ITemporalClient, TemporalScheduleConfig } from '@domain/ports';
 
 export class TemporalClientService implements ITemporalClient {
   private client: Client | null = null;
@@ -61,7 +61,7 @@ export class TemporalClientService implements ITemporalClient {
     }
   }
 
-  async createSchedule(config: ScheduleConfig): Promise<void> {
+  async createSchedule(config: TemporalScheduleConfig): Promise<void> {
     if (!this.client) {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
@@ -124,7 +124,7 @@ export class TemporalClientService implements ITemporalClient {
     }
   }
 
-  async updateSchedule(scheduleId: string, config: ScheduleConfig): Promise<void> {
+  async updateSchedule(scheduleId: string, config: TemporalScheduleConfig): Promise<void> {
     if (!this.client) {
       throw new Error('Temporal client not connected. Call connect() first.');
     }

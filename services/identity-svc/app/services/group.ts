@@ -178,7 +178,7 @@ export class GroupService implements IGroupService {
       }));
 
       group.assignRoles(roleInfos, principal.userId);
-    } else if (payload.roleIds !== undefined && payload.roleIds.length === 0) {
+    } else if (payload.roleIds?.length === 0) {
       // Clear all roles if empty array is provided
       group.assignRoles([], principal.userId);
     }

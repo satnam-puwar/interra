@@ -1,4 +1,4 @@
-FROM node:22-alpine AS base
+FROM node:24-alpine AS base
 
 # Install pnpm
 RUN npm install -g pnpm@latest
@@ -24,7 +24,7 @@ WORKDIR /app/services/etl-svc
 RUN pnpm run build
 
 # Production stage
-FROM node:22-alpine
+FROM node:24-alpine
 
 RUN npm install -g pnpm@latest
 

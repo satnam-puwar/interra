@@ -1,5 +1,5 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
-import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '../entities/event-type.entity';
+import type { EventType, EventTypeSearchCriteria, PaginatedResult } from '@domain/entities';
 
 export interface IEventTypeRepository {
   save(entity: EventType): Promise<EventType>;
