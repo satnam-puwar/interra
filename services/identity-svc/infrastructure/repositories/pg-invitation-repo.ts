@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely';
+import type { ExpressionWrapper, Kysely, Selectable, SqlBool } from 'kysely';
 import { sql, NoResultError } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import type {
@@ -413,7 +413,7 @@ export class PgInvitationRepo implements IInvitationRepository {
 
       if (query.filters.status) {
         baseQuery = baseQuery.where(eb => {
-          const conditions = [];
+          const conditions: ExpressionWrapper<IdentityDatabase, `identity.guest_invitations`, SqlBool>[] = [];
 
           for (const status of query.filters!.status!) {
             switch (status) {
@@ -708,7 +708,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     if (query.filters) {
       if (query.filters.status) {
         baseQuery = baseQuery.where(eb => {
-          const conditions = [];
+          const conditions: ExpressionWrapper<IdentityDatabase, `identity.invitations`, SqlBool>[] = [];
 
           for (const status of query.filters!.status!) {
             switch (status) {
@@ -1472,8 +1472,8 @@ export class PgInvitationRepo implements IInvitationRepository {
     });
   }
 
-  async markEmailTokenVerified(token: string): Promise<boolean> {
-    return this._client.transaction().execute(async trx => {
+  async markEmailTokenVerified(token: string): Promise<void> {
+    await this._client.transaction().execute(async trx => {
       const now = new Date();
 
       const updatedInvitation = await trx
@@ -1491,8 +1491,11 @@ export class PgInvitationRepo implements IInvitationRepository {
         .executeTakeFirst();
 
       // To cross check that invitation was found and updated
-      if (updatedInvitation?.acceptedUserId == null) {
-        return false;
+      if (updatedInvitation == null) {
+        throw new NotFoundError('Guest invitation not found or cannot be verified');
+      }
+      if (updatedInvitation.acceptedUserId == null) {
+        throw new UnprocessableEntityError('This invitation has not been accepted yet.');
       }
 
       await trx
@@ -1504,8 +1507,6 @@ export class PgInvitationRepo implements IInvitationRepository {
         .where('id', '=', updatedInvitation.acceptedUserId)
         .where('isDeleted', '=', false)
         .execute();
-
-      return true;
     });
   }
 

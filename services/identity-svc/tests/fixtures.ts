@@ -367,7 +367,7 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     acceptInvitation: vi.fn(),
     exportGuestInvitations: vi.fn(),
     exportInvitations: vi.fn(),
-    verifyGuestInvitationToken: vi.fn(),
+    consumeGuestInvitationToken: vi.fn(),
   };
 }
 

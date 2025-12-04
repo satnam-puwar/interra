@@ -198,5 +198,5 @@ export interface IInvitationService {
   revokeGuestInvitation(invitationIds: UUID[], principal: Principal, tenantId: UUID): Promise<GuestInvitationDetails[]>;
   getGuestInvitationByToken(token: string): Promise<{ token: string; email: string; agency: string } | null>;
   acceptGuestInvitation(token: string, payload: CreateGuestUserPayload): Promise<void>;
-  verifyGuestInvitationToken(token: string): Promise<boolean>;
+  consumeGuestInvitationToken(token: string): Promise<void>;
 }

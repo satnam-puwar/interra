@@ -51,7 +51,7 @@ export class InvitationService implements IInvitationService {
     private readonly tenantRepo: ITenantRepository,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
-    if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
+    if (baseUrl === undefined || baseUrl === '') {
       throw new ConfigurationError('INVITATION_BASE_URL environment variable is required');
     }
     this.baseUrl = baseUrl;
@@ -383,7 +383,7 @@ export class InvitationService implements IInvitationService {
 
     //Verify if the env variable is set for email verification base url AGENCY_URL
     const emailVerificationBaseUrl = process.env.AGENCY_URL;
-    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === null) {
+    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === '') {
       throw new ConfigurationError('AGENCY URL environment variable is required');
     }
 
@@ -629,7 +629,7 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('This invitation is not valid for your agency.');
     }
 
-    const promises = [];
+    const promises: Promise<void>[] = [];
 
     promises.push(this.invitationRepo.useInvitation(invitation.id, principal.userId));
 
@@ -668,7 +668,7 @@ export class InvitationService implements IInvitationService {
     return invitationData;
   }
 
-  async verifyGuestInvitationToken(token: string): Promise<boolean> {
+  async consumeGuestInvitationToken(token: string): Promise<void> {
     const guestInvitationDetails = await this.invitationRepo.getGuestInvitationByEmailToken(token);
     if (guestInvitationDetails === null) {
       throw new NotFoundError('Invalid or expired email verification token.');
@@ -686,6 +686,6 @@ export class InvitationService implements IInvitationService {
     if (guestInvitationDetails.acceptedAt === null) {
       throw new UnprocessableEntityError('This invitation has not been accepted yet.');
     }
-    return await this.invitationRepo.markEmailTokenVerified(token);
+    await this.invitationRepo.markEmailTokenVerified(token);
   }
 }

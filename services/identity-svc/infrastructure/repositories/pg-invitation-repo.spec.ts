@@ -846,9 +846,8 @@ describe('PgInvitationRepo', async () => {
     // mark the guest invitation as accepted and set the emailVerificationToken
     await invitationRepo.markGuestInvitationAsAccepted(idUUID, acceptedUserId, new Date(), 'email-verif-1');
 
-    // verify using new API
-    const ok = await invitationRepo.markEmailTokenVerified('email-verif-1');
-    expect(ok).toBe(true);
+    // verify using new API (method returns void on success)
+    await invitationRepo.markEmailTokenVerified('email-verif-1');
 
     // token should be nulled
     const row = await db
@@ -868,8 +867,7 @@ describe('PgInvitationRepo', async () => {
   });
 
   it('verifyEmailToken: returns false for missing token', async () => {
-    const res = await invitationRepo.markEmailTokenVerified('no-such-token');
-    expect(res).toBe(false);
+    await expect(invitationRepo.markEmailTokenVerified('no-such-token')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('verifyEmailToken: returns false when link expired or account expired or revoked', async () => {
@@ -890,8 +888,7 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    const expiredRes = await invitationRepo.markEmailTokenVerified('expired-link-token');
-    expect(expiredRes).toBe(false);
+    await expect(invitationRepo.markEmailTokenVerified('expired-link-token')).rejects.toBeInstanceOf(NotFoundError);
 
     // revoked
     await invitationRepo.saveMany([
@@ -917,8 +914,7 @@ describe('PgInvitationRepo', async () => {
       .where('token', '=', 'revoked-token')
       .execute();
 
-    const revokedRes = await invitationRepo.markEmailTokenVerified('revoked-token');
-    expect(revokedRes).toBe(false);
+    await expect(invitationRepo.markEmailTokenVerified('revoked-token')).rejects.toBeInstanceOf(NotFoundError);
 
     // account expired (both link and account expirations in the past, link <= account to satisfy DB check)
     await invitationRepo.saveMany([
@@ -937,8 +933,7 @@ describe('PgInvitationRepo', async () => {
       },
     ] as any);
 
-    const acctExpiredRes = await invitationRepo.markEmailTokenVerified('acct-expired-token');
-    expect(acctExpiredRes).toBe(false);
+    await expect(invitationRepo.markEmailTokenVerified('acct-expired-token')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('getGuestInvitationByEmailToken: returns enriched guest invitation when token exists', async () => {

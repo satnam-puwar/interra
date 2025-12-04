@@ -267,8 +267,8 @@ describe('guest invitations routes', () => {
   });
 
   describe('GET /invitations/guests/verify-email', () => {
-    it('returns valid true when token is valid', async () => {
-      invitationService.verifyGuestInvitationToken.mockResolvedValueOnce(true);
+    it('returns 200 when token is valid', async () => {
+      invitationService.consumeGuestInvitationToken.mockResolvedValueOnce(undefined as any);
 
       const res = await fastify.inject({
         method: 'GET',
@@ -276,22 +276,20 @@ describe('guest invitations routes', () => {
       });
       expect(res.statusCode).toBe(200);
       const body = JSON.parse(res.body);
-      expect(body).toEqual({ valid: true, message: 'Email verification successful.' });
+      expect(body).toEqual({ message: 'Email verification successful.' });
     });
 
-    it('returns valid false when token is invalid', async () => {
-      invitationService.verifyGuestInvitationToken.mockResolvedValueOnce(false);
+    it('returns 404 when token is invalid', async () => {
+      // simulate service throwing a NotFound-style error
+      invitationService.consumeGuestInvitationToken.mockRejectedValueOnce(
+        Object.assign(new Error('not found'), { statusCode: 404 }),
+      );
 
       const res = await fastify.inject({
         method: 'GET',
         url: '/invitations/guests/verify-email?token=tok-bad',
       });
-      expect(res.statusCode).toBe(200);
-      const body = JSON.parse(res.body);
-      expect(body).toEqual({
-        valid: false,
-        message: 'The invitation token is invalid or has been corrupted.',
-      });
+      expect(res.statusCode).toBe(404);
     });
 
     it('returns 400 when token is missing', async () => {

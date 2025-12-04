@@ -712,7 +712,7 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
   // A public route to verify guest user email address using the token sent to their email address
   fastify.get<{
     Querystring: { token: string };
-    Reply: { valid: boolean; message: string };
+    Reply: { message: string };
   }>(
     '/verify-email',
     {
@@ -726,7 +726,6 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
         }),
         response: {
           200: Type.Object({
-            valid: Type.Boolean(),
             message: Type.String(),
           }),
           400: errorResponseSchemas[400],
@@ -741,16 +740,9 @@ const guestInvitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) 
     async (req, reply) => {
       const { token } = req.query;
 
-      const isValid = await invitationService.verifyGuestInvitationToken(token);
+      await invitationService.consumeGuestInvitationToken(token);
 
-      if (isValid) {
-        return reply.status(200).send({ valid: true, message: 'Email verification successful.' });
-      } else {
-        return reply.status(200).send({
-          valid: false,
-          message: 'The invitation token is invalid or has been corrupted.',
-        });
-      }
+      return reply.status(200).send({ message: 'Email verification successful.' });
     },
   );
 };
