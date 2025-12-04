@@ -251,7 +251,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       service: 'etl-service',
       uri: `tenant/${targetTenantId.attributes.value}/integration-profiles`,
     };
-    
+
     await authorizationService.enforceOrThrow(principal, 'create', resource, 'fine');
 
     const entityMetadata = {
