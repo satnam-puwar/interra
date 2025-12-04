@@ -221,7 +221,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       id: request.id,
     };
 
-    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
+    await authorizationService.enforceOrThrow(principal, 'update', resource, 'fine');
 
     // 1. Find profile
     const foundProfile = await integrationProfileRepository.findById(new UUID(request.id), resolvedTenantId);

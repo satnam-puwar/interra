@@ -12,7 +12,7 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgIntegrationProfileRepository } from './integration-profile.repo.pg';
 import * as crypto from 'crypto';
-import type { FieldMappingsConfig } from '@src/domain/schemas';
+import type { FieldMappingsConfig } from '@domain/schemas';
 
 describe('PgIntegrationProfileRepository', () => {
   let db: Kysely<ETLDatabase>;
