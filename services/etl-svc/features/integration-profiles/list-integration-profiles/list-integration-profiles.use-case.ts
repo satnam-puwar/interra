@@ -6,16 +6,12 @@ import type {
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type {
-  IntegrationProfile,
-  IntegrationProfileType,
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
-  ScheduleConfig,
-} from '@domain/entities/integration-profile.entity';
+import type { IntegrationProfile, IntegrationProfileType } from '@domain/entities/integration-profile.entity';
 import type { PaginatedResult } from '@domain/repositories/integration-profile.repo.interface';
+import {
+  mapIntegrationProfileToDTO,
+  type IntegrationProfileResponseDTO,
+} from '@features/integration-profiles/schemas/integration-profile.schema';
 
 export const key = 'integration-profile.list' as const;
 
@@ -28,24 +24,7 @@ export type Request = {
 };
 
 export type Response = {
-  profiles: Array<{
-    id: string;
-    tenantId: string;
-    type: string;
-    isActive: boolean;
-    targetEntityType: string | null;
-    shouldBatchEntities: boolean;
-    // Cloud Pull fields
-    profileName: string | null;
-    dataSourceType: string | null;
-    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
-    scheduleType: string | null;
-    scheduleConfig: ScheduleConfig | null;
-    workflowId: string | null;
-    scheduleId: string | null;
-    createdAt: string;
-    updatedAt: string;
-  }>;
+  profiles: IntegrationProfileResponseDTO[];
   total: number;
   page: number;
   limit: number;
@@ -85,23 +64,7 @@ const findProfiles = async (
  * Helper: Format profiles response
  */
 const formatProfilesResponse = (result: PaginatedResult<IntegrationProfile>): Response => ({
-  profiles: result.data.map((profile: IntegrationProfile) => ({
-    id: profile.id.attributes.value,
-    tenantId: profile.attributes.tenantId.attributes.value,
-    type: profile.attributes.type,
-    isActive: profile.attributes.isActive,
-    targetEntityType: profile.attributes.targetEntityType ?? null,
-    shouldBatchEntities: profile.attributes.shouldBatchEntities,
-    profileName: profile.attributes.profileName ?? null,
-    dataSourceType: profile.attributes.dataSourceType ?? null,
-    dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
-    scheduleType: profile.attributes.scheduleType ?? null,
-    scheduleConfig: profile.attributes.scheduleConfig ?? null,
-    workflowId: profile.attributes.workflowId ?? null,
-    scheduleId: profile.attributes.scheduleId ?? null,
-    createdAt: profile.createdAt.toISOString(),
-    updatedAt: profile.updatedAt.toISOString(),
-  })),
+  profiles: result.data.map((profile: IntegrationProfile) => mapIntegrationProfileToDTO(profile)),
   total: result.total,
   page: result.page,
   limit: result.limit,

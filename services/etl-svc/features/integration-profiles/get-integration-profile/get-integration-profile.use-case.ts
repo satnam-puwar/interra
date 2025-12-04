@@ -4,14 +4,11 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
-import type {
-  IntegrationProfile,
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
-  ScheduleConfig,
-} from '@domain/entities/integration-profile.entity';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
+import {
+  mapIntegrationProfileWithWorkflowConfigToDTO,
+  type IntegrationProfileWithWorkflowConfigDTO,
+} from '@features/integration-profiles/schemas/integration-profile.schema';
 
 export const key = 'integration-profile.get' as const;
 
@@ -20,25 +17,7 @@ export type Request = {
 };
 
 export type Response = {
-  profile: {
-    id: string;
-    tenantId: string;
-    type: string;
-    isActive: boolean;
-    targetEntityType: string | null;
-    shouldBatchEntities: boolean;
-    // Cloud Pull fields
-    profileName: string | null;
-    dataSourceType: string | null;
-    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
-    scheduleType: string | null;
-    scheduleConfig: ScheduleConfig | null;
-    workflowId: string | null;
-    scheduleId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    workflowConfig: Record<string, unknown> | null;
-  };
+  profile: IntegrationProfileWithWorkflowConfigDTO;
 };
 
 export type Deps = {
@@ -71,48 +50,6 @@ const validateProfileExists = (profile: IntegrationProfile | null): IntegrationP
   return profile;
 };
 
-/**
- * Helper: Safely get workflow config from profile.
- * Returns null if dataSourceType is not set or if getWorkflowConfig throws.
- */
-const getWorkflowConfigSafe = (profile: IntegrationProfile): Record<string, unknown> | null => {
-  // Check if dataSourceType is defined before calling getWorkflowConfig
-  if (profile.attributes.dataSourceType === undefined) {
-    return null;
-  }
-
-  try {
-    return profile.getWorkflowConfig();
-  } catch {
-    // getWorkflowConfig can throw BadValueError if config is incomplete
-    return null;
-  }
-};
-
-/**
- * Helper: Format profile response
- */
-const formatProfileResponse = (profile: IntegrationProfile): Response => ({
-  profile: {
-    id: profile.id.attributes.value,
-    tenantId: profile.attributes.tenantId.attributes.value,
-    type: profile.attributes.type,
-    isActive: profile.attributes.isActive,
-    targetEntityType: profile.attributes.targetEntityType ?? null,
-    shouldBatchEntities: profile.attributes.shouldBatchEntities,
-    profileName: profile.attributes.profileName ?? null,
-    dataSourceType: profile.attributes.dataSourceType ?? null,
-    dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
-    scheduleType: profile.attributes.scheduleType ?? null,
-    scheduleConfig: profile.attributes.scheduleConfig ?? null,
-    workflowId: profile.attributes.workflowId ?? null,
-    scheduleId: profile.attributes.scheduleId ?? null,
-    createdAt: profile.createdAt.toISOString(),
-    updatedAt: profile.updatedAt.toISOString(),
-    workflowConfig: getWorkflowConfigSafe(profile),
-  },
-});
-
 export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
@@ -133,6 +70,9 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
 
     const profile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
     const validProfile = validateProfileExists(profile);
-    return formatProfileResponse(validProfile);
+
+    return {
+      profile: mapIntegrationProfileWithWorkflowConfigToDTO(validProfile),
+    };
   };
 }

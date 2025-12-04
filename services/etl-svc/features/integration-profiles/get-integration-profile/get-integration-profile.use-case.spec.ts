@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import { GetIntegrationProfile, type Request, type Deps } from './get-integration-profile.use-case';
 import {
@@ -10,47 +12,39 @@ import {
   type ESRIConfig,
 } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
   buildEsriProfileAttributes,
   buildNoDataSourceProfileAttributes,
   buildEntityMetadata,
-} from '@tests/fixtures/profile-fixtures';
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  buildMockedContext,
+  tenant1Id,
+  user1Id,
+} from '@tests/fixtures';
 
 describe('GetIntegrationProfile Use Case', () => {
-  let mockRepository: IIntegrationProfileRepository;
-  let mockAuthService: IAuthorizationService;
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
   let deps: Deps;
   let useCase: GetIntegrationProfile;
   let mockContext: Ctx;
   let mockProfile: IntegrationProfile;
-  let mockTenantId: UUID;
-  let mockUserId: UUID;
 
   beforeEach(() => {
-    mockTenantId = new UUID();
-    mockUserId = new UUID();
-
     mockProfile = IntegrationProfile.create(
-      buildDatabaseProfileAttributes(mockTenantId, {
+      buildDatabaseProfileAttributes(tenant1Id, {
         isActive: true,
         profileName: 'Test Profile',
         scheduleType: 'interval',
       }),
-      buildEntityMetadata(mockUserId),
+      buildEntityMetadata(user1Id),
     );
 
-    mockRepository = {
-      save: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-    } as unknown as IIntegrationProfileRepository;
-
-    mockAuthService = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as IAuthorizationService;
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -59,24 +53,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
     useCase = new GetIntegrationProfile(deps);
 
-    mockContext = {
-      principal: {
-        userId: mockUserId,
-        tenantId: mockTenantId,
-        roles: [],
-        permissions: [],
-      },
-      resolvedTenantId: mockTenantId,
-      logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-      },
-      events: {
-        add: vi.fn(),
-      },
-    } as unknown as Ctx;
+    mockContext = buildMockedContext();
   });
 
   describe('handle', () => {
@@ -85,7 +62,7 @@ describe('GetIntegrationProfile Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
+      mockRepository.findById.mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -96,7 +73,7 @@ describe('GetIntegrationProfile Use Case', () => {
       expect(result.profile.isActive).toBe(true);
       expect(result.profile.targetEntityType).toBe('incident');
       expect(result.profile.dataSourceType).toBe('database');
-      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
+      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), tenant1Id);
     });
 
     it('should return profile with full cloud pull configuration', async () => {
@@ -104,7 +81,7 @@ describe('GetIntegrationProfile Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
+      mockRepository.findById.mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -118,18 +95,18 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return profile with web service config', async () => {
       const webServiceProfile = IntegrationProfile.create(
-        buildWebServiceProfileAttributes(mockTenantId, {
+        buildWebServiceProfileAttributes(tenant1Id, {
           isActive: true,
           profileName: 'Web Service Profile',
         }),
-        buildEntityMetadata(mockUserId),
+        buildEntityMetadata(user1Id),
       );
 
       const request: Request = {
         id: webServiceProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(webServiceProfile);
+      mockRepository.findById.mockResolvedValue(webServiceProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -140,15 +117,15 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return inactive profile', async () => {
       const inactiveProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockTenantId, { isActive: false }),
-        buildEntityMetadata(mockUserId),
+        buildDatabaseProfileAttributes(tenant1Id, { isActive: false }),
+        buildEntityMetadata(user1Id),
       );
 
       const request: Request = {
         id: inactiveProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(inactiveProfile);
+      mockRepository.findById.mockResolvedValue(inactiveProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -160,7 +137,7 @@ describe('GetIntegrationProfile Use Case', () => {
         id: new UUID().attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(null);
+      mockRepository.findById.mockResolvedValue(null);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow(NotFoundError);
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Integration profile not found');
@@ -172,7 +149,7 @@ describe('GetIntegrationProfile Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockRejectedValue(new Error('Database error'));
+      mockRepository.findById.mockRejectedValue(new Error('Database error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to find profile');
     });
@@ -182,7 +159,7 @@ describe('GetIntegrationProfile Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
+      mockRepository.findById.mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -192,18 +169,18 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return profile with ESRI config', async () => {
       const esriProfile = IntegrationProfile.create(
-        buildEsriProfileAttributes(mockTenantId, {
+        buildEsriProfileAttributes(tenant1Id, {
           isActive: true,
           profileName: 'ESRI Service Profile',
         }),
-        buildEntityMetadata(mockUserId),
+        buildEntityMetadata(user1Id),
       );
 
       const request: Request = {
         id: esriProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(esriProfile);
+      mockRepository.findById.mockResolvedValue(esriProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -219,27 +196,27 @@ describe('GetIntegrationProfile Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
+      mockRepository.findById.mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.tenantId).toBe(mockTenantId.attributes.value);
+      expect(result.profile.tenantId).toBe(tenant1Id.attributes.value);
     });
 
     it('should return null workflowConfig when dataSourceType is undefined', async () => {
       const profileWithoutDataSource = IntegrationProfile.create(
-        buildNoDataSourceProfileAttributes(mockTenantId, {
+        buildNoDataSourceProfileAttributes(tenant1Id, {
           isActive: false,
           profileName: 'No Data Source Profile',
         }),
-        buildEntityMetadata(mockUserId),
+        buildEntityMetadata(user1Id),
       );
 
       const request: Request = {
         id: profileWithoutDataSource.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(profileWithoutDataSource);
+      mockRepository.findById.mockResolvedValue(profileWithoutDataSource);
 
       const result = await useCase.handle(mockContext, request);
 

@@ -6,16 +6,11 @@
  * Creates sample integration profiles for development and testing via the service API.
  * This ensures Temporal workflows and schedules are properly created.
  *
- * Database profiles connect to test databases created in /test-databases:
+ * Database profiles connect to test databases:
  * - PostgreSQL (test-postgres:5432)
  * - MySQL (test-mysql:3306)
  * - MSSQL (test-mssql:1433)
  * - Oracle (test-oracle:1521)
- *
- * Prerequisites:
- *   1. Run test databases: cd test-databases && ./setup.sh
- *   2. Ensure ETL service is on test-db-network
- *   3. Start ETL service
  *
  * Usage:
  *   pnpm seed:integration-profiles
@@ -57,7 +52,6 @@ interface CreateProfileRequest {
   tenantId?: string;
   isActive: boolean;
   targetEntityType?: 'incident';
-  shouldBatchEntities?: boolean;
   profileName?: string;
   dataSourceType?: 'database' | 'web_service' | 'esri_service' | 'file_location';
   dataSourceConfig?: DataSourceConfig;
@@ -111,7 +105,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: true,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'NIFS - National Incident Features',
     dataSourceType: 'esri_service',
     dataSourceConfig: {
@@ -141,7 +134,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test PostgreSQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -174,7 +166,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test PostgreSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -203,7 +194,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: true,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'CalFire - Active Incidents',
     dataSourceType: 'web_service',
     dataSourceConfig: {
@@ -224,7 +214,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test MySQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -244,7 +233,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test MySQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -269,7 +257,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test MSSQL - Recent Entities (Query)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -288,7 +275,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test MSSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
     dataSourceConfig: {
@@ -314,7 +300,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: true,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Weather API - Hourly Updates',
     dataSourceType: 'web_service',
     dataSourceConfig: {
@@ -335,7 +320,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: true,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'NIFS - Weekly Full Sync',
     dataSourceType: 'esri_service',
     dataSourceConfig: sampleEsriConfig,
@@ -351,7 +335,6 @@ async function main(): Promise<void> {
     tenantId,
     isActive: false,
     targetEntityType: 'incident',
-    shouldBatchEntities: false,
     profileName: 'Test Oracle - Recent Entities (Query)',
     dataSourceType: 'database',
     dataSourceConfig: {

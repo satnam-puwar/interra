@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
 import { ListIntegrationProfiles, type Request, type Deps } from './list-integration-profiles.use-case';
 import {
   IntegrationProfile,
@@ -9,71 +11,63 @@ import {
   type ESRIConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
   buildEsriProfileAttributes,
   buildEntityMetadata,
-} from '@tests/fixtures/profile-fixtures';
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  buildMockedContext,
+  tenant1Id,
+  user1Id,
+} from '@tests/fixtures';
 
 describe('ListIntegrationProfiles Use Case', () => {
-  let mockRepository: IIntegrationProfileRepository;
-  let mockAuthService: IAuthorizationService;
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
   let deps: Deps;
   let useCase: ListIntegrationProfiles;
   let mockContext: Ctx;
-  let mockTenantId: UUID;
-  let mockUserId: UUID;
   let mockProfiles: IntegrationProfile[];
 
   beforeEach(() => {
-    mockTenantId = new UUID();
-    mockUserId = new UUID();
-
     // Create multiple mock profiles
     mockProfiles = [
       IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockTenantId, {
+        buildDatabaseProfileAttributes(tenant1Id, {
           isActive: true,
           profileName: 'Active CAD Profile',
         }),
-        buildEntityMetadata(mockUserId, {
+        buildEntityMetadata(user1Id, {
           createdAt: new Date('2025-01-01'),
           updatedAt: new Date('2025-01-02'),
         }),
       ),
       IntegrationProfile.create(
-        buildWebServiceProfileAttributes(mockTenantId, {
+        buildWebServiceProfileAttributes(tenant1Id, {
           isActive: false,
           profileName: 'Inactive Incident Profile',
         }),
-        buildEntityMetadata(mockUserId, {
+        buildEntityMetadata(user1Id, {
           createdAt: new Date('2025-01-03'),
           updatedAt: new Date('2025-01-04'),
         }),
       ),
       IntegrationProfile.create(
-        buildEsriProfileAttributes(mockTenantId, {
+        buildEsriProfileAttributes(tenant1Id, {
           isActive: true,
           profileName: 'ESRI CAD Profile',
         }),
-        buildEntityMetadata(mockUserId, {
+        buildEntityMetadata(user1Id, {
           createdAt: new Date('2025-01-05'),
           updatedAt: new Date('2025-01-06'),
         }),
       ),
     ];
 
-    mockRepository = {
-      save: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-    } as unknown as IIntegrationProfileRepository;
-
-    mockAuthService = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as IAuthorizationService;
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -82,31 +76,14 @@ describe('ListIntegrationProfiles Use Case', () => {
 
     useCase = new ListIntegrationProfiles(deps);
 
-    mockContext = {
-      principal: {
-        userId: mockUserId,
-        tenantId: mockTenantId,
-        roles: [],
-        permissions: [],
-      },
-      resolvedTenantId: mockTenantId,
-      logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-      },
-      events: {
-        add: vi.fn(),
-      },
-    } as unknown as Ctx;
+    mockContext = buildMockedContext();
   });
 
   describe('handle', () => {
     it('should list all integration profiles successfully', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: mockProfiles,
         total: 3,
         page: 1,
@@ -128,7 +105,7 @@ describe('ListIntegrationProfiles Use Case', () => {
         limit: 2,
       };
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[2]],
         total: 3,
         page: 2,
@@ -149,7 +126,7 @@ describe('ListIntegrationProfiles Use Case', () => {
         type: 'cloud_pull',
       };
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: mockProfiles,
         total: 3,
         page: 1,
@@ -169,7 +146,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const activeProfiles = mockProfiles.filter(p => p.attributes.isActive);
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: activeProfiles,
         total: 2,
         page: 1,
@@ -191,7 +168,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       const inactiveProfiles = mockProfiles.filter(p => !p.attributes.isActive);
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: inactiveProfiles,
         total: 1,
         page: 1,
@@ -212,7 +189,7 @@ describe('ListIntegrationProfiles Use Case', () => {
         tenantIds: [tenantId1.attributes.value, tenantId2.attributes.value],
       };
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: mockProfiles,
         total: 3,
         page: 1,
@@ -237,7 +214,7 @@ describe('ListIntegrationProfiles Use Case', () => {
         tenantIds: [],
       };
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: mockProfiles,
         total: 3,
         page: 1,
@@ -257,7 +234,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should return empty list when no profiles exist', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [],
         total: 0,
         page: 1,
@@ -273,7 +250,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should include all profile fields in response', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[0]],
         total: 1,
         page: 1,
@@ -302,7 +279,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should format database config profile correctly', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[0]],
         total: 1,
         page: 1,
@@ -321,7 +298,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should format web service config profile correctly', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[1]],
         total: 1,
         page: 1,
@@ -340,7 +317,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should format ESRI config profile correctly', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[2]],
         total: 1,
         page: 1,
@@ -361,7 +338,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should format dates as ISO strings', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: [mockProfiles[0]],
         total: 1,
         page: 1,
@@ -378,7 +355,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should handle repository errors', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockRejectedValue(new Error('Database error'));
+      mockRepository.findMany.mockRejectedValue(new Error('Database error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to fetch profiles');
     });
@@ -394,7 +371,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       // Filter to only active profiles (all profiles are 'cloud_pull' type)
       const filteredProfiles = mockProfiles.filter(p => p.attributes.isActive);
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: filteredProfiles,
         total: 2,
         page: 1,
@@ -420,7 +397,7 @@ describe('ListIntegrationProfiles Use Case', () => {
     it('should return correct tenant IDs for all profiles', async () => {
       const request: Request = {};
 
-      vi.mocked(mockRepository.findMany).mockResolvedValue({
+      mockRepository.findMany.mockResolvedValue({
         data: mockProfiles,
         total: 3,
         page: 1,
@@ -430,7 +407,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       result.profiles.forEach(profile => {
-        expect(profile.tenantId).toBe(mockTenantId.attributes.value);
+        expect(profile.tenantId).toBe(tenant1Id.attributes.value);
       });
     });
   });

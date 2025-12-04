@@ -56,7 +56,6 @@ describe('PgIntegrationProfileRepository', () => {
         tenantId: testTenantId,
         type: 'cloud_pull',
         isActive: false,
-        shouldBatchEntities: false,
         targetEntityType: 'incident',
         ...overrides,
       },

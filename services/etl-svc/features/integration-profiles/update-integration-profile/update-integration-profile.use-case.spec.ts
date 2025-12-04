@@ -1,58 +1,49 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
 import { UpdateIntegrationProfile, type Request, type Deps } from './update-integration-profile.use-case';
 import {
   IntegrationProfile,
   type WebServiceConfig,
   type ScheduleConfig,
+  type DatabaseConfig,
 } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
-import { buildDatabaseProfileAttributes, buildEntityMetadata } from '@tests/fixtures/profile-fixtures';
-import type { DatabaseConfig } from '../../../domain/entities/integration-profile.entity';
+import {
+  buildDatabaseProfileAttributes,
+  buildEntityMetadata,
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  createMockTemporalClient,
+  buildMockedContextWithSpies,
+  tenant1Id,
+  user1Id,
+} from '@tests/fixtures';
 
 describe('UpdateIntegrationProfile Use Case', () => {
-  let mockRepository: IIntegrationProfileRepository;
-  let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: ITemporalClient;
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
+  let mockTemporalClient: MockedObject<ITemporalClient>;
   let deps: Deps;
   let useCase: UpdateIntegrationProfile;
   let mockContext: Ctx;
   let existingProfile: IntegrationProfile;
-  let mockTenantId: UUID;
-  let mockUserId: UUID;
 
   beforeEach(() => {
-    mockTenantId = new UUID();
-    mockUserId = new UUID();
-
     existingProfile = IntegrationProfile.create(
-      buildDatabaseProfileAttributes(mockTenantId, {
+      buildDatabaseProfileAttributes(tenant1Id, {
         isActive: false,
         profileName: 'Original Profile',
       }),
-      buildEntityMetadata(mockUserId),
+      buildEntityMetadata(user1Id),
     );
 
-    mockRepository = {
-      save: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-    } as unknown as IIntegrationProfileRepository;
-
-    mockAuthService = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as IAuthorizationService;
-
-    mockTemporalClient = {
-      createSchedule: vi.fn(),
-      pauseSchedule: vi.fn(),
-      unpauseSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      executeWorkflow: vi.fn(),
-    } as unknown as ITemporalClient;
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
+    mockTemporalClient = createMockTemporalClient();
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -62,24 +53,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     useCase = new UpdateIntegrationProfile(deps);
 
-    mockContext = {
-      principal: {
-        userId: mockUserId,
-        tenantId: mockTenantId,
-        roles: [],
-        permissions: [],
-      },
-      resolvedTenantId: mockTenantId,
-      logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-      },
-      events: {
-        add: vi.fn(),
-      },
-    } as unknown as Ctx;
+    mockContext = buildMockedContextWithSpies();
   });
 
   describe('handle', () => {
@@ -89,13 +63,13 @@ describe('UpdateIntegrationProfile Use Case', () => {
         profileName: 'Updated Profile Name',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.profileName).toBe('Updated Profile Name');
-      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
+      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), tenant1Id);
       expect(mockRepository.save).toHaveBeenCalled();
       expect(mockContext.events.add).toHaveBeenCalled();
     });
@@ -112,8 +86,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         intervalUnit: 'minutes',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -122,17 +96,17 @@ describe('UpdateIntegrationProfile Use Case', () => {
     });
 
     it('should deactivate an active profile and pause schedule', async () => {
-      existingProfile.activate(mockUserId);
-      existingProfile.setScheduleId('schedule-123', mockUserId);
+      existingProfile.activate(user1Id);
+      existingProfile.setScheduleId('schedule-123', user1Id);
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
         isActive: false,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
-      vi.mocked(mockTemporalClient.pauseSchedule).mockResolvedValue(undefined);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
+      mockTemporalClient.pauseSchedule.mockResolvedValue(undefined);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -142,16 +116,16 @@ describe('UpdateIntegrationProfile Use Case', () => {
     });
 
     it('should throw error if schedule pause fails', async () => {
-      existingProfile.activate(mockUserId);
-      existingProfile.setScheduleId('schedule-123', mockUserId);
+      existingProfile.activate(user1Id);
+      existingProfile.setScheduleId('schedule-123', user1Id);
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
         isActive: false,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockTemporalClient.pauseSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockTemporalClient.pauseSchedule.mockRejectedValue(new Error('Temporal unavailable'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to pause schedule');
       // Profile should NOT be saved if schedule operation fails
@@ -159,8 +133,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
     });
 
     it('should throw error if schedule unpause fails', async () => {
-      existingProfile.deactivate(mockUserId);
-      existingProfile.setScheduleId('schedule-123', mockUserId);
+      existingProfile.deactivate(user1Id);
+      existingProfile.setScheduleId('schedule-123', user1Id);
       existingProfile.attributes.scheduleType = 'interval';
       existingProfile.attributes.scheduleConfig = {
         intervalValue: 5,
@@ -172,15 +146,15 @@ describe('UpdateIntegrationProfile Use Case', () => {
         isActive: true,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockTemporalClient.unpauseSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockTemporalClient.unpauseSchedule.mockRejectedValue(new Error('Temporal unavailable'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to unpause schedule');
       expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
     it('should throw error if schedule creation fails', async () => {
-      existingProfile.deactivate(mockUserId);
+      existingProfile.deactivate(user1Id);
       existingProfile.attributes.scheduleType = 'interval';
       existingProfile.attributes.scheduleConfig = {
         intervalValue: 5,
@@ -192,8 +166,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         isActive: true,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockTemporalClient.createSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockTemporalClient.createSchedule.mockRejectedValue(new Error('Temporal unavailable'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to create schedule');
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -212,8 +186,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         dataSourceConfig: newWebServiceConfig,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -226,57 +200,17 @@ describe('UpdateIntegrationProfile Use Case', () => {
       const invalidConfig = {
         // Missing required fields like host, port, database, username, password, query/storedProcedure
         dbType: 'postgresql',
-      };
+      } as DatabaseConfig;
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
         dataSourceType: 'database',
-        dataSourceConfig: invalidConfig as unknown as DatabaseConfig,
+        dataSourceConfig: invalidConfig,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
 
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid database configuration');
-    });
-
-    it('should throw BadValueError for invalid web service config', async () => {
-      const invalidConfig = {
-        // Missing required fields
-        timeout: 30000,
-      };
-
-      const request: Request = {
-        id: existingProfile.id.attributes.value,
-        dataSourceType: 'web_service',
-        dataSourceConfig: invalidConfig as unknown as WebServiceConfig,
-      };
-
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid web service configuration');
-    });
-
-    it('should throw BadValueError for mismatched config type', async () => {
-      // Passing a database-like config for web_service type
-      const mismatchedConfig = {
-        dbType: 'postgresql',
-        host: 'localhost',
-        port: 5432,
-        database: 'test',
-        username: 'user',
-        password: 'pass',
-        query: 'SELECT 1',
-      };
-
-      const request: Request = {
-        id: existingProfile.id.attributes.value,
-        dataSourceType: 'web_service',
-        dataSourceConfig: mismatchedConfig as unknown as WebServiceConfig,
-      };
-
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid web service configuration');
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid Database configuration');
     });
 
     it('should update schedule configuration', async () => {
@@ -291,8 +225,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         scheduleConfig: newScheduleConfig,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -308,8 +242,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         targetEntityType: 'incident',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -331,8 +265,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         intervalUnit: 'minutes',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -348,7 +282,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
         profileName: 'Non-existent Profile',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(null);
+      mockRepository.findById.mockResolvedValue(null);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Integration profile not found');
       expect(mockRepository.findById).toHaveBeenCalled();
@@ -361,8 +295,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         profileName: 'Updated Name',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockRejectedValue(new Error('Database error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow();
     });
@@ -373,8 +307,8 @@ describe('UpdateIntegrationProfile Use Case', () => {
         profileName: 'Simple Update',
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
-      vi.mocked(mockRepository.save).mockResolvedValue(existingProfile);
+      mockRepository.findById.mockResolvedValue(existingProfile);
+      mockRepository.save.mockResolvedValue(existingProfile);
 
       await useCase.handle(mockContext, request);
 

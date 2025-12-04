@@ -3,21 +3,25 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError, BadValueError } from '@intterra/errors';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
-import {
-  type IntegrationProfileType,
-  type TargetEntityType,
-  type ScheduleType,
-  type DataSourceType,
-  type DataSourceConfig,
-  type DatabaseConfig,
-  type WebServiceConfig,
-  type ESRIConfig,
-  type FileLocationConfig,
-  type ScheduleConfig,
+import type {
+  IntegrationProfileType,
+  TargetEntityType,
+  ScheduleType,
+  DataSourceType,
+  DataSourceConfig,
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import {
+  mapIntegrationProfileToDTO,
+  type IntegrationProfileResponseDTO,
+} from '@features/integration-profiles/schemas/integration-profile.schema';
 
 export const key = 'integration-profile.update' as const;
 
@@ -27,7 +31,6 @@ export type Request = {
   tenantId?: string;
   isActive?: boolean;
   targetEntityType?: TargetEntityType;
-  shouldBatchEntities?: boolean;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -37,23 +40,7 @@ export type Request = {
 };
 
 export type Response = {
-  profile: {
-    id: string;
-    tenantId: string;
-    type: string;
-    isActive: boolean;
-    targetEntityType: string | null;
-    shouldBatchEntities: boolean;
-    profileName: string | null;
-    dataSourceType: string | null;
-    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
-    scheduleType: string | null;
-    scheduleConfig: ScheduleConfig | null;
-    workflowId: string | null;
-    scheduleId: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
+  profile: IntegrationProfileResponseDTO;
 };
 
 type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'failed' | 'none';
@@ -74,54 +61,7 @@ export type Deps = {
   temporalClient: ITemporalClient;
 };
 
-/**
- * Type guard to validate DatabaseConfig shape
- */
-const isDatabaseConfig = (config: DataSourceConfig): config is DatabaseConfig => {
-  if (typeof config !== 'object' || config === null) return false;
-  const c = config as Record<string, unknown>;
-  return (
-    typeof c.dbType === 'string' &&
-    typeof c.host === 'string' &&
-    typeof c.port === 'number' &&
-    typeof c.database === 'string' &&
-    typeof c.username === 'string' &&
-    typeof c.password === 'string' &&
-    (typeof c.query === 'string' || typeof c.storedProcedure === 'string')
-  );
-};
-
-/**
- * Type guard to validate WebServiceConfig shape
- */
-const isWebServiceConfig = (config: DataSourceConfig): config is WebServiceConfig => {
-  if (typeof config !== 'object' || config === null) return false;
-  const c = config as Record<string, unknown>;
-  return typeof c.endpointUrl === 'string' && typeof c.serviceType === 'string' && typeof c.authMethod === 'string';
-};
-
-/**
- * Type guard to validate ESRIConfig shape
- */
-const isESRIConfig = (config: DataSourceConfig): config is ESRIConfig => {
-  if (typeof config !== 'object' || config === null) return false;
-  const c = config as Record<string, unknown>;
-  return typeof c.serviceUrl === 'string';
-};
-
-/**
- * Type guard to validate FileLocationConfig shape
- */
-const isFileLocationConfig = (config: DataSourceConfig): config is FileLocationConfig => {
-  if (typeof config !== 'object' || config === null) return false;
-  const c = config as Record<string, unknown>;
-  return (
-    typeof c.locationType === 'string' &&
-    ['sftp', 's3', 'azure_storage', 'azure_blob'].includes(c.locationType as string)
-  );
-};
-
-// Helper: Apply updates to profile with validated data source config
+// Helper: Apply updates to profile - domain entity handles validation
 const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): IntegrationProfile => {
   if (request.type !== undefined) {
     profile.attributes.type = request.type;
@@ -136,57 +76,39 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
   if (request.targetEntityType !== undefined) {
     profile.attributes.targetEntityType = request.targetEntityType;
   }
-  if (request.shouldBatchEntities !== undefined) {
-    profile.attributes.shouldBatchEntities = request.shouldBatchEntities;
-  }
 
   // Update Cloud Pull fields
   if (request.profileName !== undefined) {
     profile.attributes.profileName = request.profileName;
   }
 
-  // Update data source configuration with validated discriminated union
+  // Update data source configuration - domain entity validates config using TypeBox schemas
   if (request.dataSourceType !== undefined && request.dataSourceConfig !== undefined) {
     switch (request.dataSourceType) {
       case 'database':
-        if (!isDatabaseConfig(request.dataSourceConfig)) {
-          throw new BadValueError(
-            'Invalid database configuration: expected dbType, host, port, database, username, password, and either query or storedProcedure',
-          );
-        }
         profile.updateDataSource(
-          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig },
+          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig as DatabaseConfig },
           userId,
         );
         break;
       case 'web_service':
-        if (!isWebServiceConfig(request.dataSourceConfig)) {
-          throw new BadValueError(
-            'Invalid web service configuration: expected endpointUrl, serviceType, and authMethod',
-          );
-        }
         profile.updateDataSource(
-          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig },
+          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig as WebServiceConfig },
           userId,
         );
         break;
       case 'esri_service':
-        if (!isESRIConfig(request.dataSourceConfig)) {
-          throw new BadValueError('Invalid ESRI service configuration: expected serviceUrl');
-        }
         profile.updateDataSource(
-          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig },
+          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig as ESRIConfig },
           userId,
         );
         break;
       case 'file_location':
-        if (!isFileLocationConfig(request.dataSourceConfig)) {
-          throw new BadValueError(
-            'Invalid file location configuration: expected locationType (sftp, s3, azure_storage, or azure_blob)',
-          );
-        }
         profile.updateDataSource(
-          { dataSourceType: 'file_location' as const, dataSourceConfig: request.dataSourceConfig },
+          {
+            dataSourceType: 'file_location' as const,
+            dataSourceConfig: request.dataSourceConfig as FileLocationConfig,
+          },
           userId,
         );
         break;
@@ -350,23 +272,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     events.add(key, eventDetails);
 
     return {
-      profile: {
-        id: profile.id.attributes.value,
-        tenantId: profile.attributes.tenantId.attributes.value,
-        type: profile.attributes.type,
-        isActive: profile.attributes.isActive,
-        targetEntityType: profile.attributes.targetEntityType ?? null,
-        shouldBatchEntities: profile.attributes.shouldBatchEntities,
-        profileName: profile.attributes.profileName ?? null,
-        dataSourceType: profile.attributes.dataSourceType ?? null,
-        dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
-        scheduleType: profile.attributes.scheduleType ?? null,
-        scheduleConfig: profile.attributes.scheduleConfig ?? null,
-        workflowId: profile.attributes.workflowId ?? null,
-        scheduleId: profile.attributes.scheduleId ?? null,
-        createdAt: profile.createdAt.toISOString(),
-        updatedAt: profile.updatedAt.toISOString(),
-      },
+      profile: mapIntegrationProfileToDTO(profile),
     };
   };
 }

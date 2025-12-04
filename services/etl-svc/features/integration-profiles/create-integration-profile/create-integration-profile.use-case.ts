@@ -18,8 +18,12 @@ import {
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import {
+  mapIntegrationProfileToDTO,
+  type IntegrationProfileResponseDTO,
+} from '@features/integration-profiles/schemas/integration-profile.schema';
 
 export const key = 'integration-profile.create' as const;
 
@@ -38,7 +42,6 @@ export type Request = {
   tenantId?: string;
   isActive?: boolean;
   targetEntityType?: TargetEntityType;
-  shouldBatchEntities?: boolean;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
@@ -48,23 +51,7 @@ export type Request = {
 };
 
 export type Response = {
-  profile: {
-    id: string;
-    tenantId: string;
-    type: string;
-    isActive: boolean;
-    targetEntityType: string | null;
-    shouldBatchEntities: boolean;
-    profileName: string | null;
-    dataSourceType: string | null;
-    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
-    scheduleType: string | null;
-    scheduleConfig: ScheduleConfig | null;
-    workflowId: string | null;
-    scheduleId: string | null;
-    createdAt: string;
-    updatedAt: string;
-  };
+  profile: IntegrationProfileResponseDTO;
 };
 
 type EventLogDetails = {
@@ -252,11 +239,20 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { principal, resolvedTenantId, logger, events } = ctx;
-    const { integrationProfileRepository, temporalClient } = this.deps;
+    const { authorizationService, integrationProfileRepository, temporalClient } = this.deps;
 
     // Step 1: Create profile entity
     const targetTenantId =
       request.tenantId != null && request.tenantId !== '' ? new UUID(request.tenantId) : resolvedTenantId;
+
+    const resource: Resource = {
+      kind: 'integration-profile',
+      tenant: targetTenantId,
+      service: 'etl-service',
+      uri: `tenant/${targetTenantId.attributes.value}/integration-profiles`,
+    };
+    
+    await authorizationService.enforceOrThrow(principal, 'create', resource, 'fine');
 
     const entityMetadata = {
       id: new UUID(),
@@ -273,7 +269,6 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       type: request.type,
       isActive: request.isActive ?? false,
       targetEntityType: request.targetEntityType,
-      shouldBatchEntities: request.shouldBatchEntities ?? false,
       profileName: request.profileName,
     };
 
@@ -371,23 +366,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
       // Step 6: Map to response
       return {
-        profile: {
-          id: savedProfile.id.attributes.value,
-          tenantId: savedProfile.attributes.tenantId.attributes.value,
-          type: savedProfile.attributes.type,
-          isActive: savedProfile.attributes.isActive,
-          targetEntityType: savedProfile.attributes.targetEntityType ?? null,
-          shouldBatchEntities: savedProfile.attributes.shouldBatchEntities,
-          profileName: savedProfile.attributes.profileName ?? null,
-          dataSourceType: savedProfile.attributes.dataSourceType ?? null,
-          dataSourceConfig: savedProfile.attributes.dataSourceConfig ?? null,
-          scheduleType: savedProfile.attributes.scheduleType ?? null,
-          scheduleConfig: savedProfile.attributes.scheduleConfig ?? null,
-          workflowId: savedProfile.attributes.workflowId ?? null,
-          scheduleId: savedProfile.attributes.scheduleId ?? null,
-          createdAt: savedProfile.createdAt.toISOString(),
-          updatedAt: savedProfile.updatedAt.toISOString(),
-        },
+        profile: mapIntegrationProfileToDTO(savedProfile),
       };
     } catch (error) {
       if (error instanceof BadValueError) {

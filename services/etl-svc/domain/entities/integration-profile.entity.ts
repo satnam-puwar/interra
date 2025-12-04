@@ -93,7 +93,6 @@ interface IntegrationProfileBaseAttributes {
   type: IntegrationProfileType;
   isActive: boolean;
   targetEntityType?: TargetEntityType | undefined;
-  shouldBatchEntities: boolean;
   // For type=cloud_pull
   profileName?: string | undefined;
   // Field mappings with transformations
@@ -187,7 +186,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
       targetEntityType: this.attributes.targetEntityType,
-      shouldBatchEntities: this.attributes.shouldBatchEntities,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,

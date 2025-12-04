@@ -34,7 +34,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -51,7 +50,6 @@ describe('IntegrationProfile Entity', () => {
       expect(profile.attributes.type).toBe('cloud_pull');
       expect(profile.attributes.isActive).toBe(false);
       expect(profile.attributes.targetEntityType).toBe('incident');
-      expect(profile.attributes.shouldBatchEntities).toBe(false);
     });
 
     it('should create a profile with full cloud pull configuration', () => {
@@ -61,7 +59,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           profileName: 'Test Integration',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -94,7 +92,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -125,7 +122,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -152,7 +148,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -184,7 +179,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -212,7 +206,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -240,7 +233,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -273,7 +265,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -299,7 +290,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
         },
@@ -334,7 +325,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           profileName: 'Test Profile',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -357,7 +348,6 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.profileType).toBe('cloud_pull');
       expect(workflowConfig.tenantId).toBe(mockTenantId.attributes.value);
       expect(workflowConfig.targetEntityType).toBe('incident');
-      expect(workflowConfig.shouldBatchEntities).toBe(false);
       expect(workflowConfig.profileName).toBe('Test Profile');
       expect(workflowConfig.dataSourceType).toBe('database');
       expect(workflowConfig.dataSourceConfig).toEqual(mockDatabaseConfig);
@@ -375,7 +365,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -405,7 +394,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -438,7 +426,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -468,7 +455,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -501,7 +487,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -535,7 +520,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -575,7 +559,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -587,11 +570,12 @@ describe('IntegrationProfile Entity', () => {
           },
         );
 
+        // Test with fileNamingPattern omitted entirely to verify validation rejects it
         const invalidFileConfig = {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          fileNamingPattern: undefined as unknown as string,
+          // fileNamingPattern intentionally omitted to test validation
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -601,6 +585,7 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSource(
+            // @ts-expect-error - Testing validation with missing required field
             { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
             mockUserId,
           );
@@ -615,7 +600,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),

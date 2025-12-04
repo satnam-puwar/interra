@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
 import { CreateIntegrationProfile, type Request, type Deps } from './create-integration-profile.use-case';
 import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 import {
   buildDatabaseProfileAttributes,
@@ -13,36 +14,24 @@ import {
   sampleDbConfig,
   sampleWebServiceConfig,
   sampleScheduleConfig,
-} from '@tests/fixtures/profile-fixtures';
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  createMockTemporalClient,
+  buildMockedContextWithSpies,
+} from '@tests/fixtures';
 
 describe('CreateIntegrationProfile Use Case', () => {
-  let mockRepository: IIntegrationProfileRepository;
-  let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: ITemporalClient;
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
+  let mockTemporalClient: MockedObject<ITemporalClient>;
   let deps: Deps;
   let useCase: CreateIntegrationProfile;
   let mockContext: Ctx;
 
   beforeEach(() => {
-    mockRepository = {
-      save: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-    } as unknown as IIntegrationProfileRepository;
-
-    mockAuthService = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as IAuthorizationService;
-
-    mockTemporalClient = {
-      connect: vi.fn(),
-      createSchedule: vi.fn(),
-      updateSchedule: vi.fn(),
-      pauseSchedule: vi.fn(),
-      unpauseSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      executeWorkflow: vi.fn(),
-    } as unknown as ITemporalClient;
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
+    mockTemporalClient = createMockTemporalClient();
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -52,27 +41,7 @@ describe('CreateIntegrationProfile Use Case', () => {
 
     useCase = new CreateIntegrationProfile(deps);
 
-    const mockTenantId = new UUID();
-    const mockUserId = new UUID();
-
-    mockContext = {
-      principal: {
-        userId: mockUserId,
-        tenantId: mockTenantId,
-        roles: [],
-        permissions: [],
-      },
-      resolvedTenantId: mockTenantId,
-      logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-      },
-      events: {
-        add: vi.fn(),
-      },
-    } as unknown as Ctx;
+    mockContext = buildMockedContextWithSpies();
   });
 
   describe('handle', () => {
@@ -81,7 +50,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         profileName: 'Test Profile',
         dataSourceType: 'database',
         dataSourceConfig: {
@@ -128,7 +97,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: true,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         profileName: 'Active Profile',
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
@@ -167,7 +136,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -192,7 +161,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         dataSourceType: 'web_service',
         dataSourceConfig: sampleWebServiceConfig,
       };
@@ -223,7 +192,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         tenantId: customTenantId.attributes.value,
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -234,7 +203,7 @@ describe('CreateIntegrationProfile Use Case', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           dataSourceType: 'database',
           dataSourceConfig: sampleDbConfig,
         },
@@ -254,7 +223,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -269,7 +238,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
-        shouldBatchEntities: false,
+
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
         scheduleType: 'interval',

@@ -1,6 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
 import { NotFoundError } from '@intterra/errors';
 import {
   TriggerIntegrationProfileWorkflow,
@@ -9,59 +11,44 @@ import {
 } from './trigger-integration-profile-workflow.use-case';
 import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
   buildNoDataSourceProfileAttributes,
   buildEntityMetadata,
-} from '@tests/fixtures/profile-fixtures';
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  createMockTemporalClient,
+  buildMockedContextWithSpies,
+  tenant1Id,
+  user1Id,
+} from '@tests/fixtures';
 
 describe('TriggerIntegrationProfileWorkflow Use Case', () => {
-  let mockRepository: IIntegrationProfileRepository;
-  let mockAuthService: IAuthorizationService;
-  let mockTemporalClient: ITemporalClient;
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
+  let mockTemporalClient: MockedObject<ITemporalClient>;
   let deps: Deps;
   let useCase: TriggerIntegrationProfileWorkflow;
   let mockContext: Ctx;
   let mockProfile: IntegrationProfile;
-  let mockTenantId: UUID;
-  let mockUserId: UUID;
 
   beforeEach(() => {
-    mockTenantId = new UUID();
-    mockUserId = new UUID();
-
     mockProfile = IntegrationProfile.create(
-      buildDatabaseProfileAttributes(mockTenantId, {
+      buildDatabaseProfileAttributes(tenant1Id, {
         isActive: true,
         profileName: 'Test Profile',
       }),
-      buildEntityMetadata(mockUserId),
+      buildEntityMetadata(user1Id),
     );
 
     // Set workflow ID for the profile
-    mockProfile.setWorkflowId('workflow-123', mockUserId);
+    mockProfile.setWorkflowId('workflow-123', user1Id);
 
-    mockRepository = {
-      save: vi.fn(),
-      findById: vi.fn(),
-      findMany: vi.fn(),
-    } as unknown as IIntegrationProfileRepository;
-
-    mockAuthService = {
-      enforceOrThrow: vi.fn(),
-    } as unknown as IAuthorizationService;
-
-    mockTemporalClient = {
-      createSchedule: vi.fn(),
-      pauseSchedule: vi.fn(),
-      unpauseSchedule: vi.fn(),
-      deleteSchedule: vi.fn(),
-      startWorkflow: vi.fn(),
-      executeWorkflow: vi.fn(),
-    } as unknown as ITemporalClient;
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
+    mockTemporalClient = createMockTemporalClient();
 
     deps = {
       integrationProfileRepository: mockRepository,
@@ -71,24 +58,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     useCase = new TriggerIntegrationProfileWorkflow(deps);
 
-    mockContext = {
-      principal: {
-        userId: mockUserId,
-        tenantId: mockTenantId,
-        roles: [],
-        permissions: [],
-      },
-      resolvedTenantId: mockTenantId,
-      logger: {
-        info: vi.fn(),
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-      },
-      events: {
-        add: vi.fn(),
-      },
-    } as unknown as Ctx;
+    mockContext = buildMockedContextWithSpies();
   });
 
   describe('handle', () => {
@@ -99,15 +69,15 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-12345';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.runId).toBe(mockRunId);
       expect(result.workflowId).toMatch(/^workflow-123-\d+$/);
       expect(result.message).toBe('Workflow started successfully');
-      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), mockTenantId);
+      expect(mockRepository.findById).toHaveBeenCalledWith(expect.any(UUID), tenant1Id);
       expect(mockTemporalClient.startWorkflow).toHaveBeenCalledWith(
         expect.stringMatching(/^workflow-123-\d+$/),
         'cloudPullWorkflow',
@@ -125,8 +95,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-67890';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -141,8 +111,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-11111';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       await useCase.handle(mockContext, request);
 
@@ -163,7 +133,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         id: new UUID().attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(null);
+      mockRepository.findById.mockResolvedValue(null);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow(NotFoundError);
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Integration profile not found');
@@ -172,16 +142,16 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should throw error if profile is inactive', async () => {
       const inactiveProfile = IntegrationProfile.create(
-        buildNoDataSourceProfileAttributes(mockTenantId, { isActive: false }),
-        buildEntityMetadata(mockUserId),
+        buildNoDataSourceProfileAttributes(tenant1Id, { isActive: false }),
+        buildEntityMetadata(user1Id),
       );
-      inactiveProfile.setWorkflowId('workflow-456', mockUserId);
+      inactiveProfile.setWorkflowId('workflow-456', user1Id);
 
       const request: Request = {
         id: inactiveProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(inactiveProfile);
+      mockRepository.findById.mockResolvedValue(inactiveProfile);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow(
         'Cannot trigger workflow for inactive profile',
@@ -191,15 +161,15 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should throw error if profile has no workflow configured', async () => {
       const profileWithoutWorkflow = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockTenantId, { isActive: true }),
-        buildEntityMetadata(mockUserId),
+        buildDatabaseProfileAttributes(tenant1Id, { isActive: true }),
+        buildEntityMetadata(user1Id),
       );
 
       const request: Request = {
         id: profileWithoutWorkflow.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(profileWithoutWorkflow);
+      mockRepository.findById.mockResolvedValue(profileWithoutWorkflow);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Profile does not have a workflow configured');
       expect(mockTemporalClient.startWorkflow).not.toHaveBeenCalled();
@@ -210,8 +180,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockRejectedValue(new Error('Temporal service unavailable'));
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockRejectedValue(new Error('Temporal service unavailable'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to start workflow');
       expect(mockRepository.save).not.toHaveBeenCalled();
@@ -224,8 +194,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-33333';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       await useCase.handle(mockContext, request);
 
@@ -252,8 +222,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-44444';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(mockProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       await useCase.handle(mockContext, request);
 
@@ -262,8 +232,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         expect.objectContaining({
           profileId: mockProfile.id.attributes.value,
           profileName: 'Test Profile',
-          tenantId: mockTenantId.attributes.value,
-          triggeredBy: mockUserId.attributes.value,
+          tenantId: tenant1Id.attributes.value,
+          triggeredBy: user1Id.attributes.value,
           workflowId: expect.stringMatching(/^workflow-123-\d+$/),
           runId: mockRunId,
           success: true,
@@ -273,13 +243,13 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should trigger workflow for profile with web service config', async () => {
       const webServiceProfile = IntegrationProfile.create(
-        buildWebServiceProfileAttributes(mockTenantId, {
+        buildWebServiceProfileAttributes(tenant1Id, {
           isActive: true,
           profileName: 'Web Service Profile',
         }),
-        buildEntityMetadata(mockUserId),
+        buildEntityMetadata(user1Id),
       );
-      webServiceProfile.setWorkflowId('workflow-web-789', mockUserId);
+      webServiceProfile.setWorkflowId('workflow-web-789', user1Id);
 
       const request: Request = {
         id: webServiceProfile.id.attributes.value,
@@ -287,8 +257,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       const mockRunId = 'run-55555';
 
-      vi.mocked(mockRepository.findById).mockResolvedValue(webServiceProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
+      mockRepository.findById.mockResolvedValue(webServiceProfile);
+      mockTemporalClient.startWorkflow.mockResolvedValue(mockRunId);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -302,7 +272,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         id: mockProfile.id.attributes.value,
       };
 
-      vi.mocked(mockRepository.findById).mockRejectedValue(new Error('Database connection error'));
+      mockRepository.findById.mockRejectedValue(new Error('Database connection error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to find profile');
       expect(mockTemporalClient.startWorkflow).not.toHaveBeenCalled();

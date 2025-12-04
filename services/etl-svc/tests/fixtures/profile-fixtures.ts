@@ -172,7 +172,6 @@ export const sampleMonthlyScheduleConfig: ScheduleConfig = {
 type AttributeOverrides = Partial<{
   isActive: boolean;
   targetEntityType: 'incident' | undefined;
-  shouldBatchEntities: boolean;
   profileName: string;
   scheduleType: 'interval' | 'specific_time' | 'one_time';
   scheduleConfig: ScheduleConfig;
@@ -223,7 +222,6 @@ export function buildDatabaseProfileAttributes(
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    shouldBatchEntities: overrides.shouldBatchEntities ?? false,
     profileName: overrides.profileName ?? 'Test Database Profile',
     workflowId: overrides.workflowId,
     scheduleId: overrides.scheduleId,
@@ -246,7 +244,6 @@ export function buildWebServiceProfileAttributes(
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    shouldBatchEntities: overrides.shouldBatchEntities ?? false,
     profileName: overrides.profileName ?? 'Test Web Service Profile',
     workflowId: overrides.workflowId,
     scheduleId: overrides.scheduleId,
@@ -269,7 +266,6 @@ export function buildEsriProfileAttributes(
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    shouldBatchEntities: overrides.shouldBatchEntities ?? false,
     profileName: overrides.profileName ?? 'Test ESRI Profile',
     workflowId: overrides.workflowId,
     scheduleId: overrides.scheduleId,
@@ -293,7 +289,6 @@ export function buildFileLocationProfileAttributes(
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    shouldBatchEntities: overrides.shouldBatchEntities ?? false,
     profileName: overrides.profileName ?? 'Test File Location Profile',
     workflowId: overrides.workflowId,
     scheduleId: overrides.scheduleId,
@@ -316,7 +311,6 @@ export function buildNoDataSourceProfileAttributes(
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? false,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    shouldBatchEntities: overrides.shouldBatchEntities ?? false,
     profileName: overrides.profileName ?? 'Test Profile (No Data Source)',
     workflowId: overrides.workflowId,
     scheduleId: overrides.scheduleId,
