@@ -175,6 +175,6 @@ export interface IOauth2Repository {
   createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
   updateExternalTenantPasswordPolicy(externalTenantId: string, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
-  deleteExternalTenant(tenantId: string): Promise<void>;
+  deleteExternalTenant(externalTenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
 }

@@ -707,9 +707,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async deleteExternalTenant(tenantId: string): Promise<void> {
+  async deleteExternalTenant(externalTenantId: string): Promise<void> {
     try {
-      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${externalTenantId}`, {
         method: 'DELETE',
         headers: {
           Authorization: this.config.superKey,
