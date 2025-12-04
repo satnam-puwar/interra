@@ -82,38 +82,6 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
       const data = await response.json();
 
-      // Send login notification email via FusionAuth template
-      if (
-        typeof this.config.loginNotificationTemplateId === 'string' &&
-        this.config.loginNotificationTemplateId != null &&
-        this.config.loginNotificationTemplateId.trim() !== ''
-      ) {
-        try {
-          const emailRes = await fetch(
-            `${this.config.baseUrl}/api/email/send/${this.config.loginNotificationTemplateId}`,
-            {
-              method: 'POST',
-              headers: {
-                ...(this.config.apiKey != null ? { Authorization: this.config.apiKey } : {}),
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                userIds: typeof data.userId === 'string' && data.userId.trim() !== '' ? [data.userId] : [],
-                requestData: {
-                  loginAt: new Date().toISOString(),
-                },
-              }),
-            },
-          );
-          if (!emailRes.ok) {
-            const errText = await emailRes.text();
-            console.warn(`Login email send failed: ${emailRes.status} - ${errText}`);
-          }
-        } catch (e) {
-          console.warn('Login email send threw:', e);
-        }
-      }
-
       return {
         accessToken: data.access_token,
         idToken: data.id_token,
@@ -134,7 +102,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     try {
       const decoded = jwt.decode(idToken) as Oauth2Data;
 
-      if (!decoded?.sub) {
+      if (!decoded.sub) {
         throw new UnauthorizedError('Invalid ID token: missing subject (sub) claim');
       }
 
@@ -277,7 +245,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       }
 
       // Step 2: If not found → create user
-      if (userId === null || userId === undefined || (typeof userId === 'string' && userId.trim() === '')) {
+      if (userId === undefined || (typeof userId === 'string' && userId.trim() === '')) {
         const userData = {
           user: {
             email: payload.email,
@@ -311,7 +279,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         userId = createData.user.id;
       }
 
-      if (userId === null || userId === undefined || userId.trim() === '') {
+      if (userId === undefined || userId.trim() === '') {
         throw new UnauthorizedError('Failed to resolve FusionAuth user');
       }
 
@@ -544,7 +512,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     const { maxLength: providedMaxLength, minLength } = policy;
     let maxLength: number;
 
-    if (providedMaxLength != null && providedMaxLength > 0) {
+    if (providedMaxLength > 0) {
       // If maxLength is provided, validate it's greater than minLength
       if (providedMaxLength <= minLength) {
         throw new BadValueError('Password maximum length must be greater than minimum length');
