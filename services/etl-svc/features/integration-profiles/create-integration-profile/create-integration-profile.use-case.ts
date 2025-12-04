@@ -75,6 +75,42 @@ export type Deps = {
 };
 
 /**
+ * Validate and parse time string in HH:MM format.
+ * Returns validated hour and minute, or throws BadValueError if invalid.
+ */
+const validateAndParseTime = (time: string | undefined): { hour: number; minute: number } => {
+  const defaultTime = { hour: 0, minute: 0 };
+
+  if (time === undefined || time === '') {
+    return defaultTime;
+  }
+
+  const timePattern = /^(\d{1,2}):(\d{1,2})$/;
+  const match = time.match(timePattern);
+
+  if (!match) {
+    throw new BadValueError(`Invalid time format: "${time}". Expected format is HH:MM (e.g., "09:30" or "14:00")`);
+  }
+
+  const hour = parseInt(match[1], 10);
+  const minute = parseInt(match[2], 10);
+
+  if (!Number.isFinite(hour) || !Number.isFinite(minute)) {
+    throw new BadValueError(`Invalid time values in "${time}": could not parse hour or minute as numbers`);
+  }
+
+  if (hour < 0 || hour > 23) {
+    throw new BadValueError(`Invalid hour value ${hour} in time "${time}". Hour must be between 0 and 23`);
+  }
+
+  if (minute < 0 || minute > 59) {
+    throw new BadValueError(`Invalid minute value ${minute} in time "${time}". Minute must be between 0 and 59`);
+  }
+
+  return { hour, minute };
+};
+
+/**
  * Validate and build schedule union from request.
  * Throws BadValueError if scheduleConfig is missing when scheduleType requires it.
  */
@@ -134,8 +170,7 @@ const convertScheduleToTemporal = (
     logger.info('Converted interval schedule', { intervalSeconds: result.intervalSeconds });
   } else if (scheduleType === 'specific_time') {
     const freq = scheduleConfig.frequency ?? 'daily';
-    const time = scheduleConfig.time ?? '00:00';
-    const [hour, minute] = time.split(':').map(Number);
+    const { hour, minute } = validateAndParseTime(scheduleConfig.time);
 
     switch (freq) {
       case 'daily':
@@ -152,7 +187,7 @@ const convertScheduleToTemporal = (
         break;
       }
     }
-    logger.info('Converted specific_time schedule', { cronSchedule: result.cronSchedule });
+    logger.info('Converted specific_time schedule', { cronSchedule: result.cronSchedule, hour, minute });
   }
 
   return result;
@@ -164,12 +199,13 @@ const convertScheduleToTemporal = (
 const createTemporalSchedule = async (
   profile: IntegrationProfile,
   temporalClient: ITemporalClient,
+  integrationProfileRepository: IIntegrationProfileRepository,
   principal: { userId: UUID },
   logger: {
     info: (msg: string, meta?: Record<string, unknown>) => void;
     error: (msg: string, meta?: Record<string, unknown>) => void;
   },
-): Promise<{ workflowId: string; scheduleId: string; scheduleCreated: boolean }> => {
+): Promise<{ workflowId: string; scheduleId: string; scheduleCreated: boolean; error?: string }> => {
   const hasSchedule = profile.attributes.scheduleType !== undefined;
   const workflowId = `workflow-${profile.id.attributes.value}`;
   const scheduleId = `schedule-${profile.id.attributes.value}`;
@@ -222,13 +258,30 @@ const createTemporalSchedule = async (
     profile.setScheduleId(scheduleId, principal.userId);
     return { workflowId, scheduleId, scheduleCreated: true };
   } catch (error) {
-    logger.error('Failed to create Temporal schedule', {
-      error: error instanceof Error ? error.message : String(error),
+    const errorMessage = error instanceof Error ? error.message : String(error);
+
+    logger.error('Failed to create Temporal schedule, deactivating profile', {
+      error: errorMessage,
       scheduleId,
       workflowId,
       profileId: profile.id.attributes.value,
     });
-    return { workflowId, scheduleId, scheduleCreated: false };
+
+    // Mark the profile as inactive since we couldn't create the schedule
+    try {
+      profile.deactivate(principal.userId);
+      await integrationProfileRepository.save(profile);
+      logger.info('Profile deactivated after schedule creation failure', {
+        profileId: profile.id.attributes.value,
+      });
+    } catch (updateError) {
+      logger.error('Failed to deactivate profile after schedule creation failure', {
+        error: updateError instanceof Error ? updateError.message : String(updateError),
+        profileId: profile.id.attributes.value,
+      });
+    }
+
+    return { workflowId, scheduleId, scheduleCreated: false, error: errorMessage };
   }
 };
 
@@ -339,11 +392,25 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         const { scheduleCreated: created } = await createTemporalSchedule(
           savedProfile,
           temporalClient,
+          integrationProfileRepository,
           principal,
           logger,
         );
-        savedProfile = await integrationProfileRepository.save(savedProfile);
         scheduleCreated = created;
+
+        // Re-fetch the profile to get the latest state (may have been deactivated on failure)
+        if (scheduleCreated) {
+          savedProfile = await integrationProfileRepository.save(savedProfile);
+        } else {
+          // Profile was deactivated by createTemporalSchedule on failure, re-fetch it
+          const updatedProfile = await integrationProfileRepository.findById(
+            savedProfile.id,
+            savedProfile.attributes.tenantId,
+          );
+          if (updatedProfile) {
+            savedProfile = updatedProfile;
+          }
+        }
       }
 
       // Step 5: Publish event
