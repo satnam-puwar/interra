@@ -1452,7 +1452,9 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).resolves.toBeUndefined();
+      await expect(
+        repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy),
+      ).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -1492,7 +1494,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
@@ -1520,7 +1522,7 @@ describe('ExternalAuthRepository', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
           message: 'Password maximum length must be greater than minimum length',
@@ -1548,7 +1550,7 @@ describe('ExternalAuthRepository', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
           message: 'Password maximum length must be greater than minimum length',
@@ -1580,7 +1582,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
@@ -1610,7 +1612,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);

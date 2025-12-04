@@ -173,7 +173,7 @@ export interface IOauth2Repository {
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
   createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
-  updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void>;
+  updateExternalTenantPasswordPolicy(externalTenantId: string, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(tenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;

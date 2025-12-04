@@ -37,7 +37,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       uri: `tenant/${tenantId.attributes.value}/tenant`,
     });
 
-    if (payload.maxLength !== undefined && payload.maxLength <= payload.minLength)
+    if (payload.maxLength <= payload.minLength)
       throw new BadValueError('Password maximum length must be greater than minimum length');
 
     if (
@@ -67,22 +67,17 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     )
       throw new BadValueError('Maximum validity days of a password must be greater than minimum validity days');
 
-    // If maxLength is not provided, use a safe default greater than minLength
-    // Use 256 as a reasonable upper limit, but ensure it's > minLength
-    const maxLength = payload.maxLength ?? Math.max(payload.minLength + 1, 256);
-
     // Sync password policy to FusionAuth FIRST to ensure it succeeds before updating DB
     const tenant = await this._tenantRepository.getById(tenantId);
     if (!tenant) {
       throw new NotFoundError('Tenant not found');
     }
 
-    const { externalAuthId } = tenant.attributes;
-    if (externalAuthId !== null && externalAuthId !== '') {
+    if (tenant.attributes.externalAuthId) {
       // Sync to FusionAuth first - if this fails, we don't update our DB
-      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(new UUID(externalAuthId), {
+      await this._externalAuthRepository.updateExternalTenantPasswordPolicy(tenant.attributes.externalAuthId, {
         minLength: payload.minLength,
-        maxLength,
+        maxLength: payload.maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,
@@ -102,7 +97,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
     const result = await this._passwordPolicyRepo.save(
       {
         minLength: payload.minLength,
-        maxLength,
+        maxLength: payload.maxLength,
         requireUppercase: payload.requireUppercase,
         requireLowercase: payload.requireLowercase,
         requireNumber: payload.requireNumber,

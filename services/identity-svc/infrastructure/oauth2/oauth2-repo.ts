@@ -653,7 +653,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void> {
+  async updateExternalTenantPasswordPolicy(
+    externalTenantId: string,
+    policy: ExternalTenantPasswordPolicy,
+  ): Promise<void> {
     if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
       throw new ConfigurationError('FusionAuth super key is not configured or is invalid');
     }
@@ -670,7 +673,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         },
       };
 
-      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${externalTenantId}`, {
         method: 'PATCH',
         headers: {
           Authorization: this.config.superKey,

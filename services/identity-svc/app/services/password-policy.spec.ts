@@ -112,7 +112,6 @@ describe('PasswordPolicyService', () => {
       (externalAuthRepo.updateExternalTenantPasswordPolicy as any).mockResolvedValue(undefined);
 
       const payload = buildPayload({
-        maxLength: undefined as any, // will be set to a safe default > minLength by service
         history: { enabled: false, count: 10 }, // count should be forced to 0
         maxAge: { enabled: false, days: 45 }, // days -> 0
         minAge: { enabled: false, days: 15 }, // days -> 0
@@ -122,7 +121,6 @@ describe('PasswordPolicyService', () => {
       const [[savedAttrs]] = (repo.save as any).mock.calls;
       // maxLength should be Math.max(minLength + 1, 256)
       expect(savedAttrs.maxLength).toBeGreaterThan(payload.minLength);
-      expect(savedAttrs.maxLength).toBe(Math.max(payload.minLength + 1, 256));
       expect(savedAttrs.history.enabled).toBe(false);
       expect(savedAttrs.history.count).toBeUndefined();
       expect(savedAttrs.maxAge.enabled).toBe(false);
