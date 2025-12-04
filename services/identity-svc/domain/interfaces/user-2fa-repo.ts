@@ -1,11 +1,15 @@
 import type {
-  UserActivate2FaRequest,
-  User2FaRequest,
-  UserDeactivate2FaRequest,
+  User2FaActivateRequest,
+  User2FaDeactivateRequest,
+  Send2FaCodeResponse,
+  Activate2FaResponse,
+  UserCodeRequest,
 } from '@domain/interfaces/user-2fa-service';
+import type { UUID } from '@intterra/shared-domain/value-objects';
 
 export interface IUser2FaRepository {
-  send2FaCode(body: User2FaRequest): Promise<string>;
-  activate2Fa(body: UserActivate2FaRequest): Promise<object>;
-  deactivate2Fa(body: UserDeactivate2FaRequest): Promise<string>;
+  sendEmailCode(body: UserCodeRequest): Promise<Send2FaCodeResponse>;
+  generateTotpSecret(tenantId: UUID): Promise<Send2FaCodeResponse>;
+  activate2Fa(body: User2FaActivateRequest): Promise<Activate2FaResponse>;
+  deactivate2Fa(body: User2FaDeactivateRequest): Promise<string>;
 }

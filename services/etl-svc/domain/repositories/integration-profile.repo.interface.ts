@@ -4,7 +4,7 @@ import type { IntegrationProfile } from '../entities/integration-profile.entity'
 export interface IntegrationProfileSearchCriteria {
   page?: number;
   limit?: number;
-  type?: string;
+  type?: IntegrationProfile['attributes']['type'];
   isActive?: boolean;
   tenantIds?: UUID[];
 }

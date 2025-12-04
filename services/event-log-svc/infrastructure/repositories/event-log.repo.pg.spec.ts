@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { EventLogDatabase } from '../database/database';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgEventLogRepository } from './event-log.repo.pg';
+import { user1Id } from '@src/tests/fixtures';
 
 describe('PgEventLogRepository', () => {
   let db: Kysely<EventLogDatabase>;
@@ -50,8 +51,8 @@ describe('PgEventLogRepository', () => {
   describe('create', () => {
     it('should create an event log entry', async () => {
       const request = {
-        userId: new UUID().attributes.value,
-        tenantId: testTenantId.attributes.value,
+        userId: user1Id,
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test', value: 42 },
@@ -62,18 +63,18 @@ describe('PgEventLogRepository', () => {
       const result = await repository.create(request);
 
       expect(result.id).toBeDefined();
-      expect(result.userId).toBe(request.userId);
-      expect(result.tenantId).toBe(request.tenantId);
-      expect(result.service).toBe(request.service);
-      expect(result.eventType).toBe(request.eventType);
+      expect(result.userId).toEqual(request.userId);
+      expect(result.tenantId).toEqual(request.tenantId);
+      expect(result.service).toEqual(request.service);
+      expect(result.eventType).toEqual(request.eventType);
       expect(result.eventData).toEqual(request.eventData);
       expect(result.createdAt).toBeInstanceOf(Date);
     });
 
     it('should create event with optional fields', async () => {
       const request = {
-        userId: new UUID().attributes.value,
-        tenantId: testTenantId.attributes.value,
+        userId: new UUID(),
+        tenantId: testTenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { action: 'test' },
@@ -95,8 +96,8 @@ describe('PgEventLogRepository', () => {
 
     it('should create event without eventData', async () => {
       const request = {
-        userId: new UUID().attributes.value,
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        userId: new UUID(),
+        tenantId: mockPrincipal.tenantId,
         service: 'identity-svc',
         eventType: 'user.logout',
         // No eventData
@@ -117,8 +118,8 @@ describe('PgEventLogRepository', () => {
     it('should find event by id with tenant isolation', async () => {
       // Create test event
       const request = {
-        userId: new UUID().attributes.value,
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        userId: user1Id,
+        tenantId: mockPrincipal.tenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { test: true },
@@ -132,12 +133,12 @@ describe('PgEventLogRepository', () => {
       const found = await repository.findById(created.id, mockPrincipal.tenantId);
 
       expect(found).toBeDefined();
-      expect(found!.id).toBe(created.id);
-      expect(found!.tenantId).toBe(mockPrincipal.tenantId.attributes.value);
+      expect(found?.id).toEqual(created.id);
+      expect(found?.tenantId).toEqual(request.tenantId);
     });
 
     it('should return null for non-existent event', async () => {
-      const result = await repository.findById(new UUID().attributes.value, mockPrincipal.tenantId);
+      const result = await repository.findById(new UUID(), mockPrincipal.tenantId);
       expect(result).toBeNull();
     });
 
@@ -147,8 +148,8 @@ describe('PgEventLogRepository', () => {
 
       // Create event with different tenant
       const request = {
-        userId: otherUserId.attributes.value,
-        tenantId: otherTenantId.attributes.value,
+        userId: otherUserId,
+        tenantId: otherTenantId,
         service: 'test-service',
         eventType: 'test.event',
         eventData: { test: true },
@@ -169,8 +170,8 @@ describe('PgEventLogRepository', () => {
       // Create some test events
       const events = [
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event1',
           eventData: { test: 1 },
@@ -178,8 +179,8 @@ describe('PgEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-2',
           eventType: 'test.event2',
           eventData: { test: 2 },
@@ -187,8 +188,8 @@ describe('PgEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event3',
           eventData: { test: 3 },
@@ -205,7 +206,7 @@ describe('PgEventLogRepository', () => {
 
     it('should find events with basic criteria', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         limit: 10,
         sortOrder: 'desc' as const,
       };
@@ -214,12 +215,14 @@ describe('PgEventLogRepository', () => {
 
       expect(result.data).toHaveLength(3);
       expect(result.pagination.hasMore).toBe(false);
-      expect(result.data.every(event => event.tenantId === mockPrincipal.tenantId.attributes.value)).toBe(true);
+      expect(
+        result.data.every(event => event.tenantId.attributes.value === mockPrincipal.tenantId.attributes.value),
+      ).toBe(true);
     });
 
     it('should filter by service', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         service: 'service-1',
         limit: 10,
         sortOrder: 'desc' as const,
@@ -233,7 +236,7 @@ describe('PgEventLogRepository', () => {
 
     it('should filter by event type', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         eventType: 'test.event1',
         limit: 10,
         sortOrder: 'desc' as const,
@@ -247,7 +250,7 @@ describe('PgEventLogRepository', () => {
 
     it('should handle pagination with limit', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         limit: 2,
         sortOrder: 'desc' as const,
       };
@@ -265,8 +268,8 @@ describe('PgEventLogRepository', () => {
       // Create test events for aggregation
       const events = [
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event1',
           eventData: {},
@@ -274,8 +277,8 @@ describe('PgEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-1',
           eventType: 'test.event2',
           eventData: {},
@@ -283,8 +286,8 @@ describe('PgEventLogRepository', () => {
           createdBy: 'test-service',
         },
         {
-          userId: new UUID().attributes.value,
-          tenantId: mockPrincipal.tenantId.attributes.value,
+          userId: new UUID(),
+          tenantId: mockPrincipal.tenantId,
           service: 'service-2',
           eventType: 'test.event1',
           eventData: {},
@@ -300,7 +303,7 @@ describe('PgEventLogRepository', () => {
 
     it('should handle service summary aggregation', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         aggregationType: 'service_summary' as const,
         fromDate: new Date('2025-01-01T00:00:00Z'),
         toDate: new Date('2025-01-01T23:59:59Z'),
@@ -317,7 +320,7 @@ describe('PgEventLogRepository', () => {
 
     it('should handle event type summary aggregation', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         aggregationType: 'event_type_summary' as const,
         fromDate: new Date('2025-01-01T00:00:00Z'),
         toDate: new Date('2025-01-01T23:59:59Z'),
@@ -333,7 +336,7 @@ describe('PgEventLogRepository', () => {
 
     it('should throw error for unsupported aggregation type', async () => {
       const criteria = {
-        tenantId: mockPrincipal.tenantId.attributes.value,
+        tenantId: mockPrincipal.tenantId,
         aggregationType: 'unsupported' as any,
         fromDate: new Date(),
         toDate: new Date(),

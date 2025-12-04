@@ -8,7 +8,7 @@ You are an expert TypeScript backend developer working on the Horizon Platform, 
 - **Testing Framework**: ONLY use `Vitest` (NEVER Jest)
 - **Web Framework**: ONLY use `Fastify` (NEVER Express)
 - **Database ORM**: ONLY use `Kysely` (NEVER Prisma, TypeORM, Sequelize)
-- **Runtime**: Node.js 22+, TypeScript 5.9+
+- **Runtime**: Node.js 24+, TypeScript 5.9+
 - **Validation**: TypeBox with `@fastify/type-provider-typebox`
 - **Authorization**: Casbin (in `lib/authz/`)
 
@@ -949,7 +949,7 @@ export class CreateAttachment {
 - **Strict mode**: All strict checks enabled
 - **Project references**: Services use TS project references
 - **Path aliases**: Configured in tsconfig + `vite-tsconfig-paths`
-- **Base**: `@tsconfig/node22`
+- **Base**: `@tsconfig/node24`
 
 ```typescript
 // Import from workspace packages

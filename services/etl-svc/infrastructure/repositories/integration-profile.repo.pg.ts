@@ -1,33 +1,29 @@
-import { BadValueError } from '@intterra/errors';
+import { BadValueError, ConfigurationError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import * as Iron from '@hapi/iron';
 import type { Kysely } from 'kysely';
-import type {
-  IntegrationProfileType,
-  TargetEntityType,
-  DataSourceType,
-  ScheduleType,
-} from '@domain/entities/integration-profile.entity';
+import type { DataSourceUnion, ScheduleUnion } from '@domain/entities/integration-profile.entity';
 import {
   IntegrationProfile,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
   type FileLocationConfig,
-  type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
-import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 import type {
   IIntegrationProfileRepository,
   PaginatedResult,
   IntegrationProfileSearchCriteria,
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { ETLDatabase, IntegrationProfileRow } from '../database/database';
-import {
-  encryptConfigCredentials,
-  decryptConfigCredentials,
-  encryptDatabaseConfig,
-  decryptDatabaseConfig,
-} from '../utils/encryption';
+
+/** Check if a value is an Iron-sealed token */
+const isSealed = (value: string): boolean => value.startsWith('Fe26.');
+
+type SealedDatabaseConfig = Omit<DatabaseConfig, 'password'> & { password: string };
+type SealedWebServiceConfig = Omit<WebServiceConfig, 'credentials'> & { credentials?: string | undefined };
+type SealedESRIConfig = Omit<ESRIConfig, 'credentials'> & { credentials?: string | undefined };
+type SealedFileLocationConfig = Omit<FileLocationConfig, 'credentials'> & { credentials: string };
 
 export class PgIntegrationProfileRepository implements IIntegrationProfileRepository {
   constructor(
@@ -36,10 +32,12 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   ) {
     // Fail-fast validation: reject empty or weak encryption keys
     if (!encryptionKey || encryptionKey.trim() === '') {
-      throw new Error('Encryption key cannot be empty. Service cannot start with invalid encryption configuration.');
+      throw new ConfigurationError(
+        'Encryption key cannot be empty. Service cannot start with invalid encryption configuration.',
+      );
     }
     if (encryptionKey.length < 32) {
-      throw new Error(
+      throw new ConfigurationError(
         `Encryption key must be at least 32 characters for adequate security (current length: ${encryptionKey.length}). ` +
           'Service cannot start with weak encryption key.',
       );
@@ -59,21 +57,50 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       }
     }
 
-    // Encrypt configs before saving
-    const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
-      entity.attributes.dbConfig
-        ? encryptDatabaseConfig(entity.attributes.dbConfig, this.encryptionKey)
-        : Promise.resolve(null),
-      entity.attributes.webServiceConfig
-        ? encryptConfigCredentials(entity.attributes.webServiceConfig, this.encryptionKey)
-        : Promise.resolve(null),
-      entity.attributes.esriConfig
-        ? encryptConfigCredentials(entity.attributes.esriConfig, this.encryptionKey)
-        : Promise.resolve(null),
-      entity.attributes.fileLocationConfig
-        ? encryptConfigCredentials(entity.attributes.fileLocationConfig, this.encryptionKey)
-        : Promise.resolve(null),
-    ]);
+    // Extract and encrypt the appropriate config based on dataSourceType
+    const { dataSourceType, dataSourceConfig: config } = entity.attributes;
+    let dbConfig: SealedDatabaseConfig | null = null;
+    let webServiceConfig: SealedWebServiceConfig | null = null;
+    let esriConfig: SealedESRIConfig | null = null;
+    let fileLocationConfig: SealedFileLocationConfig | null = null;
+
+    if (dataSourceType !== undefined) {
+      switch (dataSourceType) {
+        case 'database': {
+          // Encrypt password field directly
+          const encryptedPassword = await Iron.seal(config.password, this.encryptionKey, Iron.defaults);
+          dbConfig = { ...config, password: encryptedPassword };
+          break;
+        }
+        case 'web_service': {
+          // Encrypt entire credentials object if present
+          if (config.credentials) {
+            const encryptedCredentials = await Iron.seal(config.credentials, this.encryptionKey, Iron.defaults);
+            webServiceConfig = { ...config, credentials: encryptedCredentials };
+          } else {
+            webServiceConfig = { ...config, credentials: undefined };
+          }
+          break;
+        }
+        case 'esri_service': {
+          // Encrypt entire credentials object if present
+          if (config.credentials) {
+            const encryptedCredentials = await Iron.seal(config.credentials, this.encryptionKey, Iron.defaults);
+            esriConfig = { ...config, credentials: encryptedCredentials };
+          } else {
+            esriConfig = { ...config, credentials: undefined };
+          }
+          break;
+        }
+        case 'file_location': {
+          // Encrypt entire credentials object
+          const encryptedCredentials = await Iron.seal(config.credentials, this.encryptionKey, Iron.defaults);
+          // Cast credentials to string as that's what we store (Iron token)
+          fileLocationConfig = { ...config, credentials: encryptedCredentials };
+          break;
+        }
+      }
+    }
 
     const result = existing
       ? await this.db
@@ -84,7 +111,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
             targetEntityType: entity.attributes.targetEntityType ?? null,
             shouldBatchEntities: entity.attributes.shouldBatchEntities,
             profileName: entity.attributes.profileName ?? null,
-            dataSourceType: entity.attributes.dataSourceType ?? null,
+            dataSourceType: dataSourceType ?? null,
             dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
             webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
             esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
@@ -92,8 +119,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
             scheduleType: entity.attributes.scheduleType ?? null,
             scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
             fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
-            temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
-            temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
+            workflowId: entity.attributes.workflowId ?? null,
+            scheduleId: entity.attributes.scheduleId ?? null,
             updatedAt: entity.updatedAt,
             updatedBy: entity.updatedBy.attributes.value,
             isDeleted: entity.isDeleted,
@@ -112,7 +139,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
             targetEntityType: entity.attributes.targetEntityType ?? null,
             shouldBatchEntities: entity.attributes.shouldBatchEntities,
             profileName: entity.attributes.profileName ?? null,
-            dataSourceType: entity.attributes.dataSourceType ?? null,
+            dataSourceType: dataSourceType ?? null,
             dbConfig: dbConfig ? JSON.stringify(dbConfig) : null,
             webServiceConfig: webServiceConfig ? JSON.stringify(webServiceConfig) : null,
             esriConfig: esriConfig ? JSON.stringify(esriConfig) : null,
@@ -120,8 +147,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
             scheduleType: entity.attributes.scheduleType ?? null,
             scheduleConfig: entity.attributes.scheduleConfig ? JSON.stringify(entity.attributes.scheduleConfig) : null,
             fieldMappings: entity.attributes.fieldMappings ? JSON.stringify(entity.attributes.fieldMappings) : null,
-            temporalWorkflowId: entity.attributes.temporalWorkflowId ?? null,
-            temporalScheduleId: entity.attributes.temporalScheduleId ?? null,
+            workflowId: entity.attributes.workflowId ?? null,
+            scheduleId: entity.attributes.scheduleId ?? null,
             createdAt: entity.createdAt,
             updatedAt: entity.updatedAt,
             createdBy: entity.createdBy.attributes.value,
@@ -158,7 +185,7 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
     }
 
     if (type !== undefined) {
-      query = query.where('type', '=', type as IntegrationProfile['attributes']['type']);
+      query = query.where('type', '=', type);
     }
 
     if (isActive !== undefined) {
@@ -179,37 +206,100 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
   }
 
   private async mapToEntity(row: IntegrationProfileRow): Promise<IntegrationProfile> {
-    const [dbConfig, webServiceConfig, esriConfig, fileLocationConfig] = await Promise.all([
-      row.dbConfig ? decryptDatabaseConfig(row.dbConfig as DatabaseConfig, this.encryptionKey) : Promise.resolve(null),
-      row.webServiceConfig
-        ? decryptConfigCredentials(row.webServiceConfig as WebServiceConfig, this.encryptionKey)
-        : Promise.resolve(null),
-      row.esriConfig
-        ? decryptConfigCredentials(row.esriConfig as ESRIConfig, this.encryptionKey)
-        : Promise.resolve(null),
-      row.fileLocationConfig
-        ? decryptConfigCredentials(row.fileLocationConfig as FileLocationConfig, this.encryptionKey)
-        : Promise.resolve(null),
-    ]);
+    // Build the data source union based on dataSourceType
+    let dataSourceUnion: DataSourceUnion;
+    const { dataSourceType } = row;
+
+    if (dataSourceType === null) {
+      dataSourceUnion = {};
+    } else {
+      switch (dataSourceType) {
+        case 'database': {
+          if (row.dbConfig) {
+            const config = row.dbConfig;
+            // Decrypt password if it's sealed
+            const password =
+              typeof config.password === 'string' && isSealed(config.password)
+                ? await Iron.unseal(config.password, this.encryptionKey, Iron.defaults)
+                : config.password;
+            dataSourceUnion = { dataSourceType: 'database', dataSourceConfig: { ...config, password } };
+          } else {
+            dataSourceUnion = {};
+          }
+          break;
+        }
+        case 'web_service': {
+          if (row.webServiceConfig) {
+            const config = row.webServiceConfig;
+            // Decrypt credentials if sealed
+            const credentials =
+              typeof config.credentials === 'string' && isSealed(config.credentials)
+                ? await Iron.unseal(config.credentials, this.encryptionKey, Iron.defaults)
+                : config.credentials;
+            const dataSourceConfig = credentials !== undefined ? { ...config, credentials } : config;
+            dataSourceUnion = { dataSourceType: 'web_service', dataSourceConfig };
+          } else {
+            dataSourceUnion = {};
+          }
+          break;
+        }
+        case 'esri_service': {
+          if (row.esriConfig) {
+            const config = row.esriConfig;
+            // Decrypt credentials if sealed
+            const credentials =
+              typeof config.credentials === 'string' && isSealed(config.credentials)
+                ? await Iron.unseal(config.credentials, this.encryptionKey, Iron.defaults)
+                : config.credentials;
+            const dataSourceConfig = credentials !== undefined ? { ...config, credentials } : config;
+            dataSourceUnion = { dataSourceType: 'esri_service', dataSourceConfig };
+          } else {
+            dataSourceUnion = {};
+          }
+          break;
+        }
+        case 'file_location': {
+          if (row.fileLocationConfig) {
+            const config = row.fileLocationConfig;
+            // Decrypt credentials if sealed
+            const credentials =
+              typeof config.credentials === 'string' && isSealed(config.credentials)
+                ? await Iron.unseal(config.credentials, this.encryptionKey, Iron.defaults)
+                : config.credentials;
+            // Cast to FileLocationConfig since we're restoring the original credentials type
+            const dataSourceConfig = { ...config, credentials };
+            dataSourceUnion = { dataSourceType: 'file_location', dataSourceConfig };
+          } else {
+            dataSourceUnion = {};
+          }
+          break;
+        }
+      }
+    }
+
+    // Build the schedule union based on scheduleType
+    let scheduleUnion: ScheduleUnion;
+    const { scheduleType, scheduleConfig } = row;
+
+    if (scheduleType === null || scheduleConfig === null) {
+      scheduleUnion = {};
+    } else {
+      scheduleUnion = { scheduleType, scheduleConfig };
+    }
 
     return IntegrationProfile.create(
       {
         tenantId: new UUID(row.tenantId),
-        type: row.type as IntegrationProfileType,
+        type: row.type,
         isActive: row.isActive,
-        targetEntityType: (row.targetEntityType as TargetEntityType | null) ?? null,
+        targetEntityType: row.targetEntityType ?? undefined,
         shouldBatchEntities: row.shouldBatchEntities,
-        profileName: row.profileName,
-        dataSourceType: row.dataSourceType as DataSourceType | null,
-        dbConfig,
-        webServiceConfig,
-        esriConfig,
-        fileLocationConfig,
-        scheduleType: row.scheduleType as ScheduleType | null,
-        scheduleConfig: row.scheduleConfig as ScheduleConfig | null,
-        fieldMappings: row.fieldMappings as FieldMappingsConfig | null,
-        temporalWorkflowId: row.temporalWorkflowId,
-        temporalScheduleId: row.temporalScheduleId,
+        profileName: row.profileName ?? undefined,
+        ...dataSourceUnion,
+        ...scheduleUnion,
+        fieldMappings: row.fieldMappings ?? undefined,
+        workflowId: row.workflowId ?? undefined,
+        scheduleId: row.scheduleId ?? undefined,
       },
       {
         id: new UUID(row.id),

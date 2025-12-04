@@ -76,10 +76,14 @@ services/etl-svc/
 │
 ├── features/                           # Business features
 │   ├── health/                         # Health check endpoints
-│   │   ├── check-health/
-│   │   │   ├── check-health.route.ts
-│   │   │   ├── check-health.schema.ts
-│   │   │   └── check-health.use-case.ts
+│   │   ├── get-liveliness/
+│   │   │   ├── get-liveliness.route.ts
+│   │   │   ├── get-liveliness.schema.ts
+│   │   │   └── get-liveliness.use-case.ts
+│   │   ├── get-ready/
+│   │   │   ├── get-ready.route.ts
+│   │   │   ├── get-ready.schema.ts
+│   │   │   └── get-ready.use-case.ts
 │   │   └── routes.ts
 │   └── use-cases.ts                    # Use case registry
 │
@@ -88,18 +92,16 @@ services/etl-svc/
 │   │   ├── database.ts                     # Kysely setup
 │   │   ├── db-testcontainer.ts             # Test container setup
 │   │   ├── migrations/
-│   │   │   └── V20251127.1__init.sql       # Initial schema
+│   │   │   ├── V20251127.1__init.sql               # Initial schema
+│   │   │   └── V20251127.2__integration_profiles.sql  # Integration profiles table
 │   │   └── schemas/
 │   │       ├── base-entity-table.ts
 │   │       └── integration-profile.schema.ts
 │   ├── repositories/
 │   │   ├── integration-profile.repo.pg.ts
 │   │   └── integration-profile.repo.pg.spec.ts  # Integration tests
-│   ├── temporal/
-│   │   └── temporal-client.service.ts
-│   └── utils/
-│       ├── encryption.ts                   # Credential encryption/decryption
-│       └── encryption.spec.ts
+│   └── temporal/
+│       └── temporal-client.service.ts
 │
 ├── bootstrap.ts                        # Dependency injection and mediator setup
 ├── config.ts                           # Configuration management
@@ -156,9 +158,9 @@ The central entity that defines how data is extracted, transformed, and loaded:
     }
   ],
   
-  // Temporal workflow integration
-  temporalWorkflowId?: string,
-  temporalScheduleId?: string
+  // Workflow integration
+  workflowId?: string,
+  scheduleId?: string
 }
 ```
 

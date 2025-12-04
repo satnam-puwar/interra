@@ -187,13 +187,13 @@ export interface EventContext {
   /** Service name that generated the event (required) */
   service: string;
   /** Optional correlation ID for tracing related events */
-  correlationId?: string;
+  correlationId?: string | undefined;
   /** Optional session ID */
-  sessionId?: string;
+  sessionId?: string | undefined;
   /** Optional IP address of the user */
-  ipAddress?: string;
+  ipAddress?: string | undefined;
   /** Optional user agent string */
-  userAgent?: string;
+  userAgent?: string | undefined;
   /** ISO 8601 timestamp when the event occurred (defaults to current time) */
   occurredAt?: string;
 }
