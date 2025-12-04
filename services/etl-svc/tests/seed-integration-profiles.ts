@@ -24,30 +24,49 @@
 
 import { config as loadDotenv } from 'dotenv';
 import { resolve } from 'node:path';
+import {
+  sampleDbConfig,
+  sampleMySqlConfig,
+  sampleMssqlConfig,
+  sampleOracleConfig,
+  sampleWebServiceConfig,
+  sampleEsriConfig,
+  sampleScheduleConfig,
+  sampleHourlyScheduleConfig,
+  sampleDailyScheduleConfig,
+  sampleWeeklyScheduleConfig,
+} from './fixtures/profile-fixtures';
+import type {
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+} from '../domain/entities/integration-profile.entity';
 
 // Load .env from the service directory
-loadDotenv({ path: resolve(__dirname, '.env') });
+loadDotenv({ path: resolve(__dirname, '..', '.env') });
 
 const ETL_SERVICE_URL = process.env.ETL_SERVICE_URL || 'http://localhost:3010';
 // Use tenant from JWT token to ensure profiles are visible in admin UI
 const DEFAULT_TENANT_ID = '09260c17-f601-4ae6-93d2-a37fb2d61841';
 
+type DataSourceConfig = DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig;
+
 interface CreateProfileRequest {
   type: 'cloud_pull';
   tenantId?: string;
   isActive: boolean;
-  targetService?: string;
+  targetEntityType?: 'incident';
+  shouldBatchEntities?: boolean;
   profileName?: string;
-  dataSourceType?: string;
-  dbConfig?: any;
-  webServiceConfig?: any;
-  esriConfig?: any;
-  fileLocationConfig?: any;
-  scheduleType?: string;
-  scheduleConfig?: any;
+  dataSourceType?: 'database' | 'web_service' | 'esri_service' | 'file_location';
+  dataSourceConfig?: DataSourceConfig;
+  scheduleType?: 'interval' | 'specific_time' | 'one_time';
+  scheduleConfig?: ScheduleConfig;
 }
 
-async function createProfile(profile: CreateProfileRequest): Promise<any> {
+async function createProfile(profile: CreateProfileRequest): Promise<{ profile: { id: string; profileName: string } }> {
   const JWT_TOKEN =
     process.env.JWT_TOKEN ||
     'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiIyOTg3OTM3Ni0yNjhiLTRkYzEtYThhNS1jYTZlYmFjMTIxY2IiLCJ1c2VySWQiOiI2ZTIzMzhmNy00OTExLTRhYmUtOGYyMy1jZThlMmY5MDk3MjUiLCJleHRlcm5hbEF1dGhVc2VySWQiOiJkMTQ0NTE0Yy0xMWI0LTQ2YjItYmI0NC05ZDM0ZDNjNTQ0NDYiLCJlbWFpbCI6InJvbWFuLnNtZXRhbmluQGl2ZWx1bS5jb20iLCJpYXQiOjE3NjM5NjAzMTYsInRlbmFudElkIjoiMDkyNjBjMTctZjYwMS00YWU2LTkzZDItYTM3ZmIyZDYxODQxIiwicm9sZXMiOltdLCJleHAiOjE3NjM5ODkxMTZ9._1YuM_JE6G6zCDrIMCarDrOdEYnRJ1ywDzSq_0K5NJM';
@@ -67,7 +86,7 @@ async function createProfile(profile: CreateProfileRequest): Promise<any> {
     throw new Error(`Failed to create profile: ${response.status} ${error}`);
   }
 
-  return response.json();
+  return response.json() as Promise<{ profile: { id: string; profileName: string } }>;
 }
 
 async function main(): Promise<void> {
@@ -80,19 +99,21 @@ async function main(): Promise<void> {
   console.log(`📍 Tenant ID: ${tenantId}`);
   console.log(`🔗 API URL: ${ETL_SERVICE_URL}`);
 
-  const profiles = [];
+  const profiles: Array<{ profile: { id: string; profileName: string } }> = [];
 
-  // 1. NIFS - National Incident Features
-  console.log('Creating: NIFS - National Incident Features');
+  // 1. NIFS - National Incident Features (ESRI)
+  console.log('\nCreating: NIFS - National Incident Features');
   const nifsProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    targetService: 'incident',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'NIFS - National Incident Features',
     dataSourceType: 'esri_service',
-    esriConfig: {
+    dataSourceConfig: {
       serviceUrl: 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/NIFS/FeatureServer',
+      layerId: 0,
       credentials: {
         username: 'demo-user',
         password: 'demo-password',
@@ -101,7 +122,7 @@ async function main(): Promise<void> {
         pageSize: 1000,
         maxPages: 100,
       },
-    },
+    } satisfies ESRIConfig,
     scheduleType: 'interval',
     scheduleConfig: {
       intervalValue: 15,
@@ -116,16 +137,13 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test PostgreSQL - Recent Entities (Query)',
     dataSourceType: 'database',
-    dbConfig: {
-      dbType: 'postgresql',
+    dataSourceConfig: {
+      ...sampleDbConfig,
       host: 'test-postgres',
-      port: 5432,
-      database: 'test_db',
-      username: 'test_admin',
-      password: 'test_password_pg',
       query: `
         SELECT 
           id,
@@ -140,14 +158,9 @@ async function main(): Promise<void> {
         ORDER BY updated_at DESC
         LIMIT 100
       `.trim(),
-      schema: 'public',
-      ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 10,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(postgresQueryProfile);
 
@@ -157,10 +170,11 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test PostgreSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
-    dbConfig: {
+    dataSourceConfig: {
       dbType: 'postgresql',
       host: 'test-postgres',
       port: 5432,
@@ -170,7 +184,7 @@ async function main(): Promise<void> {
       storedProcedure: 'get_recent_entities',
       schema: 'public',
       ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
     scheduleConfig: {
       intervalValue: 15,
@@ -179,26 +193,24 @@ async function main(): Promise<void> {
   });
   profiles.push(postgresStoredProcProfile);
 
-  // 4. CalFire Active Incidents - Daily Sync (SpecificTime schedule)
+  // 4. CalFire Active Incidents - Daily Sync (Web Service)
   console.log('Creating: CalFire - Active Incidents');
   const calFireProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    targetService: 'incident',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'CalFire - Active Incidents',
     dataSourceType: 'web_service',
-    webServiceConfig: {
+    dataSourceConfig: {
       endpointUrl: 'https://www.fire.ca.gov/umbraco/api/IncidentApi/List?inactive=false',
       serviceType: 'rest',
       authMethod: 'none',
       timeout: 30000,
-    },
+    } satisfies WebServiceConfig,
     scheduleType: 'specific_time',
-    scheduleConfig: {
-      time: '06:00',
-      frequency: 'daily',
-    },
+    scheduleConfig: sampleDailyScheduleConfig,
   });
   profiles.push(calFireProfile);
 
@@ -208,37 +220,17 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test MySQL - Recent Entities (Query)',
     dataSourceType: 'database',
-    dbConfig: {
-      dbType: 'mysql',
+    dataSourceConfig: {
+      ...sampleMySqlConfig,
       host: 'test-mysql',
-      port: 3306,
-      database: 'test_db',
-      username: 'test_admin',
       password: 'test_password_mysql',
-      query: `
-        SELECT 
-          id,
-          entity_type,
-          name,
-          status,
-          data,
-          created_at,
-          updated_at
-        FROM entities
-        WHERE updated_at > DATE_SUB(NOW(), INTERVAL 1 HOUR)
-        ORDER BY updated_at DESC
-        LIMIT 100
-      `.trim(),
-      ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 5,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(mysqlQueryProfile);
 
@@ -248,10 +240,11 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test MySQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
-    dbConfig: {
+    dataSourceConfig: {
       dbType: 'mysql',
       host: 'test-mysql',
       port: 3306,
@@ -260,12 +253,9 @@ async function main(): Promise<void> {
       password: 'test_password_mysql',
       storedProcedure: 'get_recent_entities',
       ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 10,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(mysqlStoredProcProfile);
 
@@ -275,50 +265,30 @@ async function main(): Promise<void> {
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test MSSQL - Recent Entities (Query)',
     dataSourceType: 'database',
-    dbConfig: {
-      dbType: 'mssql',
+    dataSourceConfig: {
+      ...sampleMssqlConfig,
       host: 'test-mssql',
-      port: 1433,
-      database: 'test_db',
-      username: 'sa',
-      password: 'TestPassword123!',
-      query: `
-        SELECT TOP 100
-          id,
-          entity_type,
-          name,
-          status,
-          data,
-          created_at,
-          updated_at
-        FROM entities
-        WHERE updated_at > DATEADD(hour, -1, GETDATE())
-        ORDER BY updated_at DESC
-      `.trim(),
-      schema: 'dbo',
-      ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 5,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(mssqlQueryProfile);
 
-  // 7b. MSSQL - Stored Procedure
+  // 8. MSSQL - Stored Procedure
   console.log('Creating: Test MSSQL - Recent Entities (Stored Proc)');
   const mssqlStoredProcProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test MSSQL - Recent Entities (Stored Proc)',
     dataSourceType: 'database',
-    dbConfig: {
+    dataSourceConfig: {
       dbType: 'mssql',
       host: 'test-mssql',
       port: 1433,
@@ -328,112 +298,71 @@ async function main(): Promise<void> {
       storedProcedure: 'get_recent_entities',
       schema: 'dbo',
       ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 10,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(mssqlStoredProcProfile);
 
-  // 8. Weather API - Hourly Updates (Interval schedule with short duration)
+  // 9. Weather API - Hourly Updates (Web Service)
   console.log('Creating: Weather API - Hourly Updates');
   const weatherApiProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Weather API - Hourly Updates',
     dataSourceType: 'web_service',
-    webServiceConfig: {
+    dataSourceConfig: {
       endpointUrl: 'https://api.weather.gov/alerts/active?area=CA',
       serviceType: 'rest',
       authMethod: 'none',
       timeout: 30000,
-    },
+    } satisfies WebServiceConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 1,
-      intervalUnit: 'hours',
-    },
+    scheduleConfig: sampleHourlyScheduleConfig,
   });
   profiles.push(weatherApiProfile);
 
-  // 9. NIFS - Weekly Full Sync (SpecificTime schedule - weekly)
+  // 10. NIFS - Weekly Full Sync (ESRI)
   console.log('Creating: NIFS - Weekly Full Sync');
   const nifsWeeklyProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: true,
-    targetService: 'incident',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'NIFS - Weekly Full Sync',
     dataSourceType: 'esri_service',
-    esriConfig: {
-      serviceUrl: 'https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/NIFS/FeatureServer',
-      credentials: {
-        username: 'demo-user',
-        password: 'demo-password',
-      },
-      pagingConfig: {
-        pageSize: 1000,
-        maxPages: 100,
-      },
-    },
+    dataSourceConfig: sampleEsriConfig,
     scheduleType: 'specific_time',
-    scheduleConfig: {
-      time: '02:00',
-      frequency: 'weekly',
-      dayOfWeek: 0, // Sunday
-    },
+    scheduleConfig: sampleWeeklyScheduleConfig,
   });
   profiles.push(nifsWeeklyProfile);
 
-  // 10. Oracle - Query
+  // 11. Oracle - Query
   console.log('Creating: Test Oracle - Recent Entities (Query)');
   const oracleQueryProfile = await createProfile({
     type: 'cloud_pull',
     tenantId,
     isActive: false,
-    targetService: 'cad',
+    targetEntityType: 'incident',
+    shouldBatchEntities: false,
     profileName: 'Test Oracle - Recent Entities (Query)',
     dataSourceType: 'database',
-    dbConfig: {
-      dbType: 'oracle',
+    dataSourceConfig: {
+      ...sampleOracleConfig,
       host: 'test-oracle',
-      port: 1521,
-      database: 'XEPDB1',
-      username: 'test_admin',
-      password: 'test_password_oracle',
-      query: `
-        SELECT * FROM (
-          SELECT 
-            id,
-            entity_type,
-            name,
-            status,
-            data,
-            created_at,
-            updated_at
-          FROM entities
-          WHERE updated_at > SYSDATE - INTERVAL '1' HOUR
-          ORDER BY updated_at DESC
-        ) WHERE ROWNUM <= 100
-      `.trim(),
-      schema: 'test_admin',
-      ssl: false,
-    },
+    } satisfies DatabaseConfig,
     scheduleType: 'interval',
-    scheduleConfig: {
-      intervalValue: 5,
-      intervalUnit: 'minutes',
-    },
+    scheduleConfig: sampleScheduleConfig,
   });
   profiles.push(oracleQueryProfile);
 
   console.log('\n✅ Successfully created integration profiles:');
-  profiles.forEach((profile, index) => {
-    console.log(`${index + 1}. ${profile.profile?.profileName || 'Unknown'} - ID: ${profile.profile?.id || 'Unknown'}`);
+  profiles.forEach((result, index) => {
+    console.log(`${index + 1}. ${result.profile?.profileName || 'Unknown'} - ID: ${result.profile?.id || 'Unknown'}`);
   });
 
   console.log(`\n📊 Total profiles created: ${profiles.length}`);

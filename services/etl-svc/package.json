@@ -15,7 +15,7 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
-    "seed:integration-profiles": "tsx seed-integration-profiles.ts",
+    "seed:integration-profiles": "tsx tests/seed-integration-profiles.ts",
     "temporal:cleanup": "tsx tests/utils/cleanup-temporal.ts",
     "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },

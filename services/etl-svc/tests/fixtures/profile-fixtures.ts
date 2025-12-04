@@ -13,7 +13,7 @@ import type {
   ESRIConfig,
   FileLocationConfig,
   ScheduleConfig,
-} from '@domain/entities/integration-profile.entity';
+} from '../../domain/entities/integration-profile.entity';
 
 // ===== Sample Configurations =====
 

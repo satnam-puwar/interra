@@ -461,9 +461,7 @@ describe('IntegrationProfile Entity', () => {
         }).toThrow(/Invalid Database configuration/);
       });
 
-      // Note: Whitespace-only strings pass schema validation (minLength:1 check passes).
-      // Business logic should trim and validate for empty strings if needed.
-      it('should accept database config with whitespace query (schema allows it)', () => {
+      it('should reject database config with whitespace-only query', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
@@ -484,16 +482,48 @@ describe('IntegrationProfile Entity', () => {
 
         const dbConfigWithWhitespace = {
           ...mockDatabaseConfig,
-          query: '   ', // Whitespace-only passes schema validation
+          query: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
         };
 
-        // Whitespace string passes minLength check - this is expected TypeBox behavior
+        // Whitespace-only strings are now rejected by schema pattern validation
         expect(() => {
           profile.updateDataSource(
             { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespace },
             mockUserId,
           );
-        }).not.toThrow();
+        }).toThrow(/Invalid Database configuration/);
+      });
+
+      it('should reject database config with whitespace-only host', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: 'cloud_pull',
+            isActive: true,
+            targetEntityType: 'incident',
+            shouldBatchEntities: false,
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const dbConfigWithWhitespaceHost = {
+          ...mockDatabaseConfig,
+          host: '   ', // Whitespace-only is now rejected
+        };
+
+        expect(() => {
+          profile.updateDataSource(
+            { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespaceHost },
+            mockUserId,
+          );
+        }).toThrow(/Invalid Database configuration/);
       });
     });
 
@@ -577,9 +607,8 @@ describe('IntegrationProfile Entity', () => {
         }).toThrow(/Invalid File Location configuration/);
       });
 
-      // Note: Whitespace-only strings pass schema validation (minLength:1 check passes).
-      // Business logic should trim and validate for empty strings if needed.
-      it('should accept file location config with whitespace fileNamingPattern (schema allows it)', () => {
+      // Whitespace-only strings are now rejected by NonEmptyString pattern validation
+      it('should reject file location config with whitespace fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
@@ -602,7 +631,7 @@ describe('IntegrationProfile Entity', () => {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          fileNamingPattern: '   ', // Whitespace-only passes schema validation
+          fileNamingPattern: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -610,13 +639,13 @@ describe('IntegrationProfile Entity', () => {
           },
         };
 
-        // Whitespace string passes minLength check - this is expected TypeBox behavior
+        // Whitespace-only strings are now rejected by schema pattern validation
         expect(() => {
           profile.updateDataSource(
             { dataSourceType: 'file_location', dataSourceConfig: fileConfigWithWhitespace },
             mockUserId,
           );
-        }).not.toThrow();
+        }).toThrow(/Invalid File Location configuration/);
       });
     });
   });

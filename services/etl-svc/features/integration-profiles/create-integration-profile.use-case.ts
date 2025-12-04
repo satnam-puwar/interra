@@ -236,13 +236,17 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       request.scheduleType === 'interval'
         ? { scheduleType: 'interval' as const, scheduleConfig: request.scheduleConfig! }
         : request.scheduleType === 'specific_time'
-          ? { scheduleType: 'specific_time' as const, scheduleConfig: request.scheduleConfig! }
-          : request.scheduleType === 'one_time'
-            ? { scheduleType: 'one_time' as const, scheduleConfig: request.scheduleConfig! }
-            : {};
+        ? { scheduleType: 'specific_time' as const, scheduleConfig: request.scheduleConfig! }
+        : request.scheduleType === 'one_time'
+        ? { scheduleType: 'one_time' as const, scheduleConfig: request.scheduleConfig! }
+        : {};
 
     // Build data source union and create profile
     const profile = ((): IntegrationProfile => {
+      if (!request.dataSourceType || !request.dataSourceConfig) {
+        throw new Error('dataSourceType and dataSourceConfig are required to create an integration profile');
+      }
+
       switch (request.dataSourceType) {
         case 'database':
           return IntegrationProfile.create(
@@ -284,8 +288,8 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
             },
             entityMetadata,
           );
-        case undefined:
-          return IntegrationProfile.create({ ...baseFields, ...scheduleUnion }, entityMetadata);
+        default:
+          throw new Error(`Unsupported dataSourceType: ${request.dataSourceType}`);
       }
     })();
 
