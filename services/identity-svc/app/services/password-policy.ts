@@ -73,7 +73,7 @@ export class PasswordPolicyService implements IPasswordPolicyService {
       throw new NotFoundError('Tenant not found');
     }
 
-    if (tenant.attributes.externalAuthId) {
+    if (tenant.attributes.externalAuthId !== null) {
       // Sync to FusionAuth first - if this fails, we don't update our DB
       await this._externalAuthRepository.updateExternalTenantPasswordPolicy(tenant.attributes.externalAuthId, {
         minLength: payload.minLength,
