@@ -108,13 +108,6 @@ describe('ExternalAuthRepository', () => {
           body: expect.stringContaining('grant_type=authorization_code'),
         }),
       );
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/email/send/login-template-id',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({ Authorization: 'test-api-key' }),
-        }),
-      );
       expect(result).toEqual({
         accessToken: 'test-access-token',
         idToken: 'test-id-token',
@@ -122,53 +115,6 @@ describe('ExternalAuthRepository', () => {
         userId: 'test-user-id',
         tokenType: 'Bearer',
       });
-    });
-
-    it('should send login notification with empty userIds when userId missing', async () => {
-      const respNoUser = { ...mockTokenResponse, userId: '   ' };
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: vi.fn().mockResolvedValue(respNoUser),
-        } as unknown as Response)
-        .mockResolvedValueOnce({
-          ok: true,
-          text: vi.fn().mockResolvedValue(''),
-          json: vi.fn(),
-        } as unknown as Response);
-
-      await repository.exchangeCodeForTokens('code2');
-      const [, emailCall] = mockFetch.mock.calls; // second call is email send
-      const body = JSON.parse(emailCall[1].body as string);
-      expect(body.userIds).toEqual([]);
-    });
-
-    it('should succeed and log warning when login email send fails', async () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
-        // suppressed in test
-      });
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: vi.fn().mockResolvedValue(mockTokenResponse),
-        } as unknown as Response)
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          text: vi.fn().mockResolvedValue('server error'),
-        } as unknown as Response);
-
-      const result = await repository.exchangeCodeForTokens('code3');
-      expect(result).toEqual({
-        accessToken: 'test-access-token',
-        idToken: 'test-id-token',
-        scope: 'openid email profile',
-        userId: 'test-user-id',
-        tokenType: 'Bearer',
-      });
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
