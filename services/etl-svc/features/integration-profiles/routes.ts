@@ -5,7 +5,6 @@ import { listIntegrationProfilesRoute } from './list-integration-profiles/list-i
 import { getIntegrationProfileRoute } from './get-integration-profile/get-integration-profile.route';
 import { updateIntegrationProfileRoute } from './update-integration-profile/update-integration-profile.route';
 import { deleteIntegrationProfileRoute } from './delete-integration-profile/delete-integration-profile.route';
-import { triggerIntegrationProfileWorkflowRoute } from './trigger-integration-profile-workflow/trigger-integration-profile-workflow.route';
 
 export interface IntegrationProfileRoutesOptions {
   mediator: ETLServiceMediator;
@@ -22,6 +21,5 @@ export const integrationProfileRoutes: FastifyPluginCallback<IntegrationProfileR
   fastify.register(getIntegrationProfileRoute, { mediator });
   fastify.register(updateIntegrationProfileRoute, { mediator });
   fastify.register(deleteIntegrationProfileRoute, { mediator });
-  fastify.register(triggerIntegrationProfileWorkflowRoute, { mediator });
   done();
 };
