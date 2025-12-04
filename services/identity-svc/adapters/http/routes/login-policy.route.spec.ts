@@ -40,6 +40,7 @@ describe('login-policy routes', () => {
       roleService: {} as any,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
+      userMfaService: {} as any,
       user2FaService: {} as any,
       staffService: {} as any,
       staffTenantRepo: {} as any,

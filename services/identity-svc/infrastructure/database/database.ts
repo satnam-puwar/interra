@@ -32,6 +32,7 @@ import type { GuestInvitationGroupsTable } from './schemas/guest-invitation-grou
 import type { StaffTenantsTable } from './schemas/staff-tenants-table';
 import type { PasswordResetRequestsTable } from './schemas/password-reset-requests-table';
 import type { TenantLoginPolicyTable } from './schemas/tenant-login-policy-table';
+import type { UserMfaTable } from './schemas/user-mfa-table';
 
 export interface IdentityDatabase {
   'identity.users': UsersTable;
@@ -66,4 +67,5 @@ export interface IdentityDatabase {
   'identity.staff_tenants': StaffTenantsTable;
   'identity.password_reset_requests': PasswordResetRequestsTable;
   'identity.tenant_login_policy': TenantLoginPolicyTable;
+  'identity.user_mfa': UserMfaTable;
 }

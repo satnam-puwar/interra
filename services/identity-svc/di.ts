@@ -15,6 +15,7 @@ import type {
   ITenantService,
   ITermsAndConditionsService,
   IUser2FaService,
+  IUserMfaService,
   IUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
@@ -30,6 +31,7 @@ import {
   PasswordPolicyService,
   RoleService,
   TenantService,
+  UserMfaService,
   UserService,
 } from '@app/services';
 import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
@@ -56,6 +58,7 @@ import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
 import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
 import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import {
   addWatcherToEnforcer,
@@ -86,6 +89,7 @@ export interface IdentityServiceDIContainer {
   authorizationService: IAuthorizationService;
   authorizationManagementService: IAuthorizationManagementService;
   moduleService: IModuleService;
+  userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
   defaultPasswordPolicy: IDefaultPasswordPolicyService;
@@ -145,6 +149,7 @@ export async function createIdentityServiceContainer({
   const passwordPolicyRepo = new PgPasswordRepo(db);
   const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
+  const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
@@ -197,6 +202,7 @@ export async function createIdentityServiceContainer({
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const passwordValidationService = new PasswordValidationService(passwordPolicyRepo, defaultPasswordPolicyRepo);
   const tenantService = new TenantService(
     authorizationService,
@@ -266,6 +272,7 @@ export async function createIdentityServiceContainer({
     authorizationService,
     authorizationManagementService,
     moduleService,
+    userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
     defaultPasswordPolicy: defaultPasswordPolicyService,

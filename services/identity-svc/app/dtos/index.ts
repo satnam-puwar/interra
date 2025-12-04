@@ -5,6 +5,7 @@ export * from './user';
 export * from './group';
 export * from './role';
 export * from './module';
+export * from './user-mfa';
 export * from './invitation';
 export * from './notifications';
 export * from './staff';

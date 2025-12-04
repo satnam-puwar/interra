@@ -105,6 +105,7 @@ describe('group routes', () => {
       authorizationService: mockAuthorizationService,
       authorizationManagementService: {} as any,
       moduleService: {} as any,
+      userMfaService: {} as any,
       user2FaService: {} as any, // Added mock user2FaService to satisfy the DI container
       staffService: {} as any,
       passwordPolicy: {} as any,
@@ -1862,6 +1863,7 @@ describe('group routes', () => {
         authorizationService: mockAuthz,
         authorizationManagementService: {} as any,
         moduleService: {} as any,
+        userMfaService: {} as any,
         user2FaService: {} as any,
         staffService: {} as any,
         passwordPolicy: {} as any,

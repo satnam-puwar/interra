@@ -85,6 +85,7 @@ function createContainerStub(): IdentityServiceDIContainer {
     authorizationService: createServiceStub('authorizationService'),
     authorizationManagementService: createServiceStub('authorizationManagementService'),
     moduleService: createServiceStub('moduleService'),
+    userMfaService: createServiceStub('userMfaService'),
     staffService: createServiceStub('staffService'),
     passwordPolicy: createServiceStub('passwordPolicy'),
     defaultPasswordPolicy: createServiceStub('defaultPasswordPolicy'),

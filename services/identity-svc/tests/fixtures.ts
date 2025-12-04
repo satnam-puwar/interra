@@ -25,6 +25,8 @@ import type {
   ITermsAndConditionsService,
   IUser2FaRepository,
   IUser2FaService,
+  IUserMfaRepository,
+  IUserMfaService,
   IUserRepository,
   IUserService,
 } from '@domain/interfaces';
@@ -335,6 +337,20 @@ export function createMockUser2FaService(): MockedObject<IUser2FaService> {
   };
 }
 
+export function createMockUserMfaService(): MockedObject<IUserMfaService> {
+  return {
+    addMfa: vi.fn(),
+    getMfaByUserId: vi.fn(),
+  };
+}
+
+export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> {
+  return {
+    save: vi.fn(),
+    getByUserId: vi.fn(),
+  };
+}
+
 export function createMockInvitationService(): MockedObject<IInvitationService> {
   return {
     createInvitationLink: vi.fn(),
@@ -443,6 +459,7 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     authorizationService: createMockAuthorizationService(),
     authorizationManagementService: createMockAuthorizationManagementService(),
     moduleService: createMockModuleService(),
+    userMfaService: createMockUserMfaService(),
     user2FaService: createMockUser2FaService(),
     staffService: createMockStaffService(),
     passwordPolicy: createMockPasswordPolicyService(),
