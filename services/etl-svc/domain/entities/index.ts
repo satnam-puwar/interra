@@ -1,16 +1,13 @@
 /**
  * Domain Entities
  *
- * This directory will contain the core domain entities for the ETL service.
+ * This directory contains the core domain entities for the ETL service.
  * Domain entities encapsulate business logic and rules.
  *
- * Planned entities for PR #2:
- * - IntegrationProfile: Configuration for data source integrations
- * - ODSEntity: Operational Data Store entity mappings
- * - FieldMapping: Field-level transformation mappings
- * - Transformation: Data transformation rules
+ * Entities:
+ * - IntegrationProfile: Configuration for data source integrations with field mappings
  *
- * Each entity will include:
+ * Each entity includes:
  * - Business logic and invariants
  * - Domain events
  * - Validation rules

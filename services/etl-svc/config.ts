@@ -3,6 +3,7 @@
  * Consolidates all environment variable access into a single testable module.
  */
 
+import { ConfigurationError } from '@intterra/errors';
 import type { IntterraOpenAPIOptions } from '@intterra/http';
 import { getOpenApiInfoFromEnv } from '@intterra/http';
 
@@ -87,8 +88,16 @@ export function loadConfig(): ServiceConfig {
 
   // Validate encryption key in production
   const encryptionKey = env.ENCRYPTION_KEY ?? 'default-key-change-in-production';
-  if (nodeEnv === 'production' && env.ENCRYPTION_KEY === undefined) {
-    throw new Error('ENCRYPTION_KEY environment variable is required in production');
+  if (nodeEnv === 'production') {
+    const prodKey = env.ENCRYPTION_KEY;
+    if (typeof prodKey !== 'string' || prodKey.trim() === '') {
+      throw new ConfigurationError('ENCRYPTION_KEY environment variable must be non-empty in production');
+    }
+    if (prodKey.length < 32) {
+      throw new ConfigurationError(
+        'ENCRYPTION_KEY must be at least 32 characters long in production for adequate security',
+      );
+    }
   }
 
   // Parse CORS origins: trim each entry and filter out empty strings

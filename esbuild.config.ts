@@ -82,7 +82,7 @@ build({
   bundle: true,
   platform: 'node',
   outfile: config.outfile,
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   sourcemap: true,
   tsconfig: config.tsconfig,
