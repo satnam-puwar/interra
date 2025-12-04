@@ -10,6 +10,7 @@ import {
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import { buildDatabaseProfileAttributes, buildEntityMetadata } from '@tests/fixtures/profile-fixtures';
 
 describe('UpdateIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -27,32 +28,11 @@ describe('UpdateIntegrationProfile Use Case', () => {
     mockUserId = new UUID();
 
     existingProfile = IntegrationProfile.create(
-      {
-        tenantId: mockTenantId,
-        type: 'cloud_pull',
+      buildDatabaseProfileAttributes(mockTenantId, {
         isActive: false,
-        targetEntityType: 'incident',
-        shouldBatchEntities: false,
         profileName: 'Original Profile',
-        dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: mockUserId,
-        updatedBy: mockUserId,
-        isDeleted: false,
-      },
+      }),
+      buildEntityMetadata(mockUserId),
     );
 
     mockRepository = {
@@ -142,7 +122,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should deactivate an active profile', async () => {
       existingProfile.activate(mockUserId);
-      existingProfile.setTemporalScheduleId('schedule-123', mockUserId);
+      existingProfile.setScheduleId('schedule-123', mockUserId);
 
       const request: Request = {
         id: existingProfile.id.attributes.value,
@@ -169,7 +149,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       const request: Request = {
         id: existingProfile.id.attributes.value,
         dataSourceType: 'web_service',
-        webServiceConfig: newWebServiceConfig,
+        dataSourceConfig: newWebServiceConfig,
       };
 
       vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
@@ -178,7 +158,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.dataSourceType).toBe('web_service');
-      expect(result.profile.webServiceConfig).toBeDefined();
+      expect(result.profile.dataSourceConfig).toBeDefined();
       expect(mockRepository.save).toHaveBeenCalled();
     });
 

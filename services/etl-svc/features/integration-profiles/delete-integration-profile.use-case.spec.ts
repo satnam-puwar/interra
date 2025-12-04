@@ -7,6 +7,12 @@ import { IntegrationProfile } from '../../domain/entities/integration-profile.en
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildNoDataSourceProfileAttributes,
+  buildEntityMetadata,
+} from '@tests/fixtures/profile-fixtures';
 
 describe('DeleteIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -24,32 +30,11 @@ describe('DeleteIntegrationProfile Use Case', () => {
     mockUserId = new UUID();
 
     mockProfile = IntegrationProfile.create(
-      {
-        tenantId: mockTenantId,
-        type: 'cloud_pull',
+      buildDatabaseProfileAttributes(mockTenantId, {
         isActive: true,
-        targetEntityType: 'incident',
-        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: mockUserId,
-        updatedBy: mockUserId,
-        isDeleted: false,
-      },
+      }),
+      buildEntityMetadata(mockUserId),
     );
 
     mockRepository = {
@@ -116,7 +101,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
     });
 
     it('should delete Temporal schedule if profile has one', async () => {
-      mockProfile.setTemporalScheduleId('schedule-123', mockUserId);
+      mockProfile.setScheduleId('schedule-123', mockUserId);
 
       const request: Request = {
         id: mockProfile.id.attributes.value,
@@ -151,7 +136,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
     });
 
     it('should continue deletion if Temporal schedule deletion fails', async () => {
-      mockProfile.setTemporalScheduleId('schedule-456', mockUserId);
+      mockProfile.setScheduleId('schedule-456', mockUserId);
 
       const request: Request = {
         id: mockProfile.id.attributes.value,
@@ -204,21 +189,8 @@ describe('DeleteIntegrationProfile Use Case', () => {
 
     it('should delete inactive profile', async () => {
       const inactiveProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
-          isActive: false,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        buildNoDataSourceProfileAttributes(mockTenantId, { isActive: false }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -256,31 +228,11 @@ describe('DeleteIntegrationProfile Use Case', () => {
 
     it('should delete profile with web service config', async () => {
       const webServiceProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildWebServiceProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: 'web_service',
-          webServiceConfig: {
-            endpointUrl: 'https://api.example.com/data',
-            serviceType: 'rest',
-            authMethod: 'apiKey',
-            credentials: {
-              apiKey: 'test-key',
-            },
-          },
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -297,8 +249,8 @@ describe('DeleteIntegrationProfile Use Case', () => {
     });
 
     it('should handle profile with both workflow and schedule IDs', async () => {
-      mockProfile.setTemporalWorkflowId('workflow-789', mockUserId);
-      mockProfile.setTemporalScheduleId('schedule-789', mockUserId);
+      mockProfile.setWorkflowId('workflow-789', mockUserId);
+      mockProfile.setScheduleId('schedule-789', mockUserId);
 
       const request: Request = {
         id: mockProfile.id.attributes.value,

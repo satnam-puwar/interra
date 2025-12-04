@@ -11,6 +11,12 @@ import { IntegrationProfile } from '../../domain/entities/integration-profile.en
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildNoDataSourceProfileAttributes,
+  buildEntityMetadata,
+} from '@tests/fixtures/profile-fixtures';
 
 describe('TriggerIntegrationProfileWorkflow Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -28,41 +34,15 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
     mockUserId = new UUID();
 
     mockProfile = IntegrationProfile.create(
-      {
-        tenantId: mockTenantId,
-        type: 'cloud_pull',
+      buildDatabaseProfileAttributes(mockTenantId, {
         isActive: true,
-        targetEntityType: 'incident',
-        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
-        scheduleType: 'interval',
-        scheduleConfig: {
-          intervalValue: 5,
-          intervalUnit: 'minutes',
-        },
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: mockUserId,
-        updatedBy: mockUserId,
-        isDeleted: false,
-      },
+      }),
+      buildEntityMetadata(mockUserId),
     );
 
     // Set workflow ID for the profile
-    mockProfile.setTemporalWorkflowId('workflow-123', mockUserId);
+    mockProfile.setWorkflowId('workflow-123', mockUserId);
 
     mockRepository = {
       save: vi.fn(),
@@ -194,23 +174,10 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should throw error if profile is inactive', async () => {
       const inactiveProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
-          isActive: false,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        buildNoDataSourceProfileAttributes(mockTenantId, { isActive: false }),
+        buildEntityMetadata(mockUserId),
       );
-      inactiveProfile.setTemporalWorkflowId('workflow-456', mockUserId);
+      inactiveProfile.setWorkflowId('workflow-456', mockUserId);
 
       const request: Request = {
         id: inactiveProfile.id.attributes.value,
@@ -226,32 +193,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should throw error if profile has no workflow configured', async () => {
       const profileWithoutWorkflow = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
-          isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
-          dataSourceType: 'database',
-          dbConfig: {
-            host: 'localhost',
-            port: 5432,
-            database: 'test_db',
-            username: 'user',
-            password: 'pass',
-            dbType: 'postgresql',
-            query: 'SELECT * FROM test',
-          },
-          temporalWorkflowId: null,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        buildDatabaseProfileAttributes(mockTenantId, { isActive: true }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -348,33 +291,13 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
     it('should trigger workflow for profile with web service config', async () => {
       const webServiceProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildWebServiceProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: 'web_service',
-          webServiceConfig: {
-            endpointUrl: 'https://api.example.com/data',
-            serviceType: 'rest',
-            authMethod: 'apiKey',
-            credentials: {
-              apiKey: 'test-key',
-            },
-          },
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockUserId),
       );
-      webServiceProfile.setTemporalWorkflowId('workflow-web-789', mockUserId);
+      webServiceProfile.setWorkflowId('workflow-web-789', mockUserId);
 
       const request: Request = {
         id: webServiceProfile.id.attributes.value,

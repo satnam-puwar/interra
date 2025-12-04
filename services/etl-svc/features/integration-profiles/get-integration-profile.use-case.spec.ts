@@ -3,9 +3,20 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
 import { GetIntegrationProfile, type Request, type Deps } from './get-integration-profile.use-case';
-import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
+import {
+  IntegrationProfile,
+  type DatabaseConfig,
+  type WebServiceConfig,
+  type ESRIConfig,
+} from '../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildEsriProfileAttributes,
+  buildEntityMetadata,
+} from '@tests/fixtures/profile-fixtures';
 
 describe('GetIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -22,37 +33,12 @@ describe('GetIntegrationProfile Use Case', () => {
     mockUserId = new UUID();
 
     mockProfile = IntegrationProfile.create(
-      {
-        tenantId: mockTenantId,
-        type: 'cloud_pull',
+      buildDatabaseProfileAttributes(mockTenantId, {
         isActive: true,
-        targetEntityType: 'incident',
-        shouldBatchEntities: false,
         profileName: 'Test Profile',
-        dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
         scheduleType: 'interval',
-        scheduleConfig: {
-          intervalValue: 5,
-          intervalUnit: 'minutes',
-        },
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: mockUserId,
-        updatedBy: mockUserId,
-        isDeleted: false,
-      },
+      }),
+      buildEntityMetadata(mockUserId),
     );
 
     mockRepository = {
@@ -121,8 +107,8 @@ describe('GetIntegrationProfile Use Case', () => {
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dbConfig).toBeDefined();
-      expect(result.profile.dbConfig?.host).toBe('localhost');
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect((result.profile.dataSourceConfig as DatabaseConfig)?.host).toBe('localhost');
       expect(result.profile.scheduleType).toBe('interval');
       expect(result.profile.scheduleConfig?.intervalValue).toBe(5);
       expect(result.profile.scheduleConfig?.intervalUnit).toBe('minutes');
@@ -131,31 +117,11 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return profile with web service config', async () => {
       const webServiceProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildWebServiceProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'Web Service Profile',
-          dataSourceType: 'web_service',
-          webServiceConfig: {
-            endpointUrl: 'https://api.example.com/data',
-            serviceType: 'rest',
-            authMethod: 'apiKey',
-            credentials: {
-              apiKey: 'test-key',
-            },
-          },
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -167,38 +133,14 @@ describe('GetIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.dataSourceType).toBe('web_service');
-      expect(result.profile.webServiceConfig).toBeDefined();
-      expect(result.profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/data');
-      expect(result.profile.dbConfig).toBeNull();
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect((result.profile.dataSourceConfig as WebServiceConfig)?.endpointUrl).toBe('https://api.example.com/data');
     });
 
     it('should return inactive profile', async () => {
       const inactiveProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
-          isActive: false,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
-          dataSourceType: 'database',
-          dbConfig: {
-            host: 'localhost',
-            port: 5432,
-            database: 'test_db',
-            username: 'test_user',
-            password: 'test_password',
-            dbType: 'postgresql',
-            query: 'SELECT * FROM incidents',
-          },
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        buildDatabaseProfileAttributes(mockTenantId, { isActive: false }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -249,29 +191,11 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return profile with ESRI config', async () => {
       const esriProfile = IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildEsriProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'ESRI Service Profile',
-          dataSourceType: 'esri_service',
-          esriConfig: {
-            serviceUrl: 'https://services.arcgis.com/incidents',
-            credentials: {
-              token: 'test-token',
-            },
-          },
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockUserId),
       );
 
       const request: Request = {
@@ -283,8 +207,10 @@ describe('GetIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.dataSourceType).toBe('esri_service');
-      expect(result.profile.esriConfig).toBeDefined();
-      expect(result.profile.esriConfig?.serviceUrl).toBe('https://services.arcgis.com/incidents');
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect((result.profile.dataSourceConfig as ESRIConfig)?.serviceUrl).toBe(
+        'https://services.arcgis.com/layer/FeatureServer',
+      );
     });
 
     it('should return correct tenant ID', async () => {

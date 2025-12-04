@@ -1,13 +1,16 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
-import type {
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
-  ScheduleConfig,
-} from '@domain/schemas/configuration.schemas';
+import { Value } from '@sinclair/typebox/value';
+import {
+  databaseConfigSchema,
+  fileLocationConfigSchema,
+  type DatabaseConfig,
+  type WebServiceConfig,
+  type ESRIConfig,
+  type FileLocationConfig,
+} from '@domain/schemas/data-source.schemas';
+import type { ScheduleConfig } from '@domain/schemas/configuration.schemas';
 import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 
 export const INTEGRATION_PROFILE_TYPES = ['cloud_pull'] as const;
@@ -24,6 +27,9 @@ export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
 
 // Re-export types from schemas for backward compatibility
 export type { DatabaseConfig, WebServiceConfig, ESRIConfig, FileLocationConfig, ScheduleConfig };
+
+// Union type for any data source config
+export type DataSourceConfig = DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig;
 
 // Discriminated union for data source configuration
 type DatabaseDataSource = {
@@ -137,46 +143,24 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  /**
-   * Validate database configuration
-   * Requirements: Must have either a non-empty query OR storedProcedure
-   */
-  private static validateDatabaseConfig(config: DatabaseConfig): void {
-    const hasQuery = 'query' in config && typeof config.query === 'string' && config.query.trim().length > 0;
-    const hasStoredProcedure =
-      'storedProcedure' in config &&
-      typeof config.storedProcedure === 'string' &&
-      config.storedProcedure.trim().length > 0;
-
-    if (!hasQuery && !hasStoredProcedure) {
-      throw new BadValueError('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
-    }
-  }
-
-  /**
-   * Validate file location configuration
-   * Requirements: Must have fileNamingPattern
-   */
-  private static validateFileLocationConfig(config: FileLocationConfig): void {
-    if (!config.fileNamingPattern.trim()) {
-      throw new BadValueError(
-        'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
-      );
-    }
-  }
-
   updateDataSource(dataSource: Exclude<DataSourceUnion, NoDataSource>, userId: UUID): void {
-    // Validate configuration based on data source type
+    // Validate configuration using TypeBox schemas
     switch (dataSource.dataSourceType) {
       case 'database':
-        IntegrationProfile.validateDatabaseConfig(dataSource.dataSourceConfig);
+        if (!Value.Check(databaseConfigSchema, dataSource.dataSourceConfig)) {
+          const errors = [...Value.Errors(databaseConfigSchema, dataSource.dataSourceConfig)];
+          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
         break;
       case 'file_location':
-        IntegrationProfile.validateFileLocationConfig(dataSource.dataSourceConfig);
+        if (!Value.Check(fileLocationConfigSchema, dataSource.dataSourceConfig)) {
+          const errors = [...Value.Errors(fileLocationConfigSchema, dataSource.dataSourceConfig)];
+          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
         break;
       case 'web_service':
       case 'esri_service':
-        // No additional validation needed for these types
+        // TypeBox validation happens at HTTP layer for these types
         break;
     }
 

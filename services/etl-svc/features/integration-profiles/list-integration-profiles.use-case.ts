@@ -1,9 +1,20 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
+import type {
+  IIntegrationProfileRepository,
+  IntegrationProfileSearchCriteria,
+} from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
+import type {
+  IntegrationProfile,
+  IntegrationProfileType,
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+} from '@domain/entities/integration-profile.entity';
 import type { PaginatedResult } from '@domain/repositories/integration-profile.repo.interface';
 
 export const key = 'integration-profile.list' as const;
@@ -11,7 +22,7 @@ export const key = 'integration-profile.list' as const;
 export type Request = {
   page?: number;
   limit?: number;
-  type?: string;
+  type?: IntegrationProfileType;
   isActive?: boolean;
   tenantIds?: string[];
 };
@@ -27,12 +38,11 @@ export type Response = {
     // Cloud Pull fields
     profileName: string | null;
     dataSourceType: string | null;
-    dbConfig: Record<string, unknown> | null;
-    webServiceConfig: Record<string, unknown> | null;
-    esriConfig: Record<string, unknown> | null;
-    fileLocationConfig: Record<string, unknown> | null;
+    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
     scheduleType: string | null;
-    scheduleConfig: Record<string, unknown> | null;
+    scheduleConfig: ScheduleConfig | null;
+    workflowId: string | null;
+    scheduleId: string | null;
     createdAt: string;
     updatedAt: string;
   }>;
@@ -55,7 +65,14 @@ const findProfiles = async (
 ): Promise<PaginatedResult<IntegrationProfile>> => {
   try {
     const tenantIds = request.tenantIds?.map(id => new UUID(id));
-    return await repository.findMany({ ...request, tenantIds });
+    const criteria: IntegrationProfileSearchCriteria = {
+      ...(request.page !== undefined && { page: request.page }),
+      ...(request.limit !== undefined && { limit: request.limit }),
+      ...(request.type !== undefined && { type: request.type }),
+      ...(request.isActive !== undefined && { isActive: request.isActive }),
+      ...(tenantIds !== undefined && { tenantIds }),
+    };
+    return await repository.findMany(criteria);
   } catch (error) {
     throw new Error(`Failed to fetch profiles: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -74,14 +91,11 @@ const formatProfilesResponse = (result: PaginatedResult<IntegrationProfile>): Re
     shouldBatchEntities: profile.attributes.shouldBatchEntities,
     profileName: profile.attributes.profileName ?? null,
     dataSourceType: profile.attributes.dataSourceType ?? null,
-    dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
-    webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
-    esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
-    fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
+    dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
     scheduleType: profile.attributes.scheduleType ?? null,
-    scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
-    temporalWorkflowId: profile.attributes.temporalWorkflowId ?? null,
-    temporalScheduleId: profile.attributes.temporalScheduleId ?? null,
+    scheduleConfig: profile.attributes.scheduleConfig ?? null,
+    workflowId: profile.attributes.workflowId ?? null,
+    scheduleId: profile.attributes.scheduleId ?? null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
   })),

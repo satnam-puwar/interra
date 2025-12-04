@@ -6,6 +6,7 @@ import type {
   TargetEntityType,
   DataSourceType,
   ScheduleType,
+  DataSourceConfig,
 } from '@domain/entities/integration-profile.entity';
 import {
   IntegrationProfile,
@@ -30,10 +31,7 @@ export type Request = {
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
-  dbConfig?: DatabaseConfig;
-  webServiceConfig?: WebServiceConfig;
-  esriConfig?: ESRIConfig;
-  fileLocationConfig?: FileLocationConfig;
+  dataSourceConfig?: DataSourceConfig;
   scheduleType?: ScheduleType;
   scheduleConfig?: ScheduleConfig;
 };
@@ -48,14 +46,11 @@ export type Response = {
     shouldBatchEntities: boolean;
     profileName: string | null;
     dataSourceType: string | null;
-    dbConfig: DatabaseConfig | null;
-    webServiceConfig: WebServiceConfig | null;
-    esriConfig: ESRIConfig | null;
-    fileLocationConfig: FileLocationConfig | null;
+    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
     scheduleType: string | null;
     scheduleConfig: ScheduleConfig | null;
-    temporalWorkflowId: string | null;
-    temporalScheduleId: string | null;
+    workflowId: string | null;
+    scheduleId: string | null;
     createdAt: string;
     updatedAt: string;
   };
@@ -71,8 +66,8 @@ type EventLogDetails = {
   createdAt: string;
   isActive: boolean;
   scheduleCreated: boolean;
-  temporalWorkflowId: string | null;
-  temporalScheduleId: string | null;
+  workflowId: string | null;
+  scheduleId: string | null;
 };
 
 export type Deps = {
@@ -142,7 +137,7 @@ const createTemporalSchedule = async (
     error: (msg: string, meta?: Record<string, unknown>) => void;
   },
 ): Promise<{ workflowId: string; scheduleId: string; scheduleCreated: boolean }> => {
-  const hasSchedule = !!(profile.attributes.scheduleType && profile.attributes.scheduleConfig);
+  const hasSchedule = profile.attributes.scheduleType !== undefined && profile.attributes.scheduleConfig !== undefined;
   const workflowId = `workflow-${profile.id.attributes.value}`;
   const scheduleId = `schedule-${profile.id.attributes.value}`;
 
@@ -153,7 +148,7 @@ const createTemporalSchedule = async (
   });
 
   // Set workflow ID
-  profile.setTemporalWorkflowId(workflowId, principal.userId);
+  profile.setWorkflowId(workflowId, principal.userId);
 
   if (!hasSchedule) {
     logger.info('Created profile without schedule (manual triggering only)', {
@@ -191,7 +186,7 @@ const createTemporalSchedule = async (
       cronSchedule,
     });
 
-    profile.setTemporalScheduleId(scheduleId, principal.userId);
+    profile.setScheduleId(scheduleId, principal.userId);
     return { workflowId, scheduleId, scheduleCreated: true };
   } catch (error) {
     logger.error('Failed to create Temporal schedule', {
@@ -217,31 +212,82 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     const targetTenantId =
       request.tenantId != null && request.tenantId !== '' ? new UUID(request.tenantId) : resolvedTenantId;
 
-    const profile = IntegrationProfile.create(
-      {
-        tenantId: targetTenantId,
-        type: request.type,
-        isActive: request.isActive ?? false,
-        targetEntityType: request.targetEntityType ?? null,
-        shouldBatchEntities: request.shouldBatchEntities ?? false,
-        profileName: request.profileName ?? null,
-        dataSourceType: request.dataSourceType ?? null,
-        dbConfig: request.dbConfig ?? null,
-        webServiceConfig: request.webServiceConfig ?? null,
-        esriConfig: request.esriConfig ?? null,
-        fileLocationConfig: request.fileLocationConfig ?? null,
-        scheduleType: request.scheduleType ?? null,
-        scheduleConfig: request.scheduleConfig ?? null,
-      },
-      {
-        id: new UUID(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        createdBy: principal.userId,
-        updatedBy: principal.userId,
-        isDeleted: false,
-      },
-    );
+    const entityMetadata = {
+      id: new UUID(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      createdBy: principal.userId,
+      updatedBy: principal.userId,
+      isDeleted: false,
+    };
+
+    // Build base fields (non-discriminated union fields)
+    const baseFields = {
+      tenantId: targetTenantId,
+      type: request.type,
+      isActive: request.isActive ?? false,
+      targetEntityType: request.targetEntityType,
+      shouldBatchEntities: request.shouldBatchEntities ?? false,
+      profileName: request.profileName,
+    };
+
+    // Build schedule union
+    const scheduleUnion =
+      request.scheduleType === 'interval'
+        ? { scheduleType: 'interval' as const, scheduleConfig: request.scheduleConfig! }
+        : request.scheduleType === 'specific_time'
+          ? { scheduleType: 'specific_time' as const, scheduleConfig: request.scheduleConfig! }
+          : request.scheduleType === 'one_time'
+            ? { scheduleType: 'one_time' as const, scheduleConfig: request.scheduleConfig! }
+            : {};
+
+    // Build data source union and create profile
+    const profile = ((): IntegrationProfile => {
+      switch (request.dataSourceType) {
+        case 'database':
+          return IntegrationProfile.create(
+            {
+              ...baseFields,
+              ...scheduleUnion,
+              dataSourceType: 'database' as const,
+              dataSourceConfig: request.dataSourceConfig as DatabaseConfig,
+            },
+            entityMetadata,
+          );
+        case 'web_service':
+          return IntegrationProfile.create(
+            {
+              ...baseFields,
+              ...scheduleUnion,
+              dataSourceType: 'web_service' as const,
+              dataSourceConfig: request.dataSourceConfig as WebServiceConfig,
+            },
+            entityMetadata,
+          );
+        case 'esri_service':
+          return IntegrationProfile.create(
+            {
+              ...baseFields,
+              ...scheduleUnion,
+              dataSourceType: 'esri_service' as const,
+              dataSourceConfig: request.dataSourceConfig as ESRIConfig,
+            },
+            entityMetadata,
+          );
+        case 'file_location':
+          return IntegrationProfile.create(
+            {
+              ...baseFields,
+              ...scheduleUnion,
+              dataSourceType: 'file_location' as const,
+              dataSourceConfig: request.dataSourceConfig as FileLocationConfig,
+            },
+            entityMetadata,
+          );
+        case undefined:
+          return IntegrationProfile.create({ ...baseFields, ...scheduleUnion }, entityMetadata);
+      }
+    })();
 
     // Step 3: Save profile
     try {
@@ -271,8 +317,8 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         createdAt: savedProfile.createdAt.toISOString(),
         isActive: savedProfile.attributes.isActive,
         scheduleCreated,
-        temporalWorkflowId: savedProfile.attributes.temporalWorkflowId ?? null,
-        temporalScheduleId: savedProfile.attributes.temporalScheduleId ?? null,
+        workflowId: savedProfile.attributes.workflowId ?? null,
+        scheduleId: savedProfile.attributes.scheduleId ?? null,
       };
       events.add(key, eventDetails);
 
@@ -287,14 +333,11 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           shouldBatchEntities: savedProfile.attributes.shouldBatchEntities,
           profileName: savedProfile.attributes.profileName ?? null,
           dataSourceType: savedProfile.attributes.dataSourceType ?? null,
-          dbConfig: savedProfile.attributes.dbConfig ?? null,
-          webServiceConfig: savedProfile.attributes.webServiceConfig ?? null,
-          esriConfig: savedProfile.attributes.esriConfig ?? null,
-          fileLocationConfig: savedProfile.attributes.fileLocationConfig ?? null,
+          dataSourceConfig: savedProfile.attributes.dataSourceConfig ?? null,
           scheduleType: savedProfile.attributes.scheduleType ?? null,
           scheduleConfig: savedProfile.attributes.scheduleConfig ?? null,
-          temporalWorkflowId: savedProfile.attributes.temporalWorkflowId ?? null,
-          temporalScheduleId: savedProfile.attributes.temporalScheduleId ?? null,
+          workflowId: savedProfile.attributes.workflowId ?? null,
+          scheduleId: savedProfile.attributes.scheduleId ?? null,
           createdAt: savedProfile.createdAt.toISOString(),
           updatedAt: savedProfile.updatedAt.toISOString(),
         },

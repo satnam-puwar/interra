@@ -2,12 +2,13 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
+import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import {
   type IntegrationProfileType,
   type TargetEntityType,
   type ScheduleType,
   type DataSourceType,
-  type IntegrationProfile,
+  type DataSourceConfig,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
@@ -26,13 +27,11 @@ export type Request = {
   tenantId?: string;
   isActive?: boolean;
   targetEntityType?: TargetEntityType;
+  shouldBatchEntities?: boolean;
   // Cloud Pull fields
   profileName?: string;
   dataSourceType?: DataSourceType;
-  dbConfig?: DatabaseConfig;
-  webServiceConfig?: WebServiceConfig;
-  esriConfig?: ESRIConfig;
-  fileLocationConfig?: FileLocationConfig;
+  dataSourceConfig?: DataSourceConfig;
   scheduleType?: ScheduleType;
   scheduleConfig?: ScheduleConfig;
 };
@@ -44,14 +43,15 @@ export type Response = {
     type: string;
     isActive: boolean;
     targetEntityType: string | null;
+    shouldBatchEntities: boolean;
     profileName: string | null;
     dataSourceType: string | null;
-    dbConfig: DatabaseConfig | null;
-    webServiceConfig: WebServiceConfig | null;
-    esriConfig: ESRIConfig | null;
-    fileLocationConfig: FileLocationConfig | null;
+    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
     scheduleType: string | null;
     scheduleConfig: ScheduleConfig | null;
+    workflowId: string | null;
+    scheduleId: string | null;
+    createdAt: string;
     updatedAt: string;
   };
 };
@@ -86,40 +86,52 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
   }
   if (request.targetEntityType !== undefined) {
     profile.attributes.targetEntityType = request.targetEntityType;
-    profile.updatedAt = new Date();
-    profile.updatedBy = userId;
+  }
+  if (request.shouldBatchEntities !== undefined) {
+    profile.attributes.shouldBatchEntities = request.shouldBatchEntities;
   }
 
   // Update Cloud Pull fields
   if (request.profileName !== undefined) {
     profile.attributes.profileName = request.profileName;
-    profile.updatedAt = new Date();
-    profile.updatedBy = userId;
   }
 
-  // Update data source configuration
-  if (request.dataSourceType !== undefined) {
-    const { dataSourceType } = request;
-    let config: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | undefined;
-
-    if (dataSourceType === 'database' && request.dbConfig !== undefined) {
-      config = request.dbConfig;
-    } else if (dataSourceType === 'web_service' && request.webServiceConfig !== undefined) {
-      config = request.webServiceConfig;
-    } else if (dataSourceType === 'esri_service' && request.esriConfig !== undefined) {
-      config = request.esriConfig;
-    } else if (dataSourceType === 'file_location' && request.fileLocationConfig !== undefined) {
-      config = request.fileLocationConfig;
-    }
-
-    if (config !== undefined) {
-      profile.updateDataSourceConfig(dataSourceType, config, userId);
+  // Update data source configuration with properly typed discriminated union
+  if (request.dataSourceType !== undefined && request.dataSourceConfig !== undefined) {
+    switch (request.dataSourceType) {
+      case 'database':
+        profile.updateDataSource(
+          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig as DatabaseConfig },
+          userId,
+        );
+        break;
+      case 'web_service':
+        profile.updateDataSource(
+          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig as WebServiceConfig },
+          userId,
+        );
+        break;
+      case 'esri_service':
+        profile.updateDataSource(
+          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig as ESRIConfig },
+          userId,
+        );
+        break;
+      case 'file_location':
+        profile.updateDataSource(
+          {
+            dataSourceType: 'file_location' as const,
+            dataSourceConfig: request.dataSourceConfig as FileLocationConfig,
+          },
+          userId,
+        );
+        break;
     }
   }
 
   // Update schedule configuration
   if (request.scheduleType !== undefined && request.scheduleConfig !== undefined) {
-    profile.updateCloudPullSchedule(request.scheduleType, request.scheduleConfig, userId);
+    profile.updateSchedule(request.scheduleType, request.scheduleConfig, userId);
   }
 
   return profile;
@@ -165,16 +177,16 @@ const createSchedule = async (
   temporalClient: ITemporalClient,
   logger: Ctx['logger'],
   userId: UUID,
-  oldWorkflowId: string | null,
+  oldWorkflowId: string | undefined,
 ): Promise<{ action: 'created'; profile: IntegrationProfile }> => {
   try {
     const workflowId = oldWorkflowId ?? `workflow-${profile.id.attributes.value}`;
     const scheduleId = `schedule-${profile.id.attributes.value}`;
 
-    if (oldWorkflowId === null || oldWorkflowId === '') {
-      profile.setTemporalWorkflowId(workflowId, userId);
+    if (oldWorkflowId === undefined || oldWorkflowId === '') {
+      profile.setWorkflowId(workflowId, userId);
     }
-    profile.setTemporalScheduleId(scheduleId, userId);
+    profile.setScheduleId(scheduleId, userId);
 
     // Validate profile has complete configuration before creating schedule
     const workflowConfig = profile.getWorkflowConfig(); // This will throw if config is incomplete
@@ -222,8 +234,8 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
     // 2. Capture state and apply updates
     const wasActive = foundProfile.attributes.isActive;
-    const oldScheduleId = foundProfile.attributes.temporalScheduleId;
-    const oldWorkflowId = foundProfile.attributes.temporalWorkflowId;
+    const oldScheduleId = foundProfile.attributes.scheduleId;
+    const oldWorkflowId = foundProfile.attributes.workflowId;
     const updatedProfile = applyUpdates(foundProfile, request, principal.userId);
 
     // 3. Save profile
@@ -238,7 +250,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     let scheduleAction: ScheduleAction = 'none';
 
     // Determine schedule action
-    if (oldScheduleId !== null && oldScheduleId !== '' && wasActive && !isActive) {
+    if (oldScheduleId !== undefined && oldScheduleId !== '' && wasActive && !isActive) {
       // Pause schedule
       try {
         await pauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
@@ -247,7 +259,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       } catch (error) {
         logger.error('Failed to pause schedule, continuing', { error });
       }
-    } else if (oldScheduleId !== null && oldScheduleId !== '' && !wasActive && isActive && hasSchedule) {
+    } else if (oldScheduleId !== undefined && oldScheduleId !== '' && !wasActive && isActive && hasSchedule) {
       // Unpause schedule
       try {
         await unpauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
@@ -256,7 +268,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       } catch (error) {
         logger.error('Failed to unpause schedule, continuing', { error });
       }
-    } else if ((oldScheduleId === null || oldScheduleId === '') && isActive && hasSchedule) {
+    } else if ((oldScheduleId === undefined || oldScheduleId === '') && isActive && hasSchedule) {
       // Create new schedule
       try {
         const { action, profile: updatedProfile } = await createSchedule(
@@ -264,7 +276,7 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
           temporalClient,
           logger,
           principal.userId,
-          oldWorkflowId ?? null,
+          oldWorkflowId,
         );
         scheduleAction = action;
         profile = await integrationProfileRepository.save(updatedProfile);
@@ -292,14 +304,15 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         type: profile.attributes.type,
         isActive: profile.attributes.isActive,
         targetEntityType: profile.attributes.targetEntityType ?? null,
+        shouldBatchEntities: profile.attributes.shouldBatchEntities,
         profileName: profile.attributes.profileName ?? null,
         dataSourceType: profile.attributes.dataSourceType ?? null,
-        dbConfig: profile.attributes.dbConfig ?? null,
-        webServiceConfig: profile.attributes.webServiceConfig ?? null,
-        esriConfig: profile.attributes.esriConfig ?? null,
-        fileLocationConfig: profile.attributes.fileLocationConfig ?? null,
+        dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
         scheduleType: profile.attributes.scheduleType ?? null,
         scheduleConfig: profile.attributes.scheduleConfig ?? null,
+        workflowId: profile.attributes.workflowId ?? null,
+        scheduleId: profile.attributes.scheduleId ?? null,
+        createdAt: profile.createdAt.toISOString(),
         updatedAt: profile.updatedAt.toISOString(),
       },
     };

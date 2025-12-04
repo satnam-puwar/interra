@@ -2,9 +2,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { ListIntegrationProfiles, type Request, type Deps } from './list-integration-profiles.use-case';
-import { IntegrationProfile } from '@domain/entities/integration-profile.entity';
+import {
+  IntegrationProfile,
+  type DatabaseConfig,
+  type WebServiceConfig,
+  type ESRIConfig,
+} from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildEsriProfileAttributes,
+  buildEntityMetadata,
+} from '@tests/fixtures/profile-fixtures';
 
 describe('ListIntegrationProfiles Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -23,80 +34,34 @@ describe('ListIntegrationProfiles Use Case', () => {
     // Create multiple mock profiles
     mockProfiles = [
       IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildDatabaseProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'Active CAD Profile',
-          dataSourceType: 'database',
-          dbConfig: {
-            host: 'localhost',
-            port: 5432,
-            database: 'cad_db',
-            username: 'user1',
-            password: 'pass1',
-            dbType: 'postgresql',
-            query: 'SELECT * FROM cad_incidents',
-          },
-        },
-        {
-          id: new UUID(),
+        }),
+        buildEntityMetadata(mockUserId, {
           createdAt: new Date('2025-01-01'),
           updatedAt: new Date('2025-01-02'),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
       ),
       IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildWebServiceProfileAttributes(mockTenantId, {
           isActive: false,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'Inactive Incident Profile',
-          dataSourceType: 'web_service',
-          webServiceConfig: {
-            endpointUrl: 'https://api.example.com/incidents',
-            serviceType: 'rest',
-            authMethod: 'apiKey',
-            credentials: { apiKey: 'key1' },
-          },
-        },
-        {
-          id: new UUID(),
+        }),
+        buildEntityMetadata(mockUserId, {
           createdAt: new Date('2025-01-03'),
           updatedAt: new Date('2025-01-04'),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
       ),
       IntegrationProfile.create(
-        {
-          tenantId: mockTenantId,
-          type: 'cloud_pull',
+        buildEsriProfileAttributes(mockTenantId, {
           isActive: true,
-          targetEntityType: 'incident',
-          shouldBatchEntities: false,
           profileName: 'ESRI CAD Profile',
-          dataSourceType: 'esri_service',
-          esriConfig: {
-            serviceUrl: 'https://services.arcgis.com/data',
-            credentials: { token: 'token1' },
-          },
-        },
-        {
-          id: new UUID(),
+        }),
+        buildEntityMetadata(mockUserId, {
           createdAt: new Date('2025-01-05'),
           updatedAt: new Date('2025-01-06'),
-          createdBy: mockUserId,
-          updatedBy: mockUserId,
-          isDeleted: false,
-        },
+        }),
       ),
     ];
 
@@ -303,12 +268,11 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile).toHaveProperty('targetEntityType');
       expect(profile).toHaveProperty('profileName');
       expect(profile).toHaveProperty('dataSourceType');
-      expect(profile).toHaveProperty('dbConfig');
-      expect(profile).toHaveProperty('webServiceConfig');
-      expect(profile).toHaveProperty('esriConfig');
-      expect(profile).toHaveProperty('fileLocationConfig');
+      expect(profile).toHaveProperty('dataSourceConfig');
       expect(profile).toHaveProperty('scheduleType');
       expect(profile).toHaveProperty('scheduleConfig');
+      expect(profile).toHaveProperty('workflowId');
+      expect(profile).toHaveProperty('scheduleId');
       expect(profile).toHaveProperty('createdAt');
       expect(profile).toHaveProperty('updatedAt');
     });
@@ -328,10 +292,8 @@ describe('ListIntegrationProfiles Use Case', () => {
       const [profile] = result.profiles;
       expect(profile.profileName).toBe('Active CAD Profile');
       expect(profile.dataSourceType).toBe('database');
-      expect(profile.dbConfig).toBeDefined();
-      expect(profile.dbConfig?.host).toBe('localhost');
-      expect(profile.webServiceConfig).toBeNull();
-      expect(profile.esriConfig).toBeNull();
+      expect(profile.dataSourceConfig).toBeDefined();
+      expect((profile.dataSourceConfig as DatabaseConfig)?.host).toBe('localhost');
     });
 
     it('should format web service config profile correctly', async () => {
@@ -349,10 +311,8 @@ describe('ListIntegrationProfiles Use Case', () => {
       const [profile] = result.profiles;
       expect(profile.profileName).toBe('Inactive Incident Profile');
       expect(profile.dataSourceType).toBe('web_service');
-      expect(profile.webServiceConfig).toBeDefined();
-      expect(profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/incidents');
-      expect(profile.dbConfig).toBeNull();
-      expect(profile.esriConfig).toBeNull();
+      expect(profile.dataSourceConfig).toBeDefined();
+      expect((profile.dataSourceConfig as WebServiceConfig)?.endpointUrl).toBe('https://api.example.com/data');
     });
 
     it('should format ESRI config profile correctly', async () => {
@@ -370,10 +330,10 @@ describe('ListIntegrationProfiles Use Case', () => {
       const [profile] = result.profiles;
       expect(profile.profileName).toBe('ESRI CAD Profile');
       expect(profile.dataSourceType).toBe('esri_service');
-      expect(profile.esriConfig).toBeDefined();
-      expect(profile.esriConfig?.serviceUrl).toBe('https://services.arcgis.com/data');
-      expect(profile.dbConfig).toBeNull();
-      expect(profile.webServiceConfig).toBeNull();
+      expect(profile.dataSourceConfig).toBeDefined();
+      expect((profile.dataSourceConfig as ESRIConfig)?.serviceUrl).toBe(
+        'https://services.arcgis.com/layer/FeatureServer',
+      );
     });
 
     it('should format dates as ISO strings', async () => {

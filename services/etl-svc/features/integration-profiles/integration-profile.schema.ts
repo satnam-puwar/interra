@@ -1,26 +1,31 @@
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 import {
-  dataSourceTypeEnum,
-  scheduleTypeEnum,
+  dataSourceTypeSchema,
   databaseConfigSchema,
   webServiceConfigSchema,
   esriConfigSchema,
   fileLocationConfigSchema,
-  scheduleConfigSchema,
-  // Response schemas for lenient serialization
-  databaseConfigResponseSchema,
-  webServiceConfigResponseSchema,
-  esriConfigResponseSchema,
-  fileLocationConfigResponseSchema,
-} from './cloud-pull.schema';
+} from '@src/domain/schemas/data-source.schemas';
+import { scheduleTypeSchema, scheduleConfigSchema } from '@src/domain/schemas/schedule.schemas';
 
 export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
 
-export const targetServiceEnum = Type.Union([
+export const targetEntityTypeEnum = Type.Union([
   Type.Literal('cad'),
   Type.Literal('attachment'),
   Type.Literal('incident'),
+]);
+
+/**
+ * Data source config union using discriminated union pattern
+ * Matches domain entity DataSourceConfig type
+ */
+export const dataSourceConfigSchema = Type.Union([
+  databaseConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
+  fileLocationConfigSchema,
 ]);
 
 export const integrationProfileSchema = Type.Object(
@@ -29,18 +34,16 @@ export const integrationProfileSchema = Type.Object(
     tenantId: Type.String({ format: 'uuid' }),
     type: integrationProfileTypeEnum,
     isActive: Type.Boolean(),
-    targetService: Type.Union([targetServiceEnum, Type.Null()]),
+    targetEntityType: Type.Union([targetEntityTypeEnum, Type.Null()]),
+    shouldBatchEntities: Type.Boolean(),
     // Cloud Pull fields
     profileName: Type.Union([Type.String(), Type.Null()]),
-    dataSourceType: Type.Union([dataSourceTypeEnum, Type.Null()]),
-    dbConfig: Type.Union([databaseConfigResponseSchema, Type.Null()]),
-    webServiceConfig: Type.Union([webServiceConfigResponseSchema, Type.Null()]),
-    esriConfig: Type.Union([esriConfigResponseSchema, Type.Null()]),
-    fileLocationConfig: Type.Union([fileLocationConfigResponseSchema, Type.Null()]),
-    scheduleType: Type.Union([scheduleTypeEnum, Type.Null()]),
+    dataSourceType: Type.Union([dataSourceTypeSchema, Type.Null()]),
+    dataSourceConfig: Type.Union([dataSourceConfigSchema, Type.Null()]),
+    scheduleType: Type.Union([scheduleTypeSchema, Type.Null()]),
     scheduleConfig: Type.Union([scheduleConfigSchema, Type.Null()]),
-    temporalWorkflowId: Type.Union([Type.String(), Type.Null()]),
-    temporalScheduleId: Type.Union([Type.String(), Type.Null()]),
+    workflowId: Type.Union([Type.String(), Type.Null()]),
+    scheduleId: Type.Union([Type.String(), Type.Null()]),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
   },
@@ -58,15 +61,13 @@ export const createIntegrationProfileRequestSchema = Type.Object({
   type: integrationProfileTypeEnum,
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  targetService: Type.Optional(targetServiceEnum),
+  targetEntityType: Type.Optional(targetEntityTypeEnum),
+  shouldBatchEntities: Type.Optional(Type.Boolean()),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
-  dataSourceType: Type.Optional(dataSourceTypeEnum),
-  dbConfig: Type.Optional(databaseConfigSchema),
-  webServiceConfig: Type.Optional(webServiceConfigSchema),
-  esriConfig: Type.Optional(esriConfigSchema),
-  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
-  scheduleType: Type.Optional(scheduleTypeEnum),
+  dataSourceType: Type.Optional(dataSourceTypeSchema),
+  dataSourceConfig: Type.Optional(dataSourceConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeSchema),
   scheduleConfig: Type.Optional(scheduleConfigSchema),
 });
 
@@ -74,15 +75,13 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
   type: Type.Optional(integrationProfileTypeEnum),
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
-  targetService: Type.Optional(targetServiceEnum),
+  targetEntityType: Type.Optional(targetEntityTypeEnum),
+  shouldBatchEntities: Type.Optional(Type.Boolean()),
   // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
-  dataSourceType: Type.Optional(dataSourceTypeEnum),
-  dbConfig: Type.Optional(databaseConfigSchema),
-  webServiceConfig: Type.Optional(webServiceConfigSchema),
-  esriConfig: Type.Optional(esriConfigSchema),
-  fileLocationConfig: Type.Optional(fileLocationConfigSchema),
-  scheduleType: Type.Optional(scheduleTypeEnum),
+  dataSourceType: Type.Optional(dataSourceTypeSchema),
+  dataSourceConfig: Type.Optional(dataSourceConfigSchema),
+  scheduleType: Type.Optional(scheduleTypeSchema),
   scheduleConfig: Type.Optional(scheduleConfigSchema),
 });
 
@@ -117,4 +116,4 @@ export const deleteIntegrationProfileResponseSchema = Type.Object({
 });
 
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
-export type TargetService = Static<typeof targetServiceEnum>;
+export type TargetEntityType = Static<typeof targetEntityTypeEnum>;

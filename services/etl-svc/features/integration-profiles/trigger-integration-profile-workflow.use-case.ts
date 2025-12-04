@@ -61,41 +61,40 @@ const validateProfile = (profile: IntegrationProfile | null): IntegrationProfile
   if (profile.attributes.isActive === false) {
     throw new Error('Cannot trigger workflow for inactive profile');
   }
-  if (profile.attributes.temporalWorkflowId === null || profile.attributes.temporalWorkflowId === '') {
+  if (
+    profile.attributes.workflowId === null ||
+    profile.attributes.workflowId === undefined ||
+    profile.attributes.workflowId === ''
+  ) {
     throw new Error('Profile does not have a workflow configured');
   }
 
   // Validate that data source configuration is set
-  if (profile.attributes.dataSourceType === null) {
+  if (profile.attributes.dataSourceType === null || profile.attributes.dataSourceType === undefined) {
     throw new Error('Profile does not have a data source type configured');
   }
 
   // Check that the appropriate config is set for the data source type
-  const { dataSourceType } = profile.attributes;
+  const { dataSourceType, dataSourceConfig } = profile.attributes;
   let configMissing = false;
   let configFieldName = '';
 
   switch (dataSourceType) {
     case 'database':
-      configMissing = profile.attributes.dbConfig === null;
+      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
       configFieldName = 'dbConfig';
       break;
     case 'web_service':
-      configMissing = profile.attributes.webServiceConfig === null;
+      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
       configFieldName = 'webServiceConfig';
       break;
     case 'esri_service':
-      configMissing = profile.attributes.esriConfig === null;
+      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
       configFieldName = 'esriConfig';
       break;
     case 'file_location':
-      configMissing = profile.attributes.fileLocationConfig === null;
+      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
       configFieldName = 'fileLocationConfig';
-      break;
-    case null:
-    case undefined:
-    default:
-      // Should never reach here due to earlier null check
       break;
   }
 
@@ -153,7 +152,7 @@ export class TriggerIntegrationProfileWorkflow implements KeyedUseCase<Ctx, type
     const profile = validateProfile(foundProfile);
 
     const timestamp = Date.now();
-    const workflowId = `${profile.attributes.temporalWorkflowId}-${timestamp}`;
+    const workflowId = `${profile.attributes.workflowId}-${timestamp}`;
     const workflowInput = profile.getWorkflowConfig();
 
     logger.info('Triggering workflow manually', {

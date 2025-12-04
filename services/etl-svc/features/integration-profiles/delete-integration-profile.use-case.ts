@@ -114,7 +114,7 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
     const temporalScheduleDeleted = await deleteTemporalSchedule(
       temporalClient,
-      profile.attributes.temporalScheduleId ?? null,
+      profile.attributes.scheduleId ?? null,
       logger,
     );
 

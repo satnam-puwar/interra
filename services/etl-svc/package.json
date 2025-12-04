@@ -16,7 +16,7 @@
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
     "seed:integration-profiles": "tsx seed-integration-profiles.ts",
-    "temporal:cleanup": "tsx scripts/cleanup-temporal.ts",
+    "temporal:cleanup": "tsx tests/utils/cleanup-temporal.ts",
     "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
@@ -39,5 +39,8 @@
     "dotenv": "^17.2.3",
     "node-fetch": "^3.3.2",
     "pino": "^10.1.0"
+  },
+  "devDependencies": {
+    "@types/hapi__iron": "^6.0.1"
   }
 }

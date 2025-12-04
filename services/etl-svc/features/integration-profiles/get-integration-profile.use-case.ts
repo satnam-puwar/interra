@@ -4,7 +4,14 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
-import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
+import type {
+  IntegrationProfile,
+  DatabaseConfig,
+  WebServiceConfig,
+  ESRIConfig,
+  FileLocationConfig,
+  ScheduleConfig,
+} from '@domain/entities/integration-profile.entity';
 
 export const key = 'integration-profile.get' as const;
 
@@ -23,14 +30,11 @@ export type Response = {
     // Cloud Pull fields
     profileName: string | null;
     dataSourceType: string | null;
-    dbConfig: Record<string, unknown> | null;
-    webServiceConfig: Record<string, unknown> | null;
-    esriConfig: Record<string, unknown> | null;
-    fileLocationConfig: Record<string, unknown> | null;
+    dataSourceConfig: DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig | null;
     scheduleType: string | null;
-    scheduleConfig: Record<string, unknown> | null;
-    temporalWorkflowId: string | null;
-    temporalScheduleId: string | null;
+    scheduleConfig: ScheduleConfig | null;
+    workflowId: string | null;
+    scheduleId: string | null;
     createdAt: string;
     updatedAt: string;
     workflowConfig: Record<string, unknown>;
@@ -80,14 +84,11 @@ const formatProfileResponse = (profile: IntegrationProfile): Response => ({
     shouldBatchEntities: profile.attributes.shouldBatchEntities,
     profileName: profile.attributes.profileName ?? null,
     dataSourceType: profile.attributes.dataSourceType ?? null,
-    dbConfig: (profile.attributes.dbConfig as Record<string, unknown> | null) ?? null,
-    webServiceConfig: (profile.attributes.webServiceConfig as Record<string, unknown> | null) ?? null,
-    esriConfig: (profile.attributes.esriConfig as Record<string, unknown> | null) ?? null,
-    fileLocationConfig: (profile.attributes.fileLocationConfig as Record<string, unknown> | null) ?? null,
+    dataSourceConfig: profile.attributes.dataSourceConfig ?? null,
     scheduleType: profile.attributes.scheduleType ?? null,
-    scheduleConfig: (profile.attributes.scheduleConfig as Record<string, unknown> | null) ?? null,
-    temporalWorkflowId: profile.attributes.temporalWorkflowId ?? null,
-    temporalScheduleId: profile.attributes.temporalScheduleId ?? null,
+    scheduleConfig: profile.attributes.scheduleConfig ?? null,
+    workflowId: profile.attributes.workflowId ?? null,
+    scheduleId: profile.attributes.scheduleId ?? null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
     workflowConfig: profile.getWorkflowConfig(),

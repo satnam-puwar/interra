@@ -6,6 +6,14 @@ import { IntegrationProfile } from '../../domain/entities/integration-profile.en
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildEntityMetadata,
+  sampleDbConfig,
+  sampleWebServiceConfig,
+  sampleScheduleConfig,
+} from '@tests/fixtures/profile-fixtures';
 
 describe('CreateIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -76,7 +84,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         shouldBatchEntities: false,
         profileName: 'Test Profile',
         dataSourceType: 'database',
-        dbConfig: {
+        dataSourceConfig: {
           host: 'localhost',
           port: 5432,
           database: 'test_db',
@@ -93,26 +101,13 @@ describe('CreateIntegrationProfile Use Case', () => {
       };
 
       const savedProfile = IntegrationProfile.create(
-        {
-          tenantId: mockContext.resolvedTenantId,
-          shouldBatchEntities: false,
-          type: request.type,
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
           isActive: false,
-          targetEntityType: request.targetEntityType!,
-          profileName: request.profileName!,
-          dataSourceType: request.dataSourceType!,
-          dbConfig: request.dbConfig ?? null,
-          scheduleType: request.scheduleType!,
-          scheduleConfig: request.scheduleConfig ?? null,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockContext.principal.userId,
-          updatedBy: mockContext.principal.userId,
-          isDeleted: false,
-        },
+          profileName: 'Test Profile',
+          scheduleType: 'interval',
+          scheduleConfig: sampleScheduleConfig,
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
@@ -136,15 +131,7 @@ describe('CreateIntegrationProfile Use Case', () => {
         shouldBatchEntities: false,
         profileName: 'Active Profile',
         dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
+        dataSourceConfig: sampleDbConfig,
         scheduleType: 'interval',
         scheduleConfig: {
           intervalValue: 10,
@@ -154,28 +141,15 @@ describe('CreateIntegrationProfile Use Case', () => {
 
       const profileId = new UUID();
       const savedProfile = IntegrationProfile.create(
-        {
-          tenantId: mockContext.resolvedTenantId,
-          shouldBatchEntities: false,
-          type: request.type,
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
           isActive: true,
-          targetEntityType: request.targetEntityType!,
-          profileName: request.profileName!,
-          dataSourceType: request.dataSourceType!,
-          dbConfig: request.dbConfig ?? null,
-          scheduleType: request.scheduleType!,
-          scheduleConfig: request.scheduleConfig ?? null,
-          temporalWorkflowId: `workflow-${profileId.attributes.value}`,
-          temporalScheduleId: `schedule-${profileId.attributes.value}`,
-        },
-        {
-          id: profileId,
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockContext.principal.userId,
-          updatedBy: mockContext.principal.userId,
-          isDeleted: false,
-        },
+          profileName: 'Active Profile',
+          scheduleType: 'interval',
+          scheduleConfig: { intervalValue: 10, intervalUnit: 'minutes' },
+          workflowId: `workflow-${profileId.attributes.value}`,
+          scheduleId: `schedule-${profileId.attributes.value}`,
+        }),
+        buildEntityMetadata(mockContext.principal.userId, { id: profileId }),
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
@@ -195,42 +169,21 @@ describe('CreateIntegrationProfile Use Case', () => {
         targetEntityType: 'incident',
         shouldBatchEntities: false,
         dataSourceType: 'database',
-        dbConfig: {
-          host: 'localhost',
-          port: 5432,
-          database: 'test_db',
-          username: 'test_user',
-          password: 'test_password',
-          dbType: 'postgresql',
-          query: 'SELECT * FROM incidents',
-        },
+        dataSourceConfig: sampleDbConfig,
       };
 
       const savedProfile = IntegrationProfile.create(
-        {
-          tenantId: mockContext.resolvedTenantId,
-          shouldBatchEntities: false,
-          type: request.type,
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
           isActive: false,
-          targetEntityType: request.targetEntityType!,
-          dataSourceType: request.dataSourceType!,
-          dbConfig: request.dbConfig ?? null,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockContext.principal.userId,
-          updatedBy: mockContext.principal.userId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
 
       const result = await useCase.handle(mockContext, request);
 
-      expect(result.profile.dbConfig).toBeDefined();
+      expect(result.profile.dataSourceConfig).toBeDefined();
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
@@ -241,34 +194,14 @@ describe('CreateIntegrationProfile Use Case', () => {
         targetEntityType: 'incident',
         shouldBatchEntities: false,
         dataSourceType: 'web_service',
-        webServiceConfig: {
-          endpointUrl: 'https://api.example.com/data',
-          serviceType: 'rest',
-          authMethod: 'apiKey',
-          credentials: {
-            apiKey: 'test-key',
-          },
-        },
+        dataSourceConfig: sampleWebServiceConfig,
       };
 
       const savedProfile = IntegrationProfile.create(
-        {
-          tenantId: mockContext.resolvedTenantId,
-          shouldBatchEntities: false,
-          type: request.type,
+        buildWebServiceProfileAttributes(mockContext.resolvedTenantId, {
           isActive: false,
-          targetEntityType: request.targetEntityType!,
-          dataSourceType: request.dataSourceType!,
-          webServiceConfig: request.webServiceConfig ?? null,
-        },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockContext.principal.userId,
-          updatedBy: mockContext.principal.userId,
-          isDeleted: false,
-        },
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
@@ -276,8 +209,10 @@ describe('CreateIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.dataSourceType).toBe('web_service');
-      expect(result.profile.webServiceConfig).toBeDefined();
-      expect(result.profile.webServiceConfig?.endpointUrl).toBe('https://api.example.com/data');
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect((result.profile.dataSourceConfig as typeof sampleWebServiceConfig)?.endpointUrl).toBe(
+        'https://api.example.com/data',
+      );
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
@@ -294,19 +229,12 @@ describe('CreateIntegrationProfile Use Case', () => {
       const savedProfile = IntegrationProfile.create(
         {
           tenantId: customTenantId,
-          type: request.type,
+          type: 'cloud_pull',
           isActive: false,
-          targetEntityType: request.targetEntityType!,
+          targetEntityType: 'incident',
           shouldBatchEntities: false,
         },
-        {
-          id: new UUID(),
-          createdAt: new Date(),
-          updatedAt: new Date(),
-          createdBy: mockContext.principal.userId,
-          updatedBy: mockContext.principal.userId,
-          isDeleted: false,
-        },
+        buildEntityMetadata(mockContext.principal.userId),
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
