@@ -6,11 +6,12 @@ import {
   IntegrationProfile,
   type WebServiceConfig,
   type ScheduleConfig,
-} from '../../domain/entities/integration-profile.entity';
+} from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 import { buildDatabaseProfileAttributes, buildEntityMetadata } from '@tests/fixtures/profile-fixtures';
+import type { DatabaseConfig } from '../../../domain/entities/integration-profile.entity';
 
 describe('UpdateIntegrationProfile Use Case', () => {
   let mockRepository: IIntegrationProfileRepository;
@@ -120,7 +121,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
-    it('should deactivate an active profile', async () => {
+    it('should deactivate an active profile and pause schedule', async () => {
       existingProfile.activate(mockUserId);
       existingProfile.setScheduleId('schedule-123', mockUserId);
 
@@ -136,10 +137,69 @@ describe('UpdateIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.isActive).toBe(false);
+      expect(mockTemporalClient.pauseSchedule).toHaveBeenCalledWith('schedule-123');
       expect(mockRepository.save).toHaveBeenCalled();
     });
 
-    it('should update data source configuration', async () => {
+    it('should throw error if schedule pause fails', async () => {
+      existingProfile.activate(mockUserId);
+      existingProfile.setScheduleId('schedule-123', mockUserId);
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        isActive: false,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+      vi.mocked(mockTemporalClient.pauseSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to pause schedule');
+      // Profile should NOT be saved if schedule operation fails
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw error if schedule unpause fails', async () => {
+      existingProfile.deactivate(mockUserId);
+      existingProfile.setScheduleId('schedule-123', mockUserId);
+      existingProfile.attributes.scheduleType = 'interval';
+      existingProfile.attributes.scheduleConfig = {
+        intervalValue: 5,
+        intervalUnit: 'minutes',
+      };
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        isActive: true,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+      vi.mocked(mockTemporalClient.unpauseSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to unpause schedule');
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should throw error if schedule creation fails', async () => {
+      existingProfile.deactivate(mockUserId);
+      existingProfile.attributes.scheduleType = 'interval';
+      existingProfile.attributes.scheduleConfig = {
+        intervalValue: 5,
+        intervalUnit: 'minutes',
+      };
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        isActive: true,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+      vi.mocked(mockTemporalClient.createSchedule).mockRejectedValue(new Error('Temporal unavailable'));
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to create schedule');
+      expect(mockRepository.save).not.toHaveBeenCalled();
+    });
+
+    it('should update data source configuration with valid config', async () => {
       const newWebServiceConfig: WebServiceConfig = {
         endpointUrl: 'https://new-api.example.com/data',
         serviceType: 'rest',
@@ -160,6 +220,63 @@ describe('UpdateIntegrationProfile Use Case', () => {
       expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.dataSourceConfig).toBeDefined();
       expect(mockRepository.save).toHaveBeenCalled();
+    });
+
+    it('should throw BadValueError for invalid database config', async () => {
+      const invalidConfig = {
+        // Missing required fields like host, port, database, username, password, query/storedProcedure
+        dbType: 'postgresql',
+      };
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        dataSourceType: 'database',
+        dataSourceConfig: invalidConfig as unknown as DatabaseConfig,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid database configuration');
+    });
+
+    it('should throw BadValueError for invalid web service config', async () => {
+      const invalidConfig = {
+        // Missing required fields
+        timeout: 30000,
+      };
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        dataSourceType: 'web_service',
+        dataSourceConfig: invalidConfig as unknown as WebServiceConfig,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid web service configuration');
+    });
+
+    it('should throw BadValueError for mismatched config type', async () => {
+      // Passing a database-like config for web_service type
+      const mismatchedConfig = {
+        dbType: 'postgresql',
+        host: 'localhost',
+        port: 5432,
+        database: 'test',
+        username: 'user',
+        password: 'pass',
+        query: 'SELECT 1',
+      };
+
+      const request: Request = {
+        id: existingProfile.id.attributes.value,
+        dataSourceType: 'web_service',
+        dataSourceConfig: mismatchedConfig as unknown as WebServiceConfig,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(existingProfile);
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid web service configuration');
     });
 
     it('should update schedule configuration', async () => {

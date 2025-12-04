@@ -1,6 +1,7 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { BadValueError } from '@intterra/errors';
 import type {
   IntegrationProfileType,
   TargetEntityType,
@@ -21,6 +22,16 @@ import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.create' as const;
+
+/**
+ * Discriminated union for schedule request types.
+ * When scheduleType is 'interval', 'specific_time', or 'one_time', scheduleConfig is required.
+ */
+type ScheduleRequest =
+  | { scheduleType: 'interval'; scheduleConfig: ScheduleConfig }
+  | { scheduleType: 'specific_time'; scheduleConfig: ScheduleConfig }
+  | { scheduleType: 'one_time'; scheduleConfig: ScheduleConfig }
+  | { scheduleType?: undefined; scheduleConfig?: undefined };
 
 export type Request = {
   type: IntegrationProfileType;
@@ -77,6 +88,35 @@ export type Deps = {
 };
 
 /**
+ * Validate and build schedule union from request.
+ * Throws BadValueError if scheduleConfig is missing when scheduleType requires it.
+ */
+const buildScheduleUnion = (
+  scheduleType: ScheduleType | undefined,
+  scheduleConfig: ScheduleConfig | undefined,
+): ScheduleRequest => {
+  if (scheduleType === 'interval') {
+    if (!scheduleConfig) {
+      throw new BadValueError('scheduleConfig is required when scheduleType is "interval"');
+    }
+    return { scheduleType: 'interval' as const, scheduleConfig };
+  }
+  if (scheduleType === 'specific_time') {
+    if (!scheduleConfig) {
+      throw new BadValueError('scheduleConfig is required when scheduleType is "specific_time"');
+    }
+    return { scheduleType: 'specific_time' as const, scheduleConfig };
+  }
+  if (scheduleType === 'one_time') {
+    if (!scheduleConfig) {
+      throw new BadValueError('scheduleConfig is required when scheduleType is "one_time"');
+    }
+    return { scheduleType: 'one_time' as const, scheduleConfig };
+  }
+  return {};
+};
+
+/**
  * Convert schedule to Temporal format
  */
 const convertScheduleToTemporal = (
@@ -110,14 +150,20 @@ const convertScheduleToTemporal = (
     const time = scheduleConfig.time ?? '00:00';
     const [hour, minute] = time.split(':').map(Number);
 
-    if (freq === 'daily') {
-      result.cronSchedule = `${minute} ${hour} * * *`;
-    } else if (freq === 'weekly') {
-      const dayOfWeek = scheduleConfig.dayOfWeek ?? 0;
-      result.cronSchedule = `${minute} ${hour} * * ${dayOfWeek}`;
-    } else if (freq === 'monthly') {
-      const dayOfMonth = scheduleConfig.dayOfMonth ?? 1;
-      result.cronSchedule = `${minute} ${hour} ${dayOfMonth} * *`;
+    switch (freq) {
+      case 'daily':
+        result.cronSchedule = `${minute} ${hour} * * *`;
+        break;
+      case 'weekly': {
+        const dayOfWeek = scheduleConfig.dayOfWeek ?? 0;
+        result.cronSchedule = `${minute} ${hour} * * ${dayOfWeek}`;
+        break;
+      }
+      case 'monthly': {
+        const dayOfMonth = scheduleConfig.dayOfMonth ?? 1;
+        result.cronSchedule = `${minute} ${hour} ${dayOfMonth} * *`;
+        break;
+      }
     }
     logger.info('Converted specific_time schedule', { cronSchedule: result.cronSchedule });
   }
@@ -137,7 +183,7 @@ const createTemporalSchedule = async (
     error: (msg: string, meta?: Record<string, unknown>) => void;
   },
 ): Promise<{ workflowId: string; scheduleId: string; scheduleCreated: boolean }> => {
-  const hasSchedule = profile.attributes.scheduleType !== undefined && profile.attributes.scheduleConfig !== undefined;
+  const hasSchedule = profile.attributes.scheduleType !== undefined;
   const workflowId = `workflow-${profile.id.attributes.value}`;
   const scheduleId = `schedule-${profile.id.attributes.value}`;
 
@@ -160,8 +206,8 @@ const createTemporalSchedule = async (
 
   // Convert and create schedule
   const { intervalSeconds, cronSchedule } = convertScheduleToTemporal(
-    profile.attributes.scheduleType ?? null,
-    profile.attributes.scheduleConfig ?? null,
+    profile.attributes.scheduleType,
+    profile.attributes.scheduleConfig,
     logger,
   );
 
@@ -231,20 +277,13 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       profileName: request.profileName,
     };
 
-    // Build schedule union
-    const scheduleUnion =
-      request.scheduleType === 'interval'
-        ? { scheduleType: 'interval' as const, scheduleConfig: request.scheduleConfig! }
-        : request.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: request.scheduleConfig! }
-        : request.scheduleType === 'one_time'
-        ? { scheduleType: 'one_time' as const, scheduleConfig: request.scheduleConfig! }
-        : {};
+    // Build schedule union with validation (throws BadValueError if invalid)
+    const scheduleUnion = buildScheduleUnion(request.scheduleType, request.scheduleConfig);
 
     // Build data source union and create profile
     const profile = ((): IntegrationProfile => {
       if (!request.dataSourceType || !request.dataSourceConfig) {
-        throw new Error('dataSourceType and dataSourceConfig are required to create an integration profile');
+        throw new BadValueError('dataSourceType and dataSourceConfig are required to create an integration profile');
       }
 
       switch (request.dataSourceType) {
@@ -288,8 +327,10 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
             },
             entityMetadata,
           );
-        default:
-          throw new Error(`Unsupported dataSourceType: ${request.dataSourceType}`);
+        default: {
+          const exhaustiveCheck: never = request.dataSourceType;
+          throw new BadValueError(`Unsupported dataSourceType: ${String(exhaustiveCheck)}`);
+        }
       }
     })();
 
@@ -311,12 +352,14 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       }
 
       // Step 5: Publish event
+      // Use the tenantId from savedProfile to reflect the actual profile tenant,
+      // not resolvedTenantId which may differ when request.tenantId was supplied
       const eventDetails: EventLogDetails = {
         profileId: savedProfile.id.attributes.value,
         profileName: savedProfile.attributes.profileName ?? null,
         profileType: savedProfile.attributes.type,
         dataSourceType: savedProfile.attributes.dataSourceType ?? null,
-        tenantId: resolvedTenantId.attributes.value,
+        tenantId: savedProfile.attributes.tenantId.attributes.value,
         createdBy: principal.userId.attributes.value,
         createdAt: savedProfile.createdAt.toISOString(),
         isActive: savedProfile.attributes.isActive,
@@ -347,6 +390,9 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
         },
       };
     } catch (error) {
+      if (error instanceof BadValueError) {
+        throw error;
+      }
       throw new Error(`Failed to create profile: ${error instanceof Error ? error.message : String(error)}`);
     }
   };

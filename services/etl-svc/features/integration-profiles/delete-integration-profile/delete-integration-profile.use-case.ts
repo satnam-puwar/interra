@@ -4,7 +4,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.delete' as const;
@@ -104,10 +104,16 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { principal, resolvedTenantId, logger, events } = ctx;
-    const { integrationProfileRepository, temporalClient } = this.deps;
+    const { authorizationService, integrationProfileRepository, temporalClient } = this.deps;
+    const resource: Resource = {
+      kind: 'integration-profile',
+      id: request.id,
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id}`,
+    };
 
-    // TODO: Add authorization check
-    // await authorizationService.enforceOrThrow(principal, 'integration-profile:delete', resource);
+    await authorizationService.enforceOrThrow(principal, 'delete', resource, 'fine');
 
     const foundProfile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
     const profile = validateProfileExists(foundProfile);

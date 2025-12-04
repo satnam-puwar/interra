@@ -3,34 +3,34 @@ import { Type } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import { getIntegrationProfileResponseSchema } from './integration-profile.schema';
+import { deleteIntegrationProfileResponseSchema } from '../schemas/integration-profile.schema';
 
-export interface GetIntegrationProfileRouteOptions {
+export interface DeleteIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const getIntegrationProfileRoute: FastifyPluginCallback<GetIntegrationProfileRouteOptions> = (
+export const deleteIntegrationProfileRoute: FastifyPluginCallback<DeleteIntegrationProfileRouteOptions> = (
   fastify,
   opts,
   done,
 ) => {
   fastify.route({
-    method: 'GET',
+    method: 'DELETE',
     url: '/:id',
     preHandler: [tenantResolutionMiddleware],
     schema: {
       tags: ['Integration Profiles'],
-      summary: 'Get an integration profile',
+      summary: 'Delete an integration profile',
       params: Type.Object({
         id: Type.String({ format: 'uuid' }),
       }),
       response: {
-        200: getIntegrationProfileResponseSchema,
+        200: deleteIntegrationProfileResponseSchema,
       },
     },
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      const result = await opts.mediator.execute('integration-profile.get' as const, ctx, {
+      const result = await opts.mediator.execute('integration-profile.delete' as const, ctx, {
         id: (req.params as { id: string }).id,
       });
       return reply.send(result);

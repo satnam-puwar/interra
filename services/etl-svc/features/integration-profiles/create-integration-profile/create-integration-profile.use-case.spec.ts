@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { CreateIntegrationProfile, type Request, type Deps } from './create-integration-profile.use-case';
-import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
@@ -210,7 +210,7 @@ describe('CreateIntegrationProfile Use Case', () => {
 
       expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.dataSourceConfig).toBeDefined();
-      expect((result.profile.dataSourceConfig as typeof sampleWebServiceConfig)?.endpointUrl).toBe(
+      expect((result.profile.dataSourceConfig as typeof sampleWebServiceConfig).endpointUrl).toBe(
         'https://api.example.com/data',
       );
       expect(mockRepository.save).toHaveBeenCalled();
@@ -224,6 +224,8 @@ describe('CreateIntegrationProfile Use Case', () => {
         isActive: false,
         targetEntityType: 'incident',
         shouldBatchEntities: false,
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
       };
 
       const savedProfile = IntegrationProfile.create(
@@ -233,6 +235,8 @@ describe('CreateIntegrationProfile Use Case', () => {
           isActive: false,
           targetEntityType: 'incident',
           shouldBatchEntities: false,
+          dataSourceType: 'database',
+          dataSourceConfig: sampleDbConfig,
         },
         buildEntityMetadata(mockContext.principal.userId),
       );
@@ -251,11 +255,30 @@ describe('CreateIntegrationProfile Use Case', () => {
         isActive: false,
         targetEntityType: 'incident',
         shouldBatchEntities: false,
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
       };
 
       vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow();
+    });
+
+    it('should throw BadValueError when scheduleType is set but scheduleConfig is missing', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        isActive: false,
+        targetEntityType: 'incident',
+        shouldBatchEntities: false,
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
+        scheduleType: 'interval',
+        // scheduleConfig intentionally omitted
+      };
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
+        'scheduleConfig is required when scheduleType is "interval"',
+      );
     });
   });
 

@@ -1,12 +1,14 @@
 import type { FastifyPluginCallback } from 'fastify';
+import type { Static } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import type { Request } from './create-integration-profile.use-case';
 import {
   createIntegrationProfileRequestSchema,
   createIntegrationProfileResponseSchema,
-} from './integration-profile.schema';
+} from '../schemas/integration-profile.schema';
+
+type CreateRequest = Static<typeof createIntegrationProfileRequestSchema>;
 
 export interface CreateIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
@@ -30,17 +32,9 @@ export const createIntegrationProfileRoute: FastifyPluginCallback<CreateIntegrat
       },
     },
     handler: async (req, reply) => {
-      req.log.info('=== CREATE INTEGRATION PROFILE REQUEST ===');
-      req.log.info({ headers: req.headers }, 'Request headers');
-      req.log.info({ userPayload: req.userPayload }, 'User payload from auth middleware');
-      req.log.info({ body: req.body }, 'Request body');
-
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      req.log.info({ ctx }, 'Extracted context');
+      const result = await opts.mediator.execute('integration-profile.create' as const, ctx, req.body as CreateRequest);
 
-      const result = await opts.mediator.execute('integration-profile.create' as const, ctx, req.body as Request);
-
-      req.log.info({ result }, 'Integration profile created successfully');
       return reply.code(201).send(result);
     },
   });

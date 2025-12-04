@@ -3,7 +3,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Ctx } from '@intterra/event-log';
 import { NotFoundError } from '@intterra/errors';
 import { DeleteIntegrationProfile, type Request, type Deps } from './delete-integration-profile.use-case';
-import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';

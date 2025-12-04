@@ -43,7 +43,7 @@ async function registerETLPlugins(
   await fastify.register(cors, {
     origin: (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
       // Allow requests with no origin (e.g., mobile apps, curl, Postman)
-      if (origin === null || origin === undefined) {
+      if (origin === undefined) {
         callback(null, true);
         return;
       }

@@ -1,12 +1,14 @@
 import type { FastifyPluginCallback } from 'fastify';
+import type { Static } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
-import type { Request } from './list-integration-profiles.use-case';
 import {
   listIntegrationProfilesQuerySchema,
   listIntegrationProfilesResponseSchema,
-} from './integration-profile.schema';
+} from '../schemas/integration-profile.schema';
+
+type ListRequest = Static<typeof listIntegrationProfilesQuerySchema>;
 
 export interface ListIntegrationProfilesRouteOptions {
   mediator: ETLServiceMediator;
@@ -31,7 +33,7 @@ export const listIntegrationProfilesRoute: FastifyPluginCallback<ListIntegration
     },
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      const result = await opts.mediator.execute('integration-profile.list' as const, ctx, req.query as Request);
+      const result = await opts.mediator.execute('integration-profile.list' as const, ctx, req.query as ListRequest);
       return reply.send(result);
     },
   });

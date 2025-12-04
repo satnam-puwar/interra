@@ -7,7 +7,7 @@ import {
   type Request,
   type Deps,
 } from './trigger-integration-profile-workflow.use-case';
-import { IntegrationProfile } from '../../domain/entities/integration-profile.entity';
+import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
@@ -92,7 +92,7 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
   });
 
   describe('handle', () => {
-    it('should trigger workflow successfully', async () => {
+    it('should trigger workflow successfully without unnecessary save', async () => {
       const request: Request = {
         id: mockProfile.id.attributes.value,
       };
@@ -101,7 +101,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -114,7 +113,8 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
         'cloudPullWorkflow',
         expect.any(Object),
       );
-      expect(mockRepository.save).toHaveBeenCalled();
+      // Note: save should NOT be called since profile is not mutated
+      expect(mockRepository.save).not.toHaveBeenCalled();
       expect(mockContext.events.add).toHaveBeenCalled();
     });
 
@@ -127,7 +127,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       const result = await useCase.handle(mockContext, request);
 
@@ -144,7 +143,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       await useCase.handle(mockContext, request);
 
@@ -219,20 +217,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
       expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
-    it('should handle repository save errors', async () => {
-      const request: Request = {
-        id: mockProfile.id.attributes.value,
-      };
-
-      const mockRunId = 'run-22222';
-
-      vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
-      vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to save profile');
-    });
-
     it('should log workflow trigger information', async () => {
       const request: Request = {
         id: mockProfile.id.attributes.value,
@@ -242,7 +226,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       await useCase.handle(mockContext, request);
 
@@ -271,7 +254,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(mockProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(mockProfile);
 
       await useCase.handle(mockContext, request);
 
@@ -307,7 +289,6 @@ describe('TriggerIntegrationProfileWorkflow Use Case', () => {
 
       vi.mocked(mockRepository.findById).mockResolvedValue(webServiceProfile);
       vi.mocked(mockTemporalClient.startWorkflow).mockResolvedValue(mockRunId);
-      vi.mocked(mockRepository.save).mockResolvedValue(webServiceProfile);
 
       const result = await useCase.handle(mockContext, request);
 

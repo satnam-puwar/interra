@@ -3,7 +3,7 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type {
   IntegrationProfile,
   DatabaseConfig,
@@ -37,7 +37,7 @@ export type Response = {
     scheduleId: string | null;
     createdAt: string;
     updatedAt: string;
-    workflowConfig: Record<string, unknown>;
+    workflowConfig: Record<string, unknown> | null;
   };
 };
 
@@ -72,6 +72,24 @@ const validateProfileExists = (profile: IntegrationProfile | null): IntegrationP
 };
 
 /**
+ * Helper: Safely get workflow config from profile.
+ * Returns null if dataSourceType is not set or if getWorkflowConfig throws.
+ */
+const getWorkflowConfigSafe = (profile: IntegrationProfile): Record<string, unknown> | null => {
+  // Check if dataSourceType is defined before calling getWorkflowConfig
+  if (profile.attributes.dataSourceType === undefined) {
+    return null;
+  }
+
+  try {
+    return profile.getWorkflowConfig();
+  } catch {
+    // getWorkflowConfig can throw BadValueError if config is incomplete
+    return null;
+  }
+};
+
+/**
  * Helper: Format profile response
  */
 const formatProfileResponse = (profile: IntegrationProfile): Response => ({
@@ -91,7 +109,7 @@ const formatProfileResponse = (profile: IntegrationProfile): Response => ({
     scheduleId: profile.attributes.scheduleId ?? null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
-    workflowConfig: profile.getWorkflowConfig(),
+    workflowConfig: getWorkflowConfigSafe(profile),
   },
 });
 
@@ -101,11 +119,17 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { resolvedTenantId } = ctx;
-    const { integrationProfileRepository } = this.deps;
+    const { resolvedTenantId, principal } = ctx;
+    const { authorizationService, integrationProfileRepository } = this.deps;
+    const resource: Resource = {
+      kind: 'integration-profile',
+      id: request.id,
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id}`,
+    };
 
-    // TODO: Add authorization check
-    // await authorizationService.enforceOrThrow(principal, 'integration-profile:read', resource);
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
 
     const profile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
     const validProfile = validateProfileExists(profile);

@@ -29,7 +29,6 @@ import {
   sampleMySqlConfig,
   sampleMssqlConfig,
   sampleOracleConfig,
-  sampleWebServiceConfig,
   sampleEsriConfig,
   sampleScheduleConfig,
   sampleHourlyScheduleConfig,
@@ -47,7 +46,7 @@ import type {
 // Load .env from the service directory
 loadDotenv({ path: resolve(__dirname, '..', '.env') });
 
-const ETL_SERVICE_URL = process.env.ETL_SERVICE_URL || 'http://localhost:3010';
+const ETL_SERVICE_URL = process.env.ETL_SERVICE_URL ?? 'http://localhost:3010';
 // Use tenant from JWT token to ensure profiles are visible in admin UI
 const DEFAULT_TENANT_ID = '09260c17-f601-4ae6-93d2-a37fb2d61841';
 
@@ -67,15 +66,19 @@ interface CreateProfileRequest {
 }
 
 async function createProfile(profile: CreateProfileRequest): Promise<{ profile: { id: string; profileName: string } }> {
-  const JWT_TOKEN =
-    process.env.JWT_TOKEN ||
-    'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzZXNzaW9uSWQiOiIyOTg3OTM3Ni0yNjhiLTRkYzEtYThhNS1jYTZlYmFjMTIxY2IiLCJ1c2VySWQiOiI2ZTIzMzhmNy00OTExLTRhYmUtOGYyMy1jZThlMmY5MDk3MjUiLCJleHRlcm5hbEF1dGhVc2VySWQiOiJkMTQ0NTE0Yy0xMWI0LTQ2YjItYmI0NC05ZDM0ZDNjNTQ0NDYiLCJlbWFpbCI6InJvbWFuLnNtZXRhbmluQGl2ZWx1bS5jb20iLCJpYXQiOjE3NjM5NjAzMTYsInRlbmFudElkIjoiMDkyNjBjMTctZjYwMS00YWU2LTkzZDItYTM3ZmIyZDYxODQxIiwicm9sZXMiOltdLCJleHAiOjE3NjM5ODkxMTZ9._1YuM_JE6G6zCDrIMCarDrOdEYnRJ1ywDzSq_0K5NJM';
+  const { JWT_TOKEN } = process.env;
+  if (JWT_TOKEN === undefined || JWT_TOKEN === '') {
+    throw new Error(
+      'JWT_TOKEN environment variable is required. ' +
+        'Generate a valid JWT token and set it in your environment or .env file.',
+    );
+  }
 
   const response = await fetch(`${ETL_SERVICE_URL}/integration-profiles`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-tenant-id': profile.tenantId || DEFAULT_TENANT_ID,
+      'x-tenant-id': profile.tenantId ?? DEFAULT_TENANT_ID,
       Authorization: `Bearer ${JWT_TOKEN}`,
     },
     body: JSON.stringify(profile),
@@ -93,7 +96,7 @@ async function main(): Promise<void> {
   // Parse tenant ID from command line or use default
   const args = process.argv.slice(2);
   const tenantIdArg = args.find(arg => arg.startsWith('--tenant-id='));
-  const tenantId = tenantIdArg?.split('=')[1] || DEFAULT_TENANT_ID;
+  const tenantId = tenantIdArg?.split('=')[1] ?? DEFAULT_TENANT_ID;
 
   console.log('🌱 Seeding integration profiles via API...');
   console.log(`📍 Tenant ID: ${tenantId}`);
@@ -362,7 +365,7 @@ async function main(): Promise<void> {
 
   console.log('\n✅ Successfully created integration profiles:');
   profiles.forEach((result, index) => {
-    console.log(`${index + 1}. ${result.profile?.profileName || 'Unknown'} - ID: ${result.profile?.id || 'Unknown'}`);
+    console.log(`${index + 1}. ${result.profile.profileName} - ID: ${result.profile.id}`);
   });
 
   console.log(`\n📊 Total profiles created: ${profiles.length}`);

@@ -4,7 +4,7 @@ import type {
   IIntegrationProfileRepository,
   IntegrationProfileSearchCriteria,
 } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IntegrationProfile,
@@ -64,7 +64,10 @@ const findProfiles = async (
   request: Request,
 ): Promise<PaginatedResult<IntegrationProfile>> => {
   try {
-    const tenantIds = request.tenantIds?.map(id => new UUID(id));
+    // Only include tenantIds in criteria when it's a non-empty array
+    const tenantIds =
+      request.tenantIds && request.tenantIds.length > 0 ? request.tenantIds.map(id => new UUID(id)) : undefined;
+
     const criteria: IntegrationProfileSearchCriteria = {
       ...(request.page !== undefined && { page: request.page }),
       ...(request.limit !== undefined && { limit: request.limit }),
@@ -109,11 +112,17 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
 
   constructor(private readonly deps: Deps) {}
 
-  handle: Handler<Ctx, Request, Response> = async (_ctx, request) => {
-    const { integrationProfileRepository } = this.deps;
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { authorizationService, integrationProfileRepository } = this.deps;
+    const { resolvedTenantId, principal } = ctx;
+    const resource: Resource = {
+      kind: 'integration-profile',
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles`,
+    };
 
-    // TODO: Add authorization check - super admin only
-    // await authorizationService.enforceOrThrow(principal, 'integration-profile:list', resource);
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
 
     const result = await findProfiles(integrationProfileRepository, request);
     return formatProfilesResponse(result);

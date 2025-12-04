@@ -123,7 +123,7 @@ async function initializeService(mode: RunMode): Promise<{
   const logData: Record<string, unknown> = {
     nodeEnv: config.server.nodeEnv,
     temporalAddress: config.temporal.address,
-    databaseUrl: config.db.pgConnectionString?.replace(/:[^:@]+@/, ':***@'),
+    databaseUrl: config.db.pgConnectionString.replace(/:[^:@]+@/, ':***@'),
   };
 
   if (mode === 'server' || mode === 'both') {
@@ -147,10 +147,8 @@ async function initializeService(mode: RunMode): Promise<{
  * Close database connection
  */
 async function closeDatabaseConnection(diContainer: ETLServiceDIContainer): Promise<void> {
-  if (diContainer?.db != null) {
-    await diContainer.db.destroy();
-    logger.info('✅ Database connection closed');
-  }
+  await diContainer.db.destroy();
+  logger.info('✅ Database connection closed');
 }
 
 /**

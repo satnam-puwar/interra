@@ -205,7 +205,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(result.profiles[0].isActive).toBe(false);
     });
 
-    it('should filter profiles by tenantIds', async () => {
+    it('should filter profiles by tenantIds when non-empty', async () => {
       const tenantId1 = new UUID();
       const tenantId2 = new UUID();
       const request: Request = {
@@ -228,6 +228,28 @@ describe('ListIntegrationProfiles Use Case', () => {
             expect.objectContaining({ attributes: { value: tenantId1.attributes.value } }),
             expect.objectContaining({ attributes: { value: tenantId2.attributes.value } }),
           ]),
+        }),
+      );
+    });
+
+    it('should NOT include tenantIds in criteria when array is empty', async () => {
+      const request: Request = {
+        tenantIds: [],
+      };
+
+      vi.mocked(mockRepository.findMany).mockResolvedValue({
+        data: mockProfiles,
+        total: 3,
+        page: 1,
+        limit: 10,
+      });
+
+      await useCase.handle(mockContext, request);
+
+      // Verify that tenantIds is NOT in the criteria when empty
+      expect(mockRepository.findMany).toHaveBeenCalledWith(
+        expect.not.objectContaining({
+          tenantIds: expect.anything(),
         }),
       );
     });
@@ -293,7 +315,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile.profileName).toBe('Active CAD Profile');
       expect(profile.dataSourceType).toBe('database');
       expect(profile.dataSourceConfig).toBeDefined();
-      expect((profile.dataSourceConfig as DatabaseConfig)?.host).toBe('localhost');
+      expect((profile.dataSourceConfig as DatabaseConfig).host).toBe('localhost');
     });
 
     it('should format web service config profile correctly', async () => {
@@ -312,7 +334,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile.profileName).toBe('Inactive Incident Profile');
       expect(profile.dataSourceType).toBe('web_service');
       expect(profile.dataSourceConfig).toBeDefined();
-      expect((profile.dataSourceConfig as WebServiceConfig)?.endpointUrl).toBe('https://api.example.com/data');
+      expect((profile.dataSourceConfig as WebServiceConfig).endpointUrl).toBe('https://api.example.com/data');
     });
 
     it('should format ESRI config profile correctly', async () => {
@@ -331,7 +353,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       expect(profile.profileName).toBe('ESRI CAD Profile');
       expect(profile.dataSourceType).toBe('esri_service');
       expect(profile.dataSourceConfig).toBeDefined();
-      expect((profile.dataSourceConfig as ESRIConfig)?.serviceUrl).toBe(
+      expect((profile.dataSourceConfig as ESRIConfig).serviceUrl).toBe(
         'https://services.arcgis.com/layer/FeatureServer',
       );
     });
@@ -369,7 +391,8 @@ describe('ListIntegrationProfiles Use Case', () => {
         limit: 5,
       };
 
-      const filteredProfiles = mockProfiles.filter(p => p.attributes.type === 'cloud_pull' && p.attributes.isActive);
+      // Filter to only active profiles (all profiles are 'cloud_pull' type)
+      const filteredProfiles = mockProfiles.filter(p => p.attributes.isActive);
 
       vi.mocked(mockRepository.findMany).mockResolvedValue({
         data: filteredProfiles,
@@ -381,6 +404,7 @@ describe('ListIntegrationProfiles Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profiles).toHaveLength(2);
+      // All mock profiles are 'cloud_pull' type
       expect(result.profiles.every(p => p.type === 'cloud_pull')).toBe(true);
       expect(result.profiles.every(p => p.isActive)).toBe(true);
       expect(mockRepository.findMany).toHaveBeenCalledWith(

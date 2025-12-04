@@ -11,11 +11,7 @@ import { scheduleTypeSchema, scheduleConfigSchema } from '@src/domain/schemas/sc
 
 export const integrationProfileTypeEnum = Type.Literal('cloud_pull');
 
-export const targetEntityTypeEnum = Type.Union([
-  Type.Literal('cad'),
-  Type.Literal('attachment'),
-  Type.Literal('incident'),
-]);
+export const targetEntityTypeEnum = Type.Literal('incident');
 
 /**
  * Data source config union using discriminated union pattern
@@ -53,7 +49,7 @@ export const integrationProfileSchema = Type.Object(
 export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
   integrationProfileSchema,
   Type.Object({
-    workflowConfig: Type.Record(Type.String(), Type.Unknown()),
+    workflowConfig: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
   }),
 ]);
 
@@ -88,7 +84,7 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
 export const listIntegrationProfilesQuerySchema = Type.Object({
   page: Type.Optional(Type.Number({ minimum: 1 })),
   limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000 })),
-  type: Type.Optional(Type.String()),
+  type: Type.Optional(integrationProfileTypeEnum),
   isActive: Type.Optional(Type.Boolean()),
 });
 

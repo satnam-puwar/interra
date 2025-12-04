@@ -180,6 +180,40 @@ type AttributeOverrides = Partial<{
   scheduleId: string;
 }>;
 
+/**
+ * Builds the schedule union part of attributes based on scheduleType.
+ * For 'one_time' scheduleType, a scheduleConfig must be explicitly provided
+ * since there is no sensible default for one-time schedules.
+ */
+function buildScheduleUnion(overrides: AttributeOverrides): object {
+  if (!overrides.scheduleType) {
+    return {};
+  }
+
+  switch (overrides.scheduleType) {
+    case 'interval':
+      return {
+        scheduleType: 'interval' as const,
+        scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig,
+      };
+    case 'specific_time':
+      return {
+        scheduleType: 'specific_time' as const,
+        scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig,
+      };
+    case 'one_time':
+      if (!overrides.scheduleConfig) {
+        throw new Error("scheduleConfig is required when scheduleType is 'one_time'");
+      }
+      return {
+        scheduleType: 'one_time' as const,
+        scheduleConfig: overrides.scheduleConfig,
+      };
+    default:
+      return {};
+  }
+}
+
 export function buildDatabaseProfileAttributes(
   tenantId: UUID,
   overrides: AttributeOverrides = {},
@@ -195,18 +229,9 @@ export function buildDatabaseProfileAttributes(
     scheduleId: overrides.scheduleId,
   };
 
-  const scheduleUnion =
-    overrides.scheduleType === 'interval'
-      ? { scheduleType: 'interval' as const, scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig }
-      : overrides.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig }
-        : overrides.scheduleType === 'one_time'
-          ? { scheduleType: 'one_time' as const, scheduleConfig: overrides.scheduleConfig! }
-          : {};
-
   return {
     ...baseAttributes,
-    ...scheduleUnion,
+    ...buildScheduleUnion(overrides),
     dataSourceType: 'database' as const,
     dataSourceConfig: sampleDbConfig,
   };
@@ -227,18 +252,9 @@ export function buildWebServiceProfileAttributes(
     scheduleId: overrides.scheduleId,
   };
 
-  const scheduleUnion =
-    overrides.scheduleType === 'interval'
-      ? { scheduleType: 'interval' as const, scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig }
-      : overrides.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig }
-        : overrides.scheduleType === 'one_time'
-          ? { scheduleType: 'one_time' as const, scheduleConfig: overrides.scheduleConfig! }
-          : {};
-
   return {
     ...baseAttributes,
-    ...scheduleUnion,
+    ...buildScheduleUnion(overrides),
     dataSourceType: 'web_service' as const,
     dataSourceConfig: sampleWebServiceConfig,
   };
@@ -259,18 +275,9 @@ export function buildEsriProfileAttributes(
     scheduleId: overrides.scheduleId,
   };
 
-  const scheduleUnion =
-    overrides.scheduleType === 'interval'
-      ? { scheduleType: 'interval' as const, scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig }
-      : overrides.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig }
-        : overrides.scheduleType === 'one_time'
-          ? { scheduleType: 'one_time' as const, scheduleConfig: overrides.scheduleConfig! }
-          : {};
-
   return {
     ...baseAttributes,
-    ...scheduleUnion,
+    ...buildScheduleUnion(overrides),
     dataSourceType: 'esri_service' as const,
     dataSourceConfig: sampleEsriConfig,
   };
@@ -292,18 +299,9 @@ export function buildFileLocationProfileAttributes(
     scheduleId: overrides.scheduleId,
   };
 
-  const scheduleUnion =
-    overrides.scheduleType === 'interval'
-      ? { scheduleType: 'interval' as const, scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig }
-      : overrides.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig }
-        : overrides.scheduleType === 'one_time'
-          ? { scheduleType: 'one_time' as const, scheduleConfig: overrides.scheduleConfig! }
-          : {};
-
   return {
     ...baseAttributes,
-    ...scheduleUnion,
+    ...buildScheduleUnion(overrides),
     dataSourceType: 'file_location' as const,
     dataSourceConfig: fileConfig,
   };
@@ -324,18 +322,9 @@ export function buildNoDataSourceProfileAttributes(
     scheduleId: overrides.scheduleId,
   };
 
-  const scheduleUnion =
-    overrides.scheduleType === 'interval'
-      ? { scheduleType: 'interval' as const, scheduleConfig: overrides.scheduleConfig ?? sampleScheduleConfig }
-      : overrides.scheduleType === 'specific_time'
-        ? { scheduleType: 'specific_time' as const, scheduleConfig: overrides.scheduleConfig ?? sampleDailyScheduleConfig }
-        : overrides.scheduleType === 'one_time'
-          ? { scheduleType: 'one_time' as const, scheduleConfig: overrides.scheduleConfig! }
-          : {};
-
   return {
     ...baseAttributes,
-    ...scheduleUnion,
+    ...buildScheduleUnion(overrides),
   };
 }
 

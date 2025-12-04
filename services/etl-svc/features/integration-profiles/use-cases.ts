@@ -1,13 +1,28 @@
 import type { Ctx as CommonContext } from '@intterra/event-log';
-import { CreateIntegrationProfile, type Deps as CreateDeps } from './create-integration-profile.use-case';
-import { ListIntegrationProfiles, type Deps as ListDeps } from './list-integration-profiles.use-case';
-import { GetIntegrationProfile, type Deps as GetDeps } from './get-integration-profile.use-case';
-import { UpdateIntegrationProfile, type Deps as UpdateDeps } from './update-integration-profile.use-case';
-import { DeleteIntegrationProfile, type Deps as DeleteDeps } from './delete-integration-profile.use-case';
+import {
+  CreateIntegrationProfile,
+  type Deps as CreateDeps,
+} from './create-integration-profile/create-integration-profile.use-case';
+import {
+  ListIntegrationProfiles,
+  type Deps as ListDeps,
+} from './list-integration-profiles/list-integration-profiles.use-case';
+import {
+  GetIntegrationProfile,
+  type Deps as GetDeps,
+} from './get-integration-profile/get-integration-profile.use-case';
+import {
+  UpdateIntegrationProfile,
+  type Deps as UpdateDeps,
+} from './update-integration-profile/update-integration-profile.use-case';
+import {
+  DeleteIntegrationProfile,
+  type Deps as DeleteDeps,
+} from './delete-integration-profile/delete-integration-profile.use-case';
 import {
   TriggerIntegrationProfileWorkflow,
   type Deps as TriggerDeps,
-} from './trigger-integration-profile-workflow.use-case';
+} from './trigger-integration-profile-workflow/trigger-integration-profile-workflow.use-case';
 
 export type Ctx = CommonContext;
 export type Deps = CreateDeps & ListDeps & GetDeps & UpdateDeps & DeleteDeps & TriggerDeps;

@@ -3,7 +3,7 @@ import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 
@@ -58,51 +58,20 @@ const validateProfile = (profile: IntegrationProfile | null): IntegrationProfile
   if (profile === null) {
     throw new NotFoundError('Integration profile not found');
   }
-  if (profile.attributes.isActive === false) {
+  if (!profile.attributes.isActive) {
     throw new Error('Cannot trigger workflow for inactive profile');
   }
-  if (
-    profile.attributes.workflowId === null ||
-    profile.attributes.workflowId === undefined ||
-    profile.attributes.workflowId === ''
-  ) {
+  if (profile.attributes.workflowId === undefined || profile.attributes.workflowId === '') {
     throw new Error('Profile does not have a workflow configured');
   }
 
   // Validate that data source configuration is set
-  if (profile.attributes.dataSourceType === null || profile.attributes.dataSourceType === undefined) {
+  if (profile.attributes.dataSourceType === undefined) {
     throw new Error('Profile does not have a data source type configured');
   }
 
-  // Check that the appropriate config is set for the data source type
-  const { dataSourceType, dataSourceConfig } = profile.attributes;
-  let configMissing = false;
-  let configFieldName = '';
-
-  switch (dataSourceType) {
-    case 'database':
-      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
-      configFieldName = 'dbConfig';
-      break;
-    case 'web_service':
-      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
-      configFieldName = 'webServiceConfig';
-      break;
-    case 'esri_service':
-      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
-      configFieldName = 'esriConfig';
-      break;
-    case 'file_location':
-      configMissing = dataSourceConfig === null || dataSourceConfig === undefined;
-      configFieldName = 'fileLocationConfig';
-      break;
-  }
-
-  if (configMissing) {
-    throw new Error(
-      `Profile data source is set to '${dataSourceType}' but ${configFieldName} is not configured. Please update the profile with the required configuration.`,
-    );
-  }
+  // dataSourceConfig is guaranteed to be defined when dataSourceType is defined
+  // (discriminated union ensures this)
 
   return profile;
 };
@@ -122,20 +91,6 @@ const startWorkflow = async (
   }
 };
 
-/**
- * Helper: Save profile
- */
-const saveProfile = async (
-  repository: IIntegrationProfileRepository,
-  profile: IntegrationProfile,
-): Promise<IntegrationProfile> => {
-  try {
-    return await repository.save(profile);
-  } catch (error) {
-    throw new Error(`Failed to save profile: ${error instanceof Error ? error.message : String(error)}`);
-  }
-};
-
 export class TriggerIntegrationProfileWorkflow implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
 
@@ -143,10 +98,16 @@ export class TriggerIntegrationProfileWorkflow implements KeyedUseCase<Ctx, type
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { principal, resolvedTenantId, logger, events } = ctx;
-    const { integrationProfileRepository, temporalClient } = this.deps;
+    const { authorizationService, integrationProfileRepository, temporalClient } = this.deps;
+    const resource: Resource = {
+      kind: 'integration-profile',
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id}`,
+      id: request.id,
+    };
 
-    // TODO: Add authorization check
-    // await authorizationService.enforceOrThrow(principal, 'integration-profile:trigger', resource);
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
 
     const foundProfile = await findProfile(integrationProfileRepository, new UUID(request.id), resolvedTenantId);
     const profile = validateProfile(foundProfile);
@@ -161,7 +122,9 @@ export class TriggerIntegrationProfileWorkflow implements KeyedUseCase<Ctx, type
     });
 
     const runId = await startWorkflow(temporalClient, workflowId, workflowInput);
-    await saveProfile(integrationProfileRepository, profile);
+    // Note: No saveProfile call here - the profile object is not mutated during trigger,
+    // so saving would be an unnecessary DB write. If we need to track trigger timestamps
+    // or other metadata in the future, we should explicitly set those fields before saving.
 
     logger.info('Workflow triggered successfully', {
       profileId: profile.id.attributes.value,

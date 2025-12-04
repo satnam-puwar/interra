@@ -1,7 +1,7 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError } from '@intterra/errors';
+import { NotFoundError, BadValueError } from '@intterra/errors';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import {
   type IntegrationProfileType,
@@ -16,7 +16,7 @@ import {
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { IAuthorizationService } from '@intterra/authz';
+import type { IAuthorizationService, Resource } from '@intterra/authz';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 
 export const key = 'integration-profile.update' as const;
@@ -56,6 +56,8 @@ export type Response = {
   };
 };
 
+type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'failed' | 'none';
+
 type EventLogDetails = {
   profileId: string;
   tenantId: string;
@@ -63,7 +65,7 @@ type EventLogDetails = {
   updatedAt: string;
   wasActive: boolean;
   isActive: boolean;
-  scheduleAction: 'created' | 'updated' | 'paused' | 'unpaused' | 'none';
+  scheduleAction: ScheduleAction;
 };
 
 export type Deps = {
@@ -72,7 +74,54 @@ export type Deps = {
   temporalClient: ITemporalClient;
 };
 
-// Helper: Apply updates to profile
+/**
+ * Type guard to validate DatabaseConfig shape
+ */
+const isDatabaseConfig = (config: DataSourceConfig): config is DatabaseConfig => {
+  if (typeof config !== 'object' || config === null) return false;
+  const c = config as Record<string, unknown>;
+  return (
+    typeof c.dbType === 'string' &&
+    typeof c.host === 'string' &&
+    typeof c.port === 'number' &&
+    typeof c.database === 'string' &&
+    typeof c.username === 'string' &&
+    typeof c.password === 'string' &&
+    (typeof c.query === 'string' || typeof c.storedProcedure === 'string')
+  );
+};
+
+/**
+ * Type guard to validate WebServiceConfig shape
+ */
+const isWebServiceConfig = (config: DataSourceConfig): config is WebServiceConfig => {
+  if (typeof config !== 'object' || config === null) return false;
+  const c = config as Record<string, unknown>;
+  return typeof c.endpointUrl === 'string' && typeof c.serviceType === 'string' && typeof c.authMethod === 'string';
+};
+
+/**
+ * Type guard to validate ESRIConfig shape
+ */
+const isESRIConfig = (config: DataSourceConfig): config is ESRIConfig => {
+  if (typeof config !== 'object' || config === null) return false;
+  const c = config as Record<string, unknown>;
+  return typeof c.serviceUrl === 'string';
+};
+
+/**
+ * Type guard to validate FileLocationConfig shape
+ */
+const isFileLocationConfig = (config: DataSourceConfig): config is FileLocationConfig => {
+  if (typeof config !== 'object' || config === null) return false;
+  const c = config as Record<string, unknown>;
+  return (
+    typeof c.locationType === 'string' &&
+    ['sftp', 's3', 'azure_storage', 'azure_blob'].includes(c.locationType as string)
+  );
+};
+
+// Helper: Apply updates to profile with validated data source config
 const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): IntegrationProfile => {
   if (request.type !== undefined) {
     profile.attributes.type = request.type;
@@ -96,36 +145,55 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
     profile.attributes.profileName = request.profileName;
   }
 
-  // Update data source configuration with properly typed discriminated union
+  // Update data source configuration with validated discriminated union
   if (request.dataSourceType !== undefined && request.dataSourceConfig !== undefined) {
     switch (request.dataSourceType) {
       case 'database':
+        if (!isDatabaseConfig(request.dataSourceConfig)) {
+          throw new BadValueError(
+            'Invalid database configuration: expected dbType, host, port, database, username, password, and either query or storedProcedure',
+          );
+        }
         profile.updateDataSource(
-          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig as DatabaseConfig },
+          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig },
           userId,
         );
         break;
       case 'web_service':
+        if (!isWebServiceConfig(request.dataSourceConfig)) {
+          throw new BadValueError(
+            'Invalid web service configuration: expected endpointUrl, serviceType, and authMethod',
+          );
+        }
         profile.updateDataSource(
-          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig as WebServiceConfig },
+          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig },
           userId,
         );
         break;
       case 'esri_service':
+        if (!isESRIConfig(request.dataSourceConfig)) {
+          throw new BadValueError('Invalid ESRI service configuration: expected serviceUrl');
+        }
         profile.updateDataSource(
-          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig as ESRIConfig },
+          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig },
           userId,
         );
         break;
       case 'file_location':
+        if (!isFileLocationConfig(request.dataSourceConfig)) {
+          throw new BadValueError(
+            'Invalid file location configuration: expected locationType (sftp, s3, azure_storage, or azure_blob)',
+          );
+        }
         profile.updateDataSource(
-          {
-            dataSourceType: 'file_location' as const,
-            dataSourceConfig: request.dataSourceConfig as FileLocationConfig,
-          },
+          { dataSourceType: 'file_location' as const, dataSourceConfig: request.dataSourceConfig },
           userId,
         );
         break;
+      default: {
+        const exhaustiveCheck: never = request.dataSourceType;
+        throw new BadValueError(`Unsupported dataSourceType: ${String(exhaustiveCheck)}`);
+      }
     }
   }
 
@@ -137,7 +205,7 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
   return profile;
 };
 
-// Helper: Handle schedule pause
+// Helper: Handle schedule pause - throws on failure to ensure consistency
 const pauseSchedule = async (
   scheduleId: string,
   temporalClient: ITemporalClient,
@@ -154,7 +222,7 @@ const pauseSchedule = async (
   }
 };
 
-// Helper: Handle schedule unpause
+// Helper: Handle schedule unpause - throws on failure to ensure consistency
 const unpauseSchedule = async (
   scheduleId: string,
   temporalClient: ITemporalClient,
@@ -171,7 +239,7 @@ const unpauseSchedule = async (
   }
 };
 
-// Helper: Create new schedule
+// Helper: Create new schedule - throws on failure to ensure consistency
 const createSchedule = async (
   profile: IntegrationProfile,
   temporalClient: ITemporalClient,
@@ -179,10 +247,10 @@ const createSchedule = async (
   userId: UUID,
   oldWorkflowId: string | undefined,
 ): Promise<{ action: 'created'; profile: IntegrationProfile }> => {
-  try {
-    const workflowId = oldWorkflowId ?? `workflow-${profile.id.attributes.value}`;
-    const scheduleId = `schedule-${profile.id.attributes.value}`;
+  const workflowId = oldWorkflowId ?? `workflow-${profile.id.attributes.value}`;
+  const scheduleId = `schedule-${profile.id.attributes.value}`;
 
+  try {
     if (oldWorkflowId === undefined || oldWorkflowId === '') {
       profile.setWorkflowId(workflowId, userId);
     }
@@ -207,7 +275,7 @@ const createSchedule = async (
   } catch (error) {
     logger.error('Failed to create Temporal schedule', {
       error,
-      scheduleId: `schedule-${profile.id.attributes.value}`,
+      scheduleId,
       profileId: profile.id.attributes.value,
     });
     throw new Error(`Failed to create schedule: ${error instanceof Error ? error.message : String(error)}`);
@@ -221,10 +289,17 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { principal, resolvedTenantId, logger, events } = ctx;
-    const { integrationProfileRepository, temporalClient } = this.deps;
+    const { authorizationService, integrationProfileRepository, temporalClient } = this.deps;
 
-    // TODO: Add authorization check
-    // await authorizationService.enforceOrThrow(principal, 'integration-profile:update', resource);
+    const resource: Resource = {
+      kind: 'integration-profile',
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id}`,
+      id: request.id,
+    };
+
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
 
     // 1. Find profile
     const foundProfile = await integrationProfileRepository.findById(new UUID(request.id), resolvedTenantId);
@@ -238,54 +313,31 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     const oldWorkflowId = foundProfile.attributes.workflowId;
     const updatedProfile = applyUpdates(foundProfile, request, principal.userId);
 
-    // 3. Save profile
-    let profile = await integrationProfileRepository.save(updatedProfile);
+    // 3. Handle Temporal schedule updates - errors are now hard failures
+    const { isActive } = updatedProfile.attributes;
+    const hasSchedule = updatedProfile.attributes.scheduleType && updatedProfile.attributes.scheduleConfig;
+    const profileId = updatedProfile.id.attributes.value;
 
-    // 4. Handle Temporal schedule updates
-    const { isActive } = profile.attributes;
-    const hasSchedule = profile.attributes.scheduleType && profile.attributes.scheduleConfig;
-    const profileId = profile.id.attributes.value;
-
-    type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'none';
     let scheduleAction: ScheduleAction = 'none';
+    let profile = updatedProfile;
 
-    // Determine schedule action
+    // Determine schedule action - all operations now throw on failure
     if (oldScheduleId !== undefined && oldScheduleId !== '' && wasActive && !isActive) {
-      // Pause schedule
-      try {
-        await pauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
-        scheduleAction = 'paused';
-        profile = await integrationProfileRepository.save(profile);
-      } catch (error) {
-        logger.error('Failed to pause schedule, continuing', { error });
-      }
+      // Pause schedule - throws if fails
+      scheduleAction = await pauseSchedule(oldScheduleId, temporalClient, logger, profileId);
     } else if (oldScheduleId !== undefined && oldScheduleId !== '' && !wasActive && isActive && hasSchedule) {
-      // Unpause schedule
-      try {
-        await unpauseSchedule(oldScheduleId!, temporalClient, logger, profileId);
-        scheduleAction = 'unpaused';
-        profile = await integrationProfileRepository.save(profile);
-      } catch (error) {
-        logger.error('Failed to unpause schedule, continuing', { error });
-      }
+      // Unpause schedule - throws if fails
+      scheduleAction = await unpauseSchedule(oldScheduleId, temporalClient, logger, profileId);
     } else if ((oldScheduleId === undefined || oldScheduleId === '') && isActive && hasSchedule) {
-      // Create new schedule
-      try {
-        const { action, profile: updatedProfile } = await createSchedule(
-          profile,
-          temporalClient,
-          logger,
-          principal.userId,
-          oldWorkflowId,
-        );
-        scheduleAction = action;
-        profile = await integrationProfileRepository.save(updatedProfile);
-      } catch (error) {
-        logger.error('Failed to create schedule, continuing', { error });
-      }
+      // Create new schedule - throws if fails
+      const result = await createSchedule(profile, temporalClient, logger, principal.userId, oldWorkflowId);
+      ({ action: scheduleAction, profile } = result);
     }
 
-    // Publish event log
+    // 4. Save profile only after schedule operation succeeds
+    profile = await integrationProfileRepository.save(profile);
+
+    // Publish event log - scheduleAction accurately reflects the outcome
     const eventDetails: EventLogDetails = {
       profileId: profile.id.attributes.value,
       tenantId: resolvedTenantId.attributes.value,

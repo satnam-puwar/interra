@@ -8,13 +8,14 @@ import {
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
-} from '../../domain/entities/integration-profile.entity';
+} from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService } from '@intterra/authz';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
   buildEsriProfileAttributes,
+  buildNoDataSourceProfileAttributes,
   buildEntityMetadata,
 } from '@tests/fixtures/profile-fixtures';
 
@@ -108,7 +109,7 @@ describe('GetIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.dataSourceConfig).toBeDefined();
-      expect((result.profile.dataSourceConfig as DatabaseConfig)?.host).toBe('localhost');
+      expect((result.profile.dataSourceConfig as DatabaseConfig).host).toBe('localhost');
       expect(result.profile.scheduleType).toBe('interval');
       expect(result.profile.scheduleConfig?.intervalValue).toBe(5);
       expect(result.profile.scheduleConfig?.intervalUnit).toBe('minutes');
@@ -134,7 +135,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
       expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.dataSourceConfig).toBeDefined();
-      expect((result.profile.dataSourceConfig as WebServiceConfig)?.endpointUrl).toBe('https://api.example.com/data');
+      expect((result.profile.dataSourceConfig as WebServiceConfig).endpointUrl).toBe('https://api.example.com/data');
     });
 
     it('should return inactive profile', async () => {
@@ -208,7 +209,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
       expect(result.profile.dataSourceType).toBe('esri_service');
       expect(result.profile.dataSourceConfig).toBeDefined();
-      expect((result.profile.dataSourceConfig as ESRIConfig)?.serviceUrl).toBe(
+      expect((result.profile.dataSourceConfig as ESRIConfig).serviceUrl).toBe(
         'https://services.arcgis.com/layer/FeatureServer',
       );
     });
@@ -223,6 +224,27 @@ describe('GetIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.tenantId).toBe(mockTenantId.attributes.value);
+    });
+
+    it('should return null workflowConfig when dataSourceType is undefined', async () => {
+      const profileWithoutDataSource = IntegrationProfile.create(
+        buildNoDataSourceProfileAttributes(mockTenantId, {
+          isActive: false,
+          profileName: 'No Data Source Profile',
+        }),
+        buildEntityMetadata(mockUserId),
+      );
+
+      const request: Request = {
+        id: profileWithoutDataSource.id.attributes.value,
+      };
+
+      vi.mocked(mockRepository.findById).mockResolvedValue(profileWithoutDataSource);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile.workflowConfig).toBeNull();
+      expect(result.profile.dataSourceType).toBeNull();
     });
   });
 

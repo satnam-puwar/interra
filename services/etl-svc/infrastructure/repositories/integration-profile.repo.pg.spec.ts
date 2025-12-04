@@ -32,7 +32,7 @@ describe('PgIntegrationProfileRepository', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer?.stop();
+    await pgContainer.stop();
   });
 
   afterEach(async () => {
@@ -107,7 +107,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       expect(saved.attributes.dataSourceType).toBe('database');
       expect(saved.attributes.dataSourceConfig).toEqual(dbConfig);
-      expect((saved.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('test_password'); // Decrypted
+      expect((saved.attributes.dataSourceConfig as DatabaseConfig).password).toBe('test_password'); // Decrypted
     });
 
     it('should create profile with web service configuration', async () => {
@@ -132,7 +132,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       expect(saved.attributes.dataSourceType).toBe('web_service');
       expect(saved.attributes.dataSourceConfig).toEqual(webServiceConfig);
-      expect((saved.attributes.dataSourceConfig as WebServiceConfig)?.credentials?.apiKey).toBe('secret-key-123'); // Decrypted
+      expect((saved.attributes.dataSourceConfig as WebServiceConfig).credentials?.apiKey).toBe('secret-key-123'); // Decrypted
     });
 
     it('should create profile with schedule configuration', async () => {
@@ -374,7 +374,7 @@ describe('PgIntegrationProfileRepository', () => {
       const updated = await repository.save(saved);
 
       expect(updated.attributes.isActive).toBe(true);
-      expect((updated.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('original_password'); // Still decrypted correctly
+      expect((updated.attributes.dataSourceConfig as DatabaseConfig).password).toBe('original_password'); // Still decrypted correctly
     });
 
     it('should not allow updating to different tenant', async () => {
