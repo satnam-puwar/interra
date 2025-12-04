@@ -5,8 +5,7 @@ import type {
   AuthUrlResponse,
   Oauth2Data,
   ExchangeCodeResponse,
-  Oauth2CreatePayload,
-  Oauth2CreateResponse,
+  Oauth2CreateResponseData,
   ForgetPasswordPayload,
   AuthTenantResponseData,
   AuthUserCreatePayloadData,
@@ -112,7 +111,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponse> {
+  async createAuthExternalUser(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData> {
     try {
       const userData = {
         user: {
@@ -134,7 +133,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         headers: {
           Authorization: this.config.superKey,
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
+          'X-FusionAuth-TenantId': payload.tenantId,
         },
         body: JSON.stringify(userData),
       });
@@ -224,7 +223,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async createAuthExternalStaff(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
+  async createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
       throw new UnauthorizedError('API key is not configured or is invalid');
     }
@@ -609,7 +608,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
       const data = await response.json();
 
       return {
-        tenantId: new UUID(data.tenant.id),
+        tenantId: data.tenant.id,
         tenantName: data.tenant.name,
       };
     } catch (error) {
@@ -622,7 +621,10 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async updateExternalTenantPasswordPolicy(tenantId: UUID, policy: ExternalTenantPasswordPolicy): Promise<void> {
+  async updateExternalTenantPasswordPolicy(
+    externalTenantId: string,
+    policy: ExternalTenantPasswordPolicy,
+  ): Promise<void> {
     if (typeof this.config.superKey !== 'string' || this.config.superKey.trim() === '') {
       throw new ConfigurationError('FusionAuth super key is not configured or is invalid');
     }
@@ -639,7 +641,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         },
       };
 
-      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${externalTenantId}`, {
         method: 'PATCH',
         headers: {
           Authorization: this.config.superKey,
@@ -705,9 +707,9 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
-  async deleteExternalTenant(tenantId: UUID): Promise<void> {
+  async deleteExternalTenant(externalTenantId: string): Promise<void> {
     try {
-      const response = await fetch(`${this.config.baseUrl}/api/tenant/${tenantId.attributes.value}`, {
+      const response = await fetch(`${this.config.baseUrl}/api/tenant/${externalTenantId}`, {
         method: 'DELETE',
         headers: {
           Authorization: this.config.superKey,

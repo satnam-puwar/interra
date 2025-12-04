@@ -126,7 +126,7 @@ export class TenantService implements ITenantService {
           }
         : undefined;
 
-    let externalTenantId: UUID | null = null;
+    let externalTenantId: string | null = null;
     let internalTenantId: UUID | null = null;
     let internalTenantAdminUser: UUID | null = null;
     let passwordPolicyId: UUID | null = null;

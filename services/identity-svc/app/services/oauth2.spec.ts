@@ -339,7 +339,13 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(mockCreatePayload);
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: mockCreatePayload.email,
+        password: mockCreatePayload.password,
+        firstName: mockCreatePayload.firstName,
+        lastName: mockCreatePayload.lastName,
+        tenantId: mockCreatePayload.tenantId.attributes.value,
+      });
     });
 
     it('propagates repository errors', async () => {
@@ -371,7 +377,13 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(minimalPayload);
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: minimalPayload.email,
+        password: minimalPayload.password,
+        firstName: minimalPayload.firstName,
+        lastName: minimalPayload.lastName,
+        tenantId: minimalPayload.tenantId.attributes.value,
+      });
     });
 
     it('handles payload with optional fields', async () => {
@@ -394,7 +406,14 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(fullPayload);
+      // The service only passes through the required fields defined in AuthUserCreatePayloadData
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: fullPayload.email,
+        password: fullPayload.password,
+        firstName: fullPayload.firstName,
+        lastName: fullPayload.lastName,
+        tenantId: fullPayload.tenantId.attributes.value,
+      });
     });
 
     it('handles various error types from external auth creation', async () => {

@@ -192,7 +192,7 @@ describe('PgStaffTenantRepo', () => {
         address: null,
         isActive: true,
         isPublic: false,
-        externalAuthId: new UUID(),
+        externalAuthId: new UUID().attributes.value,
       },
       {
         id: tenantId,
