@@ -150,9 +150,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal } = request;
       const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
-      if (result == null) {
-        throw new NotFoundError(`Group with id ${request.params.id} not found`);
-      }
       return reply.code(200).send(transformGroupToDTO(result));
     },
   );
@@ -185,7 +182,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId = request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+      const tenantId = request.routeOptions.config.auth.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.getGroupsByTenantId(tenantId, principal);
       return reply.code(200).send(result.map(transformGroupToDTO));
     },
@@ -373,9 +370,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
 
       const result = await groupService.getGroupMembers(
         principal,
@@ -469,9 +463,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
       await groupService.addUsersToGroup(principal, tenantId, groupUUID, body.userIds);
       return reply.code(201).send({ message: 'Users added to group successfully.' });
     },
@@ -525,9 +516,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
+
       await groupService.removeUserFromGroup(principal, tenantId, groupUUID, userUUID);
       return reply.code(200).send({ message: 'User removed from group successfully.' });
     },
