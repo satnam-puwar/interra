@@ -1,9 +1,11 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { User } from '@domain/entities/user';
 import type { Tenant } from '@domain/entities/tenant';
+import type { Status, SortDir } from './user-repo';
 
-export type Status = 'active' | 'suspended' | 'disabled';
-export type SortDir = 'asc' | 'desc';
+// Re-export for consumers of this module
+export type { Status, SortDir };
+
 export type StaffSortColumn =
   | 'username'
   | 'firstName'

@@ -30,11 +30,11 @@ export function transformStaffToDTO(user: User): StaffDTO {
     lastName: user.attributes.lastName,
     email: user.attributes.email,
     username: user.attributes.username,
-    isActive: user.attributes.isActive ?? false,
+    isActive: user.attributes.isActive,
     tenantId: user.attributes.tenantId.attributes.value,
   };
 
-  if (user.attributes.middleName !== null && user.attributes.middleName !== undefined) {
+  if (user.attributes.middleName !== null) {
     attributes.middleName = user.attributes.middleName;
   }
 
@@ -58,7 +58,7 @@ export function transformStaffToDTO(user: User): StaffDTO {
         id: role.id.attributes.value,
         name: role.attributes.name,
       };
-      if (role.attributes.description !== null && role.attributes.description !== undefined) {
+      if (role.attributes.description !== null) {
         roleDTO.description = role.attributes.description;
       }
       return roleDTO;
@@ -68,7 +68,7 @@ export function transformStaffToDTO(user: User): StaffDTO {
         id: tenant.id.attributes.value,
         name: tenant.attributes.name,
       };
-      if (tenant.attributes.contactEmail !== null && tenant.attributes.contactEmail !== undefined) {
+      if (tenant.attributes.contactEmail) {
         tenantDTO.email = tenant.attributes.contactEmail;
       }
       return tenantDTO;

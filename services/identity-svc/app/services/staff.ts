@@ -52,13 +52,7 @@ export class StaffService implements IStaffService {
 
     const authId = entraLookup.id;
     // Ensure names are present in Entra profile (no fallback to payload names)
-    const missingName =
-      entraLookup.firstname === null ||
-      entraLookup.firstname === undefined ||
-      entraLookup.firstname.trim() === '' ||
-      entraLookup.lastname === null ||
-      entraLookup.lastname === undefined ||
-      entraLookup.lastname.trim() === '';
+    const missingName = (entraLookup.firstname ?? '').trim() === '' || (entraLookup.lastname ?? '').trim() === '';
     if (missingName) {
       throw new BadValueError('User missing first or last name in Microsoft Entra ID');
     }
@@ -97,7 +91,7 @@ export class StaffService implements IStaffService {
 
     if (payload.selectAll === true) {
       tenantsData = await this.tenantRepo.getAllTenants();
-    } else if (payload.selectAll === false && Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
+    } else if (!payload.selectAll && Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
       tenantsData = (await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))).filter(
         (t): t is Tenant => t !== null,
       );
@@ -130,7 +124,7 @@ export class StaffService implements IStaffService {
     });
 
     // Check if data was saved successfully
-    if (savedUser.id === null || savedUser.id === undefined || !Array.isArray(assignedTenants)) {
+    if (!savedUser.id || !Array.isArray(assignedTenants)) {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
 

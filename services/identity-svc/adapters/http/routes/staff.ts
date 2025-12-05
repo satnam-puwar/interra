@@ -366,7 +366,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           field: processedQuery.sort.field as TenantListSort['field'],
           direction: processedQuery.sort.direction,
         };
-      } else if (queryParams.sortDir !== undefined && queryParams.sortDir !== null) {
+      } else if (queryParams.sortDir !== undefined) {
         // sortDir provided without sortBy, default to createdAt
         query.sort = {
           field: 'createdAt',
