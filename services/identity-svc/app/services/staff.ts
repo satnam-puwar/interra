@@ -89,9 +89,9 @@ export class StaffService implements IStaffService {
 
     let tenantsData: Tenant[] = [];
 
-    if (payload.selectAll === true) {
+    if (payload.selectAll) {
       tenantsData = await this.tenantRepo.getAllTenants();
-    } else if (!payload.selectAll && Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
+    } else if (Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
       tenantsData = (await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))).filter(
         (t): t is Tenant => t !== null,
       );
@@ -124,7 +124,7 @@ export class StaffService implements IStaffService {
     });
 
     // Check if data was saved successfully
-    if (!savedUser.id || !Array.isArray(assignedTenants)) {
+    if (!Array.isArray(assignedTenants)) {
       throw new ConfigurationError('Failed to save user or assign tenants');
     }
 
