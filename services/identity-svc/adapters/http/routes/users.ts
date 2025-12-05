@@ -585,7 +585,6 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
           404: errorResponseSchemas[404],
-          409: errorResponseSchemas[409],
           500: errorResponseSchemas[500],
         },
       },

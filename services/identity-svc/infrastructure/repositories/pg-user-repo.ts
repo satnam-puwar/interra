@@ -24,7 +24,7 @@ function reconstructUser(userData: Selectable<IdentityDatabase['identity.users']
       isActive: userData.isActive,
       emailVerified: userData.isEmailVerified,
       ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
-      ...(userData.isLocked != null && { isLocked: userData.isLocked }),
+      isLocked: userData.isLocked,
       ...(userData.lockReason != null && { lockReason: userData.lockReason }),
     },
     {
@@ -64,7 +64,7 @@ export class PgUserRepo implements IUserRepository {
           isActive: user.attributes.isActive,
           isEmailVerified: user.attributes.emailVerified,
           accountExpiry: user.attributes.accountExpiry ?? null,
-          isLocked: user.attributes.isLocked ?? false,
+          isLocked: user.attributes.isLocked,
           lockReason: user.attributes.lockReason ?? null,
           isDeleted: user.isDeleted,
           createdBy: user.createdBy.attributes.value,
@@ -82,7 +82,7 @@ export class PgUserRepo implements IUserRepository {
             isDeleted: user.isDeleted,
             accountExpiry: user.attributes.accountExpiry,
             isEmailVerified: user.attributes.emailVerified,
-            isLocked: user.attributes.isLocked ?? false,
+            isLocked: user.attributes.isLocked,
             lockReason: user.attributes.lockReason ?? null,
             // preserve original createdBy, only update updatedBy/updatedAt on conflict
             updatedBy: user.updatedBy.attributes.value,
@@ -338,7 +338,7 @@ export class PgUserRepo implements IUserRepository {
         isActive: userData.isActive,
         emailVerified: userData.isEmailVerified,
         ...(userData.accountExpiry != null && { accountExpiry: userData.accountExpiry }),
-        ...(userData.isLocked != null && { isLocked: userData.isLocked }),
+        isLocked: userData.isLocked,
         ...(userData.lockReason != null && { lockReason: userData.lockReason }),
         // isDeleted: userData.isDeleted,
       },
@@ -420,7 +420,7 @@ export class PgUserRepo implements IUserRepository {
     }
 
     // Apply notInGroup filter. Fetch users NOT in the specified group ID
-    if (filters.notInGroup !== undefined && filters.notInGroup !== null) {
+    if (filters.notInGroup !== undefined) {
       baseQuery = baseQuery.where(
         eb =>
           sql<boolean>`not exists (
@@ -435,7 +435,7 @@ export class PgUserRepo implements IUserRepository {
 
     // Apply search filter
     const searchText = filters.search?.trim();
-    if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+    if (searchText !== undefined && searchText.length > 0) {
       const searchTerm = `%${searchText}%`;
       baseQuery = baseQuery.where(eb =>
         eb.or([

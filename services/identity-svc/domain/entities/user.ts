@@ -18,7 +18,7 @@ export interface UserAttributes {
   isActive: boolean;
   emailVerified: boolean;
   accountExpiry?: Date | null;
-  isLocked?: boolean;
+  isLocked: boolean;
   lockReason?: string | undefined;
 }
 
@@ -31,8 +31,7 @@ export class User extends Entity<UserAttributes> {
   private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
 
   private static validatePhoneNumber(phoneNumber: string): void {
-    const pn = (phoneNumber ?? '').trim();
-    if (!this.PHONE_REGEX.test(pn)) {
+    if (!this.PHONE_REGEX.test(phoneNumber)) {
       throw new BadValueError('Invalid phone number format');
     }
   }
@@ -99,6 +98,8 @@ export class User extends Entity<UserAttributes> {
       isActive?: boolean;
       emailVerified?: boolean;
       accountExpiry?: Date | null;
+      isLocked?: boolean;
+      lockedReason?: string | undefined;
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
@@ -131,6 +132,8 @@ export class User extends Entity<UserAttributes> {
         isActive: attributes.isActive ?? true,
         emailVerified: attributes.emailVerified ?? true,
         accountExpiry: attributes.accountExpiry ?? null,
+        isLocked: attributes.isLocked ?? false,
+        lockReason: attributes.lockedReason,
       },
       {
         createdBy,
@@ -240,13 +243,10 @@ export class User extends Entity<UserAttributes> {
     this.touch(actorId);
   }
 
-  updateLockStatus(isLocked: boolean, actorId: UUID): void {
+  updateLockStatus(isLocked: boolean, lockReason: string | undefined, actorId: UUID): void {
     // Update lock status without affecting user's active status
     this.attributes.isLocked = isLocked;
-    if (!isLocked) {
-      // Clear lock reason when unlocking
-      this.attributes.lockReason = undefined;
-    }
+    this.attributes.lockReason = isLocked ? lockReason : undefined;
     this.touch(actorId);
   }
 }
