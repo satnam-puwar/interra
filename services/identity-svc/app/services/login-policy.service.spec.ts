@@ -52,7 +52,7 @@ const mockTenant = Tenant.create(
   {
     name: 'Test Tenant',
     contactEmail: 'test@example.com',
-    externalAuthId,
+    externalAuthId: externalAuthId.attributes.value,
   },
   actorId,
   actorId,
