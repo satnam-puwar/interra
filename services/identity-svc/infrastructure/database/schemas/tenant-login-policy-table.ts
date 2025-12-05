@@ -4,10 +4,9 @@ export type LockDurationUnit = 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS'
 
 export interface TenantLoginPolicyTable extends Omit<EntityTable, 'isDeleted'> {
   tenantId: string;
-  userActionId: string | undefined;
-  maxFailedAttempts: number | undefined;
-  lockDuration: number | undefined;
+  maxFailedAttempts: number;
+  lockDuration: number;
   lockDurationUnit: LockDurationUnit;
-  loginPolicyName: string | undefined;
+  loginPolicyName: string;
   loginPolicyDescription: string | undefined;
 }

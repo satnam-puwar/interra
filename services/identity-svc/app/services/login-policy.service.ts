@@ -1,18 +1,16 @@
 import type { IAuthorizationService } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
-import type { SetLoginPolicyRequest, ILoginPolicyService } from '@domain/interfaces/login-policy-service';
+import type { ILoginPolicyService } from '@domain/interfaces/login-policy-service';
 import type { Principal } from '@intterra/authz';
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { TenantLoginPolicyAttributes } from '@domain/entities/tenant-login-policy';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
-import { UniqueConstraintViolationError, NotFoundError, BadValueError } from '@intterra/errors';
+import { UniqueConstraintViolationError, NotFoundError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IOauth2Repository } from '@domain/interfaces/oauth2-repo';
-import { getExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
 
 export class LoginPolicyService implements ILoginPolicyService {
-  private readonly config = getExternalauthConfig();
-
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly loginPolicyRepo: ILoginPolicyRepo,
@@ -34,7 +32,7 @@ export class LoginPolicyService implements ILoginPolicyService {
     return result;
   }
 
-  async setLoginPolicy(principal: Principal, payload: SetLoginPolicyRequest): Promise<TenantLoginPolicy> {
+  async setLoginPolicy(principal: Principal, payload: TenantLoginPolicyAttributes): Promise<TenantLoginPolicy> {
     await this.authz.enforceOrThrow(principal, 'login-policy:create', {
       kind: 'login-policy',
       tenant: principal.tenantId,
@@ -60,10 +58,8 @@ export class LoginPolicyService implements ILoginPolicyService {
     const policy = TenantLoginPolicy.create(
       {
         tenantId: payload.tenantId,
-        userActionId: undefined,
         maxFailedAttempts: payload.maxFailedAttempts,
-        lockDuration: payload.lockDuration,
-        lockDurationUnit: payload.lockDurationUnit,
+        lockConfiguration: payload.lockConfiguration,
         loginPolicyName: payload.loginPolicyName,
         loginPolicyDescription: payload.loginPolicyDescription ?? undefined,
       },
@@ -73,34 +69,15 @@ export class LoginPolicyService implements ILoginPolicyService {
       },
     );
 
-    const { userActionId } = await this.externalAuthRepository.createUserAction({
-      name: payload.loginPolicyName,
-      description: payload.loginPolicyDescription ?? null,
-      allowManualApplication: true,
-      preventLogin: true,
-      temporal: true,
-      userEmailingEnabled: true,
-      cancelEmailTemplateId: this.config.accountLockCancelEmailTemplateId,
-      endEmailTemplateId: this.config.accountLockEndEmailTemplateId,
-      modifyEmailTemplateId: this.config.accountLockModifyEmailTemplateId,
-      startEmailTemplateId: this.config.accountLockStartEmailTemplateId,
-      tenantExternalAuthId,
-    });
-    if (!userActionId) {
-      throw new BadValueError('Failed to create user action in external auth provider');
-    }
+    // TODO: Create a default user action for password lock events
 
     // Update tenant failed auth config in FusionAuth
     await this.externalAuthRepository.updateFailedAuthConfig({
       tenantExternalAuthId,
       userActionId,
-      lockDuration: payload.lockDuration,
-      lockDurationUnit: payload.lockDurationUnit,
+      lockConfiguration: payload.lockConfiguration,
       maxFailedAttempts: payload.maxFailedAttempts,
     });
-
-    // Set userActionId on policy entity
-    policy.setUserActionId(userActionId, principal.userId);
 
     // Save policy to database
     return await this.loginPolicyRepo.save(policy);

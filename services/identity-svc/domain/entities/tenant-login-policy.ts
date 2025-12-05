@@ -2,24 +2,27 @@ import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 
+interface TenantLoginPolicyLockConfiguration {
+  duration: number;
+  durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+}
+
 export interface TenantLoginPolicyAttributes {
   tenantId: UUID;
-  userActionId?: string | undefined;
-  maxFailedAttempts?: number | undefined;
-  lockDuration?: number | undefined;
-  lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
-  loginPolicyName?: string | undefined;
+  maxFailedAttempts: number;
+  lockConfiguration: TenantLoginPolicyLockConfiguration;
+  loginPolicyName: string;
   loginPolicyDescription?: string | undefined;
 }
 
 export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
   static create(attributes: TenantLoginPolicyAttributes, entityMetadata: EntityMetadata): TenantLoginPolicy {
     // Domain validation
-    if (attributes.maxFailedAttempts !== undefined && attributes.maxFailedAttempts < 1) {
-      throw new BadValueError('maxFailedAttempts must be at least 1');
+    if (attributes.maxFailedAttempts < 3) {
+      throw new BadValueError('maxFailedAttempts must be at least 3');
     }
 
-    if (attributes.lockDuration !== undefined && attributes.lockDuration < 1) {
+    if (attributes.lockConfiguration.duration < 1) {
       throw new BadValueError('lockDuration must be at least 1');
     }
 
@@ -30,23 +33,15 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
     return this.attributes.tenantId;
   }
 
-  get userActionId(): string | undefined {
-    return this.attributes.userActionId;
-  }
-
-  get maxFailedAttempts(): number | undefined {
+  get maxFailedAttempts(): number {
     return this.attributes.maxFailedAttempts;
   }
 
-  get lockDuration(): number | undefined {
-    return this.attributes.lockDuration;
+  get lockConfiguration(): TenantLoginPolicyLockConfiguration {
+    return this.attributes.lockConfiguration;
   }
 
-  get lockDurationUnit(): 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS' {
-    return this.attributes.lockDurationUnit;
-  }
-
-  get loginPolicyName(): string | undefined {
+  get loginPolicyName(): string {
     return this.attributes.loginPolicyName;
   }
 
@@ -54,33 +49,22 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
     return this.attributes.loginPolicyDescription;
   }
 
-  updatePolicy(
-    maxFailedAttempts: number,
-    lockDuration: number,
-    lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS',
-    actorId: UUID,
-  ): void {
-    if (maxFailedAttempts < 1) {
-      throw new BadValueError('maxFailedAttempts must be at least 1');
+  updatePolicy(maxFailedAttempts: number, lockConfiguration: TenantLoginPolicyLockConfiguration, actorId: UUID): void {
+    if (maxFailedAttempts < 3) {
+      throw new BadValueError('maxFailedAttempts must be at least 3');
     }
 
-    if (lockDuration < 1) {
+    if (lockConfiguration.duration < 1) {
       throw new BadValueError('lockDuration must be at least 1');
     }
 
     const validUnits = ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
-    if (!validUnits.includes(lockDurationUnit)) {
+    if (!validUnits.includes(lockConfiguration.durationUnit)) {
       throw new BadValueError(`lockDurationUnit must be one of: ${validUnits.join(', ')}`);
     }
 
     this.attributes.maxFailedAttempts = maxFailedAttempts;
-    this.attributes.lockDuration = lockDuration;
-    this.attributes.lockDurationUnit = lockDurationUnit;
-    this.touch(actorId);
-  }
-
-  setUserActionId(userActionId: string, actorId: UUID): void {
-    this.attributes.userActionId = userActionId;
+    this.attributes.lockConfiguration = lockConfiguration;
     this.touch(actorId);
   }
 }

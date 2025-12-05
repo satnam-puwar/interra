@@ -205,8 +205,10 @@ export interface CreateUserActionResponse {
 export interface UpdateFailedAuthConfigPayload {
   tenantExternalAuthId: string;
   userActionId: string;
-  lockDuration: number;
-  lockDurationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+  lockConfiguration: {
+    duration: number;
+    durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+  };
   maxFailedAttempts: number;
 }
 

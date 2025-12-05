@@ -1,18 +1,21 @@
+import type { MockedObject } from 'vitest';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import Fastify, { type FastifyInstance, type FastifyRequest, type FastifyReply } from 'fastify';
 import loginPolicyRoutes from './login-policy.route';
 import type { IdentityServiceDIContainer } from '../../../di';
-import { NotFoundError, UniqueConstraintViolationError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { errorHandlerPlugin } from '@intterra/http';
+import type { ILoginPolicyService } from '@src/domain/interfaces';
+import type { IAuthorizationService } from '@intterra/authz';
 
 process.env.JWT_SECRET = process.env.JWT_SECRET ?? 'test-secret';
 
 describe('login-policy routes', () => {
   let fastify: FastifyInstance;
-  let mockLoginPolicyService: any;
-  let mockAuthorizationService: any;
+  let mockLoginPolicyService: MockedObject<ILoginPolicyService>;
+  let mockAuthorizationService: MockedObject<IAuthorizationService>;
   const tenantId = new UUID('22222222-2222-4222-8222-222222222222');
   const actorId = new UUID('11111111-1111-4111-8111-111111111111');
 
@@ -27,9 +30,10 @@ describe('login-policy routes', () => {
       can: vi.fn().mockResolvedValue(true),
       enforceOrThrow: vi.fn().mockResolvedValue(undefined),
     };
-    const di: IdentityServiceDIContainer = {
+    const di: MockedObject<IdentityServiceDIContainer> = {
       loginPolicyService: mockLoginPolicyService,
       authorizationService: mockAuthorizationService,
+      loginPolicyRepo: {} as any,
       externalUserService: {} as any,
       externalAuthRepo: {} as any,
       tenantService: {} as any,
@@ -80,7 +84,13 @@ describe('login-policy routes', () => {
     await fastify.close();
   });
 
-  const validBody = { maxFailedAttempts: 5, lockDuration: 30, lockDurationUnit: 'MINUTES' };
+  const validBody = {
+    maxFailedAttempts: 5,
+    lockConfiguration: {
+      duration: 30,
+      durationUnit: 'MINUTES',
+    },
+  };
   // schema requires loginPolicyName, include it for valid requests
   const validBodyWithName = { ...validBody, loginPolicyName: 'default-policy-name' };
 
@@ -88,10 +98,11 @@ describe('login-policy routes', () => {
     return TenantLoginPolicy.create(
       {
         tenantId,
-        userActionId: new UUID().attributes.value,
         maxFailedAttempts: 5,
-        lockDuration: 30,
-        lockDurationUnit: 'MINUTES',
+        lockConfiguration: {
+          duration: 30,
+          durationUnit: 'MINUTES',
+        },
         loginPolicyName: 'default-policy-name',
         loginPolicyDescription: null,
         ...overrides,
@@ -129,16 +140,20 @@ describe('login-policy routes', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.maxFailedAttempts).toBe(5);
-    expect(body.lockDuration).toBe(30);
-    expect(body.lockDurationUnit).toBe('MINUTES');
+    expect(body.id).toBe(mockPolicy.id.attributes.value);
+    expect(body.createdAt).toBe(mockPolicy.createdAt.toISOString());
+    expect(body.updatedAt).toBe(mockPolicy.updatedAt.toISOString());
+    expect(body.attributes.tenantId).toBe(tenantId.attributes.value);
+    expect(body.attributes.maxFailedAttempts).toBe(5);
+    expect(body.attributes.lockConfiguration.duration).toBe(30);
+    expect(body.attributes.lockConfiguration.durationUnit).toBe('MINUTES');
   });
 
   it('returns 200 if setLoginPolicy returns policy', async () => {
     const mockPolicy = createMockPolicy();
     mockLoginPolicyService.setLoginPolicy.mockResolvedValue(mockPolicy);
     const res = await fastify.inject({
-      method: 'POST',
+      method: 'PUT',
       url: `/tenants/${tenantId.attributes.value}/login-policy/`,
       payload: validBodyWithName,
       headers: {
@@ -149,39 +164,22 @@ describe('login-policy routes', () => {
     });
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.maxFailedAttempts).toBe(5);
-    expect(body.lockDuration).toBe(30);
-    expect(body.lockDurationUnit).toBe('MINUTES');
-  });
-
-  it('returns 409 if setLoginPolicy throws UniqueConstraintViolationError', async () => {
-    mockLoginPolicyService.setLoginPolicy.mockRejectedValue(
-      new UniqueConstraintViolationError('Login policy already exists for this tenant'),
-    );
-    const res = await fastify.inject({
-      method: 'POST',
-      url: `/tenants/${tenantId.attributes.value}/login-policy/`,
-      payload: validBodyWithName,
-      headers: {
-        'content-type': 'application/json',
-        'x-tenant-id': tenantId.attributes.value,
-        Authorization: 'Bearer test-token',
-      },
-    });
-    expect(res.statusCode).toBe(409);
-    const body = JSON.parse(res.body);
-    expect(body.error).toBe('Conflict');
-    expect(body.message).toBe('Login policy already exists for this tenant');
+    expect(body.id).toBe(mockPolicy.id.attributes.value);
+    expect(body.createdAt).toBe(mockPolicy.createdAt.toISOString());
+    expect(body.updatedAt).toBe(mockPolicy.updatedAt.toISOString());
+    expect(body.attributes.tenantId).toBe(tenantId.attributes.value);
+    expect(body.attributes.maxFailedAttempts).toBe(5);
+    expect(body.attributes.lockConfiguration.duration).toBe(30);
+    expect(body.attributes.lockConfiguration.durationUnit).toBe('MINUTES');
   });
 
   it('returns 400 if setLoginPolicy called with missing lockDuration', async () => {
     const invalidBody = {
       maxFailedAttempts: 5,
-      lockDurationUnit: 'MINUTES',
       loginPolicyName: 'default-policy-name',
     };
     const res = await fastify.inject({
-      method: 'POST',
+      method: 'PUT',
       url: `/tenants/${tenantId.attributes.value}/login-policy/`,
       payload: invalidBody,
       headers: {
@@ -198,7 +196,7 @@ describe('login-policy routes', () => {
     await local.ready();
     try {
       const res = await local.inject({
-        method: 'POST',
+        method: 'PUT',
         url: `/tenants/${tenantId.attributes.value}/login-policy/`,
         payload: validBodyWithName,
         headers: {
@@ -216,12 +214,14 @@ describe('login-policy routes', () => {
   it('returns 400 if setLoginPolicy called with lockDuration less than minimum', async () => {
     const invalidDuration = {
       maxFailedAttempts: 5,
-      lockDuration: 0,
-      lockDurationUnit: 'MINUTES',
+      lockConfiguration: {
+        duration: 0,
+        durationUnit: 'MINUTES',
+      },
       loginPolicyName: 'default-policy-name',
     };
     const res = await fastify.inject({
-      method: 'POST',
+      method: 'PUT',
       url: `/tenants/${tenantId.attributes.value}/login-policy/`,
       payload: invalidDuration,
       headers: {
@@ -236,7 +236,7 @@ describe('login-policy routes', () => {
   it('returns 500 if setLoginPolicy throws an error', async () => {
     mockLoginPolicyService.setLoginPolicy.mockRejectedValue(new Error('Something went wrong'));
     const res = await fastify.inject({
-      method: 'POST',
+      method: 'PUT',
       url: `/tenants/${tenantId.attributes.value}/login-policy/`,
       payload: validBodyWithName,
       headers: {

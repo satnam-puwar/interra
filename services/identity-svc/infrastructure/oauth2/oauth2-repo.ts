@@ -879,8 +879,8 @@ export class ExternalAuthRepository implements IOauth2Repository {
         failedAuthenticationConfiguration: {
           userActionId: payload.userActionId,
           emailUser: true,
-          actionDuration: payload.lockDuration,
-          actionDurationUnit: payload.lockDurationUnit,
+          actionDuration: payload.lockConfiguration.duration,
+          actionDurationUnit: payload.lockConfiguration.durationUnit,
           tooManyAttempts: payload.maxFailedAttempts,
         },
       },

@@ -103,15 +103,14 @@ describe('PgLoginPolicyRepo', () => {
 
   describe('save', () => {
     it('creates new login policy with user action', async () => {
-      const userActionId = new UUID().attributes.value;
-
       const policy = TenantLoginPolicy.create(
         {
           tenantId,
-          userActionId: undefined,
           maxFailedAttempts: 3,
-          lockDuration: 10,
-          lockDurationUnit: 'MINUTES',
+          lockConfiguration: {
+            duration: 10,
+            durationUnit: 'MINUTES',
+          },
           loginPolicyName: 'policy',
           loginPolicyDescription: 'desc',
         },
@@ -124,27 +123,21 @@ describe('PgLoginPolicyRepo', () => {
         },
       );
 
-      // Set userActionId on the policy before saving (as the service layer would do)
-      policy.setUserActionId(userActionId, systemUserId);
-
       const res = await repo.save(policy);
 
-      expect(res.userActionId).toBe(userActionId);
       expect(res.maxFailedAttempts).toBe(3);
-      expect(res.lockDuration).toBe(10);
-      expect(res.lockDurationUnit).toBe('MINUTES');
+      expect(res.lockConfiguration.duration).toBe(10);
+      expect(res.lockConfiguration.durationUnit).toBe('MINUTES');
     });
 
     it('updates existing policy when userActionId already exists', async () => {
-      const existingActionId = new UUID().attributes.value;
       // Create existing policy
       await db!
         .insertInto('identity.tenant_login_policy')
         .values({
           id: new UUID().attributes.value,
           tenantId: tenantId.attributes.value,
-          userActionId: existingActionId,
-          maxFailedAttempts: 1,
+          maxFailedAttempts: 3,
           lockDuration: 5,
           lockDurationUnit: 'MINUTES',
           loginPolicyName: 'old-policy',
@@ -163,17 +156,16 @@ describe('PgLoginPolicyRepo', () => {
       if (!existingPolicy) {
         throw new Error('Expected existing policy to exist');
       }
-      existingPolicy.updatePolicy(7, 60, 'MINUTES', systemUserId);
+      existingPolicy.updatePolicy(7, { duration: 60, durationUnit: 'MINUTES' }, systemUserId);
       existingPolicy.attributes.loginPolicyName = 'policy2';
       existingPolicy.attributes.loginPolicyDescription = undefined;
       existingPolicy.updatedBy = systemUserId;
 
       const res = await repo.save(existingPolicy);
 
-      expect(res.userActionId).toBe(existingActionId);
       expect(res.maxFailedAttempts).toBe(7);
-      expect(res.lockDuration).toBe(60);
-      expect(res.lockDurationUnit).toBe('MINUTES');
+      expect(res.lockConfiguration.duration).toBe(60);
+      expect(res.lockConfiguration.durationUnit).toBe('MINUTES');
     });
   });
 
@@ -184,13 +176,11 @@ describe('PgLoginPolicyRepo', () => {
     });
 
     it('returns policy when present', async () => {
-      const actionId = new UUID().attributes.value;
       await db!
         .insertInto('identity.tenant_login_policy')
         .values({
           id: new UUID().attributes.value,
           tenantId: tenantId.attributes.value,
-          userActionId: actionId,
           maxFailedAttempts: 4,
           lockDuration: 12,
           lockDurationUnit: 'HOURS',
@@ -205,10 +195,9 @@ describe('PgLoginPolicyRepo', () => {
       if (!res) {
         throw new Error('Expected policy to exist');
       }
-      expect(res.userActionId).toBe(actionId);
       expect(res.maxFailedAttempts).toBe(4);
-      expect(res.lockDuration).toBe(12);
-      expect(res.lockDurationUnit).toBe('HOURS');
+      expect(res.lockConfiguration.duration).toBe(12);
+      expect(res.lockConfiguration.durationUnit).toBe('HOURS');
     });
   });
 });

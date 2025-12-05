@@ -1,49 +1,56 @@
-import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { Type, type Static } from '@sinclair/typebox';
-import { errorResponseSchemas, describeResource } from '@intterra/http';
+import {
+  createEntitySchema,
+  describeResource,
+  errorResponseSchemas,
+  tenantHeaderSchema,
+  tenantResolutionMiddleware,
+} from '@intterra/http';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import { tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import { transformLoginPolicyToDTO } from '@app/dtos/login-policy';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 
-const loginPolicyRequestSchema = Type.Object({
-  maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
-  lockDuration: Type.Number({ minimum: 1 }),
-  lockDurationUnit: Type.Union(
-    [
-      Type.Literal('MINUTES'),
-      Type.Literal('HOURS'),
-      Type.Literal('DAYS'),
-      Type.Literal('WEEKS'),
-      Type.Literal('MONTHS'),
-      Type.Literal('YEARS'),
-    ],
-    { description: 'Time unit for lock duration' },
-  ),
-  loginPolicyName: Type.String(),
-  loginPolicyDescription: Type.Optional(Type.String()),
-});
-
-const loginPolicyResponseSchema = Type.Object({
-  maxFailedAttempts: Type.Number({ minimum: 1, description: 'Maximum login attempts allowed' }),
-  lockDuration: Type.Number({ minimum: 1 }),
-  lockDurationUnit: Type.Union([
+const lockDurationUnitSchema = Type.Union(
+  [
     Type.Literal('MINUTES'),
     Type.Literal('HOURS'),
     Type.Literal('DAYS'),
     Type.Literal('WEEKS'),
     Type.Literal('MONTHS'),
     Type.Literal('YEARS'),
-  ]),
-  userActionId: Type.Union([Type.String(), Type.Null()]),
+  ],
+  { description: 'Time unit for lock duration' },
+);
+
+const lockConfigurationSchema = Type.Object({
+  duration: Type.Number({ minimum: 1 }),
+  durationUnit: lockDurationUnitSchema,
 });
+
+const loginPolicyRequestSchema = Type.Object({
+  maxFailedAttempts: Type.Number({ minimum: 3, description: 'Maximum login attempts allowed' }),
+  lockConfiguration: lockConfigurationSchema,
+  loginPolicyName: Type.String(),
+  loginPolicyDescription: Type.Optional(Type.String()),
+});
+
+const loginPolicyAttributesSchema = Type.Object({
+  tenantId: Type.String({ format: 'uuid' }),
+  maxFailedAttempts: Type.Number({ minimum: 3, description: 'Maximum login attempts allowed' }),
+  lockConfiguration: lockConfigurationSchema,
+  loginPolicyName: Type.String(),
+  loginPolicyDescription: Type.Optional(Type.String()),
+});
+
+const loginPolicyResponseSchema = createEntitySchema(loginPolicyAttributesSchema);
 
 const tenantParamsSchema = Type.Object({
   tenantId: Type.String({ format: 'uuid' }),
 });
 
-const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
+const loginPolicyRoutes: FastifyPluginCallbackTypebox = (fastify: FastifyInstance) => {
   const { loginPolicyService } = fastify.diContainer;
 
   // === Get login policy ===
@@ -64,7 +71,6 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
-          409: errorResponseSchemas[409],
           404: errorResponseSchemas[404],
         },
       },
@@ -72,23 +78,26 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: {
           requires: [
             {
-              action: 'login-policy:get',
-              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:get', SERVICE_NAME),
+              action: 'login-policy:read',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:read', SERVICE_NAME),
             },
           ],
         },
       },
     },
     async (request, reply) => {
-      const { principal } = request;
-      const tenantId = new UUID(request.params.tenantId);
-      const result = await loginPolicyService.getLoginPolicy(principal, tenantId);
+      const { principal, resolvedTenantId } = request;
+      const result = await loginPolicyService.getLoginPolicy(principal, resolvedTenantId);
       return reply.code(200).send(transformLoginPolicyToDTO(result));
     },
   );
 
   // === Set login policy ===
-  fastify.post<{ Body: Static<typeof loginPolicyRequestSchema>; Params: Static<typeof tenantParamsSchema> }>(
+  fastify.put<{
+    Body: Static<typeof loginPolicyRequestSchema>;
+    Params: Static<typeof tenantParamsSchema>;
+    Response: Static<typeof loginPolicyResponseSchema>;
+  }>(
     '/',
     {
       preHandler: [tenantResolutionMiddleware],
@@ -105,27 +114,31 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
-          409: errorResponseSchemas[409],
           404: errorResponseSchemas[404],
+          409: errorResponseSchemas[409],
         },
       },
       config: {
         auth: {
           requires: [
             {
-              action: 'login-policy:create',
-              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:create', SERVICE_NAME),
+              action: 'login-policy:edit',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:edit', SERVICE_NAME),
             },
           ],
         },
       },
     },
     async (request, reply) => {
-      const { principal } = request;
-      const tenantId = new UUID(request.params.tenantId);
+      const { principal, resolvedTenantId } = request;
+      const { lockConfiguration, maxFailedAttempts, loginPolicyName, loginPolicyDescription } = request.body;
+
       const result = await loginPolicyService.setLoginPolicy(principal, {
-        tenantId,
-        ...request.body,
+        tenantId: resolvedTenantId,
+        maxFailedAttempts,
+        lockConfiguration,
+        loginPolicyName,
+        loginPolicyDescription,
       });
       return reply.code(200).send(transformLoginPolicyToDTO(result));
     },

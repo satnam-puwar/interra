@@ -2,27 +2,20 @@ import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import type { Kysely, Selectable } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { BadValueError, NotFoundError } from '@intterra/errors';
+import { NotFoundError } from '@intterra/errors';
 import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 
 function reconstructLoginPolicy(
   policyData: Selectable<IdentityDatabase['identity.tenant_login_policy']>,
 ): TenantLoginPolicy {
-  const { lockDurationUnit } = policyData;
-  // Validate it's one of the valid values
-  const validUnits = ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
-
-  if (!validUnits.includes(lockDurationUnit)) {
-    throw new BadValueError(`Invalid lockDurationUnit: ${lockDurationUnit}`);
-  }
-
   return TenantLoginPolicy.create(
     {
       tenantId: new UUID(policyData.tenantId),
-      userActionId: policyData.userActionId,
       maxFailedAttempts: policyData.maxFailedAttempts,
-      lockDuration: policyData.lockDuration,
-      lockDurationUnit: lockDurationUnit,
+      lockConfiguration: {
+        duration: policyData.lockDuration,
+        durationUnit: policyData.lockDurationUnit,
+      },
       loginPolicyName: policyData.loginPolicyName,
       loginPolicyDescription: policyData.loginPolicyDescription,
     },
@@ -55,10 +48,9 @@ export class PgLoginPolicyRepo implements ILoginPolicyRepo {
       .values({
         id: policy.id.attributes.value,
         tenantId: policy.tenantId.attributes.value,
-        userActionId: policy.userActionId,
         maxFailedAttempts: policy.maxFailedAttempts,
-        lockDuration: policy.lockDuration,
-        lockDurationUnit: policy.lockDurationUnit,
+        lockDuration: policy.lockConfiguration.duration,
+        lockDurationUnit: policy.lockConfiguration.durationUnit,
         loginPolicyName: policy.loginPolicyName,
         loginPolicyDescription: policy.loginPolicyDescription,
         createdBy: policy.createdBy.attributes.value,
@@ -66,10 +58,9 @@ export class PgLoginPolicyRepo implements ILoginPolicyRepo {
       })
       .onConflict(oc =>
         oc.columns(['tenantId']).doUpdateSet({
-          userActionId: policy.userActionId,
           maxFailedAttempts: policy.maxFailedAttempts,
-          lockDuration: policy.lockDuration,
-          lockDurationUnit: policy.lockDurationUnit,
+          lockDuration: policy.lockConfiguration.duration,
+          lockDurationUnit: policy.lockConfiguration.durationUnit,
           loginPolicyName: policy.loginPolicyName,
           loginPolicyDescription: policy.loginPolicyDescription,
           updatedBy: policy.updatedBy.attributes.value,
@@ -79,7 +70,6 @@ export class PgLoginPolicyRepo implements ILoginPolicyRepo {
       .returning([
         'id',
         'tenantId',
-        'userActionId',
         'maxFailedAttempts',
         'lockDuration',
         'lockDurationUnit',
