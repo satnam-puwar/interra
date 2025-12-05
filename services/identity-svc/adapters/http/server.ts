@@ -131,7 +131,7 @@ export async function buildServer(opts: {
   await registerIdentityRoutes(fastify);
 
   fastify.addHook('onClose', async () => {
-    await diContainer.eventLogPublisher?.close();
+    await diContainer.eventLogPublisher.close();
   });
 
   await fastify.ready();

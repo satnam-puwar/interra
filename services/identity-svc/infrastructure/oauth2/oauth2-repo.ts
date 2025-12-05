@@ -697,7 +697,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
 
   async sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void> {
     const templateId = this.config.magicLoginTemplateId;
-    if (templateId === null || templateId === undefined || templateId === '') {
+    if (!templateId || templateId === '') {
       throw new ConfigurationError('Magic login template ID is not configured');
     }
     const headers: Record<string, string> = {

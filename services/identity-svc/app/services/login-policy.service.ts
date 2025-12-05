@@ -49,11 +49,12 @@ export class LoginPolicyService implements ILoginPolicyService {
 
     // Get tenant to retrieve external auth ID
     const tenant = await this.tenantRepository.getById(payload.tenantId);
-    if (!tenant?.attributes.externalAuthId) {
+    const externalAuthId = tenant?.attributes.externalAuthId;
+    if (externalAuthId === null || externalAuthId === undefined || externalAuthId === '') {
       throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
     }
 
-    const tenantExternalAuthId = tenant.attributes.externalAuthId.attributes.value;
+    const tenantExternalAuthId = externalAuthId;
 
     // Create new policy entity
     const policy = TenantLoginPolicy.create(

@@ -8,7 +8,7 @@ import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 function reconstructLoginPolicy(
   policyData: Selectable<IdentityDatabase['identity.tenant_login_policy']>,
 ): TenantLoginPolicy {
-  const lockDurationUnit = policyData.lockDurationUnit ?? 'MINUTES';
+  const { lockDurationUnit } = policyData;
   // Validate it's one of the valid values
   const validUnits = ['MINUTES', 'HOURS', 'DAYS', 'WEEKS', 'MONTHS', 'YEARS'];
 
@@ -92,7 +92,7 @@ export class PgLoginPolicyRepo implements ILoginPolicyRepo {
       ])
       .executeTakeFirst();
 
-    if (savedPolicy === null || savedPolicy === undefined) {
+    if (!savedPolicy) {
       throw new NotFoundError('Failed to save login policy');
     }
 

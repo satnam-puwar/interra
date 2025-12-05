@@ -88,8 +88,8 @@ describe('PgLoginPolicyRepo', () => {
   function mockFetchSequence(responses: Array<{ status: number; body?: unknown; text?: string }>): void {
     let idx = 0;
     (global as any).fetch = vi.fn(() => {
+      if (idx >= responses.length) return null as unknown as Response;
       const r = responses[idx++];
-      if (r === undefined || r === null) return null as unknown as Response;
       return {
         status: r.status,
         json: async (): Promise<unknown> => {
