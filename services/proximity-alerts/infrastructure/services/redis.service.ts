@@ -1,5 +1,5 @@
 import type { IKeyValueService } from '@domain/interfaces';
-import type { RedisClientType } from 'redis';
+import type { createClient } from 'redis';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -9,7 +9,7 @@ const logger = pino({
 });
 
 export class RedisService implements IKeyValueService {
-  constructor(private readonly _client: RedisClientType) {
+  constructor(private readonly _client: ReturnType<typeof createClient>) {
     this.attachEventHandlers();
   }
 
@@ -23,7 +23,7 @@ export class RedisService implements IKeyValueService {
   }
 
   // Intentionally avoid exposing raw client via the interface; keep internal.
-  get client(): RedisClientType {
+  get client(): ReturnType<typeof createClient> {
     return this._client;
   }
 

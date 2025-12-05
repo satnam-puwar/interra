@@ -116,7 +116,7 @@ services:
 
   identity-svc-api:
     container_name: horizon-platform-identity-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["identity"]
     working_dir: /app
     environment:
@@ -174,7 +174,7 @@ services:
 
   public-users-svc-api:
     container_name: horizon-platform-public-users-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["users"]
     working_dir: /app
     env_file:
@@ -229,7 +229,7 @@ services:
 
   incident-svc-api:
     container_name: horizon-platform-incident-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["incident"]
     working_dir: /app
     environment:
@@ -286,7 +286,7 @@ services:
         condition: service_completed_successfully
   event-log-svc-api:
     container_name: horizon-platform-event-log-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["event-log"]
     working_dir: /app
     environment:
@@ -342,9 +342,47 @@ services:
       dev-pg-1-create-databases:
         condition: service_completed_successfully
 
+  proximity-alerts-af2:
+    container_name: horizon-platform-proximity-alerts-af2
+    platform: linux/amd64
+    build:
+      context: ${HOST_PROJECT_PATH:-.}
+      dockerfile: services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2
+    profiles: ['proximity-alerts']
+    env_file:
+      - ./services/proximity-alerts/adapters/azure-functions/af2-location-processor/.env
+    ports:
+      - '7071:80'
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      proximity-alerts-migrate:
+        condition: service_completed_successfully
+
+  proximity-alerts-af1:
+    container_name: horizon-platform-proximity-alerts-af1
+    platform: linux/amd64
+    build:
+      context: ${HOST_PROJECT_PATH:-.}
+      dockerfile: services/proximity-alerts/adapters/azure-functions/af1-incident-processor/Dockerfile.af1
+    profiles: ['proximity-alerts']
+    env_file:
+      - ./services/proximity-alerts/adapters/azure-functions/af1-incident-processor/.env
+    ports:
+      - '7072:80'
+    networks:
+      - horizon
+    depends_on:
+      dev-pg-1:
+        condition: service_healthy
+      proximity-alerts-migrate:
+        condition: service_completed_successfully
+
   attachment-svc-api:
     container_name: horizon-platform-attachment-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["attachment"]
     working_dir: /app
     environment:
@@ -404,7 +442,7 @@ services:
 
   cad-svc-api:
     container_name: horizon-platform-cad-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["cad"]
     working_dir: /app
     environment:
@@ -485,7 +523,7 @@ services:
 
   etl-svc-api:
     container_name: horizon-platform-etl-svc-api
-    image: node:22
+    image: node:24
     profiles: ["etl"]
     working_dir: /app
     environment:
@@ -522,25 +560,6 @@ services:
         condition: service_completed_successfully
       temporal:
         condition: service_healthy
-
-  proximity-alerts-af2:
-    container_name: horizon-platform-proximity-alerts-af2
-    platform: linux/amd64
-    build:
-      context: ${HOST_PROJECT_PATH:-.}
-      dockerfile: services/proximity-alerts/adapters/azure-functions/af2-location-processor/Dockerfile.af2
-    profiles: ['proximity-alerts']
-    env_file:
-      - ./services/proximity-alerts/adapters/azure-functions/af2-location-processor/.env
-    ports:
-      - '7071:80'
-    networks:
-      - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      proximity-alerts-migrate:
-        condition: service_completed_successfully
 
   # Temporal Server with auto-setup
   temporal:

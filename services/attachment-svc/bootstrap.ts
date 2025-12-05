@@ -118,7 +118,7 @@ export async function createAttachmentServiceContainer({
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
       } catch (err) {
-        logger.warn('[authz] Redis watcher init failed; continuing without it.', err);
+        logger.warn(err, '[authz] Redis watcher init failed; continuing without it.');
       }
     }
   }

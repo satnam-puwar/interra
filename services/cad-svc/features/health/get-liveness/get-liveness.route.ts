@@ -6,7 +6,7 @@ import type { FastifyInstance } from 'fastify';
 const livenessSchema = Type.Object({
   status: Type.Literal('alive'),
   service: Type.Literal(SERVICE_NAME),
-  uptime_seconds: Type.Number(),
+  uptimeSeconds: Type.Number(),
   version: Type.String(),
   timestamp: Type.String({ format: 'date-time' }),
 });
@@ -17,7 +17,7 @@ export const livenessRoute = (fastify: FastifyInstance): void => {
     Reply: {
       status: 'alive';
       service: string;
-      uptime_seconds: number;
+      uptimeSeconds: number;
       version: string;
       timestamp: string;
     };
@@ -43,7 +43,7 @@ export const livenessRoute = (fastify: FastifyInstance): void => {
       return {
         status: 'alive',
         service: SERVICE_NAME,
-        uptime_seconds: Math.floor(process.uptime()),
+        uptimeSeconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
         version: '1.0.0',
       };

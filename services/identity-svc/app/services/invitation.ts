@@ -51,7 +51,7 @@ export class InvitationService implements IInvitationService {
     private readonly tenantRepo: ITenantRepository,
   ) {
     const baseUrl = process.env.INVITATION_BASE_URL;
-    if (baseUrl === undefined || baseUrl === null || baseUrl === '') {
+    if (baseUrl === undefined || baseUrl === '') {
       throw new ConfigurationError('INVITATION_BASE_URL environment variable is required');
     }
     this.baseUrl = baseUrl;
@@ -139,6 +139,11 @@ export class InvitationService implements IInvitationService {
     const accountExpiry = new Date(payload.accountExpiresAt);
     if (isNaN(accountExpiry.getTime()) || accountExpiry <= new Date()) {
       throw new BadValueError('Account expiry date must be a valid future date');
+    }
+
+    // Account expiry must be later than link expiry
+    if (accountExpiry <= linkExpiry) {
+      throw new BadValueError('Account expiry date must be later than link expiry date');
     }
 
     const guestInvitations: GuestInvitationDetails[] = [];
@@ -378,7 +383,7 @@ export class InvitationService implements IInvitationService {
 
     //Verify if the env variable is set for email verification base url AGENCY_URL
     const emailVerificationBaseUrl = process.env.AGENCY_URL;
-    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === null) {
+    if (emailVerificationBaseUrl === undefined || emailVerificationBaseUrl === '') {
       throw new ConfigurationError('AGENCY URL environment variable is required');
     }
 
@@ -624,7 +629,7 @@ export class InvitationService implements IInvitationService {
       throw new BadValueError('This invitation is not valid for your agency.');
     }
 
-    const promises = [];
+    const promises: Promise<void>[] = [];
 
     promises.push(this.invitationRepo.useInvitation(invitation.id, principal.userId));
 
@@ -661,5 +666,26 @@ export class InvitationService implements IInvitationService {
 
     const invitationData = await this.invitationRepo.getAllGuestInvitationsForTenant(resolvedTenantId);
     return invitationData;
+  }
+
+  async consumeGuestInvitationToken(token: string): Promise<void> {
+    const guestInvitationDetails = await this.invitationRepo.getGuestInvitationByEmailToken(token);
+    if (guestInvitationDetails === null) {
+      throw new NotFoundError('Invalid or expired email verification token.');
+    }
+
+    if (guestInvitationDetails.revokedAt !== null) {
+      throw new GoneError('This invitation has been revoked.');
+    }
+    if (guestInvitationDetails.linkExpiresAt.getTime() <= Date.now()) {
+      throw new GoneError('This invitation has expired.');
+    }
+    if (guestInvitationDetails.accountExpiresAt.getTime() <= Date.now()) {
+      throw new GoneError('The account associated with this invitation has expired.');
+    }
+    if (guestInvitationDetails.acceptedAt === null) {
+      throw new UnprocessableEntityError('This invitation has not been accepted yet.');
+    }
+    await this.invitationRepo.markEmailTokenVerified(token);
   }
 }

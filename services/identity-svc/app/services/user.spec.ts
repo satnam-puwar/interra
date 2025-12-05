@@ -322,7 +322,7 @@ describe('UserService', () => {
         }),
       );
       const [[createAuthArg]] = externalAuthRepo.createAuthExternalUser.mock.calls;
-      expect(createAuthArg.tenantId.attributes.value).toBe(fusionTenant.attributes.value);
+      expect(createAuthArg.tenantId).toBe(fusionTenant);
       expect(userRepo.save).toHaveBeenCalledOnce();
     });
 

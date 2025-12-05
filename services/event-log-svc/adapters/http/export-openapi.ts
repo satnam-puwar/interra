@@ -1,12 +1,13 @@
 /* v8 ignore start */
 
-import { createOpenApiServer, registerEventLogHttpRoutes } from './server';
 import { exportOpenAPISpec } from '@intterra/http/openapi';
 import { getOpenApiInfo, type ServiceConfig } from '@src/config/environment';
-import type { EventLogServiceDIContainer } from '@src/di';
+import type { EventLogServiceDIContainer } from '@src/bootstrap';
 import * as dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { createOpenApiServer } from './server';
+import { eventLogServiceRoutes } from '@features/routes';
 
 // Load environment variables
 const currentFilename = fileURLToPath(import.meta.url);
@@ -29,7 +30,9 @@ async function main(): Promise<void> {
 
     // Register routes with mocked dependencies
     const container = createContainerStub();
-    await registerEventLogHttpRoutes(app, { container });
+
+    // register routes
+    await app.register(eventLogServiceRoutes, { mediator: container.mediator });
 
     await app.ready();
 
@@ -42,7 +45,7 @@ async function main(): Promise<void> {
       outputDir: path.join(repoRoot, 'dist', 'openapi'),
     });
 
-    console.log('✓ Export complete!');
+    console.log('Export complete!');
     process.exit(0);
   } catch (error) {
     console.error('Failed to export OpenAPI spec:', error);
@@ -75,21 +78,18 @@ function createContainerStub(): EventLogServiceDIContainer {
     ) as T;
 
   return {
-    databaseService: createServiceStub('databaseService'),
+    dbService: createServiceStub('dbService'),
     authorizationService: createServiceStub('authorizationService'),
-    authorizationClient: createServiceStub('authorizationClient'),
     eventLogRepository: createServiceStub('eventLogRepository'),
     eventTypeRepository: createServiceStub('eventTypeRepository'),
     retentionPolicyRepository: createServiceStub('retentionPolicyRepository'),
     piiAccessLogRepository: createServiceStub('piiAccessLogRepository'),
     piiClassificationRuleRepository: createServiceStub('piiClassificationRuleRepository'),
-    eventLogProcessingRepository: createServiceStub('eventLogProcessingRepository'),
-    eventService: createServiceStub('eventService'),
-    eventTypeService: createServiceStub('eventTypeService'),
-    retentionPolicyService: createServiceStub('retentionPolicyService'),
-    piiAccessLogService: createServiceStub('piiAccessLogService'),
-    piiClassificationService: createServiceStub('piiClassificationService'),
     serviceBusConsumer: undefined,
+    mediator: createServiceStub('mediator'),
+    eventLogPublisher: createServiceStub('eventLogPublisher'),
+    piiClassifier: createServiceStub('piiClassifier'),
+    piiHandler: createServiceStub('piiHandler'),
   };
 }
 

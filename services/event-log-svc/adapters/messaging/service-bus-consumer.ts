@@ -1,12 +1,16 @@
 import type { ServiceBusClient, ServiceBusReceivedMessage, ServiceBusReceiver } from '@azure/service-bus';
+import type { IServiceBusConsumer, ServiceBusHealthStatus } from '@domain/interfaces/service-bus-consumer.interface';
+import type { Request as CreateLogMessage } from '@features/events/create-event/create-event.use-case';
 import type { Principal } from '@intterra/authz';
+import { createEventLoggingContext, type EventContext as EventPublishContext } from '@intterra/event-log';
+import { type IdentityContext, type LoggingContext } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import type { EventLogServiceMediator } from '@src/bootstrap';
+import type { Ctx } from '@src/features/use-cases';
+import { SERVICE_NAME } from '@src/service-name';
 import type { BaseLogger } from 'pino';
 import type { SystemUserConfig } from '../../config/environment';
 import type { IEventLogProcessingRepository } from '../../domain/repositories/event-log-processing.repo';
-import type { CreateLogMessageHandler } from './handlers/create-log.handler';
-import type { CreateLogMessage } from './schemas/create-log-message.schema';
-import type { IServiceBusConsumer, ServiceBusHealthStatus } from './service-bus-consumer.interface';
 
 export interface ServiceBusConsumerConfig {
   topicName: string;
@@ -25,7 +29,7 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
     private readonly client: ServiceBusClient,
     private readonly receiver: ServiceBusReceiver,
     private readonly config: ServiceBusConsumerConfig,
-    private readonly messageHandler: CreateLogMessageHandler,
+    private readonly mediator: EventLogServiceMediator,
     private readonly processingRepository: IEventLogProcessingRepository,
     private readonly systemUserConfig: SystemUserConfig,
     private readonly logger: BaseLogger,
@@ -266,8 +270,12 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
       );
 
       try {
-        // Process the message using the handler
-        await this.messageHandler.handle(message.body, message.applicationProperties);
+        // Process the message using event.create use case
+        // create the context for the mediator
+        const ctx = this.createMediatorCtx(systemPrincipal, tenantId, messageBody);
+
+        // run the use case
+        await this.mediator.execute('event.create', ctx, messageBody);
 
         // Update processing record to completed
         const processingTime = Date.now() - startTime;
@@ -342,6 +350,40 @@ export class ServiceBusConsumer implements IServiceBusConsumer {
       await this.receiver.abandonMessage(message);
       throw error;
     }
+  }
+
+  private createMediatorCtx(principal: Principal, resolvedTenantId: UUID, req: CreateLogMessage): Ctx {
+    const identityContext: IdentityContext = {
+      principal,
+    };
+
+    const loggingContext: LoggingContext = {
+      logger: this.logger,
+    };
+
+    const resolvedTenantContext = {
+      resolvedTenantId,
+    };
+
+    const eventPublishContext: EventPublishContext = {
+      service: SERVICE_NAME,
+      userId: principal.userId,
+      tenantId: resolvedTenantId,
+      occurredAt: new Date().toISOString(),
+      ipAddress: req.ipAddress,
+      correlationId: req.correlationId,
+      sessionId: req.sessionId,
+      userAgent: req.userAgent,
+    };
+
+    const eventsContext = createEventLoggingContext(eventPublishContext);
+
+    return {
+      ...identityContext,
+      ...loggingContext,
+      ...resolvedTenantContext,
+      ...eventsContext,
+    };
   }
 
   private static calculateNextRetryTime(retryCount: number): Date {
