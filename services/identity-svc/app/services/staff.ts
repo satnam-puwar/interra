@@ -7,7 +7,14 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Tenant } from '@domain/entities';
 import { NotFoundError, UniqueConstraintViolationError, ConfigurationError, BadValueError } from '@intterra/errors';
 import type { Role } from '@domain/entities';
-import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
+import type {
+  IStaffTenantRepository,
+  StaffTenantData,
+  StaffListQueryData,
+  StaffListItems,
+} from '@domain/interfaces/staff-tenant-repo';
+import type { StaffListResponse, StaffListQuery, StaffListItem, StaffStatus } from '@domain/interfaces/staff-service';
+import { validatePagination, validateUUIDs } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 
@@ -160,7 +167,9 @@ export class StaffService implements IStaffService {
       desiredTenantIds = [];
     } else {
       // Normalize UUID value objects, deduplicate and exclude default tenant
-      const uniqueTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(id => id !== defaultTenantId);
+      const uniqueTenantIds = Array.from(new Set(tenantIds.map(t => t.attributes.value))).filter(
+        id => id !== defaultTenantId,
+      );
       desiredTenantIds = uniqueTenantIds.map(id => new UUID(id));
       const tenants = await Promise.all(desiredTenantIds.map(async id => this.tenantRepo.getById(id)));
       const tenantsNotFound = desiredTenantIds.filter((_, i) => tenants[i] === null);
@@ -189,4 +198,79 @@ export class StaffService implements IStaffService {
       ),
     );
   }
+
+  async getAllStaffWithTenants(query: StaffListQuery, principal: Principal): Promise<StaffListResponse> {
+    await this.authz.enforceOrThrow(principal, 'staff:read', {
+      kind: 'staff',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/staff`,
+    });
+
+    // Validate pagination parameters
+    validatePagination(query.pagination);
+
+    // Validate role IDs if provided
+    if (query.filters?.roleIds && query.filters.roleIds.length > 0) {
+      validateUUIDs(
+        query.filters.roleIds.map(id => id.attributes.value),
+        'role',
+      );
+    }
+
+    const repositoryQuery: StaffListQueryData = {
+      ...(query.filters && {
+        filters: {
+          ...(query.filters.status && { status: query.filters.status }),
+          ...(query.filters.roleIds && {
+            roleIds: query.filters.roleIds.map(id => id.attributes.value),
+          }),
+          ...(typeof query.filters.search === 'string' &&
+            query.filters.search.length > 0 && { search: query.filters.search }),
+        },
+      }),
+      ...(query.sort && { sort: query.sort }),
+      ...(query.pagination && { pagination: query.pagination }),
+    };
+
+    const repositoryResult = await this.staffTenantRepo.getStaff(repositoryQuery);
+
+    return {
+      users: repositoryResult.users.map(mapStaffListItemFromRepository),
+      pagination: {
+        total: repositoryResult.pagination.total,
+        page: repositoryResult.pagination.page,
+        limit: repositoryResult.pagination.limit,
+        totalPages: Math.ceil(repositoryResult.pagination.total / repositoryResult.pagination.limit),
+        hasNext:
+          repositoryResult.pagination.page * repositoryResult.pagination.limit < repositoryResult.pagination.total,
+        hasPrevious: repositoryResult.pagination.page > 1,
+      },
+    };
+  }
+}
+
+function mapStaffListItemFromRepository(repoItem: StaffListItems): StaffListItem {
+  return {
+    id: new UUID(repoItem.id),
+    username: repoItem.username,
+    firstName: repoItem.firstName,
+    lastName: repoItem.lastName,
+    email: repoItem.email,
+    ...(repoItem.phoneNumber != null && { phoneNumber: repoItem.phoneNumber }),
+    status: repoItem.status as StaffStatus,
+    isActive: repoItem.isActive,
+    createdAt: repoItem.createdAt,
+    updatedAt: repoItem.updatedAt,
+    roles: repoItem.roles.map(role => ({
+      id: new UUID(role.id),
+      name: role.name,
+      description: role.description,
+    })),
+    tenants: repoItem.tenants.map(tenant => ({
+      id: new UUID(tenant.id),
+      name: tenant.name,
+      email: tenant.email,
+    })),
+  };
 }

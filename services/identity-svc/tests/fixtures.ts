@@ -179,6 +179,8 @@ export function createMockStaffTenantRepository(): MockedObject<IStaffTenantRepo
     save: vi.fn(),
     getAllTenantsAndUpdateStaffTenantTable: vi.fn(),
     saveUserWithTenants: vi.fn(),
+    getUserTenants: vi.fn(),
+    getStaff: vi.fn(),
   };
 }
 
@@ -328,6 +330,7 @@ export function createMockStaffService(): MockedObject<IStaffService> {
   return {
     createStaff: vi.fn(),
     assignTenantsToStaff: vi.fn(),
+    getAllStaffWithTenants: vi.fn(),
   };
 }
 

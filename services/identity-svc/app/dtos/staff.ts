@@ -1,5 +1,6 @@
 import type { User } from '@domain/entities';
 import type { Tenant } from '@domain/entities';
+import type { StaffListResponse, StaffListItem } from '@domain/interfaces/staff-service';
 
 export interface StaffDTO {
   id: string;
@@ -72,5 +73,72 @@ export function transformStaffToDTO(user: User): StaffDTO {
       }
       return tenantDTO;
     }),
+  };
+}
+
+export interface StaffListDTO {
+  id: string;
+  attributes: {
+    firstName: string;
+    lastName: string;
+    email: string;
+    username: string;
+    phoneNumber?: string;
+    isActive: boolean;
+    status: 'active' | 'suspended' | 'disabled';
+    roles: {
+      id: string;
+      name: string;
+      description: string | null;
+    }[];
+    tenants: {
+      id: string;
+      name: string;
+      email: string;
+    }[];
+  };
+}
+
+export function transformStaffListItemToDTO(staffListItem: StaffListItem): StaffListDTO {
+  const attributes: StaffListDTO['attributes'] = {
+    firstName: staffListItem.firstName,
+    lastName: staffListItem.lastName,
+    email: staffListItem.email,
+    username: staffListItem.username,
+    isActive: staffListItem.isActive,
+    status: staffListItem.status,
+    roles: staffListItem.roles.map(role => ({
+      id: role.id.attributes.value,
+      name: role.name,
+      description: role.description ?? null,
+    })),
+    tenants: staffListItem.tenants.map(tenant => ({
+      id: tenant.id.attributes.value,
+      name: tenant.name,
+      email: tenant.email,
+    })),
+  };
+
+  if (staffListItem.phoneNumber != null) {
+    attributes.phoneNumber = staffListItem.phoneNumber;
+  }
+
+  return {
+    id: staffListItem.id.attributes.value,
+    attributes,
+  };
+}
+
+export function transformStaffListToDTO(staffListResponse: StaffListResponse): {
+  users: StaffListDTO[];
+  pagination: { total: number; page: number; limit: number };
+} {
+  return {
+    users: staffListResponse.users.map(staff => transformStaffListItemToDTO(staff)),
+    pagination: {
+      total: staffListResponse.pagination.total,
+      page: staffListResponse.pagination.page,
+      limit: staffListResponse.pagination.limit,
+    },
   };
 }

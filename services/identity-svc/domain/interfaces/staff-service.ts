@@ -25,7 +25,6 @@ export interface StaffListPagination {
 }
 
 export interface StaffListQuery {
-  tenantId: string;
   filters?: StaffListFilters;
   sort?: StaffListSort;
   pagination?: StaffListPagination;
@@ -37,6 +36,7 @@ export interface StaffListItem {
   firstName: string;
   lastName: string;
   email: string;
+  phoneNumber?: string;
   status: StaffStatus;
   isActive: boolean;
   createdAt: Date;
@@ -45,8 +45,6 @@ export interface StaffListItem {
     id: UUID;
     name: string;
     description: string | null;
-    source: 'direct' | 'group'; // Whether role is assigned directly or inherited via group
-    groupName?: string; // If source is 'group', which group it comes from
   }[];
   tenants: {
     id: UUID;
@@ -87,4 +85,5 @@ export type UpdateStaffPayload = Partial<Omit<CreateStaffPayload, 'email' | 'sel
 export interface IStaffService {
   createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User>;
   assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]>;
+  getAllStaffWithTenants(query: StaffListQuery, principal: Principal): Promise<StaffListResponse>;
 }

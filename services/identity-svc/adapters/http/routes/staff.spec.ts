@@ -691,4 +691,318 @@ describe('staff routes', () => {
       );
     });
   });
+
+  describe('GET /', () => {
+    it<CustomTestContext>('returns staff list with default pagination', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [
+          {
+            id: new UUID(),
+            username: 'john.doe',
+            firstName: 'John',
+            lastName: 'Doe',
+            email: 'john.doe@example.com',
+            phoneNumber: '1234567890',
+            status: 'active' as const,
+            isActive: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            roles: [
+              {
+                id: new UUID(),
+                name: 'Administrator',
+                description: 'Admin role',
+              },
+            ],
+            tenants: [
+              {
+                id: new UUID(),
+                name: 'Test Tenant',
+                email: 'tenant@example.com',
+              },
+            ],
+          },
+        ],
+        pagination: {
+          total: 1,
+          page: 1,
+          limit: 20,
+          totalPages: 1,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pagination: { page: 1, limit: 20 },
+        }),
+        expect.objectContaining({
+          authenticated: true,
+          userId: userPayload.userId,
+          tenantId: userPayload.tenantId,
+        }),
+      );
+
+      const response = JSON.parse(res.body);
+      expect(response.users).toHaveLength(1);
+      expect(response.pagination.total).toBe(1);
+    });
+
+    it<CustomTestContext>('returns staff list with custom pagination', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 50,
+          page: 2,
+          limit: 10,
+          totalPages: 5,
+          hasNext: true,
+          hasPrevious: true,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/?page=2&limit=10',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pagination: { page: 2, limit: 10 },
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('filters staff by status', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/?status=active&status=suspended',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            status: ['active', 'suspended'],
+          }),
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('filters staff by roleIds', async ({ userPayload }) => {
+      const roleId1 = new UUID();
+      const roleId2 = new UUID();
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/staff/?roleIds=${roleId1.attributes.value}&roleIds=${roleId2.attributes.value}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            roleIds: expect.arrayContaining([
+              expect.objectContaining({ attributes: { value: roleId1.attributes.value } }),
+              expect.objectContaining({ attributes: { value: roleId2.attributes.value } }),
+            ]),
+          }),
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('filters staff by search term', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/?search=john',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          filters: expect.objectContaining({
+            search: 'john',
+          }),
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('sorts staff by username ascending', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/?sortBy=username&sortDir=asc',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: {
+            field: 'username',
+            direction: 'asc',
+          },
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('sorts staff by email descending', async ({ userPayload }) => {
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/staff/?sortBy=email&sortDir=desc',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sort: {
+            field: 'email',
+            direction: 'desc',
+          },
+        }),
+        expect.anything(),
+      );
+    });
+
+    it<CustomTestContext>('combines multiple filters and sorting', async ({ userPayload }) => {
+      const roleId = new UUID();
+      const mockStaffListResponse = {
+        users: [],
+        pagination: {
+          total: 0,
+          page: 1,
+          limit: 20,
+          totalPages: 0,
+          hasNext: false,
+          hasPrevious: false,
+        },
+      };
+
+      const token = generateAuthToken(userPayload.userId.attributes.value);
+      staffService.getAllStaffWithTenants.mockResolvedValue(mockStaffListResponse);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: `/staff/?status=active&roleIds=${roleId.attributes.value}&search=test&sortBy=firstName&sortDir=asc&page=2&limit=15`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(staffService.getAllStaffWithTenants).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pagination: { page: 2, limit: 15 },
+          filters: expect.objectContaining({
+            status: ['active'],
+            roleIds: expect.arrayContaining([
+              expect.objectContaining({ attributes: { value: roleId.attributes.value } }),
+            ]),
+            search: 'test',
+          }),
+          sort: {
+            field: 'firstName',
+            direction: 'asc',
+          },
+        }),
+        expect.anything(),
+      );
+    });
+  });
 });

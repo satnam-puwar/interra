@@ -65,6 +65,7 @@ describe('user2Fa routes', () => {
     fastify.addHook('preHandler', async (request, _) => {
       request.userPayload = mockUserPayload;
       request.principal = principal;
+      request.resolvedTenantId = fixedTenantId;
     });
     await fastify.ready();
   });

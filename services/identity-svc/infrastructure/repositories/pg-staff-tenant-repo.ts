@@ -1,10 +1,17 @@
 import { sql, type Kysely } from 'kysely';
+import type { Status } from '@domain/interfaces/staff-tenant-repo';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IStaffTenantRepository,
   CreateStaffTenantData,
   StaffTenantData,
+  StaffTenantRow,
+  StaffListQueryData,
+  StaffListData,
+  StaffListItems,
+  StaffRole,
+  StaffTenant,
 } from '@domain/interfaces/staff-tenant-repo';
 import type { User } from '@domain/entities/user';
 import type { Tenant } from '@domain/entities/tenant';
@@ -164,6 +171,16 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     return tenantIdsArray;
   }
 
+  async getUserTenants(userId: string): Promise<StaffTenant[]> {
+    return await this._client
+      .selectFrom('identity.staff_tenants')
+      .innerJoin('identity.tenants', 'identity.staff_tenants.tenantId', 'identity.tenants.id')
+      .select(['identity.tenants.id', 'identity.tenants.name', 'identity.tenants.contactEmail as email'])
+      .where('identity.staff_tenants.userId', '=', userId)
+      .where('identity.staff_tenants.isActive', '=', true)
+      .execute();
+  }
+
   private static mapToAssignment(row: StaffTenantRow): StaffTenantData {
     return {
       id: new UUID(row.id),
@@ -178,16 +195,227 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
       },
     };
   }
-}
 
-// Row type for identity.staff_tenants
-type StaffTenantRow = {
-  id: string;
-  userId: string;
-  tenantId: string;
-  isActive: boolean;
-  createdAt: Date | string;
-  updatedAt: Date | string;
-  createdBy: string;
-  updatedBy: string;
-};
+  private static mapSortField(field: string): string {
+    const fieldMap: Record<string, string> = {
+      username: 'u.username',
+      firstName: 'u.firstName',
+      lastName: 'u.lastName',
+      email: 'u.email',
+      phoneNumber: 'u.phoneNumber',
+      createdAt: 'u.createdAt',
+      updatedAt: 'u.updatedAt',
+      isActive: 'u.isActive',
+    };
+    return fieldMap[field] || 'u.username';
+  }
+
+  private static mapUserStatus(isActive: boolean): Status {
+    return isActive ? 'active' : 'disabled';
+  }
+
+  async getStaff(query: StaffListQueryData): Promise<StaffListData> {
+    const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
+    const offset = (pagination.page - 1) * pagination.limit;
+
+    // Build the base query starting from staff_tenants (main table)
+    // Join with users and tenants to get all details
+    let baseQuery = this._client
+      .selectFrom('identity.staff_tenants as st')
+      .innerJoin('identity.users as u', 'u.id', 'st.userId')
+      .innerJoin('identity.tenants as t', 't.id', 'st.tenantId')
+      .where('st.isActive', '=', true)
+      .where('u.isDeleted', '=', false);
+
+    // Status filter
+    if (filters.status && filters.status.length > 0) {
+      const conditions = filters.status.map(s => {
+        switch (s) {
+          case 'active':
+            return ['u.isActive', '=', true] as const;
+          case 'disabled':
+          case 'suspended':
+            return ['u.isActive', '=', false] as const;
+          default:
+            return ['u.isActive', '=', true] as const;
+        }
+      });
+
+      if (conditions.length === 1) {
+        baseQuery = baseQuery.where(conditions[0][0], conditions[0][1], conditions[0][2]);
+      } else {
+        baseQuery = baseQuery.where(eb => eb.or(conditions.map(([col, op, val]) => eb(col, op, val))));
+      }
+    }
+
+    // Role filter
+    if (filters.roleIds && filters.roleIds.length > 0) {
+      baseQuery = baseQuery.where(eb =>
+        eb.exists(
+          eb
+            .selectFrom('identity.user_roles')
+            .select('userId')
+            .whereRef('identity.user_roles.userId', '=', 'u.id')
+            .where('identity.user_roles.roleId', 'in', filters.roleIds!)
+            .where('identity.user_roles.isActive', '=', true),
+        ),
+      );
+    }
+
+    // Search filter
+    const searchText = filters.search?.trim();
+    if (typeof searchText === 'string' && searchText.length > 0) {
+      const searchTerm = `%${searchText}%`;
+      baseQuery = baseQuery.where(eb =>
+        eb.or([
+          eb('u.username', 'ilike', searchTerm),
+          eb('u.firstName', 'ilike', searchTerm),
+          eb('u.lastName', 'ilike', searchTerm),
+          eb('u.email', 'ilike', searchTerm),
+          sql<boolean>`(u.first_name || ' ' || u.last_name) ilike ${searchTerm}`,
+        ]),
+      );
+    }
+
+    // Get total count of distinct users
+    const countResult = await this._client
+      .selectFrom(baseQuery.select('u.id').distinctOn('u.id').as('distinct_users'))
+      .select(({ fn }) => fn.countAll().as('total'))
+      .executeTakeFirst();
+
+    const total = Number(countResult?.total ?? 0);
+
+    if (total === 0) {
+      return {
+        users: [],
+        pagination: {
+          total: 0,
+          page: pagination.page,
+          limit: pagination.limit,
+        },
+      };
+    }
+
+    // Determine sort direction
+    const sortDirection = sort?.direction ?? 'asc';
+
+    // Apply sorting to base query
+    if (sort) {
+      const sortColumn = PgStaffTenantRepo.mapSortField(sort.field);
+      baseQuery = baseQuery.orderBy(sql.raw(sortColumn), sortDirection);
+    } else {
+      // Default sort by username
+      baseQuery = baseQuery.orderBy('u.username', 'asc');
+    }
+
+    // Get distinct users with their data (will have multiple rows per user due to tenants)
+    const staffTenantsData = await baseQuery
+      .select([
+        'u.id as userId',
+        'u.username',
+        'u.firstName',
+        'u.lastName',
+        'u.email',
+        'u.phoneNumber',
+        'u.isActive',
+        'u.createdAt',
+        'u.updatedAt',
+        't.id as tenantId',
+        't.name as tenantName',
+        't.contactEmail as tenantEmail',
+      ])
+      .execute();
+
+    // Group by user and aggregate tenants
+    const userMap = new Map<
+      string,
+      {
+        user: Omit<StaffListItems, 'roles' | 'tenants'>;
+        tenants: StaffTenant[];
+      }
+    >();
+
+    for (const row of staffTenantsData) {
+      if (!userMap.has(row.userId)) {
+        userMap.set(row.userId, {
+          user: {
+            id: row.userId,
+            username: row.username,
+            firstName: row.firstName,
+            lastName: row.lastName,
+            email: row.email,
+            ...(row.phoneNumber != null && { phoneNumber: row.phoneNumber }),
+            status: PgStaffTenantRepo.mapUserStatus(row.isActive),
+            isActive: row.isActive,
+            createdAt: row.createdAt,
+            updatedAt: row.updatedAt,
+          },
+          tenants: [],
+        });
+      }
+      userMap.get(row.userId)!.tenants.push({
+        id: row.tenantId,
+        name: row.tenantName,
+        email: row.tenantEmail,
+      });
+    }
+
+    // Get user IDs in order (maintaining database sort order)
+    const allUserIds = Array.from(new Set(staffTenantsData.map(row => row.userId)));
+
+    // Apply pagination
+    const paginatedUserIds = allUserIds.slice(offset, offset + pagination.limit);
+
+    if (paginatedUserIds.length === 0) {
+      return {
+        users: [],
+        pagination: {
+          total,
+          page: pagination.page,
+          limit: pagination.limit,
+        },
+      };
+    }
+
+    // Fetch roles for paginated users in one query
+    const rolesData = await this._client
+      .selectFrom('identity.user_roles as ur')
+      .innerJoin('identity.roles as r', 'r.id', 'ur.roleId')
+      .select(['ur.userId', 'r.id as roleId', 'r.name', 'r.description'])
+      .where('ur.userId', 'in', paginatedUserIds)
+      .where('ur.isActive', '=', true)
+      .execute();
+
+    // Group roles by userId
+    const rolesByUser = new Map<string, StaffRole[]>();
+    for (const role of rolesData) {
+      if (!rolesByUser.has(role.userId)) {
+        rolesByUser.set(role.userId, []);
+      }
+      rolesByUser.get(role.userId)!.push({
+        id: role.roleId,
+        name: role.name,
+        description: role.description,
+      });
+    }
+
+    // Build final response (maintain sort order from paginatedUserIds)
+    const users: StaffListItems[] = paginatedUserIds.map(userId => {
+      const data = userMap.get(userId)!;
+      return {
+        ...data.user,
+        roles: rolesByUser.get(userId) ?? [],
+        tenants: data.tenants,
+      };
+    });
+
+    return {
+      users,
+      pagination: {
+        total,
+        page: pagination.page,
+        limit: pagination.limit,
+      },
+    };
+  }
+}

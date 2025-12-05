@@ -8,10 +8,21 @@ import {
   describeResource,
   tenantResolutionMiddleware,
 } from '@intterra/http';
-import { transformStaffToDTO, transformTenantStaffToDTO, transformUserTenantListResponseToDTO } from '@app/dtos';
+import {
+  transformStaffToDTO,
+  transformTenantStaffToDTO,
+  transformUserTenantListResponseToDTO,
+  transformStaffListToDTO,
+} from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
-import type { CreateTenantStaffPayload } from '@domain/interfaces/staff-service';
+import type {
+  CreateTenantStaffPayload,
+  StaffListQuery,
+  StaffListSort,
+  StaffListFilters,
+  StaffStatus,
+} from '@domain/interfaces/staff-service';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { TenantListQuery, TenantListSort } from '@domain/interfaces';
 import type { QueryOptions } from '@intterra/http/filters/filter';
@@ -112,6 +123,73 @@ const baseStaffTenantSchema = createEntitySchema(staffTenantAttributes);
 
 export const staffTenantSchema = Type.Object({
   ...baseStaffTenantSchema.properties,
+});
+
+// Staff list query schemas
+const staffListQuerySchema = Type.Object({
+  // Pagination
+  page: Type.Optional(Type.Integer({ minimum: 1, default: 1 })),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 100, default: 20 })),
+
+  // Sorting
+  sortBy: Type.Optional(
+    Type.Union([
+      Type.Literal('username'),
+      Type.Literal('firstName'),
+      Type.Literal('lastName'),
+      Type.Literal('email'),
+      Type.Literal('createdAt'),
+      Type.Literal('updatedAt'),
+      Type.Literal('isActive'),
+    ]),
+  ),
+  sortDir: Type.Optional(Type.Union([Type.Literal('asc'), Type.Literal('desc')])),
+
+  // Filters
+  status: Type.Optional(
+    Type.Array(Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')])),
+  ),
+  roleIds: Type.Optional(Type.Array(Type.String({ format: 'uuid' }))),
+
+  // Search
+  search: Type.Optional(Type.String({ minLength: 1 })),
+});
+
+// Staff list item schema (for response)
+const staffListItemSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  attributes: Type.Object({
+    username: Type.String(),
+    firstName: Type.String(),
+    lastName: Type.String(),
+    email: Type.String({ format: 'email' }),
+    status: Type.Union([Type.Literal('active'), Type.Literal('suspended'), Type.Literal('disabled')]),
+    isActive: Type.Boolean(),
+    roles: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        description: Type.Union([Type.String(), Type.Null()]),
+      }),
+    ),
+    tenants: Type.Array(
+      Type.Object({
+        id: Type.String({ format: 'uuid' }),
+        name: Type.String(),
+        email: Type.String({ format: 'email' }),
+      }),
+    ),
+  }),
+});
+
+// Staff list response schema
+const staffListResponseSchema = Type.Object({
+  users: Type.Array(staffListItemSchema),
+  pagination: Type.Object({
+    total: Type.Integer({ minimum: 0 }),
+    page: Type.Integer({ minimum: 1 }),
+    limit: Type.Integer({ minimum: 1 }),
+  }),
 });
 
 //*****************************Routes start from here************ */
@@ -300,6 +378,75 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       const response = await tenantService.getTenantsByUserId(new UUID(params.userId), query, principal);
 
       return transformUserTenantListResponseToDTO(response);
+    },
+  );
+
+  // === Get Staff List ===
+  fastify.get<{
+    Querystring: Static<typeof staffListQuerySchema>;
+  }>(
+    '/',
+    {
+      preHandler: [tenantResolutionMiddleware],
+      schema: {
+        tags: ['Staff'],
+        querystring: staffListQuerySchema,
+        response: {
+          200: staffListResponseSchema,
+          400: errorResponseSchemas[400],
+          401: errorResponseSchemas[401],
+          403: errorResponseSchemas[403],
+        },
+      },
+    },
+    async (req, reply) => {
+      const { resolvedTenantId } = req;
+      const queryParams = req.query;
+
+      const queryBuilder = new QueryBuilder({
+        allowedSortFields: ['username', 'firstName', 'lastName', 'email', 'createdAt', 'updatedAt', 'isActive'],
+        allowedFilterFields: ['status', 'roleIds'],
+        defaultPage: 1,
+        defaultLimit: 20,
+        maxLimit: 100,
+      });
+
+      const processedQuery = queryBuilder
+        // Ensure filters.tenantId is a string UUID, not a UUID value object
+        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
+        .build(queryParams);
+
+      // Build filters with proper type conversion
+      const filters: StaffListFilters = {};
+      if (typeof processedQuery.filters.status !== 'undefined' && processedQuery.filters.status !== null) {
+        filters.status = processedQuery.filters.status as StaffStatus[];
+      }
+      if (typeof processedQuery.filters.roleIds !== 'undefined' && processedQuery.filters.roleIds !== null) {
+        filters.roleIds = (processedQuery.filters.roleIds as string[]).map(id => new UUID(id));
+      }
+      if (typeof processedQuery.filters.search !== 'undefined' && processedQuery.filters.search !== null) {
+        filters.search = processedQuery.filters.search as string;
+      }
+
+      const query: StaffListQuery = {
+        pagination: processedQuery.pagination,
+        ...(Object.keys(filters).length > 0 && { filters }),
+      };
+
+      if (processedQuery.sort) {
+        query.sort = {
+          field: processedQuery.sort.field as StaffListSort['field'],
+          direction: processedQuery.sort.direction,
+        };
+      }
+
+      // Get staff list from service
+      const result = await staffService.getAllStaffWithTenants(query, req.principal);
+
+      // Transform to DTO format
+      const transformedResult = transformStaffListToDTO(result);
+
+      return reply.status(200).send(transformedResult);
     },
   );
 };
