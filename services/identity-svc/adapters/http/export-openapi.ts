@@ -129,5 +129,6 @@ function createServiceConfigStub(): ServiceConfig {
       email: '',
       password: '',
     },
+    userActionId: 'stub-user-action-id',
   };
 }
