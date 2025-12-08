@@ -110,10 +110,7 @@ const oneTimeScheduleSchema = Type.Object({
   scheduleConfig: scheduleConfigSchema,
 });
 
-const noScheduleSchema = Type.Object({
-  scheduleType: Type.Optional(Type.Undefined()),
-  scheduleConfig: Type.Optional(Type.Undefined()),
-});
+const noScheduleSchema = Type.Object({});
 
 const scheduleUnionSchema = Type.Union([
   intervalScheduleSchema,

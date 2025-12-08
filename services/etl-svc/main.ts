@@ -130,7 +130,7 @@ async function initializeService(mode: RunMode): Promise<{
     logData.port = config.server.port;
   }
 
-  logger.info('Configuration loaded', logData);
+  logger.info(logData, 'Configuration loaded');
 
   // Create DI container (Temporal client created in all modes)
   const diContainer = await createServiceLayers(config, logger);
