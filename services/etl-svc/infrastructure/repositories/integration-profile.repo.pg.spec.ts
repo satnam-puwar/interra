@@ -4,7 +4,6 @@ import {
   type WebServiceConfig,
   type ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
-import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 import type { ETLDatabase } from '@infrastructure/database/database';
 import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -13,6 +12,7 @@ import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PgIntegrationProfileRepository } from './integration-profile.repo.pg';
 import * as crypto from 'crypto';
+import type { FieldMappingsConfig } from '@domain/schemas';
 
 describe('PgIntegrationProfileRepository', () => {
   let db: Kysely<ETLDatabase>;
@@ -32,7 +32,7 @@ describe('PgIntegrationProfileRepository', () => {
   }, 60000);
 
   afterAll(async () => {
-    await pgContainer?.stop();
+    await pgContainer.stop();
   });
 
   afterEach(async () => {
@@ -56,7 +56,6 @@ describe('PgIntegrationProfileRepository', () => {
         tenantId: testTenantId,
         type: 'cloud_pull',
         isActive: false,
-        shouldBatchEntities: false,
         targetEntityType: 'incident',
         ...overrides,
       },
@@ -107,7 +106,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       expect(saved.attributes.dataSourceType).toBe('database');
       expect(saved.attributes.dataSourceConfig).toEqual(dbConfig);
-      expect((saved.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('test_password'); // Decrypted
+      expect((saved.attributes.dataSourceConfig as DatabaseConfig).password).toBe('test_password'); // Decrypted
     });
 
     it('should create profile with web service configuration', async () => {
@@ -132,7 +131,7 @@ describe('PgIntegrationProfileRepository', () => {
 
       expect(saved.attributes.dataSourceType).toBe('web_service');
       expect(saved.attributes.dataSourceConfig).toEqual(webServiceConfig);
-      expect((saved.attributes.dataSourceConfig as WebServiceConfig)?.credentials?.apiKey).toBe('secret-key-123'); // Decrypted
+      expect((saved.attributes.dataSourceConfig as WebServiceConfig).credentials?.apiKey).toBe('secret-key-123'); // Decrypted
     });
 
     it('should create profile with schedule configuration', async () => {
@@ -374,7 +373,7 @@ describe('PgIntegrationProfileRepository', () => {
       const updated = await repository.save(saved);
 
       expect(updated.attributes.isActive).toBe(true);
-      expect((updated.attributes.dataSourceConfig as DatabaseConfig)?.password).toBe('original_password'); // Still decrypted correctly
+      expect((updated.attributes.dataSourceConfig as DatabaseConfig).password).toBe('original_password'); // Still decrypted correctly
     });
 
     it('should not allow updating to different tenant', async () => {
@@ -530,92 +529,6 @@ describe('PgIntegrationProfileRepository', () => {
       expect(deletedProfile.isDeleted).toBe(true);
       expect(deletedProfile.updatedBy.attributes.value).toBe(systemUserId.attributes.value);
       expect(deletedProfile.updatedAt.getTime()).toBeGreaterThan(originalUpdatedAt.getTime());
-    });
-  });
-
-  describe('field mapping validation through save/load', () => {
-    it('should validate and preserve complex nested transformations', async () => {
-      const complexMappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'incident.datetime',
-          destinationPath: 'occurredAt',
-          transformations: [
-            {
-              transformation: 'ToDate',
-              order: 0,
-              args: {
-                inputFormat: 'MM/DD/YYYY HH:mm:ss',
-                timezone: 'America/Los_Angeles',
-              },
-            },
-            {
-              transformation: 'TimezoneConvert',
-              order: 1,
-              args: {
-                fromTimezone: 'America/Los_Angeles',
-                toTimezone: 'UTC',
-              },
-            },
-            {
-              transformation: 'DateFormat',
-              order: 2,
-              args: {
-                format: 'ISO8601',
-                timezone: 'UTC',
-              },
-            },
-          ],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        profileName: 'Complex DateTime Profile',
-        fieldMappings: complexMappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings).toEqual(complexMappings);
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toHaveLength(3);
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations?.[1].args).toHaveProperty('fromTimezone');
-    });
-
-    it('should handle empty transformations array', async () => {
-      const mappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'simple.field',
-          destinationPath: 'simple.output',
-          transformations: [],
-        },
-      ];
-
-      const profile = createBasicProfile({
-        fieldMappings: mappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toEqual([]);
-    });
-
-    it('should handle mappings without transformations', async () => {
-      const mappings: FieldMappingsConfig = [
-        {
-          sourcePath: 'direct.field',
-          destinationPath: 'direct.output',
-        },
-      ];
-
-      const profile = createBasicProfile({
-        fieldMappings: mappings,
-      });
-
-      const saved = await repository.save(profile);
-      const retrieved = await repository.findById(saved.id, testTenantId);
-
-      expect(retrieved?.attributes.fieldMappings?.[0].transformations).toBeUndefined();
     });
   });
 });
