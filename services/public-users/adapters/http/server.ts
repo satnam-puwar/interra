@@ -17,10 +17,10 @@ import authRoutes from './routes/auth';
 import externalAuthRoutes from './routes/external-auth';
 import healthRoutes from './routes/health';
 import locationRoutes from './routes/location';
-import locationUpdateRoute from './routes/location-update.route';
-import notificationRoutes from './routes/notification-settings';
 import policiesRoutes from './routes/policies';
 import userRoutes from './routes/user';
+import notificationRoutes from './routes/notification-settings';
+import locationUpdateRoute from './routes/location-update.route';
 import { validateToken } from './validate-token';
 
 export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {

@@ -7,9 +7,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { PgUser2FaRepo } from './pg-user-2fa.repo';
 import { CamelCasePlugin } from 'kysely';
 import type {
-  UserActivate2FaRequest,
-  UserDeactivate2FaRequest,
-  User2FaRequest,
+  UserCodeRequest,
+  User2FaActivateRequest,
+  User2FaDeactivateRequest,
 } from '@domain/interfaces/user-2fa-service';
 
 // Set required env vars for tests
@@ -27,6 +27,7 @@ global.fetch = fetchMock as any;
 let db: Kysely<IdentityDatabase>;
 let repo: PgUser2FaRepo;
 let userId: UUID;
+let tenantId: UUID;
 let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
 let pgContainer: any;
 
@@ -51,11 +52,12 @@ beforeEach(async () => {
     plugins: [new CamelCasePlugin()],
   });
   repo = new PgUser2FaRepo(db);
+  tenantId = new UUID();
   userId = new UUID();
   await db
     .insertInto('identity.tenants')
     .values({
-      id: userId.attributes.value,
+      id: tenantId.attributes.value,
       name: 'Test Tenant',
       contactEmail: 'tenant@example.com',
       contactNumber: null,
@@ -78,7 +80,7 @@ beforeEach(async () => {
       isActive: true,
       createdBy: userId.attributes.value,
       updatedBy: userId.attributes.value,
-      tenantId: userId.attributes.value,
+      tenantId: tenantId.attributes.value,
       twoFactorEnabled: false,
       twoFactorMethod: 'email',
     })
@@ -87,11 +89,11 @@ beforeEach(async () => {
 
 describe('PgUser2FaRepo', () => {
   it('activates 2FA and sets twoFactorEnabled to true', async () => {
-    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] });
-    fetchMock.mockResolvedValueOnce({ status: 200, json: jsonMock });
-    const body: UserActivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
+    const body: User2FaActivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -105,7 +107,7 @@ describe('PgUser2FaRepo', () => {
     expect(preUser).toBeDefined();
     const result = await repo.activate2Fa(body);
     expect(jsonMock).toHaveBeenCalled();
-    expect(result).toEqual({ recoveryCodes: ['abc'] });
+    expect(result).toEqual({ recoveryCodes: ['code1', 'code2', 'code3'] });
     // Assert DB twoFactorEnabled is true
     const dbUser = await db
       .selectFrom('identity.users')
@@ -116,26 +118,25 @@ describe('PgUser2FaRepo', () => {
     expect(dbUser?.twoFactorEnabled).toBe(true);
   });
 
-  it('throws when trying to activate non-email method', async () => {
-    const body: UserActivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+  it('throws when trying to activate authenticator method without secret', async () => {
+    const body: User2FaActivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'authenticator',
-      email: 'testuser@example.com',
       code: '123456',
-      secret: 'AUTHENTICATOR_SECRET',
+      secret: '', // Empty secret - intentionally invalid for testing
     };
     await expect(repo.activate2Fa(body)).rejects.toThrow(
-      `Two-factor method 'authenticator' is not yet supported. Currently only 'email' is implemented.`,
+      'Secret is required for authenticator method. Call generateTotpSecret first to get the secret.',
     );
   });
 
   it('throws on non-200 response from activate2Fa', async () => {
     const textMock = vi.fn().mockResolvedValue('Bad Request');
-    fetchMock.mockResolvedValueOnce({ status: 400, text: textMock });
-    const body: UserActivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    fetchMock.mockResolvedValueOnce({ status: 400, ok: false, text: textMock });
+    const body: User2FaActivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -146,11 +147,12 @@ describe('PgUser2FaRepo', () => {
   it('deactivates 2FA and sets twoFactorEnabled to false', async () => {
     fetchMock.mockResolvedValueOnce({
       status: 200,
-      json: vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] }),
+      ok: true,
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -159,10 +161,10 @@ describe('PgUser2FaRepo', () => {
       ok: true,
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
-    fetchMock.mockResolvedValueOnce({ status: 200 });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
@@ -179,13 +181,13 @@ describe('PgUser2FaRepo', () => {
 
   it('throws if user not found in FusionAuth', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
-    await expect(repo.deactivate2Fa(body)).rejects.toThrow('User not found in FusionAuth');
+    await expect(repo.deactivate2Fa(body)).rejects.toThrow('User not found in external auth provider');
   });
 
   it('throws if 2FA is not enabled for user', async () => {
@@ -193,9 +195,9 @@ describe('PgUser2FaRepo', () => {
       ok: true,
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [] } } }),
     });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
@@ -207,9 +209,9 @@ describe('PgUser2FaRepo', () => {
       ok: true,
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'sms' }] } } }),
     });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
@@ -222,45 +224,47 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
     });
     fetchMock.mockResolvedValueOnce({ status: 400 });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
     await expect(repo.deactivate2Fa(body)).rejects.toThrow('Failed to deactivate 2FA');
   });
 
-  it('send2FaCode returns Success on 200 response', async () => {
-    fetchMock.mockResolvedValueOnce({ status: 200 });
-    const body: User2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+  it('sendEmailCode returns Success on 200 response', async () => {
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
+    const body: UserCodeRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
     };
-    const result = await repo.send2FaCode(body);
-    expect(result).toBe('Success');
+    const result = await repo.sendEmailCode(body);
+    expect(result).toEqual({
+      message: '2FA code sent successfully. Please check your email.',
+    });
   });
 
-  it('send2FaCode throws on non-200 response', async () => {
+  it('sendEmailCode throws on non-200 response', async () => {
     const textMock = vi.fn().mockResolvedValue('Bad Request');
-    fetchMock.mockResolvedValueOnce({ status: 400, text: textMock });
-    const body: User2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    fetchMock.mockResolvedValueOnce({ status: 400, ok: false, statusText: 'Bad Request', text: textMock });
+    const body: UserCodeRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
     };
-    await expect(repo.send2FaCode(body)).rejects.toThrow('Failed to send 2FA code: 400 Bad Request');
+    await expect(repo.sendEmailCode(body)).rejects.toThrow('Failed to send 2FA code: 400 Bad Request');
   });
 
   it('does not activate 2FA if FusionAuth returns error', async () => {
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
-    fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });
-    const body: UserActivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    fetchMock.mockResolvedValueOnce({ status: 500, ok: false, text: textMock });
+    const body: User2FaActivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -289,11 +293,12 @@ describe('PgUser2FaRepo', () => {
     // First, activate 2FA
     fetchMock.mockResolvedValueOnce({
       status: 200,
-      json: vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] }),
+      ok: true,
+      json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -307,9 +312,9 @@ describe('PgUser2FaRepo', () => {
     });
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
     fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };
@@ -324,20 +329,20 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('does not change DB if activation is called twice', async () => {
-    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['abc'] });
-    fetchMock.mockResolvedValueOnce({ status: 200, json: jsonMock });
+    const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     await repo.activate2Fa({
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
     });
     // Try to activate again
-    fetchMock.mockResolvedValueOnce({ status: 200, json: jsonMock });
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     await repo.activate2Fa({
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -352,9 +357,9 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('throws on invalid UUIDs for activation', async () => {
-    const body: UserActivate2FaRequest = {
+    const body: User2FaActivateRequest = {
       tenantId: 'invalid-uuid',
-      userId: 'invalid-uuid',
+      authId: 'invalid-uuid',
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
@@ -364,9 +369,9 @@ describe('PgUser2FaRepo', () => {
 
   it('throws on invalid UUIDs for deactivation', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false });
-    const body: UserDeactivate2FaRequest = {
+    const body: User2FaDeactivateRequest = {
       tenantId: 'invalid-uuid',
-      userId: 'invalid-uuid',
+      authId: 'invalid-uuid',
       method: 'email',
       code: '123456',
     } as any;
@@ -374,17 +379,34 @@ describe('PgUser2FaRepo', () => {
   });
 
   it('rolls back twoFactorEnabled and twoFactorMethod on activate2Fa error', async () => {
-    // Force an error in the DB update by providing an invalid UUID
-    const body: UserActivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: 'invalid-uuid' as `${string}-${string}-${string}-${string}-${string}`,
+    // Test rollback: FusionAuth succeeds but then response.json() fails
+    // This simulates a scenario where FusionAuth activation succeeds but parsing the response fails
+    // Set initial state: twoFactorEnabled is false
+    let dbUser = await db
+      .selectFrom('identity.users')
+      .selectAll()
+      .where('id', '=', userId.attributes.value)
+      .executeTakeFirst();
+    expect(dbUser?.twoFactorEnabled).toBe(false);
+
+    // Mock FusionAuth to succeed (status 200), but make json() throw an error
+    // This will set fusionAuthActivated = true, then fail on response.json()
+    // triggering the rollback mechanism
+    const jsonMock = vi.fn().mockRejectedValue(new Error('Failed to parse response'));
+    fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
+
+    const body: User2FaActivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       email: 'testuser@example.com',
       code: '123456',
     };
-    await expect(repo.activate2Fa(body)).rejects.toThrow();
-    // Assert DB twoFactorEnabled is rolled back to false
-    const dbUser = await db
+
+    await expect(repo.activate2Fa(body)).rejects.toThrow('Failed to activate 2FA');
+
+    // Assert DB twoFactorEnabled is rolled back to false (rollback happened)
+    dbUser = await db
       .selectFrom('identity.users')
       .selectAll()
       .where('id', '=', userId.attributes.value)
@@ -403,15 +425,21 @@ describe('PgUser2FaRepo', () => {
       .execute();
 
     // Now try to deactivate, but mock the external calls to fail at the right point
+    // First mock: GET user from FusionAuth (should succeed)
+    const userDataJson = vi
+      .fn()
+      .mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } });
     fetchMock.mockResolvedValueOnce({
       ok: true,
-      json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'email' }] } } }),
+      status: 200,
+      json: userDataJson,
     });
+    // Second mock: DELETE deactivate call (should fail)
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
-    fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });
-    const body: UserDeactivate2FaRequest = {
-      tenantId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
-      userId: userId.attributes.value as `${string}-${string}-${string}-${string}-${string}`,
+    fetchMock.mockResolvedValueOnce({ status: 500, ok: false, text: textMock });
+    const body: User2FaDeactivateRequest = {
+      tenantId: tenantId,
+      authId: userId,
       method: 'email',
       code: '123456',
     };

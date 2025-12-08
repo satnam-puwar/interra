@@ -127,7 +127,7 @@ services:
 
   identity-svc-api:
     container_name: horizon-platform-identity-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["identity"]
     working_dir: /app
     environment:
@@ -185,7 +185,7 @@ services:
 
   public-users-svc-api:
     container_name: horizon-platform-public-users-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["users"]
     working_dir: /app
     env_file:
@@ -240,7 +240,7 @@ services:
 
   incident-svc-api:
     container_name: horizon-platform-incident-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["incident"]
     working_dir: /app
     environment:
@@ -297,7 +297,7 @@ services:
         condition: service_completed_successfully
   event-log-svc-api:
     container_name: horizon-platform-event-log-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["event-log"]
     working_dir: /app
     environment:
@@ -393,7 +393,7 @@ services:
 
   attachment-svc-api:
     container_name: horizon-platform-attachment-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["attachment"]
     working_dir: /app
     environment:
@@ -453,7 +453,7 @@ services:
 
   cad-svc-api:
     container_name: horizon-platform-cad-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["cad"]
     working_dir: /app
     environment:
@@ -534,7 +534,7 @@ services:
 
   etl-svc-api:
     container_name: horizon-platform-etl-svc-api
-    image: node:22
+    image: node:24
     profiles: ["etl"]
     working_dir: /app
     environment:
