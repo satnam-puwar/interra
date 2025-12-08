@@ -61,6 +61,9 @@ describe('InvitationService', () => {
     invitationRepo = createMockInvitationRepository();
     // Ensure getActiveGuestInvitationsByEmail returns an empty array by default (DB returns [] when no rows)
     (invitationRepo.getActiveGuestInvitationsByEmail as any).mockResolvedValue([]);
+    // Ensure new repo helpers exist on the mock so individual tests can override them
+    (invitationRepo.getGuestInvitationByEmailToken as any) = vi.fn();
+    (invitationRepo.markEmailTokenVerified as any) = vi.fn();
     roleRepo = createMockRoleRepository();
     groupRepo = createMockGroupRepository();
     notifier = createMockInvitationNotifier();
@@ -596,6 +599,41 @@ describe('InvitationService', () => {
       });
       const res = await service.getGuestInvitationByToken('tok');
       expect(res).toEqual({ token: 'tok', email: 'e@example.com', agency: 'Agency' });
+    });
+  });
+
+  describe('consumeGuestInvitationToken', () => {
+    it('throws NotFoundError when token is not found', async () => {
+      (invitationRepo.getGuestInvitationByEmailToken as any).mockResolvedValueOnce(null);
+      await expect(service.consumeGuestInvitationToken('missing-token')).rejects.toBeInstanceOf(NotFoundError);
+      expect(invitationRepo.getGuestInvitationByEmailToken).toHaveBeenCalledWith('missing-token');
+    });
+
+    it('calls repo to mark token verified when valid and resolves', async () => {
+      (invitationRepo.getGuestInvitationByEmailToken as any).mockResolvedValueOnce({
+        token: 'valid-token',
+        revokedAt: null,
+        linkExpiresAt: new Date(Date.now() + 10000),
+        accountExpiresAt: new Date(Date.now() + 20000),
+        acceptedAt: new Date(),
+      });
+      (invitationRepo.markEmailTokenVerified as any).mockResolvedValueOnce(undefined);
+
+      await expect(service.consumeGuestInvitationToken('valid-token')).resolves.toBeUndefined();
+      expect(invitationRepo.getGuestInvitationByEmailToken).toHaveBeenCalledWith('valid-token');
+      expect(invitationRepo.markEmailTokenVerified).toHaveBeenCalledWith('valid-token');
+    });
+
+    it('propagates errors thrown by the repository when marking token verified', async () => {
+      (invitationRepo.getGuestInvitationByEmailToken as any).mockResolvedValueOnce({
+        token: 'err-token',
+        revokedAt: null,
+        linkExpiresAt: new Date(Date.now() + 10000),
+        accountExpiresAt: new Date(Date.now() + 20000),
+        acceptedAt: new Date(),
+      });
+      (invitationRepo.markEmailTokenVerified as any).mockRejectedValueOnce(new Error('db fail'));
+      await expect(service.consumeGuestInvitationToken('err-token')).rejects.toThrow('db fail');
     });
   });
 

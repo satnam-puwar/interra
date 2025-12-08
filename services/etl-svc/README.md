@@ -130,7 +130,6 @@ The central entity that defines how data is extracted, transformed, and loaded:
   type: "cloud_pull",
   isActive: boolean,
   targetEntityType: "incident",
-  shouldBatchEntities: boolean,
   
   // Data source configuration (one of):
   dataSourceType: "database" | "web_service" | "esri_service" | "file_location",

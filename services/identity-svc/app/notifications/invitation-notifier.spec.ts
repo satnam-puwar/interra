@@ -78,4 +78,42 @@ describe('InvitationNotifier', () => {
       await expect(invitationNotifier.sendGuestInvitation(templateData)).rejects.toThrow(emailError);
     });
   });
+
+  describe('sendGuestUserEmailVerification', () => {
+    it('should send verification email with correct subject and html', async () => {
+      const data = { email: 'verify@example.com', link: 'https://example.com/verify/token-xyz' };
+
+      mockEmailService.sendEmail.mockResolvedValueOnce();
+
+      await invitationNotifier.sendGuestUserEmailVerification(data);
+
+      expect(mockEmailService.sendEmail).toHaveBeenCalledTimes(1);
+      expect(mockEmailService.sendEmail).toHaveBeenCalledWith({
+        to: data.email,
+        subject: 'Verify your Intterra email address',
+        html: expect.any(String),
+      });
+    });
+
+    it('should include email and link in verification email HTML', async () => {
+      const data = { email: 'verify@example.com', link: 'https://example.com/verify/token-xyz' };
+
+      mockEmailService.sendEmail.mockResolvedValueOnce();
+
+      await invitationNotifier.sendGuestUserEmailVerification(data);
+
+      const [[payload]] = mockEmailService.sendEmail.mock.calls;
+
+      expect(payload.html).toContain(data.email);
+      expect(payload.html).toContain(data.link);
+    });
+
+    it('should propagate errors from email service for verification email', async () => {
+      const data = { email: 'verify@example.com', link: 'https://example.com/verify/token-xyz' };
+      const err = new Error('SMTP failed');
+      mockEmailService.sendEmail.mockRejectedValueOnce(err);
+
+      await expect(invitationNotifier.sendGuestUserEmailVerification(data)).rejects.toThrow(err);
+    });
+  });
 });

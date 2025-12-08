@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { ExternalAuthRepository } from './oauth2-repo';
 import { getExternalauthConfig } from './oauth2-config';
 import { UnauthorizedError, BadValueError, UnprocessableEntityError } from '@intterra/errors';
-import type { Oauth2CreatePayload, Oauth2Data, ForgetPasswordPayload } from '@domain/interfaces';
+import type { Oauth2Data, ForgetPasswordPayload, AuthUserCreatePayloadData } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 
 const mockFetch = vi.fn();
@@ -108,13 +108,6 @@ describe('ExternalAuthRepository', () => {
           body: expect.stringContaining('grant_type=authorization_code'),
         }),
       );
-      expect(mockFetch).toHaveBeenCalledWith(
-        'https://test-auth.example.com/api/email/send/login-template-id',
-        expect.objectContaining({
-          method: 'POST',
-          headers: expect.objectContaining({ Authorization: 'test-api-key' }),
-        }),
-      );
       expect(result).toEqual({
         accessToken: 'test-access-token',
         idToken: 'test-id-token',
@@ -122,53 +115,6 @@ describe('ExternalAuthRepository', () => {
         userId: 'test-user-id',
         tokenType: 'Bearer',
       });
-    });
-
-    it('should send login notification with empty userIds when userId missing', async () => {
-      const respNoUser = { ...mockTokenResponse, userId: '   ' };
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: vi.fn().mockResolvedValue(respNoUser),
-        } as unknown as Response)
-        .mockResolvedValueOnce({
-          ok: true,
-          text: vi.fn().mockResolvedValue(''),
-          json: vi.fn(),
-        } as unknown as Response);
-
-      await repository.exchangeCodeForTokens('code2');
-      const [, emailCall] = mockFetch.mock.calls; // second call is email send
-      const body = JSON.parse(emailCall[1].body as string);
-      expect(body.userIds).toEqual([]);
-    });
-
-    it('should succeed and log warning when login email send fails', async () => {
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {
-        // suppressed in test
-      });
-      mockFetch
-        .mockResolvedValueOnce({
-          ok: true,
-          json: vi.fn().mockResolvedValue(mockTokenResponse),
-        } as unknown as Response)
-        .mockResolvedValueOnce({
-          ok: false,
-          status: 500,
-          text: vi.fn().mockResolvedValue('server error'),
-        } as unknown as Response);
-
-      const result = await repository.exchangeCodeForTokens('code3');
-      expect(result).toEqual({
-        accessToken: 'test-access-token',
-        idToken: 'test-id-token',
-        scope: 'openid email profile',
-        userId: 'test-user-id',
-        tokenType: 'Bearer',
-      });
-      expect(mockFetch).toHaveBeenCalledTimes(2);
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
     });
 
     it('should throw UnauthorizedError when fetch returns non-ok', async () => {
@@ -219,12 +165,12 @@ describe('ExternalAuthRepository', () => {
   });
 
   describe('createAuthExternalUser', () => {
-    const payload: Oauth2CreatePayload = {
+    const payload: AuthUserCreatePayloadData = {
       email: 'test@example.com',
       password: 'pw',
       firstName: 'J',
       lastName: 'D',
-      tenantId: new UUID(),
+      tenantId: 'd40556ba-8c91-ce6d-e7ed-f895a11b00ad',
     };
     const apiRes = { user: { id: new UUID().attributes.value } };
 
@@ -246,7 +192,7 @@ describe('ExternalAuthRepository', () => {
           headers: expect.objectContaining({
             Authorization: 'test-super-key',
             'Content-Type': 'application/json',
-            'X-FusionAuth-TenantId': payload.tenantId.attributes.value,
+            'X-FusionAuth-TenantId': payload.tenantId,
           }),
         }),
       );
@@ -287,7 +233,7 @@ describe('ExternalAuthRepository', () => {
       try {
         const res = await repository.createExternalTenant('Acme');
         expect(res.tenantId).toBeDefined();
-        expect(res.tenantId.attributes.value).toBe(apiRes.tenant.id);
+        expect(res.tenantId).toBe(apiRes.tenant.id);
         expect(res.tenantName).toBe('Acme');
       } catch (err) {
         console.error('DEBUG createExternalTenant failure:', err);
@@ -464,7 +410,7 @@ describe('ExternalAuthRepository', () => {
     it('should successfully delete tenant', async () => {
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await expect(repository.deleteExternalTenant(tenantId)).resolves.toBeUndefined();
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -481,8 +427,10 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch returns non-ok status', async () => {
       mockFetch.mockResolvedValue({ ok: false, status: 400 } as unknown as Response);
 
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -493,8 +441,10 @@ describe('ExternalAuthRepository', () => {
     it('should throw UnauthorizedError when fetch throws network error', async () => {
       mockFetch.mockRejectedValue(new Error('Network connection failed'));
 
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow(UnauthorizedError);
-      await expect(repository.deleteExternalTenant(tenantId)).rejects.toThrow('Failed to delete external auth tenant');
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(UnauthorizedError);
+      await expect(repository.deleteExternalTenant(tenantId.attributes.value)).rejects.toThrow(
+        'Failed to delete external auth tenant',
+      );
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -506,7 +456,7 @@ describe('ExternalAuthRepository', () => {
       const specificTenantId = new UUID();
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await repository.deleteExternalTenant(specificTenantId);
+      await repository.deleteExternalTenant(specificTenantId.attributes.value);
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${specificTenantId.attributes.value}`,
@@ -517,7 +467,7 @@ describe('ExternalAuthRepository', () => {
     it('should include correct headers and use DELETE method', async () => {
       mockFetch.mockResolvedValue({ ok: true } as unknown as Response);
 
-      await repository.deleteExternalTenant(tenantId);
+      await repository.deleteExternalTenant(tenantId.attributes.value);
 
       expect(mockFetch).toHaveBeenCalledWith(
         expect.any(String),
@@ -1156,12 +1106,12 @@ describe('ExternalAuthRepository', () => {
     });
   });
   describe('createAuthExternalStaff', () => {
-    const payload: Oauth2CreatePayload = {
+    const payload: AuthUserCreatePayloadData = {
       email: 'staff@example.com',
       password: 'pw',
       firstName: 'Staff',
       lastName: 'User',
-      tenantId: new UUID(),
+      tenantId: new UUID().attributes.value,
     };
 
     it('should use existing user if found and send magic email', async () => {
@@ -1448,7 +1398,9 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).resolves.toBeUndefined();
+      await expect(
+        repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy),
+      ).resolves.toBeUndefined();
 
       expect(mockFetch).toHaveBeenCalledWith(
         `https://test-auth.example.com/api/tenant/${tenantId.attributes.value}`,
@@ -1488,7 +1440,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
@@ -1516,7 +1468,7 @@ describe('ExternalAuthRepository', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
           message: 'Password maximum length must be greater than minimum length',
@@ -1544,7 +1496,7 @@ describe('ExternalAuthRepository', () => {
         requireChangeOnFirstLogin: false,
       };
 
-      await expect(repository.updateExternalTenantPasswordPolicy(tenantId, policy)).rejects.toThrow(
+      await expect(repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy)).rejects.toThrow(
         expect.objectContaining({
           name: 'BadValueError',
           message: 'Password maximum length must be greater than minimum length',
@@ -1576,7 +1528,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
@@ -1606,7 +1558,7 @@ describe('ExternalAuthRepository', () => {
         ok: true,
       } as unknown as Response);
 
-      await repository.updateExternalTenantPasswordPolicy(tenantId, policy);
+      await repository.updateExternalTenantPasswordPolicy(tenantId.attributes.value, policy);
 
       const [, options] = mockFetch.mock.calls[0] as any;
       const body = JSON.parse(options.body);
