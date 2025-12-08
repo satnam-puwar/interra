@@ -107,28 +107,28 @@ function buildProfileAttributes(request: Request): IntegrationProfileAttributes 
         dataSourceType: 'database' as const,
         dataSourceConfig: request.dataSourceConfig,
         ...scheduleAttributes,
-      } as IntegrationProfileAttributes;
+      };
     case 'web_service':
       return {
         ...baseAttributes,
         dataSourceType: 'web_service' as const,
         dataSourceConfig: request.dataSourceConfig,
         ...scheduleAttributes,
-      } as IntegrationProfileAttributes;
+      };
     case 'esri_service':
       return {
         ...baseAttributes,
         dataSourceType: 'esri_service' as const,
         dataSourceConfig: request.dataSourceConfig,
         ...scheduleAttributes,
-      } as IntegrationProfileAttributes;
+      };
     case 'file_location':
       return {
         ...baseAttributes,
         dataSourceType: 'file_location' as const,
         dataSourceConfig: request.dataSourceConfig,
         ...scheduleAttributes,
-      } as IntegrationProfileAttributes;
+      };
   }
 }
 
