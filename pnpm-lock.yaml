@@ -367,6 +367,10 @@ importers:
       pino:
         specifier: ^10.1.0
         version: 10.1.0
+    devDependencies:
+      '@types/hapi__iron':
+        specifier: ^6.0.1
+        version: 6.0.1
 
   services/event-log-svc:
     dependencies:
@@ -2150,6 +2154,10 @@ packages:
 
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
+
+  '@types/hapi__iron@6.0.1':
+    resolution: {integrity: sha512-NTr+1FKl+nvEeSwVpfcks36dCm6+tbcQh3tJYbyQ5XWb5sIbCIptW6p38zmCYE5ppOoU/2PK1Y8taGpl6cOl5w==}
+    deprecated: Deprecated
 
   '@types/http-errors@2.0.5':
     resolution: {integrity: sha512-r8Tayk8HJnX0FztbZN7oVqGccWgw98T/0neJphO91KkmOzug1KkofZURD4UaD5uH8AqcFLfdPErnBod0u71/qg==}
@@ -6724,6 +6732,10 @@ snapshots:
       '@types/serve-static': 1.15.8
 
   '@types/geojson@7946.0.16': {}
+
+  '@types/hapi__iron@6.0.1':
+    dependencies:
+      '@hapi/iron': 7.0.1
 
   '@types/http-errors@2.0.5': {}
 
