@@ -53,13 +53,6 @@ export const integrationProfileSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
-  integrationProfileSchema,
-  Type.Object({
-    workflowConfig: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
-  }),
-]);
-
 /**
  * Discriminated union for data source in create request.
  * dataSourceType and dataSourceConfig must be provided together.
@@ -167,7 +160,7 @@ export const createIntegrationProfileResponseSchema = Type.Object({
 });
 
 export const getIntegrationProfileResponseSchema = Type.Object({
-  profile: integrationProfileWithWorkflowConfigSchema,
+  profile: integrationProfileSchema,
 });
 
 export const listIntegrationProfilesResponseSchema = Type.Object({
@@ -198,10 +191,6 @@ export interface IntegrationProfileResponseDTO {
   updatedAt: string;
 }
 
-export interface IntegrationProfileWithWorkflowConfigDTO extends IntegrationProfileResponseDTO {
-  workflowConfig: Record<string, unknown> | null;
-}
-
 export function mapIntegrationProfileToDTO(profile: IntegrationProfile): IntegrationProfileResponseDTO {
   return {
     id: profile.id.attributes.value,
@@ -218,31 +207,5 @@ export function mapIntegrationProfileToDTO(profile: IntegrationProfile): Integra
     scheduleId: profile.attributes.scheduleId ?? null,
     createdAt: profile.createdAt.toISOString(),
     updatedAt: profile.updatedAt.toISOString(),
-  };
-}
-
-/**
- * Maps an IntegrationProfile to a DTO including workflow config.
- * Safely gets workflow config, returning null if not available.
- */
-export function mapIntegrationProfileWithWorkflowConfigToDTO(
-  profile: IntegrationProfile,
-): IntegrationProfileWithWorkflowConfigDTO {
-  const baseDTO = mapIntegrationProfileToDTO(profile);
-
-  // Safely get workflow config - returns null if dataSourceType is not set or if config is incomplete
-  let workflowConfig: Record<string, unknown> | null = null;
-  if (profile.attributes.dataSourceType !== undefined) {
-    try {
-      workflowConfig = profile.getWorkflowConfig();
-    } catch {
-      // getWorkflowConfig can throw BadValueError if config is incomplete
-      workflowConfig = null;
-    }
-  }
-
-  return {
-    ...baseDTO,
-    workflowConfig,
   };
 }

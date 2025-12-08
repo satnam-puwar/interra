@@ -5,8 +5,8 @@ import { NotFoundError } from '@intterra/errors';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
 import {
-  mapIntegrationProfileWithWorkflowConfigToDTO,
-  type IntegrationProfileWithWorkflowConfigDTO,
+  mapIntegrationProfileToDTO,
+  type IntegrationProfileResponseDTO,
 } from '@features/integration-profiles/schemas/integration-profile.schema';
 
 export const key = 'integration-profile.get' as const;
@@ -16,7 +16,7 @@ export type Request = {
 };
 
 export type Response = {
-  profile: IntegrationProfileWithWorkflowConfigDTO;
+  profile: IntegrationProfileResponseDTO;
 };
 
 export type Deps = {
@@ -50,7 +50,7 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     }
 
     return {
-      profile: mapIntegrationProfileWithWorkflowConfigToDTO(profile),
+      profile: mapIntegrationProfileToDTO(profile),
     };
   };
 }
