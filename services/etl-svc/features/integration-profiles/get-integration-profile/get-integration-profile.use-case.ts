@@ -54,3 +54,7 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     };
   };
 }
+
+export const makeGetIntegrationProfileUseCase = (deps: Deps): GetIntegrationProfile => {
+  return new GetIntegrationProfile(deps);
+};

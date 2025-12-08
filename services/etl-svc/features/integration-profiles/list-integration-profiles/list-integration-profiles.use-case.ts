@@ -74,3 +74,7 @@ export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Re
     };
   };
 }
+
+export const makeListIntegrationProfilesUseCase = (deps: Deps): ListIntegrationProfiles => {
+  return new ListIntegrationProfiles(deps);
+};
