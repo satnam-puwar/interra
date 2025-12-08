@@ -107,7 +107,37 @@ export type IntegrationProfileAttributes = IntegrationProfileBaseAttributes & Da
 
 export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
   static create(attributes: IntegrationProfileAttributes, entityMetadata: EntityMetadata): IntegrationProfile {
+    // Validate data source configuration if provided
+    if (attributes.dataSourceType !== undefined) {
+      IntegrationProfile.validateDataSourceConfig(attributes.dataSourceType, attributes.dataSourceConfig);
+    }
+
     return new IntegrationProfile(attributes, entityMetadata);
+  }
+
+  /**
+   * Validate data source configuration using TypeBox schemas.
+   * Throws BadValueError if validation fails.
+   */
+  private static validateDataSourceConfig(dataSourceType: DataSourceType, dataSourceConfig: DataSourceConfig): void {
+    switch (dataSourceType) {
+      case 'database':
+        if (!Value.Check(databaseConfigSchema, dataSourceConfig)) {
+          const errors = [...Value.Errors(databaseConfigSchema, dataSourceConfig)];
+          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
+        break;
+      case 'file_location':
+        if (!Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
+          const errors = [...Value.Errors(fileLocationConfigSchema, dataSourceConfig)];
+          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
+        break;
+      case 'web_service':
+      case 'esri_service':
+        // TypeBox validation happens at HTTP layer for these types
+        break;
+    }
   }
 
   activate(userId: UUID): void {
@@ -144,24 +174,7 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   updateDataSource(dataSource: Exclude<DataSourceUnion, NoDataSource>, userId: UUID): void {
     // Validate configuration using TypeBox schemas
-    switch (dataSource.dataSourceType) {
-      case 'database':
-        if (!Value.Check(databaseConfigSchema, dataSource.dataSourceConfig)) {
-          const errors = [...Value.Errors(databaseConfigSchema, dataSource.dataSourceConfig)];
-          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
-        }
-        break;
-      case 'file_location':
-        if (!Value.Check(fileLocationConfigSchema, dataSource.dataSourceConfig)) {
-          const errors = [...Value.Errors(fileLocationConfigSchema, dataSource.dataSourceConfig)];
-          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
-        }
-        break;
-      case 'web_service':
-      case 'esri_service':
-        // TypeBox validation happens at HTTP layer for these types
-        break;
-    }
+    IntegrationProfile.validateDataSourceConfig(dataSource.dataSourceType, dataSource.dataSourceConfig);
 
     // Update the discriminated union fields
     this.attributes.dataSourceType = dataSource.dataSourceType;
