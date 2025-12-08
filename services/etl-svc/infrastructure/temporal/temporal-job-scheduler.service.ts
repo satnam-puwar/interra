@@ -56,19 +56,14 @@ export class TemporalJobScheduler implements IJobScheduler {
   async createSchedule(config: JobScheduleConfig): Promise<JobScheduleResult> {
     const { scheduleId, workflowId, workflowType, input, scheduleType, scheduleConfig } = config;
 
-    this.logger.info('Creating job schedule', {
-      scheduleId,
-      workflowId,
-      workflowType,
-      scheduleType,
-    });
+    this.logger.info({ scheduleId, workflowId, workflowType, scheduleType }, 'Creating job schedule');
 
     // If no schedule type, return without creating schedule (manual triggering only)
     if (!scheduleType || !scheduleConfig) {
-      this.logger.info('No schedule configuration provided, profile will use manual triggering only', {
-        scheduleId,
-        workflowId,
-      });
+      this.logger.info(
+        { scheduleId, workflowId },
+        'No schedule configuration provided, profile will use manual triggering only',
+      );
       return { scheduleId, workflowId, scheduleCreated: false };
     }
 
@@ -85,46 +80,40 @@ export class TemporalJobScheduler implements IJobScheduler {
         cronSchedule,
       });
 
-      this.logger.info('Job schedule created successfully', {
-        scheduleId,
-        workflowId,
-        intervalSeconds,
-        cronSchedule,
-      });
+      this.logger.info({ scheduleId, workflowId, intervalSeconds, cronSchedule }, 'Job schedule created successfully');
 
       return { scheduleId, workflowId, scheduleCreated: true };
     } catch (error) {
-      this.logger.error('Failed to create job schedule', {
-        scheduleId,
-        workflowId,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      this.logger.error(
+        { scheduleId, workflowId, error: error instanceof Error ? error.message : String(error) },
+        'Failed to create job schedule',
+      );
       throw error;
     }
   }
 
   async pauseSchedule(scheduleId: string): Promise<void> {
-    this.logger.info('Pausing job schedule', { scheduleId });
+    this.logger.info({ scheduleId }, 'Pausing job schedule');
     await this.temporalClient.pauseSchedule(scheduleId);
-    this.logger.info('Job schedule paused', { scheduleId });
+    this.logger.info({ scheduleId }, 'Job schedule paused');
   }
 
   async unpauseSchedule(scheduleId: string): Promise<void> {
-    this.logger.info('Unpausing job schedule', { scheduleId });
+    this.logger.info({ scheduleId }, 'Unpausing job schedule');
     await this.temporalClient.unpauseSchedule(scheduleId);
-    this.logger.info('Job schedule unpaused', { scheduleId });
+    this.logger.info({ scheduleId }, 'Job schedule unpaused');
   }
 
   async deleteSchedule(scheduleId: string): Promise<void> {
-    this.logger.info('Deleting job schedule', { scheduleId });
+    this.logger.info({ scheduleId }, 'Deleting job schedule');
     await this.temporalClient.deleteSchedule(scheduleId);
-    this.logger.info('Job schedule deleted', { scheduleId });
+    this.logger.info({ scheduleId }, 'Job schedule deleted');
   }
 
   async startJob(workflowId: string, workflowType: string, input: unknown): Promise<string> {
-    this.logger.info('Starting job manually', { workflowId, workflowType });
+    this.logger.info({ workflowId, workflowType }, 'Starting job manually');
     const runId = await this.temporalClient.startWorkflow(workflowId, workflowType, input);
-    this.logger.info('Job started', { workflowId, runId });
+    this.logger.info({ workflowId, runId }, 'Job started');
     return runId;
   }
 
@@ -162,7 +151,7 @@ export class TemporalJobScheduler implements IJobScheduler {
           intervalSeconds = value * 60;
       }
 
-      this.logger.debug('Converted interval schedule', { value, unit, intervalSeconds });
+      this.logger.debug({ value, unit, intervalSeconds }, 'Converted interval schedule');
       return { intervalSeconds };
     }
 
@@ -189,14 +178,14 @@ export class TemporalJobScheduler implements IJobScheduler {
           cronSchedule = `${minute} ${hour} * * *`;
       }
 
-      this.logger.debug('Converted specific_time schedule', { freq, hour, minute, cronSchedule });
+      this.logger.debug({ freq, hour, minute, cronSchedule }, 'Converted specific_time schedule');
       return { cronSchedule };
     }
 
     if (scheduleType === 'one_time') {
       // One-time schedules would need special handling with a specific datetime
       // For now, we don't support one_time in Temporal scheduler
-      this.logger.warn('One-time schedules are not fully supported yet', { scheduleType });
+      this.logger.warn({ scheduleType }, 'One-time schedules are not fully supported yet');
       return {};
     }
 

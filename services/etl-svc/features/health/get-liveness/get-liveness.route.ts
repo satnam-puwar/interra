@@ -1,25 +1,18 @@
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { Type } from '@sinclair/typebox';
 import { SERVICE_NAME } from '@src/service-name';
-import type { FastifyInstance } from 'fastify';
 
 // Define the liveness check response schema
 const livenessSchema = Type.Object({
   status: Type.Literal('alive'),
-  service: Type.Literal(SERVICE_NAME),
+  service: Type.String(),
   uptime_seconds: Type.Number(),
   timestamp: Type.String({ format: 'date-time' }),
 });
 
-export const livenessRoute = (fastify: FastifyInstance): void => {
+export const livenessRoute: FastifyPluginCallbackTypebox = (fastify, _opts, done) => {
   // Liveness probe - basic service availability
-  fastify.get<{
-    Reply: {
-      status: 'alive';
-      service: string;
-      uptime_seconds: number;
-      timestamp: string;
-    };
-  }>(
+  fastify.get(
     '/live',
     {
       schema: {
@@ -39,11 +32,13 @@ export const livenessRoute = (fastify: FastifyInstance): void => {
     },
     () => {
       return {
-        status: 'alive',
+        status: 'alive' as const,
         service: SERVICE_NAME,
         uptime_seconds: Math.floor(process.uptime()),
         timestamp: new Date().toISOString(),
       };
     },
   );
+
+  done();
 };

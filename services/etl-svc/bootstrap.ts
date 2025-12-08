@@ -127,7 +127,7 @@ async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): 
     await temporalClient.connect();
     logger.info('✅ Temporal client connected');
   } catch (error) {
-    logger.error('❌ Failed to connect Temporal client:', error);
+    logger.error({ err: error }, '❌ Failed to connect Temporal client:');
     // Continue without throwing - temporal connection is not critical for startup
   }
 

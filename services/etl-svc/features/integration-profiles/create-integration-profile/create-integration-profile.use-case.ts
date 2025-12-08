@@ -68,7 +68,6 @@ type EventLogDetails = {
   createdBy: string;
   createdAt: string;
   isActive: boolean;
-  scheduleCreated: boolean;
   workflowId: string | null;
   scheduleId: string | null;
 };
@@ -139,7 +138,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
   constructor(private readonly deps: Deps) {}
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { principal, logger, events } = ctx;
+    const { principal, events } = ctx;
     const { authorizationService, integrationProfileRepository, jobScheduler } = this.deps;
 
     const { tenantId } = request;
@@ -168,7 +167,6 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     profile.setWorkflowId(workflowId, principal.userId);
 
     // Create schedule if active and has schedule configuration
-    let scheduleCreated = false;
     const hasSchedule = profile.attributes.scheduleType !== undefined;
 
     if (profile.attributes.isActive && hasSchedule) {
@@ -185,22 +183,12 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
       if (scheduleResult.scheduleCreated) {
         profile.setScheduleId(scheduleResult.scheduleId, principal.userId);
-        scheduleCreated = true;
       }
-
-      logger.info('Job schedule creation result', {
-        profileId: profile.id.attributes.value,
-        scheduleCreated,
-        scheduleId: scheduleResult.scheduleId,
-      });
     }
 
     // Save the profile
     const savedProfile = await integrationProfileRepository.save(profile);
 
-    // Publish event
-    // Note: dataSourceType comes from request since it's required there,
-    // but optional in entity type for update scenarios
     const eventDetails: EventLogDetails = {
       profileId: savedProfile.id.attributes.value,
       profileName: savedProfile.attributes.profileName ?? null,
@@ -210,7 +198,6 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       createdBy: principal.userId.attributes.value,
       createdAt: savedProfile.createdAt.toISOString(),
       isActive: savedProfile.attributes.isActive,
-      scheduleCreated,
       workflowId: savedProfile.attributes.workflowId ?? null,
       scheduleId: savedProfile.attributes.scheduleId ?? null,
     };

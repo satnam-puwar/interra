@@ -18,7 +18,7 @@ export class TemporalClientService implements ITemporalClient {
       return;
     }
 
-    this.logger.info('Connecting to Temporal server...', { address: this.config.temporal.address });
+    this.logger.info({ address: this.config.temporal.address }, 'Connecting to Temporal server...');
 
     try {
       this.connection = await Connection.connect({
@@ -30,25 +30,27 @@ export class TemporalClientService implements ITemporalClient {
         namespace: this.config.temporal.namespace,
       });
 
-      this.logger.info('Connected to Temporal server', {
-        namespace: this.config.temporal.namespace,
-      });
+      this.logger.info({ namespace: this.config.temporal.namespace }, 'Connected to Temporal server');
     } catch (error) {
-      this.logger.error('Failed to connect to Temporal server', {
-        address: this.config.temporal.address,
-        namespace: this.config.temporal.namespace,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          address: this.config.temporal.address,
+          namespace: this.config.temporal.namespace,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to connect to Temporal server',
+      );
 
       // Clean up any partially-created connection
       if (this.connection) {
         try {
           await this.connection.close();
         } catch (closeError) {
-          this.logger.error('Error closing connection during cleanup', {
-            error: closeError instanceof Error ? closeError.message : String(closeError),
-          });
+          this.logger.error(
+            { error: closeError instanceof Error ? closeError.message : String(closeError) },
+            'Error closing connection during cleanup',
+          );
         }
       }
 
@@ -78,12 +80,15 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Only interval-based schedules are currently supported');
     }
 
-    this.logger.info('Creating Temporal schedule', {
-      scheduleId: config.scheduleId,
-      workflowId: config.workflowId,
-      workflowType: config.workflowType,
-      intervalSeconds: config.intervalSeconds,
-    });
+    this.logger.info(
+      {
+        scheduleId: config.scheduleId,
+        workflowId: config.workflowId,
+        workflowType: config.workflowType,
+        intervalSeconds: config.intervalSeconds,
+      },
+      'Creating Temporal schedule',
+    );
 
     try {
       await scheduleHandle.create({
@@ -105,18 +110,18 @@ export class TemporalClientService implements ITemporalClient {
         },
       });
 
-      this.logger.info('Temporal schedule created', {
-        scheduleId: config.scheduleId,
-        workflowId: config.workflowId,
-      });
+      this.logger.info({ scheduleId: config.scheduleId, workflowId: config.workflowId }, 'Temporal schedule created');
     } catch (error) {
-      this.logger.error('Failed to create Temporal schedule', {
-        scheduleId: config.scheduleId,
-        workflowId: config.workflowId,
-        workflowType: config.workflowType,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          scheduleId: config.scheduleId,
+          workflowId: config.workflowId,
+          workflowType: config.workflowType,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to create Temporal schedule',
+      );
 
       throw new Error(
         `Failed to create schedule ${config.scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
@@ -164,19 +169,19 @@ export class TemporalClientService implements ITemporalClient {
         return schedule;
       });
 
-      this.logger.info('Temporal schedule updated', {
-        scheduleId,
-        workflowId: config.workflowId,
-      });
+      this.logger.info({ scheduleId, workflowId: config.workflowId }, 'Temporal schedule updated');
     } catch (error) {
-      this.logger.error('Failed to update Temporal schedule', {
-        scheduleId,
-        workflowId: config.workflowId,
-        workflowType: config.workflowType,
-        intervalSeconds: config.intervalSeconds,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          scheduleId,
+          workflowId: config.workflowId,
+          workflowType: config.workflowType,
+          intervalSeconds: config.intervalSeconds,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to update Temporal schedule',
+      );
 
       throw new Error(
         `Failed to update schedule ${scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
@@ -193,13 +198,16 @@ export class TemporalClientService implements ITemporalClient {
       const handle = this.client.schedule.getHandle(scheduleId);
       await handle.pause();
 
-      this.logger.info('Temporal schedule paused', { scheduleId });
+      this.logger.info({ scheduleId }, 'Temporal schedule paused');
     } catch (error) {
-      this.logger.error('Failed to pause Temporal schedule', {
-        scheduleId,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          scheduleId,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to pause Temporal schedule',
+      );
 
       throw new Error(
         `Failed to pause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -216,13 +224,16 @@ export class TemporalClientService implements ITemporalClient {
       const handle = this.client.schedule.getHandle(scheduleId);
       await handle.unpause();
 
-      this.logger.info('Temporal schedule unpaused', { scheduleId });
+      this.logger.info({ scheduleId }, 'Temporal schedule unpaused');
     } catch (error) {
-      this.logger.error('Failed to unpause Temporal schedule', {
-        scheduleId,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          scheduleId,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to unpause Temporal schedule',
+      );
 
       throw new Error(
         `Failed to unpause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -239,13 +250,16 @@ export class TemporalClientService implements ITemporalClient {
       const handle = this.client.schedule.getHandle(scheduleId);
       await handle.delete();
 
-      this.logger.info('Temporal schedule deleted', { scheduleId });
+      this.logger.info({ scheduleId }, 'Temporal schedule deleted');
     } catch (error) {
-      this.logger.error('Failed to delete Temporal schedule', {
-        scheduleId,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          scheduleId,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to delete Temporal schedule',
+      );
 
       throw new Error(
         `Failed to delete schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
@@ -258,10 +272,7 @@ export class TemporalClientService implements ITemporalClient {
       throw new Error('Temporal client not connected. Call connect() first.');
     }
 
-    this.logger.info('Starting workflow manually', {
-      workflowId,
-      workflowType,
-    });
+    this.logger.info({ workflowId, workflowType }, 'Starting workflow manually');
 
     try {
       const handle = await this.client.workflow.start(workflowType, {
@@ -270,20 +281,20 @@ export class TemporalClientService implements ITemporalClient {
         args: [input],
       });
 
-      this.logger.info('Workflow started', {
-        workflowId,
-        runId: handle.firstExecutionRunId,
-      });
+      this.logger.info({ workflowId, runId: handle.firstExecutionRunId }, 'Workflow started');
 
       return handle.firstExecutionRunId;
     } catch (error) {
-      this.logger.error('Failed to start workflow', {
-        workflowId,
-        workflowType,
-        taskQueue: TASK_QUEUES.etl,
-        error: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-      });
+      this.logger.error(
+        {
+          workflowId,
+          workflowType,
+          taskQueue: TASK_QUEUES.etl,
+          error: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        'Failed to start workflow',
+      );
 
       throw new Error(
         `Failed to start workflow ${workflowType} (workflowId: ${workflowId}): ${error instanceof Error ? error.message : String(error)}`,
@@ -303,7 +314,7 @@ export class TemporalClientService implements ITemporalClient {
       await this.client.workflowService.getSystemInfo({});
       return true;
     } catch (error) {
-      this.logger.error('Temporal health check failed', { error });
+      this.logger.error({ err: error }, 'Temporal health check failed');
       return false;
     }
   }
