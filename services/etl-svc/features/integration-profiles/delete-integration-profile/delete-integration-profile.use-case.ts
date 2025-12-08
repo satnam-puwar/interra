@@ -84,3 +84,7 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     return { success: true };
   };
 }
+
+export const makeDeleteIntegrationProfileUseCase = (deps: Deps): DeleteIntegrationProfile => {
+  return new DeleteIntegrationProfile(deps);
+};
