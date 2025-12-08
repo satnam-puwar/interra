@@ -158,18 +158,6 @@ export type CreateIntegrationProfileRequest = Static<typeof createBaseFieldsSche
     | { scheduleType?: undefined; scheduleConfig?: undefined }
   );
 
-export const updateIntegrationProfileRequestSchema = Type.Object({
-  type: Type.Optional(integrationProfileTypeEnum),
-  tenantId: Type.Optional(Type.String({ format: 'uuid' })),
-  isActive: Type.Optional(Type.Boolean()),
-  targetEntityType: Type.Optional(targetEntityTypeEnum),
-  profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
-  dataSourceType: Type.Optional(dataSourceTypeSchema),
-  dataSourceConfig: Type.Optional(dataSourceConfigSchema),
-  scheduleType: Type.Optional(scheduleTypeSchema),
-  scheduleConfig: Type.Optional(scheduleConfigSchema),
-});
-
 export const listIntegrationProfilesQuerySchema = Type.Object({
   page: Type.Optional(Type.Number({ minimum: 1 })),
   limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000 })),
@@ -190,14 +178,6 @@ export const listIntegrationProfilesResponseSchema = Type.Object({
   total: Type.Number(),
   page: Type.Number(),
   limit: Type.Number(),
-});
-
-export const updateIntegrationProfileResponseSchema = Type.Object({
-  profile: integrationProfileSchema,
-});
-
-export const deleteIntegrationProfileResponseSchema = Type.Object({
-  success: Type.Boolean(),
 });
 
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
