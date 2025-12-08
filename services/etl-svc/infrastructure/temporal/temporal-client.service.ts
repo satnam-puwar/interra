@@ -2,6 +2,7 @@ import { Client, Connection } from '@temporalio/client';
 import { TASK_QUEUES } from '@intterra/temporal-contracts';
 import type { BaseLogger } from 'pino';
 import type { ServiceConfig } from '@src/config';
+import { BadValueError, ConfigurationError, NotFoundError } from '@intterra/errors';
 import type { ITemporalClient, TemporalScheduleConfig } from './temporal-client.interface';
 
 export class TemporalClientService implements ITemporalClient {
@@ -57,7 +58,7 @@ export class TemporalClientService implements ITemporalClient {
       this.connection = null;
       this.client = null;
 
-      throw new Error(
+      throw new ConfigurationError(
         `Failed to connect to Temporal server at ${this.config.temporal.address}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
@@ -65,7 +66,7 @@ export class TemporalClientService implements ITemporalClient {
 
   async createSchedule(config: TemporalScheduleConfig): Promise<void> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     const scheduleHandle = this.client.schedule;
@@ -77,7 +78,7 @@ export class TemporalClientService implements ITemporalClient {
       !Number.isFinite(config.intervalSeconds) ||
       config.intervalSeconds <= 0
     ) {
-      throw new Error('Only interval-based schedules are currently supported');
+      throw new BadValueError('Only interval-based schedules are currently supported');
     }
 
     this.logger.info(
@@ -123,7 +124,7 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to create Temporal schedule',
       );
 
-      throw new Error(
+      throw new BadValueError(
         `Failed to create schedule ${config.scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
       );
     }
@@ -131,7 +132,7 @@ export class TemporalClientService implements ITemporalClient {
 
   async updateSchedule(scheduleId: string, config: TemporalScheduleConfig): Promise<void> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     if (
@@ -140,7 +141,7 @@ export class TemporalClientService implements ITemporalClient {
       !Number.isFinite(config.intervalSeconds) ||
       config.intervalSeconds <= 0
     ) {
-      throw new Error('Only interval-based schedules are currently supported');
+      throw new BadValueError('Only interval-based schedules are currently supported');
     }
 
     try {
@@ -183,15 +184,15 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to update Temporal schedule',
       );
 
-      throw new Error(
-        `Failed to update schedule ${scheduleId} for workflow ${config.workflowType} (workflowId: ${config.workflowId}): ${error instanceof Error ? error.message : String(error)}`,
+      throw new NotFoundError(
+        `Schedule '${scheduleId}' not found or failed to update: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
 
   async pauseSchedule(scheduleId: string): Promise<void> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     try {
@@ -209,15 +210,15 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to pause Temporal schedule',
       );
 
-      throw new Error(
-        `Failed to pause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      throw new NotFoundError(
+        `Schedule '${scheduleId}' not found or failed to pause: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
 
   async unpauseSchedule(scheduleId: string): Promise<void> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     try {
@@ -235,15 +236,15 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to unpause Temporal schedule',
       );
 
-      throw new Error(
-        `Failed to unpause schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      throw new NotFoundError(
+        `Schedule '${scheduleId}' not found or failed to unpause: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
 
   async deleteSchedule(scheduleId: string): Promise<void> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     try {
@@ -261,15 +262,15 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to delete Temporal schedule',
       );
 
-      throw new Error(
-        `Failed to delete schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      throw new NotFoundError(
+        `Schedule '${scheduleId}' not found or failed to delete: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
   }
 
   async startWorkflow(workflowId: string, workflowType: string, input: unknown): Promise<string> {
     if (!this.client) {
-      throw new Error('Temporal client not connected. Call connect() first.');
+      throw new ConfigurationError('Temporal client not connected. Call connect() first.');
     }
 
     this.logger.info({ workflowId, workflowType }, 'Starting workflow manually');
@@ -296,7 +297,7 @@ export class TemporalClientService implements ITemporalClient {
         'Failed to start workflow',
       );
 
-      throw new Error(
+      throw new BadValueError(
         `Failed to start workflow ${workflowType} (workflowId: ${workflowId}): ${error instanceof Error ? error.message : String(error)}`,
       );
     }

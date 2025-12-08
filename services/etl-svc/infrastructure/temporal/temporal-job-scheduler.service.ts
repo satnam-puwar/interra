@@ -88,7 +88,9 @@ export class TemporalJobScheduler implements IJobScheduler {
         { scheduleId, workflowId, error: error instanceof Error ? error.message : String(error) },
         'Failed to create job schedule',
       );
-      throw error;
+      throw new BadValueError(
+        `Failed to create schedule ${scheduleId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
