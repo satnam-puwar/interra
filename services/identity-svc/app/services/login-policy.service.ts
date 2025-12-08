@@ -73,7 +73,7 @@ export class LoginPolicyService implements ILoginPolicyService {
 
     // Use the pre-configured user action ID from environment
     // This user action is created once in FusionAuth and shared across all tenants
-    const userActionId = this.config.userActionId;
+    const { userActionId } = this.config;
 
     // Update tenant failed auth config in FusionAuth with the shared user action
     await this.externalAuthRepository.updateFailedAuthConfig({
