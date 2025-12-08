@@ -241,6 +241,7 @@ export async function createIdentityServiceContainer({
     loginPolicyRepo,
     tenantRepo,
     externalAuthRepository,
+    config,
   );
   const user2FaService = new User2FaService(authorizationService, user2FaRepo, userRepo);
 

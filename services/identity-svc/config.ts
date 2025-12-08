@@ -46,6 +46,10 @@ export interface EnvironmentVariables {
   NODEMAILER_EMAIL?: string;
   /** Nodemailer email password (required) */
   NODEMAILER_PASSWORD?: string;
+
+  // FusionAuth Configuration
+  /** FusionAuth user action ID for account lockouts due to failed login attempts (required) */
+  USER_ACTION_ID: string;
 }
 
 export type ServerConfiguration = {
@@ -101,6 +105,10 @@ export interface ServiceConfig {
 
   // Node Mailer Configuration
   nodeMailer: NodeMailerConfiguration;
+
+  // FusionAuth Configuration
+  /** FusionAuth user action ID for account lockouts */
+  userActionId: string;
 
   // Logging
   logging: LoggingConfiguration;
@@ -179,6 +187,12 @@ export function loadEnvironment(): ServiceConfig {
     password: nodemailerPassword,
   };
 
+  // FusionAuth Configuration
+  const userActionId = env.USER_ACTION_ID?.trim() ?? '';
+  if (userActionId === '') {
+    throw new ConfigurationError('USER_ACTION_ID must be set');
+  }
+
   return {
     // Server Configuration
     server,
@@ -206,6 +220,9 @@ export function loadEnvironment(): ServiceConfig {
 
     // Node Mailer Configuration
     nodeMailer,
+
+    // FusionAuth Configuration
+    userActionId,
 
     // Logging
     logging: {

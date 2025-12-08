@@ -2,16 +2,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { LoginPolicyService } from './login-policy.service';
 import type { IAuthorizationService } from '@intterra/authz';
 import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
-import type { SetLoginPolicyRequest } from '@domain/interfaces/login-policy-service';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
-import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
+import { TenantLoginPolicy, type TenantLoginPolicyAttributes } from '@domain/entities/tenant-login-policy';
 import { Tenant } from '@domain/entities/tenant';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IOauth2Repository } from '@domain/interfaces/oauth2-repo';
 import { createMockTenantRepository, createMockOauth2Repository } from 'tests/fixtures';
 import type { ExternalauthConfig } from '@infrastructure/oauth2/oauth2-config';
+import type { ServiceConfig } from '@src/config';
 
 // Use hoisted mock to avoid initialization order issues
 const hoisted = vi.hoisted(() => ({
@@ -58,11 +58,13 @@ const mockTenant = Tenant.create(
   actorId,
 );
 
-const payload: SetLoginPolicyRequest = {
+const payload: TenantLoginPolicyAttributes = {
   tenantId,
   maxFailedAttempts: 5,
-  lockDuration: 10,
-  lockDurationUnit: 'MINUTES',
+  lockConfiguration: {
+    duration: 10,
+    durationUnit: 'MINUTES',
+  },
   loginPolicyName: 'default-policy-name',
   loginPolicyDescription: undefined,
 };
@@ -70,10 +72,11 @@ const payload: SetLoginPolicyRequest = {
 const mockPolicy = TenantLoginPolicy.create(
   {
     tenantId,
-    userActionId: 'action-id',
     maxFailedAttempts: 5,
-    lockDuration: 10,
-    lockDurationUnit: 'MINUTES',
+    lockConfiguration: {
+      duration: 10,
+      durationUnit: 'MINUTES',
+    },
     loginPolicyName: 'default-policy-name',
     loginPolicyDescription: undefined,
   },
@@ -90,6 +93,7 @@ let authz: IAuthorizationService;
 let repo: ILoginPolicyRepo;
 let tenantRepository: ITenantRepository;
 let externalAuthRepository: IOauth2Repository;
+let mockConfig: ServiceConfig;
 let service: LoginPolicyService;
 
 beforeEach(() => {
@@ -104,12 +108,15 @@ beforeEach(() => {
   // Mock getById to return a tenant with externalAuthId
   (tenantRepository.getById as any).mockResolvedValue(mockTenant);
   externalAuthRepository = createMockOauth2Repository();
-  // Mock createUserAction and updateFailedAuthConfig
-  (externalAuthRepository.createUserAction as any).mockResolvedValue({
-    userActionId: 'new-action-id',
-  });
+  // Mock updateFailedAuthConfig
   (externalAuthRepository.updateFailedAuthConfig as any).mockResolvedValue(undefined);
-  service = new LoginPolicyService(authz, repo, tenantRepository, externalAuthRepository);
+
+  // Mock config with pre-configured user action ID
+  mockConfig = {
+    userActionId: 'pre-configured-action-id',
+  } as ServiceConfig;
+
+  service = new LoginPolicyService(authz, repo, tenantRepository, externalAuthRepository, mockConfig);
 });
 
 describe('LoginPolicyService', () => {
@@ -123,22 +130,18 @@ describe('LoginPolicyService', () => {
   });
 
   describe('setLoginPolicy', () => {
-    it('calls enforceOrThrow and creates new login policy when none exists', async () => {
+    it('creates new login policy using pre-configured user action', async () => {
       // Mock getLoginPolicy to return null (no policy exists)
-      // Note: The interface says it returns TenantLoginPolicy, but in tests we can mock it to return null
-      // to simulate the "no policy exists" case without throwing an error
       (repo.getLoginPolicy as any).mockResolvedValueOnce(null);
 
-      // Mock save to return a policy with the userActionId that was set by the service
+      // Mock save to return a policy matching the request
       const savedPolicy = TenantLoginPolicy.create(
         {
           tenantId,
-          userActionId: 'new-action-id',
           maxFailedAttempts: payload.maxFailedAttempts,
-          lockDuration: payload.lockDuration,
-          lockDurationUnit: payload.lockDurationUnit,
+          lockConfiguration: payload.lockConfiguration,
           loginPolicyName: payload.loginPolicyName,
-          loginPolicyDescription: payload.loginPolicyDescription === null ? undefined : payload.loginPolicyDescription,
+          loginPolicyDescription: payload.loginPolicyDescription,
         },
         {
           id: new UUID(),
@@ -153,11 +156,19 @@ describe('LoginPolicyService', () => {
       const result = await service.setLoginPolicy(principal, payload);
       expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'login-policy:create', expect.any(Object));
       expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
-      expect(externalAuthRepository.createUserAction).toHaveBeenCalled();
-      expect(externalAuthRepository.updateFailedAuthConfig).toHaveBeenCalled();
+
+      // Should NOT create a new user action (uses pre-configured one from env)
+      expect(externalAuthRepository.createUserAction).not.toHaveBeenCalled();
+
+      // Should use pre-configured user action ID from config
+      expect(externalAuthRepository.updateFailedAuthConfig).toHaveBeenCalledWith({
+        tenantExternalAuthId: externalAuthId.attributes.value,
+        userActionId: 'pre-configured-action-id',
+        lockConfiguration: payload.lockConfiguration,
+        maxFailedAttempts: payload.maxFailedAttempts,
+      });
       expect(repo.save).toHaveBeenCalled();
       expect(result).toBeInstanceOf(TenantLoginPolicy);
-      expect(result.userActionId).toBe('new-action-id');
     });
 
     it('throws UniqueConstraintViolationError when policy already exists', async () => {

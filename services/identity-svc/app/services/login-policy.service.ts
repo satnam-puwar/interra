@@ -9,6 +9,7 @@ import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { UniqueConstraintViolationError, NotFoundError } from '@intterra/errors';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IOauth2Repository } from '@domain/interfaces/oauth2-repo';
+import type { ServiceConfig } from '@src/config';
 
 export class LoginPolicyService implements ILoginPolicyService {
   constructor(
@@ -16,6 +17,7 @@ export class LoginPolicyService implements ILoginPolicyService {
     private readonly loginPolicyRepo: ILoginPolicyRepo,
     private readonly tenantRepository: ITenantRepository,
     private readonly externalAuthRepository: IOauth2Repository,
+    private readonly config: ServiceConfig,
   ) {}
 
   async getLoginPolicy(principal: Principal, tenantId: UUID): Promise<TenantLoginPolicy> {
@@ -69,9 +71,11 @@ export class LoginPolicyService implements ILoginPolicyService {
       },
     );
 
-    // TODO: Create a default user action for password lock events
+    // Use the pre-configured user action ID from environment
+    // This user action is created once in FusionAuth and shared across all tenants
+    const userActionId = this.config.userActionId;
 
-    // Update tenant failed auth config in FusionAuth
+    // Update tenant failed auth config in FusionAuth with the shared user action
     await this.externalAuthRepository.updateFailedAuthConfig({
       tenantExternalAuthId,
       userActionId,
