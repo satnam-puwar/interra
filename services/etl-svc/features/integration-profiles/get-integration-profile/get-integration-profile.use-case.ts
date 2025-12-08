@@ -46,7 +46,7 @@ export class GetIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Requ
     const profile = await integrationProfileRepository.findById(request.id, resolvedTenantId);
 
     if (!profile) {
-      throw new NotFoundError('Integration profile not found');
+      throw new NotFoundError('IntegrationProfile', request.id);
     }
 
     return {

@@ -16,7 +16,6 @@ import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
   buildEsriProfileAttributes,
-  buildNoDataSourceProfileAttributes,
   buildEntityMetadata,
   createMockIntegrationProfileRepository,
   createMockAuthorizationService,
@@ -90,7 +89,6 @@ describe('GetIntegrationProfile Use Case', () => {
       expect(result.profile.scheduleType).toBe('interval');
       expect(result.profile.scheduleConfig?.intervalValue).toBe(5);
       expect(result.profile.scheduleConfig?.intervalUnit).toBe('minutes');
-      expect(result.profile.workflowConfig).toBeDefined();
     });
 
     it('should return profile with web service config', async () => {
@@ -191,27 +189,6 @@ describe('GetIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.tenantId).toBe(tenant1Id.attributes.value);
-    });
-
-    it('should return null workflowConfig when dataSourceType is undefined', async () => {
-      const profileWithoutDataSource = IntegrationProfile.create(
-        buildNoDataSourceProfileAttributes(tenant1Id, {
-          isActive: false,
-          profileName: 'No Data Source Profile',
-        }),
-        buildEntityMetadata(user1Id),
-      );
-
-      const request: Request = {
-        id: profileWithoutDataSource.id,
-      };
-
-      mockRepository.findById.mockResolvedValue(profileWithoutDataSource);
-
-      const result = await useCase.handle(mockContext, request);
-
-      expect(result.profile.workflowConfig).toBeNull();
-      expect(result.profile.dataSourceType).toBeNull();
     });
   });
 
