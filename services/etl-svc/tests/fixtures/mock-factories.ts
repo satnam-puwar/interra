@@ -11,7 +11,6 @@ import { createEventLoggingContext, type Ctx } from '@intterra/event-log';
 import { createPinoLoggingContext } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
 import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import { type MockedObject, vi } from 'vitest';
 
@@ -61,20 +60,6 @@ export function createMockIntegrationProfileRepository(): MockedObject<IIntegrat
 // ============================================================================
 // Ports / External Services
 // ============================================================================
-
-export function createMockTemporalClient(): MockedObject<ITemporalClient> {
-  return {
-    connect: vi.fn().mockResolvedValue(undefined),
-    createSchedule: vi.fn().mockResolvedValue(undefined),
-    updateSchedule: vi.fn().mockResolvedValue(undefined),
-    pauseSchedule: vi.fn().mockResolvedValue(undefined),
-    unpauseSchedule: vi.fn().mockResolvedValue(undefined),
-    deleteSchedule: vi.fn().mockResolvedValue(undefined),
-    startWorkflow: vi.fn().mockResolvedValue('mock-run-id'),
-    isHealthy: vi.fn().mockResolvedValue(true),
-    close: vi.fn().mockResolvedValue(undefined),
-  };
-}
 
 export function createMockJobScheduler(): MockedObject<IJobScheduler> {
   return {

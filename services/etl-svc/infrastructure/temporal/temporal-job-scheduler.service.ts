@@ -1,7 +1,7 @@
 import type { BaseLogger } from 'pino';
 import { BadValueError } from '@intterra/errors';
 import type { IJobScheduler, JobScheduleConfig, JobScheduleResult } from '@domain/ports/job-scheduler.port';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { ITemporalClient } from './temporal-client.interface';
 import type { ScheduleConfig, ScheduleType } from '@domain/entities/integration-profile.entity';
 
 /**

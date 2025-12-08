@@ -2,7 +2,7 @@ import { Client, Connection } from '@temporalio/client';
 import { TASK_QUEUES } from '@intterra/temporal-contracts';
 import type { BaseLogger } from 'pino';
 import type { ServiceConfig } from '@src/config';
-import type { ITemporalClient, TemporalScheduleConfig } from '@domain/ports';
+import type { ITemporalClient, TemporalScheduleConfig } from './temporal-client.interface';
 
 export class TemporalClientService implements ITemporalClient {
   private client: Client | null = null;
