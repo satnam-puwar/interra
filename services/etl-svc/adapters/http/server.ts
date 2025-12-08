@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import type { ServiceConfig } from '@src/config';
 import { healthRoutes } from '@features/health/routes';
+import { integrationProfileRoutes } from '@features/integration-profiles/routes';
 import { errorHandlerPlugin } from '@intterra/http';
 import intterraOpenApi from '@intterra/http/openapi';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
@@ -42,7 +43,7 @@ async function registerETLPlugins(
   await fastify.register(cors, {
     origin: (origin: string | undefined, callback: (err: Error | null, allow: boolean) => void) => {
       // Allow requests with no origin (e.g., mobile apps, curl, Postman)
-      if (origin === null || origin === undefined) {
+      if (origin === undefined) {
         callback(null, true);
         return;
       }
@@ -109,8 +110,7 @@ export async function buildServer(opts: {
 
   // Register routes
   await fastify.register(healthRoutes, { mediator, prefix: '/health' });
-  // PR #3 will add:
-  // await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
+  await fastify.register(integrationProfileRoutes, { mediator, prefix: '/integration-profiles' });
 
   await fastify.ready();
   return fastify;
