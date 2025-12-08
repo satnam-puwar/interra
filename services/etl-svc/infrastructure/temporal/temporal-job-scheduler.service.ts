@@ -70,6 +70,14 @@ export class TemporalJobScheduler implements IJobScheduler {
     // Convert schedule config to Temporal format
     const { intervalSeconds, cronSchedule } = this.convertScheduleToTemporalFormat(scheduleType, scheduleConfig);
 
+    // Validate that we have a valid schedule configuration
+    if (intervalSeconds === undefined && cronSchedule === undefined) {
+      this.logger.error({ scheduleId, workflowId, scheduleType }, 'No valid schedule configuration could be derived');
+      throw new BadValueError(
+        `Cannot create schedule '${scheduleId}' for workflow '${workflowId}': no valid interval or cron schedule could be derived from the configuration.`,
+      );
+    }
+
     try {
       await this.temporalClient.createSchedule({
         scheduleId,
