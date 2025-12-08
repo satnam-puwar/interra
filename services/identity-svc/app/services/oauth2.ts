@@ -114,7 +114,13 @@ export class ExternalAuthUserService implements IOauth2Service {
   }
 
   async externalAuthUserCreate(payload: Oauth2CreatePayload): Promise<Oauth2CreateResponse> {
-    const externalauthResponse = await this.authRepo.createAuthExternalUser(payload);
+    const externalauthResponse = await this.authRepo.createAuthExternalUser({
+      email: payload.email,
+      password: payload.password,
+      firstName: payload.firstName,
+      lastName: payload.lastName,
+      tenantId: payload.tenantId.attributes.value,
+    });
 
     return {
       authId: externalauthResponse.authId,

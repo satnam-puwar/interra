@@ -1,4 +1,4 @@
-import type { Kysely, Selectable } from 'kysely';
+import type { ExpressionWrapper, Kysely, Selectable, SqlBool } from 'kysely';
 import { sql, NoResultError } from 'kysely';
 import type { IdentityDatabase } from '../database/database';
 import type {
@@ -413,7 +413,7 @@ export class PgInvitationRepo implements IInvitationRepository {
 
       if (query.filters.status) {
         baseQuery = baseQuery.where(eb => {
-          const conditions = [];
+          const conditions: ExpressionWrapper<IdentityDatabase, `identity.guest_invitations`, SqlBool>[] = [];
 
           for (const status of query.filters!.status!) {
             switch (status) {
@@ -708,7 +708,7 @@ export class PgInvitationRepo implements IInvitationRepository {
     if (query.filters) {
       if (query.filters.status) {
         baseQuery = baseQuery.where(eb => {
-          const conditions = [];
+          const conditions: ExpressionWrapper<IdentityDatabase, `identity.invitations`, SqlBool>[] = [];
 
           for (const status of query.filters!.status!) {
             switch (status) {
@@ -1470,5 +1470,58 @@ export class PgInvitationRepo implements IInvitationRepository {
         .where('guestInvitationId', 'in', updatedIds)
         .execute();
     });
+  }
+
+  async markEmailTokenVerified(token: string): Promise<void> {
+    await this._client.transaction().execute(async trx => {
+      const now = new Date();
+
+      const updatedInvitation = await trx
+        .updateTable('identity.guest_invitations')
+        .set({
+          emailVerificationToken: null,
+          updatedAt: now,
+        })
+        .where('emailVerificationToken', '=', token)
+        .where('isDeleted', '=', false)
+        .where('revokedAt', 'is', null)
+        .where('linkExpiresAt', '>', now)
+        .where(eb => eb.or([eb('accountExpiresAt', 'is', null), eb('accountExpiresAt', '>', now)]))
+        .returning(['acceptedUserId'])
+        .executeTakeFirst();
+
+      // To cross check that invitation was found and updated
+      if (updatedInvitation == null) {
+        throw new NotFoundError('Guest invitation not found or cannot be verified');
+      }
+      if (updatedInvitation.acceptedUserId == null) {
+        throw new UnprocessableEntityError('This invitation has not been accepted yet.');
+      }
+
+      await trx
+        .updateTable('identity.users')
+        .set({
+          isEmailVerified: true,
+          updatedAt: now,
+        })
+        .where('id', '=', updatedInvitation.acceptedUserId)
+        .where('isDeleted', '=', false)
+        .execute();
+    });
+  }
+
+  async getGuestInvitationByEmailToken(token: string): Promise<GuestInvitationData | null> {
+    const guestInvitation = await this._client
+      .selectFrom('identity.guest_invitations')
+      .where('emailVerificationToken', '=', token)
+      .where('isDeleted', '=', false)
+      .selectAll()
+      .executeTakeFirst();
+
+    if (!guestInvitation) {
+      return null;
+    }
+
+    return this.enrichGuestInvitationData(guestInvitation);
   }
 }

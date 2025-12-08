@@ -475,22 +475,27 @@ export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
 
 #### Route Integration with Mediator
 
-Routes are co-located with use cases and use the mediator to execute them:
+Routes are co-located with use cases and use the mediator to execute them. Always declare route plugins with `FastifyPluginCallbackTypebox` from `@fastify/type-provider-typebox` (our servers register the TypeBox provider), and strongly type `fastify.route` via generics (Body/Params/Headers/Reply) using `Static<typeof schema>`. This guarantees `req.body`, `req.params`, etc. are correctly typed without relying on `as` casts.
 
 ```typescript
 // features/{feature}/{use-case}/{use-case}.route.ts
 import type { ServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest } from '@intterra/http';
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
 
 export interface CreateAttachmentRouteOptions {
   mediator: ServiceMediator;
 }
 
-export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route({
+  fastify.route<{
+    Body: Static<typeof attachmentUploadFormSchema>;
+    Headers: Static<typeof tenantHeaderSchema>;
+    Reply: Static<typeof attachmentUploadResponseSchema>;
+  }>({
     method: 'POST',
     url: '/',
     preHandler: [tenantResolutionMiddleware],
@@ -540,7 +545,7 @@ Features aggregate their routes:
 
 ```typescript
 // features/{feature}/routes.ts
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { createAttachmentRoute } from './create-attachment/create-attachment.route';
 import { deleteAttachmentRoute } from './delete-attachment/delete-attachment.route';
 
@@ -548,7 +553,7 @@ export interface AttachmentRoutesOptions {
   mediator: ServiceMediator;
 }
 
-export const buildAttachmentRoutes: FastifyPluginCallback<AttachmentRoutesOptions> = (fastify, opts, done) => {
+export const buildAttachmentRoutes: FastifyPluginCallbackTypebox<AttachmentRoutesOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
   fastify.register(createAttachmentRoute, { mediator });
   fastify.register(deleteAttachmentRoute, { mediator });
@@ -860,7 +865,8 @@ Routes use the mediator pattern to execute use cases, with TypeBox schemas for v
 ```typescript
 // features/{feature}/{use-case}/{use-case}.route.ts
 import { Type } from '@sinclair/typebox';
-import type { FastifyPluginCallback } from 'fastify';
+import type { Static } from '@sinclair/typebox';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 
 const UserRequestSchema = Type.Object({
@@ -877,10 +883,14 @@ export interface GetUserRouteOptions {
   mediator: ServiceMediator;
 }
 
-export const getUserRoute: FastifyPluginCallback<GetUserRouteOptions> = (fastify, opts, done) => {
+export const getUserRoute: FastifyPluginCallbackTypebox<GetUserRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route({
+  fastify.route<{
+    Params: Static<typeof UserRequestSchema>;
+    Headers: Static<typeof tenantHeaderSchema>;
+    Reply: Static<typeof UserResponseSchema>;
+  }>({
     method: 'GET',
     url: '/:id',
     preHandler: [tenantResolutionMiddleware],
@@ -1170,12 +1180,22 @@ const port = process.env.PORT; // ❌ DON'T DO THIS
 - The mediator executes use cases which have their own dependencies
 - Exception: Utility services like `urlGenerator` for transforming responses
 
+**Typed Fastify Routes** ✅
+
+- Always declare route plugins with `FastifyPluginCallbackTypebox` from `@fastify/type-provider-typebox`
+- Provide `fastify.route` generics (Body/Params/Headers/Reply) using `Static<typeof schema>` so `req.body`, `req.params`, etc. are strongly typed—never cast them manually
+
 ```typescript
 // ✅ CORRECT - Route only uses mediator
-export const createAttachmentRoute: FastifyPluginCallback<{ mediator: ServiceMediator }> = (fastify, opts, done) => {
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
+
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{ mediator: ServiceMediator }> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route({
+  fastify.route<{
+    Body: Static<typeof attachmentCreateRequestSchema>;
+  }>({
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const result = await mediator.execute('attachment.create', ctx, request);
@@ -1186,7 +1206,7 @@ export const createAttachmentRoute: FastifyPluginCallback<{ mediator: ServiceMed
 };
 
 // ❌ WRONG - Route has direct dependencies
-export const createAttachmentRoute: FastifyPluginCallback<{
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{
   repo: IAttachmentRepository;
   service: AttachmentService;
 }> = (fastify, opts, done) => {

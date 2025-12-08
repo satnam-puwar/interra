@@ -519,21 +519,26 @@ export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
 
 ### Route Integration with Mediator
 
-Routes use the mediator to execute use cases:
+Routes use the mediator to execute use cases. Always declare route plugins with `FastifyPluginCallbackTypebox` from `@fastify/type-provider-typebox`, and type `fastify.route` via generics (Body/Params/Headers/Reply) using `Static<typeof schema>` so `req.body`, `req.params`, etc. are typed without `as` casts:
 
 ```typescript
 // features/{feature}/{use-case}/{use-case}.route.ts
 import type { ServiceMediator } from '@src/bootstrap';
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
 
 export interface CreateAttachmentRouteOptions {
   mediator: ServiceMediator;
 }
 
-export const createAttachmentRoute: FastifyPluginCallback<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route({
+  fastify.route<{
+    Body: Static<typeof attachmentUploadFormSchema>;
+    Headers: Static<typeof tenantHeaderSchema>;
+    Reply: Static<typeof attachmentUploadResponseSchema>;
+  }>({
     method: 'POST',
     url: '/',
     schema: {
@@ -872,11 +877,21 @@ const port = process.env.PORT; // ❌ DON'T DO THIS
 - **Never** inject repositories or services directly into routes
 - The mediator executes use cases which have their own dependencies
 
+**Typed Fastify Routes** ✅
+
+- Always declare route plugins with `FastifyPluginCallbackTypebox`
+- Use `Static<typeof schema>` inside the `fastify.route` generics so `req.body`, `req.params`, etc. are properly typed without casts
+
 ```typescript
 // ✅ CORRECT - Route only uses mediator
-export const createAttachmentRoute: FastifyPluginCallback<{ mediator: ServiceMediator }> = (fastify, opts, done) => {
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
+
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{ mediator: ServiceMediator }> = (fastify, opts, done) => {
   const { mediator } = opts;
-  fastify.route({
+  fastify.route<{
+    Body: Static<typeof attachmentCreateRequestSchema>;
+  }>({
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
       const result = await mediator.execute('attachment.create', ctx, request);
@@ -887,7 +902,7 @@ export const createAttachmentRoute: FastifyPluginCallback<{ mediator: ServiceMed
 };
 
 // ❌ WRONG - Route has direct dependencies
-export const createAttachmentRoute: FastifyPluginCallback<{
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{
   repo: IAttachmentRepository; // ❌ DON'T DO THIS
 }> = (fastify, opts, done) => {};
 ```
@@ -1119,6 +1134,10 @@ export const makeGetProduct = (deps: Deps): GetProduct => new GetProduct(deps);
 // 5. Schema (features/products/get-product/get-product.schema.ts)
 import { Type } from '@sinclair/typebox';
 
+export const ProductRequestSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+});
+
 export const ProductResponseSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   name: Type.String(),
@@ -1126,21 +1145,25 @@ export const ProductResponseSchema = Type.Object({
 });
 
 // 6. Route (features/products/get-product/get-product.route.ts)
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
 import type { ServiceMediator } from '@src/bootstrap';
 
 export interface GetProductRouteOptions {
   mediator: ServiceMediator;
 }
 
-export const getProductRoute: FastifyPluginCallback<GetProductRouteOptions> = (fastify, opts, done) => {
+export const getProductRoute: FastifyPluginCallbackTypebox<GetProductRouteOptions> = (fastify, opts, done) => {
   const { mediator } = opts;
 
-  fastify.route({
+  fastify.route<{
+    Params: Static<typeof ProductRequestSchema>;
+    Reply: Static<typeof ProductResponseSchema>;
+  }>({
     method: 'GET',
     url: '/:id',
     schema: {
-      params: Type.Object({ id: Type.String({ format: 'uuid' }) }),
+      params: ProductRequestSchema,
       response: { 200: ProductResponseSchema },
     },
     handler: async (request, reply) => {
