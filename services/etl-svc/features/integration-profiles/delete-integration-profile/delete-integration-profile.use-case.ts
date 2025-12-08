@@ -54,7 +54,7 @@ export class DeleteIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     const profile = await integrationProfileRepository.findById(request.id, resolvedTenantId);
 
     if (!profile) {
-      throw new NotFoundError('IntegrationProfile', request.id.attributes.value);
+      throw new NotFoundError(`IntegrationProfile with id ${request.id.attributes.value} not found`);
     }
 
     // Delete schedule if exists
