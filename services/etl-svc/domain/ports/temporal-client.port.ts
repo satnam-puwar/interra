@@ -1,4 +1,4 @@
-export interface ScheduleConfig {
+export interface TemporalScheduleConfig {
   scheduleId: string;
   workflowId: string;
   workflowType: string;
@@ -21,12 +21,12 @@ export interface ITemporalClient {
   /**
    * Create a new workflow schedule
    */
-  createSchedule(config: ScheduleConfig): Promise<void>;
+  createSchedule(config: TemporalScheduleConfig): Promise<void>;
 
   /**
    * Update an existing workflow schedule
    */
-  updateSchedule(scheduleId: string, config: ScheduleConfig): Promise<void>;
+  updateSchedule(scheduleId: string, config: TemporalScheduleConfig): Promise<void>;
 
   /**
    * Pause a workflow schedule
