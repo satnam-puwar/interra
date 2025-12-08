@@ -357,7 +357,7 @@ describe('ListIntegrationProfiles Use Case', () => {
 
       mockRepository.findMany.mockRejectedValue(new Error('Database error'));
 
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to fetch profiles');
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Database error');
     });
 
     it('should combine multiple filters', async () => {

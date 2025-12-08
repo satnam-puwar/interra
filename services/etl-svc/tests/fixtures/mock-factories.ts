@@ -12,6 +12,7 @@ import { createPinoLoggingContext } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import { type MockedObject, vi } from 'vitest';
 
 // ============================================================================
@@ -70,6 +71,23 @@ export function createMockTemporalClient(): MockedObject<ITemporalClient> {
     unpauseSchedule: vi.fn().mockResolvedValue(undefined),
     deleteSchedule: vi.fn().mockResolvedValue(undefined),
     startWorkflow: vi.fn().mockResolvedValue('mock-run-id'),
+    isHealthy: vi.fn().mockResolvedValue(true),
+    close: vi.fn().mockResolvedValue(undefined),
+  };
+}
+
+export function createMockJobScheduler(): MockedObject<IJobScheduler> {
+  return {
+    connect: vi.fn().mockResolvedValue(undefined),
+    createSchedule: vi.fn().mockResolvedValue({
+      scheduleId: 'mock-schedule-id',
+      workflowId: 'mock-workflow-id',
+      scheduleCreated: true,
+    }),
+    pauseSchedule: vi.fn().mockResolvedValue(undefined),
+    unpauseSchedule: vi.fn().mockResolvedValue(undefined),
+    deleteSchedule: vi.fn().mockResolvedValue(undefined),
+    startJob: vi.fn().mockResolvedValue('mock-run-id'),
     isHealthy: vi.fn().mockResolvedValue(true),
     close: vi.fn().mockResolvedValue(undefined),
   };

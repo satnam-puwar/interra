@@ -6,8 +6,7 @@ import type {
 } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IntegrationProfile, IntegrationProfileType } from '@domain/entities/integration-profile.entity';
-import type { PaginatedResult } from '@domain/repositories/integration-profile.repo.interface';
+import type { IntegrationProfileType } from '@domain/entities/integration-profile.entity';
 import {
   mapIntegrationProfileToDTO,
   type IntegrationProfileResponseDTO,
@@ -35,15 +34,25 @@ export type Deps = {
   authorizationService: IAuthorizationService;
 };
 
-/**
- * Helper: Find profiles with pagination
- */
-const findProfiles = async (
-  repository: IIntegrationProfileRepository,
-  request: Request,
-): Promise<PaginatedResult<IntegrationProfile>> => {
-  try {
-    // Only include tenantIds in criteria when it's a non-empty array
+export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { authorizationService, integrationProfileRepository } = this.deps;
+    const { resolvedTenantId, principal } = ctx;
+
+    const resource: Resource = {
+      kind: 'integration-profile',
+      tenant: resolvedTenantId,
+      service: 'etl-service',
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles`,
+    };
+
+    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
+
+    // Build search criteria
     const tenantIds =
       request.tenantIds && request.tenantIds.length > 0 ? request.tenantIds.map(id => new UUID(id)) : undefined;
 
@@ -54,40 +63,14 @@ const findProfiles = async (
       ...(request.isActive !== undefined && { isActive: request.isActive }),
       ...(tenantIds !== undefined && { tenantIds }),
     };
-    return await repository.findMany(criteria);
-  } catch (error) {
-    throw new Error(`Failed to fetch profiles: ${error instanceof Error ? error.message : String(error)}`);
-  }
-};
 
-/**
- * Helper: Format profiles response
- */
-const formatProfilesResponse = (result: PaginatedResult<IntegrationProfile>): Response => ({
-  profiles: result.data.map((profile: IntegrationProfile) => mapIntegrationProfileToDTO(profile)),
-  total: result.total,
-  page: result.page,
-  limit: result.limit,
-});
+    const result = await integrationProfileRepository.findMany(criteria);
 
-export class ListIntegrationProfiles implements KeyedUseCase<Ctx, typeof key, Request, Response> {
-  readonly key = key;
-
-  constructor(private readonly deps: Deps) {}
-
-  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
-    const { authorizationService, integrationProfileRepository } = this.deps;
-    const { resolvedTenantId, principal } = ctx;
-    const resource: Resource = {
-      kind: 'integration-profile',
-      tenant: resolvedTenantId,
-      service: 'etl-service',
-      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles`,
+    return {
+      profiles: result.data.map(profile => mapIntegrationProfileToDTO(profile)),
+      total: result.total,
+      page: result.page,
+      limit: result.limit,
     };
-
-    await authorizationService.enforceOrThrow(principal, 'read', resource, 'fine');
-
-    const result = await findProfiles(integrationProfileRepository, request);
-    return formatProfilesResponse(result);
   };
 }

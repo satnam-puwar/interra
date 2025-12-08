@@ -19,13 +19,9 @@ import {
   DeleteIntegrationProfile,
   type Deps as DeleteDeps,
 } from './delete-integration-profile/delete-integration-profile.use-case';
-import {
-  TriggerIntegrationProfileWorkflow,
-  type Deps as TriggerDeps,
-} from './trigger-integration-profile-workflow/trigger-integration-profile-workflow.use-case';
 
 export type Ctx = CommonContext;
-export type Deps = CreateDeps & ListDeps & GetDeps & UpdateDeps & DeleteDeps & TriggerDeps;
+export type Deps = CreateDeps & ListDeps & GetDeps & UpdateDeps & DeleteDeps;
 
 export type BuiltUseCases = readonly [
   CreateIntegrationProfile,
@@ -33,7 +29,6 @@ export type BuiltUseCases = readonly [
   GetIntegrationProfile,
   UpdateIntegrationProfile,
   DeleteIntegrationProfile,
-  TriggerIntegrationProfileWorkflow,
 ];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
@@ -43,7 +38,6 @@ function buildUseCases(deps: Deps): BuiltUseCases {
     new GetIntegrationProfile(deps),
     new UpdateIntegrationProfile(deps),
     new DeleteIntegrationProfile(deps),
-    new TriggerIntegrationProfileWorkflow(deps),
   ] as const;
 }
 

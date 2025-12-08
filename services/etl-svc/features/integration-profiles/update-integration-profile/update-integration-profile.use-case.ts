@@ -1,23 +1,21 @@
 import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
-import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, BadValueError } from '@intterra/errors';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+import { NotFoundError } from '@intterra/errors';
 import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type {
   IntegrationProfileType,
   TargetEntityType,
   ScheduleType,
-  DataSourceType,
-  DataSourceConfig,
+  ScheduleConfig,
   DatabaseConfig,
   WebServiceConfig,
   ESRIConfig,
   FileLocationConfig,
-  ScheduleConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import {
   mapIntegrationProfileToDTO,
   type IntegrationProfileResponseDTO,
@@ -25,25 +23,33 @@ import {
 
 export const key = 'integration-profile.update' as const;
 
+/**
+ * Discriminated union for data source updates.
+ * When updating data source, both type and config must be provided together.
+ */
+type DataSourceUpdate =
+  | { dataSourceType: 'database'; dataSourceConfig: DatabaseConfig }
+  | { dataSourceType: 'web_service'; dataSourceConfig: WebServiceConfig }
+  | { dataSourceType: 'esri_service'; dataSourceConfig: ESRIConfig }
+  | { dataSourceType: 'file_location'; dataSourceConfig: FileLocationConfig }
+  | { dataSourceType?: undefined; dataSourceConfig?: undefined };
+
 export type Request = {
-  id: string;
+  id: UUID;
   type?: IntegrationProfileType;
-  tenantId?: string;
+  tenantId?: UUID;
   isActive?: boolean;
   targetEntityType?: TargetEntityType;
-  // Cloud Pull fields
   profileName?: string;
-  dataSourceType?: DataSourceType;
-  dataSourceConfig?: DataSourceConfig;
   scheduleType?: ScheduleType;
   scheduleConfig?: ScheduleConfig;
-};
+} & DataSourceUpdate;
 
 export type Response = {
   profile: IntegrationProfileResponseDTO;
 };
 
-type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'failed' | 'none';
+type ScheduleAction = 'created' | 'paused' | 'unpaused' | 'none';
 
 type EventLogDetails = {
   profileId: string;
@@ -58,14 +64,18 @@ type EventLogDetails = {
 export type Deps = {
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  temporalClient: ITemporalClient;
+  jobScheduler: IJobScheduler;
 };
 
-// Helper: Apply updates to profile - domain entity handles validation
-const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): IntegrationProfile => {
+/**
+ * Apply updates to profile entity.
+ * Uses domain entity methods for state changes.
+ */
+const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): void => {
   if (request.type !== undefined) {
     profile.attributes.type = request.type;
   }
+
   if (request.isActive !== undefined) {
     if (request.isActive) {
       profile.activate(userId);
@@ -73,134 +83,37 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
       profile.deactivate(userId);
     }
   }
+
   if (request.targetEntityType !== undefined) {
     profile.attributes.targetEntityType = request.targetEntityType;
   }
 
-  // Update Cloud Pull fields
   if (request.profileName !== undefined) {
     profile.attributes.profileName = request.profileName;
   }
 
-  // Update data source configuration - domain entity validates config using TypeBox schemas
-  if (request.dataSourceType !== undefined && request.dataSourceConfig !== undefined) {
-    switch (request.dataSourceType) {
-      case 'database':
-        profile.updateDataSource(
-          { dataSourceType: 'database' as const, dataSourceConfig: request.dataSourceConfig as DatabaseConfig },
-          userId,
-        );
-        break;
-      case 'web_service':
-        profile.updateDataSource(
-          { dataSourceType: 'web_service' as const, dataSourceConfig: request.dataSourceConfig as WebServiceConfig },
-          userId,
-        );
-        break;
-      case 'esri_service':
-        profile.updateDataSource(
-          { dataSourceType: 'esri_service' as const, dataSourceConfig: request.dataSourceConfig as ESRIConfig },
-          userId,
-        );
-        break;
-      case 'file_location':
-        profile.updateDataSource(
-          {
-            dataSourceType: 'file_location' as const,
-            dataSourceConfig: request.dataSourceConfig as FileLocationConfig,
-          },
-          userId,
-        );
-        break;
-      default: {
-        const exhaustiveCheck: never = request.dataSourceType;
-        throw new BadValueError(`Unsupported dataSourceType: ${String(exhaustiveCheck)}`);
-      }
-    }
+  // Update data source if provided - use switch for discriminated union narrowing
+  switch (request.dataSourceType) {
+    case 'database':
+      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: request.dataSourceConfig }, userId);
+      break;
+    case 'web_service':
+      profile.updateDataSource({ dataSourceType: 'web_service', dataSourceConfig: request.dataSourceConfig }, userId);
+      break;
+    case 'esri_service':
+      profile.updateDataSource({ dataSourceType: 'esri_service', dataSourceConfig: request.dataSourceConfig }, userId);
+      break;
+    case 'file_location':
+      profile.updateDataSource({ dataSourceType: 'file_location', dataSourceConfig: request.dataSourceConfig }, userId);
+      break;
+    case undefined:
+      // No data source update
+      break;
   }
 
-  // Update schedule configuration
+  // Update schedule if provided
   if (request.scheduleType !== undefined && request.scheduleConfig !== undefined) {
     profile.updateSchedule(request.scheduleType, request.scheduleConfig, userId);
-  }
-
-  return profile;
-};
-
-// Helper: Handle schedule pause - throws on failure to ensure consistency
-const pauseSchedule = async (
-  scheduleId: string,
-  temporalClient: ITemporalClient,
-  logger: Ctx['logger'],
-  profileId: string,
-): Promise<'paused'> => {
-  try {
-    await temporalClient.pauseSchedule(scheduleId);
-    logger.info('Paused Temporal schedule', { scheduleId, profileId });
-    return 'paused' as const;
-  } catch (error) {
-    logger.error('Failed to pause Temporal schedule', { error, scheduleId, profileId });
-    throw new Error(`Failed to pause schedule: ${error instanceof Error ? error.message : String(error)}`);
-  }
-};
-
-// Helper: Handle schedule unpause - throws on failure to ensure consistency
-const unpauseSchedule = async (
-  scheduleId: string,
-  temporalClient: ITemporalClient,
-  logger: Ctx['logger'],
-  profileId: string,
-): Promise<'unpaused'> => {
-  try {
-    await temporalClient.unpauseSchedule(scheduleId);
-    logger.info('Unpaused Temporal schedule', { scheduleId, profileId });
-    return 'unpaused' as const;
-  } catch (error) {
-    logger.error('Failed to unpause Temporal schedule', { error, scheduleId, profileId });
-    throw new Error(`Failed to unpause schedule: ${error instanceof Error ? error.message : String(error)}`);
-  }
-};
-
-// Helper: Create new schedule - throws on failure to ensure consistency
-const createSchedule = async (
-  profile: IntegrationProfile,
-  temporalClient: ITemporalClient,
-  logger: Ctx['logger'],
-  userId: UUID,
-  oldWorkflowId: string | undefined,
-): Promise<{ action: 'created'; profile: IntegrationProfile }> => {
-  const workflowId = oldWorkflowId ?? `workflow-${profile.id.attributes.value}`;
-  const scheduleId = `schedule-${profile.id.attributes.value}`;
-
-  try {
-    if (oldWorkflowId === undefined || oldWorkflowId === '') {
-      profile.setWorkflowId(workflowId, userId);
-    }
-    profile.setScheduleId(scheduleId, userId);
-
-    // Validate profile has complete configuration before creating schedule
-    const workflowConfig = profile.getWorkflowConfig(); // This will throw if config is incomplete
-
-    await temporalClient.createSchedule({
-      scheduleId,
-      workflowId,
-      workflowType: 'cloudPullWorkflow',
-      input: workflowConfig,
-    });
-
-    logger.info('Created Temporal schedule for updated profile', {
-      scheduleId,
-      profileId: profile.id.attributes.value,
-    });
-
-    return { action: 'created' as const, profile };
-  } catch (error) {
-    logger.error('Failed to create Temporal schedule', {
-      error,
-      scheduleId,
-      profileId: profile.id.attributes.value,
-    });
-    throw new Error(`Failed to create schedule: ${error instanceof Error ? error.message : String(error)}`);
   }
 };
 
@@ -211,68 +124,99 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
 
   handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
     const { principal, resolvedTenantId, logger, events } = ctx;
-    const { authorizationService, integrationProfileRepository, temporalClient } = this.deps;
+    const { authorizationService, integrationProfileRepository, jobScheduler } = this.deps;
 
     const resource: Resource = {
       kind: 'integration-profile',
       tenant: resolvedTenantId,
       service: 'etl-service',
-      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id}`,
-      id: request.id,
+      uri: `tenant/${resolvedTenantId.attributes.value}/integration-profiles/${request.id.attributes.value}`,
+      id: request.id.attributes.value,
     };
 
     await authorizationService.enforceOrThrow(principal, 'update', resource, 'fine');
 
-    // 1. Find profile
-    const foundProfile = await integrationProfileRepository.findById(new UUID(request.id), resolvedTenantId);
-    if (!foundProfile) {
+    // Find profile
+    const profile = await integrationProfileRepository.findById(request.id, resolvedTenantId);
+    if (!profile) {
       throw new NotFoundError('Integration profile not found');
     }
 
-    // 2. Capture state and apply updates
-    const wasActive = foundProfile.attributes.isActive;
-    const oldScheduleId = foundProfile.attributes.scheduleId;
-    const oldWorkflowId = foundProfile.attributes.workflowId;
-    const updatedProfile = applyUpdates(foundProfile, request, principal.userId);
+    // Capture state before updates
+    const wasActive = profile.attributes.isActive;
+    const oldScheduleId = profile.attributes.scheduleId;
+    const oldWorkflowId = profile.attributes.workflowId;
+    const hasOldScheduleId = typeof oldScheduleId === 'string' && oldScheduleId.length > 0;
+    const hasOldWorkflowId = typeof oldWorkflowId === 'string' && oldWorkflowId.length > 0;
 
-    // 3. Handle Temporal schedule updates - errors are now hard failures
-    const { isActive } = updatedProfile.attributes;
-    const hasSchedule = updatedProfile.attributes.scheduleType && updatedProfile.attributes.scheduleConfig;
-    const profileId = updatedProfile.id.attributes.value;
+    // Apply updates to profile
+    applyUpdates(profile, request, principal.userId);
+
+    const { isActive } = profile.attributes;
+    const hasSchedule =
+      profile.attributes.scheduleType !== undefined && profile.attributes.scheduleConfig !== undefined;
 
     let scheduleAction: ScheduleAction = 'none';
-    let profile = updatedProfile;
 
-    // Determine schedule action - all operations now throw on failure
-    if (oldScheduleId !== undefined && oldScheduleId !== '' && wasActive && !isActive) {
-      // Pause schedule - throws if fails
-      scheduleAction = await pauseSchedule(oldScheduleId, temporalClient, logger, profileId);
-    } else if (oldScheduleId !== undefined && oldScheduleId !== '' && !wasActive && isActive && hasSchedule) {
-      // Unpause schedule - throws if fails
-      scheduleAction = await unpauseSchedule(oldScheduleId, temporalClient, logger, profileId);
-    } else if ((oldScheduleId === undefined || oldScheduleId === '') && isActive && hasSchedule) {
-      // Create new schedule - throws if fails
-      const result = await createSchedule(profile, temporalClient, logger, principal.userId, oldWorkflowId);
-      ({ action: scheduleAction, profile } = result);
+    // Handle schedule state changes
+    if (hasOldScheduleId && wasActive && !isActive) {
+      // Pause schedule when deactivating
+      await jobScheduler.pauseSchedule(oldScheduleId);
+      scheduleAction = 'paused';
+      logger.info('Paused job schedule', { scheduleId: oldScheduleId, profileId: profile.id.attributes.value });
+    } else if (hasOldScheduleId && !wasActive && isActive && hasSchedule) {
+      // Unpause schedule when reactivating
+      await jobScheduler.unpauseSchedule(oldScheduleId);
+      scheduleAction = 'unpaused';
+      logger.info('Unpaused job schedule', { scheduleId: oldScheduleId, profileId: profile.id.attributes.value });
+    } else if (!hasOldScheduleId && isActive && hasSchedule) {
+      // Create new schedule
+      const workflowId = hasOldWorkflowId ? oldWorkflowId : `workflow-${profile.id.attributes.value}`;
+
+      if (!hasOldWorkflowId) {
+        profile.setWorkflowId(workflowId, principal.userId);
+      }
+
+      const workflowConfig = profile.getWorkflowConfig();
+
+      const scheduleResult = await jobScheduler.createSchedule({
+        scheduleId: `schedule-${profile.id.attributes.value}`,
+        workflowId,
+        workflowType: 'cloudPullWorkflow',
+        input: workflowConfig,
+        scheduleType: profile.attributes.scheduleType,
+        scheduleConfig: profile.attributes.scheduleConfig,
+      });
+
+      if (scheduleResult.scheduleCreated) {
+        profile.setScheduleId(scheduleResult.scheduleId, principal.userId);
+        scheduleAction = 'created';
+      }
+
+      logger.info('Job schedule creation result', {
+        profileId: profile.id.attributes.value,
+        scheduleCreated: scheduleResult.scheduleCreated,
+        scheduleId: scheduleResult.scheduleId,
+      });
     }
 
-    // 4. Save profile only after schedule operation succeeds
-    profile = await integrationProfileRepository.save(profile);
+    // Save profile after schedule operations succeed
+    const savedProfile = await integrationProfileRepository.save(profile);
 
-    // Publish event log - scheduleAction accurately reflects the outcome
+    // Publish event
     const eventDetails: EventLogDetails = {
-      profileId: profile.id.attributes.value,
+      profileId: savedProfile.id.attributes.value,
       tenantId: resolvedTenantId.attributes.value,
       updatedBy: principal.userId.attributes.value,
-      updatedAt: profile.updatedAt.toISOString(),
+      updatedAt: savedProfile.updatedAt.toISOString(),
       wasActive,
-      isActive: profile.attributes.isActive,
+      isActive: savedProfile.attributes.isActive,
       scheduleAction,
     };
     events.add(key, eventDetails);
 
     return {
-      profile: mapIntegrationProfileToDTO(profile),
+      profile: mapIntegrationProfileToDTO(savedProfile),
     };
   };
 }

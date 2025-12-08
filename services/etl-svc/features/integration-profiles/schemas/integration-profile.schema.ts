@@ -60,25 +60,109 @@ export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
   }),
 ]);
 
-export const createIntegrationProfileRequestSchema = Type.Object({
+/**
+ * Discriminated union for data source in create request.
+ * dataSourceType and dataSourceConfig must be provided together.
+ */
+const databaseDataSourceSchema = Type.Object({
+  dataSourceType: Type.Literal('database'),
+  dataSourceConfig: databaseConfigSchema,
+});
+
+const webServiceDataSourceSchema = Type.Object({
+  dataSourceType: Type.Literal('web_service'),
+  dataSourceConfig: webServiceConfigSchema,
+});
+
+const esriServiceDataSourceSchema = Type.Object({
+  dataSourceType: Type.Literal('esri_service'),
+  dataSourceConfig: esriConfigSchema,
+});
+
+const fileLocationDataSourceSchema = Type.Object({
+  dataSourceType: Type.Literal('file_location'),
+  dataSourceConfig: fileLocationConfigSchema,
+});
+
+const dataSourceUnionSchema = Type.Union([
+  databaseDataSourceSchema,
+  webServiceDataSourceSchema,
+  esriServiceDataSourceSchema,
+  fileLocationDataSourceSchema,
+]);
+
+/**
+ * Discriminated union for schedule in create request.
+ * scheduleType and scheduleConfig must be provided together.
+ */
+const intervalScheduleSchema = Type.Object({
+  scheduleType: Type.Literal('interval'),
+  scheduleConfig: scheduleConfigSchema,
+});
+
+const specificTimeScheduleSchema = Type.Object({
+  scheduleType: Type.Literal('specific_time'),
+  scheduleConfig: scheduleConfigSchema,
+});
+
+const oneTimeScheduleSchema = Type.Object({
+  scheduleType: Type.Literal('one_time'),
+  scheduleConfig: scheduleConfigSchema,
+});
+
+const noScheduleSchema = Type.Object({
+  scheduleType: Type.Optional(Type.Undefined()),
+  scheduleConfig: Type.Optional(Type.Undefined()),
+});
+
+const scheduleUnionSchema = Type.Union([
+  intervalScheduleSchema,
+  specificTimeScheduleSchema,
+  oneTimeScheduleSchema,
+  noScheduleSchema,
+]);
+
+/**
+ * Base fields for create request (non-discriminated union fields)
+ */
+const createBaseFieldsSchema = Type.Object({
   type: integrationProfileTypeEnum,
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
   targetEntityType: Type.Optional(targetEntityTypeEnum),
-  // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
-  dataSourceType: Type.Optional(dataSourceTypeSchema),
-  dataSourceConfig: Type.Optional(dataSourceConfigSchema),
-  scheduleType: Type.Optional(scheduleTypeSchema),
-  scheduleConfig: Type.Optional(scheduleConfigSchema),
 });
+
+/**
+ * Create integration profile request schema.
+ * Uses discriminated unions for dataSource and schedule.
+ * Note: TypeBox Intersect with Union doesn't expose properties correctly at TS level,
+ * so we define explicit types for the route handler.
+ */
+export const createIntegrationProfileRequestSchema = Type.Intersect([
+  createBaseFieldsSchema,
+  dataSourceUnionSchema,
+  Type.Union([scheduleUnionSchema, Type.Object({})]),
+]);
+
+/**
+ * TypeScript type for the create request body.
+ * Explicitly typed to handle discriminated unions properly.
+ */
+export type CreateIntegrationProfileRequest = Static<typeof createBaseFieldsSchema> &
+  Static<typeof dataSourceUnionSchema> &
+  (
+    | { scheduleType: 'interval'; scheduleConfig: Static<typeof scheduleConfigSchema> }
+    | { scheduleType: 'specific_time'; scheduleConfig: Static<typeof scheduleConfigSchema> }
+    | { scheduleType: 'one_time'; scheduleConfig: Static<typeof scheduleConfigSchema> }
+    | { scheduleType?: undefined; scheduleConfig?: undefined }
+  );
 
 export const updateIntegrationProfileRequestSchema = Type.Object({
   type: Type.Optional(integrationProfileTypeEnum),
   tenantId: Type.Optional(Type.String({ format: 'uuid' })),
   isActive: Type.Optional(Type.Boolean()),
   targetEntityType: Type.Optional(targetEntityTypeEnum),
-  // Cloud Pull fields
   profileName: Type.Optional(Type.String({ minLength: 1, maxLength: 255 })),
   dataSourceType: Type.Optional(dataSourceTypeSchema),
   dataSourceConfig: Type.Optional(dataSourceConfigSchema),

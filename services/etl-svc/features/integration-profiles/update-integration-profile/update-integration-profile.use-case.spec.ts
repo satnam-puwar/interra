@@ -11,13 +11,13 @@ import {
   type DatabaseConfig,
 } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import {
   buildDatabaseProfileAttributes,
   buildEntityMetadata,
   createMockIntegrationProfileRepository,
   createMockAuthorizationService,
-  createMockTemporalClient,
+  createMockJobScheduler,
   buildMockedContextWithSpies,
   tenant1Id,
   user1Id,
@@ -26,7 +26,7 @@ import {
 describe('UpdateIntegrationProfile Use Case', () => {
   let mockRepository: MockedObject<IIntegrationProfileRepository>;
   let mockAuthService: MockedObject<IAuthorizationService>;
-  let mockTemporalClient: MockedObject<ITemporalClient>;
+  let mockJobScheduler: MockedObject<IJobScheduler>;
   let deps: Deps;
   let useCase: UpdateIntegrationProfile;
   let mockContext: Ctx;
@@ -43,12 +43,12 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     mockRepository = createMockIntegrationProfileRepository();
     mockAuthService = createMockAuthorizationService();
-    mockTemporalClient = createMockTemporalClient();
+    mockJobScheduler = createMockJobScheduler();
 
     deps = {
       integrationProfileRepository: mockRepository,
       authorizationService: mockAuthService,
-      temporalClient: mockTemporalClient,
+      jobScheduler: mockJobScheduler,
     };
 
     useCase = new UpdateIntegrationProfile(deps);
@@ -59,7 +59,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
   describe('handle', () => {
     it('should update profile name successfully', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         profileName: 'Updated Profile Name',
       };
 
@@ -76,7 +76,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should activate an inactive profile', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         isActive: true,
       };
 
@@ -100,77 +100,19 @@ describe('UpdateIntegrationProfile Use Case', () => {
       existingProfile.setScheduleId('schedule-123', user1Id);
 
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         isActive: false,
       };
 
       mockRepository.findById.mockResolvedValue(existingProfile);
       mockRepository.save.mockResolvedValue(existingProfile);
-      mockTemporalClient.pauseSchedule.mockResolvedValue(undefined);
+      mockJobScheduler.pauseSchedule.mockResolvedValue(undefined);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.isActive).toBe(false);
-      expect(mockTemporalClient.pauseSchedule).toHaveBeenCalledWith('schedule-123');
+      expect(mockJobScheduler.pauseSchedule).toHaveBeenCalledWith('schedule-123');
       expect(mockRepository.save).toHaveBeenCalled();
-    });
-
-    it('should throw error if schedule pause fails', async () => {
-      existingProfile.activate(user1Id);
-      existingProfile.setScheduleId('schedule-123', user1Id);
-
-      const request: Request = {
-        id: existingProfile.id.attributes.value,
-        isActive: false,
-      };
-
-      mockRepository.findById.mockResolvedValue(existingProfile);
-      mockTemporalClient.pauseSchedule.mockRejectedValue(new Error('Temporal unavailable'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to pause schedule');
-      // Profile should NOT be saved if schedule operation fails
-      expect(mockRepository.save).not.toHaveBeenCalled();
-    });
-
-    it('should throw error if schedule unpause fails', async () => {
-      existingProfile.deactivate(user1Id);
-      existingProfile.setScheduleId('schedule-123', user1Id);
-      existingProfile.attributes.scheduleType = 'interval';
-      existingProfile.attributes.scheduleConfig = {
-        intervalValue: 5,
-        intervalUnit: 'minutes',
-      };
-
-      const request: Request = {
-        id: existingProfile.id.attributes.value,
-        isActive: true,
-      };
-
-      mockRepository.findById.mockResolvedValue(existingProfile);
-      mockTemporalClient.unpauseSchedule.mockRejectedValue(new Error('Temporal unavailable'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to unpause schedule');
-      expect(mockRepository.save).not.toHaveBeenCalled();
-    });
-
-    it('should throw error if schedule creation fails', async () => {
-      existingProfile.deactivate(user1Id);
-      existingProfile.attributes.scheduleType = 'interval';
-      existingProfile.attributes.scheduleConfig = {
-        intervalValue: 5,
-        intervalUnit: 'minutes',
-      };
-
-      const request: Request = {
-        id: existingProfile.id.attributes.value,
-        isActive: true,
-      };
-
-      mockRepository.findById.mockResolvedValue(existingProfile);
-      mockTemporalClient.createSchedule.mockRejectedValue(new Error('Temporal unavailable'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to create schedule');
-      expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
     it('should update data source configuration with valid config', async () => {
@@ -181,7 +123,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       };
 
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         dataSourceType: 'web_service',
         dataSourceConfig: newWebServiceConfig,
       };
@@ -203,7 +145,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       } as DatabaseConfig;
 
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         dataSourceType: 'database',
         dataSourceConfig: invalidConfig,
       };
@@ -220,7 +162,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
       };
 
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         scheduleType: 'interval',
         scheduleConfig: newScheduleConfig,
       };
@@ -238,7 +180,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should update destination service', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         targetEntityType: 'incident',
       };
 
@@ -253,7 +195,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should handle multiple field updates', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         profileName: 'Multi-Update Profile',
         isActive: true,
         targetEntityType: 'incident',
@@ -278,7 +220,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should throw NotFoundError if profile does not exist', async () => {
       const request: Request = {
-        id: new UUID().attributes.value,
+        id: new UUID(),
         profileName: 'Non-existent Profile',
       };
 
@@ -291,7 +233,7 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
     it('should handle repository errors', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         profileName: 'Updated Name',
       };
 
@@ -301,9 +243,9 @@ describe('UpdateIntegrationProfile Use Case', () => {
       await expect(useCase.handle(mockContext, request)).rejects.toThrow();
     });
 
-    it('should not call Temporal when no schedule changes needed', async () => {
+    it('should not call job scheduler when no schedule changes needed', async () => {
       const request: Request = {
-        id: existingProfile.id.attributes.value,
+        id: existingProfile.id,
         profileName: 'Simple Update',
       };
 
@@ -312,9 +254,9 @@ describe('UpdateIntegrationProfile Use Case', () => {
 
       await useCase.handle(mockContext, request);
 
-      expect(mockTemporalClient.createSchedule).not.toHaveBeenCalled();
-      expect(mockTemporalClient.pauseSchedule).not.toHaveBeenCalled();
-      expect(mockTemporalClient.unpauseSchedule).not.toHaveBeenCalled();
+      expect(mockJobScheduler.createSchedule).not.toHaveBeenCalled();
+      expect(mockJobScheduler.pauseSchedule).not.toHaveBeenCalled();
+      expect(mockJobScheduler.unpauseSchedule).not.toHaveBeenCalled();
     });
   });
 

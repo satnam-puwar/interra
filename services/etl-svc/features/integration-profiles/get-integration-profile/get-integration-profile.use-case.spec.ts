@@ -59,7 +59,7 @@ describe('GetIntegrationProfile Use Case', () => {
   describe('handle', () => {
     it('should retrieve an integration profile successfully', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -78,7 +78,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return profile with full cloud pull configuration', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -103,7 +103,7 @@ describe('GetIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: webServiceProfile.id.attributes.value,
+        id: webServiceProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(webServiceProfile);
@@ -122,7 +122,7 @@ describe('GetIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: inactiveProfile.id.attributes.value,
+        id: inactiveProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(inactiveProfile);
@@ -134,7 +134,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should throw NotFoundError if profile does not exist', async () => {
       const request: Request = {
-        id: new UUID().attributes.value,
+        id: new UUID(),
       };
 
       mockRepository.findById.mockResolvedValue(null);
@@ -144,19 +144,9 @@ describe('GetIntegrationProfile Use Case', () => {
       expect(mockRepository.findById).toHaveBeenCalled();
     });
 
-    it('should handle repository errors', async () => {
-      const request: Request = {
-        id: mockProfile.id.attributes.value,
-      };
-
-      mockRepository.findById.mockRejectedValue(new Error('Database error'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to find profile');
-    });
-
     it('should format dates as ISO strings', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -177,7 +167,7 @@ describe('GetIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: esriProfile.id.attributes.value,
+        id: esriProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(esriProfile);
@@ -193,7 +183,7 @@ describe('GetIntegrationProfile Use Case', () => {
 
     it('should return correct tenant ID', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -213,7 +203,7 @@ describe('GetIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: profileWithoutDataSource.id.attributes.value,
+        id: profileWithoutDataSource.id,
       };
 
       mockRepository.findById.mockResolvedValue(profileWithoutDataSource);

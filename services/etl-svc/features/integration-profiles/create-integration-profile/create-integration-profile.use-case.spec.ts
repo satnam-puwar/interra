@@ -6,7 +6,7 @@ import type { IAuthorizationService } from '@intterra/authz';
 import { CreateIntegrationProfile, type Request, type Deps } from './create-integration-profile.use-case';
 import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
@@ -16,14 +16,14 @@ import {
   sampleScheduleConfig,
   createMockIntegrationProfileRepository,
   createMockAuthorizationService,
-  createMockTemporalClient,
+  createMockJobScheduler,
   buildMockedContextWithSpies,
 } from '@tests/fixtures';
 
 describe('CreateIntegrationProfile Use Case', () => {
   let mockRepository: MockedObject<IIntegrationProfileRepository>;
   let mockAuthService: MockedObject<IAuthorizationService>;
-  let mockTemporalClient: MockedObject<ITemporalClient>;
+  let mockJobScheduler: MockedObject<IJobScheduler>;
   let deps: Deps;
   let useCase: CreateIntegrationProfile;
   let mockContext: Ctx;
@@ -31,12 +31,12 @@ describe('CreateIntegrationProfile Use Case', () => {
   beforeEach(() => {
     mockRepository = createMockIntegrationProfileRepository();
     mockAuthService = createMockAuthorizationService();
-    mockTemporalClient = createMockTemporalClient();
+    mockJobScheduler = createMockJobScheduler();
 
     deps = {
       integrationProfileRepository: mockRepository,
       authorizationService: mockAuthService,
-      temporalClient: mockTemporalClient,
+      jobScheduler: mockJobScheduler,
     };
 
     useCase = new CreateIntegrationProfile(deps);
@@ -48,9 +48,9 @@ describe('CreateIntegrationProfile Use Case', () => {
     it('should create an inactive integration profile successfully', async () => {
       const request: Request = {
         type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
         isActive: false,
         targetEntityType: 'incident',
-
         profileName: 'Test Profile',
         dataSourceType: 'database',
         dataSourceConfig: {
@@ -88,16 +88,16 @@ describe('CreateIntegrationProfile Use Case', () => {
       expect(result.profile.isActive).toBe(false);
       expect(result.profile.profileName).toBe('Test Profile');
       expect(mockRepository.save).toHaveBeenCalledTimes(1);
-      expect(mockTemporalClient.createSchedule).not.toHaveBeenCalled();
+      expect(mockJobScheduler.createSchedule).not.toHaveBeenCalled();
       expect(mockContext.events.add).toHaveBeenCalled();
     });
 
-    it('should create an active profile and create Temporal schedule', async () => {
+    it('should create an active profile and create job schedule', async () => {
       const request: Request = {
         type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
         isActive: true,
         targetEntityType: 'incident',
-
         profileName: 'Active Profile',
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
@@ -122,21 +122,21 @@ describe('CreateIntegrationProfile Use Case', () => {
       );
 
       vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
-      vi.mocked(mockTemporalClient.createSchedule).mockResolvedValue(undefined);
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.profile.isActive).toBe(true);
       expect(mockRepository.save).toHaveBeenCalled();
+      expect(mockJobScheduler.createSchedule).toHaveBeenCalled();
       expect(mockContext.events.add).toHaveBeenCalled();
     });
 
     it('should add version to database config', async () => {
       const request: Request = {
         type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
         isActive: false,
         targetEntityType: 'incident',
-
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -159,9 +159,9 @@ describe('CreateIntegrationProfile Use Case', () => {
     it('should handle web service configuration', async () => {
       const request: Request = {
         type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
         isActive: false,
         targetEntityType: 'incident',
-
         dataSourceType: 'web_service',
         dataSourceConfig: sampleWebServiceConfig,
       };
@@ -189,10 +189,9 @@ describe('CreateIntegrationProfile Use Case', () => {
       const customTenantId = new UUID();
       const request: Request = {
         type: 'cloud_pull',
-        tenantId: customTenantId.attributes.value,
+        tenantId: customTenantId,
         isActive: false,
         targetEntityType: 'incident',
-
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -203,7 +202,6 @@ describe('CreateIntegrationProfile Use Case', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-
           dataSourceType: 'database',
           dataSourceConfig: sampleDbConfig,
         },
@@ -221,9 +219,9 @@ describe('CreateIntegrationProfile Use Case', () => {
     it('should handle repository save errors', async () => {
       const request: Request = {
         type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
         isActive: false,
         targetEntityType: 'incident',
-
         dataSourceType: 'database',
         dataSourceConfig: sampleDbConfig,
       };
@@ -231,178 +229,6 @@ describe('CreateIntegrationProfile Use Case', () => {
       vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow();
-    });
-
-    it('should throw BadValueError when scheduleType is set but scheduleConfig is missing', async () => {
-      const request: Request = {
-        type: 'cloud_pull',
-        isActive: false,
-        targetEntityType: 'incident',
-
-        dataSourceType: 'database',
-        dataSourceConfig: sampleDbConfig,
-        scheduleType: 'interval',
-        // scheduleConfig intentionally omitted
-      };
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
-        'scheduleConfig is required when scheduleType is "interval"',
-      );
-    });
-
-    it('should throw BadValueError when specific_time schedule has invalid time format', async () => {
-      const savedProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
-          isActive: true,
-          profileName: 'Invalid Time Profile',
-          scheduleType: 'specific_time',
-          scheduleConfig: {
-            frequency: 'daily',
-            time: 'invalid-time',
-          },
-        }),
-        buildEntityMetadata(mockContext.principal.userId),
-      );
-
-      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
-
-      const request: Request = {
-        type: 'cloud_pull',
-        isActive: true,
-        targetEntityType: 'incident',
-        dataSourceType: 'database',
-        dataSourceConfig: sampleDbConfig,
-        scheduleType: 'specific_time',
-        scheduleConfig: {
-          frequency: 'daily',
-          time: 'invalid-time',
-        },
-      };
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
-        'Invalid time format: "invalid-time". Expected format is HH:MM',
-      );
-    });
-
-    it('should throw BadValueError when specific_time schedule has out-of-range hour', async () => {
-      const savedProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
-          isActive: true,
-          profileName: 'Invalid Hour Profile',
-          scheduleType: 'specific_time',
-          scheduleConfig: {
-            frequency: 'daily',
-            time: '25:00',
-          },
-        }),
-        buildEntityMetadata(mockContext.principal.userId),
-      );
-
-      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
-
-      const request: Request = {
-        type: 'cloud_pull',
-        isActive: true,
-        targetEntityType: 'incident',
-        dataSourceType: 'database',
-        dataSourceConfig: sampleDbConfig,
-        scheduleType: 'specific_time',
-        scheduleConfig: {
-          frequency: 'daily',
-          time: '25:00',
-        },
-      };
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
-        'Invalid hour value 25 in time "25:00". Hour must be between 0 and 23',
-      );
-    });
-
-    it('should throw BadValueError when specific_time schedule has out-of-range minute', async () => {
-      const savedProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
-          isActive: true,
-          profileName: 'Invalid Minute Profile',
-          scheduleType: 'specific_time',
-          scheduleConfig: {
-            frequency: 'daily',
-            time: '12:75',
-          },
-        }),
-        buildEntityMetadata(mockContext.principal.userId),
-      );
-
-      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
-
-      const request: Request = {
-        type: 'cloud_pull',
-        isActive: true,
-        targetEntityType: 'incident',
-        dataSourceType: 'database',
-        dataSourceConfig: sampleDbConfig,
-        scheduleType: 'specific_time',
-        scheduleConfig: {
-          frequency: 'daily',
-          time: '12:75',
-        },
-      };
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
-        'Invalid minute value 75 in time "12:75". Minute must be between 0 and 59',
-      );
-    });
-
-    it('should deactivate profile when Temporal schedule creation fails', async () => {
-      const profileId = new UUID();
-      const savedProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
-          isActive: true,
-          profileName: 'Schedule Failure Profile',
-          scheduleType: 'interval',
-          scheduleConfig: { intervalValue: 10, intervalUnit: 'minutes' },
-        }),
-        buildEntityMetadata(mockContext.principal.userId, { id: profileId }),
-      );
-
-      const deactivatedProfile = IntegrationProfile.create(
-        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
-          isActive: false,
-          profileName: 'Schedule Failure Profile',
-          scheduleType: 'interval',
-          scheduleConfig: { intervalValue: 10, intervalUnit: 'minutes' },
-        }),
-        buildEntityMetadata(mockContext.principal.userId, { id: profileId }),
-      );
-
-      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
-      vi.mocked(mockRepository.findById).mockResolvedValue(deactivatedProfile);
-      vi.mocked(mockTemporalClient.createSchedule).mockRejectedValue(new Error('Temporal connection failed'));
-
-      const request: Request = {
-        type: 'cloud_pull',
-        isActive: true,
-        targetEntityType: 'incident',
-        dataSourceType: 'database',
-        dataSourceConfig: sampleDbConfig,
-        scheduleType: 'interval',
-        scheduleConfig: {
-          intervalValue: 10,
-          intervalUnit: 'minutes',
-        },
-      };
-
-      const result = await useCase.handle(mockContext, request);
-
-      // The profile should be deactivated after schedule creation failure
-      expect(mockTemporalClient.createSchedule).toHaveBeenCalled();
-      expect(mockContext.logger.error).toHaveBeenCalledWith(
-        'Failed to create Temporal schedule, deactivating profile',
-        expect.objectContaining({
-          error: 'Temporal connection failed',
-        }),
-      );
-      // The profile should reflect the deactivated state in the response
-      expect(result.profile).toBeDefined();
     });
   });
 

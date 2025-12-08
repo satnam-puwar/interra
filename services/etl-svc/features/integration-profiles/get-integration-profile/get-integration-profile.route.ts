@@ -1,38 +1,46 @@
-import type { FastifyPluginCallback } from 'fastify';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
 import { Type } from '@sinclair/typebox';
 import type { ETLServiceMediator } from '@src/bootstrap';
 import { extractCtxFromRequest, tenantResolutionMiddleware } from '@intterra/http';
 import { SERVICE_NAME } from '@src/service-name';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { getIntegrationProfileResponseSchema } from '../schemas/integration-profile.schema';
+
+const paramsSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+});
 
 export interface GetIntegrationProfileRouteOptions {
   mediator: ETLServiceMediator;
 }
 
-export const getIntegrationProfileRoute: FastifyPluginCallback<GetIntegrationProfileRouteOptions> = (
+export const getIntegrationProfileRoute: FastifyPluginCallbackTypebox<GetIntegrationProfileRouteOptions> = (
   fastify,
   opts,
   done,
 ) => {
-  fastify.route({
+  const { mediator } = opts;
+
+  fastify.route<{
+    Params: typeof paramsSchema.static;
+  }>({
     method: 'GET',
     url: '/:id',
     preHandler: [tenantResolutionMiddleware],
     schema: {
-      tags: ['Integration Profiles'],
-      summary: 'Get an integration profile',
-      params: Type.Object({
-        id: Type.String({ format: 'uuid' }),
-      }),
+      params: paramsSchema,
       response: {
         200: getIntegrationProfileResponseSchema,
       },
     },
     handler: async (req, reply) => {
       const ctx = extractCtxFromRequest(req, SERVICE_NAME);
-      const result = await opts.mediator.execute('integration-profile.get' as const, ctx, {
-        id: (req.params as { id: string }).id,
+      const { id } = req.params;
+
+      const result = await mediator.execute('integration-profile.get', ctx, {
+        id: new UUID(id),
       });
+
       return reply.send(result);
     },
   });

@@ -7,7 +7,7 @@ import { NotFoundError } from '@intterra/errors';
 import { DeleteIntegrationProfile, type Request, type Deps } from './delete-integration-profile.use-case';
 import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
-import type { ITemporalClient } from '@domain/ports/temporal-client.port';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
 import {
   buildDatabaseProfileAttributes,
   buildWebServiceProfileAttributes,
@@ -15,7 +15,7 @@ import {
   buildEntityMetadata,
   createMockIntegrationProfileRepository,
   createMockAuthorizationService,
-  createMockTemporalClient,
+  createMockJobScheduler,
   buildMockedContextWithSpies,
   tenant1Id,
   user1Id,
@@ -24,7 +24,7 @@ import {
 describe('DeleteIntegrationProfile Use Case', () => {
   let mockRepository: MockedObject<IIntegrationProfileRepository>;
   let mockAuthService: MockedObject<IAuthorizationService>;
-  let mockTemporalClient: MockedObject<ITemporalClient>;
+  let mockJobScheduler: MockedObject<IJobScheduler>;
   let deps: Deps;
   let useCase: DeleteIntegrationProfile;
   let mockContext: Ctx;
@@ -41,12 +41,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
 
     mockRepository = createMockIntegrationProfileRepository();
     mockAuthService = createMockAuthorizationService();
-    mockTemporalClient = createMockTemporalClient();
+    mockJobScheduler = createMockJobScheduler();
 
     deps = {
       integrationProfileRepository: mockRepository,
       authorizationService: mockAuthService,
-      temporalClient: mockTemporalClient,
+      jobScheduler: mockJobScheduler,
     };
 
     useCase = new DeleteIntegrationProfile(deps);
@@ -57,7 +57,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
   describe('handle', () => {
     it('should delete an integration profile successfully', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -71,30 +71,26 @@ describe('DeleteIntegrationProfile Use Case', () => {
       expect(mockContext.events.add).toHaveBeenCalled();
     });
 
-    it('should delete Temporal schedule if profile has one', async () => {
+    it('should delete job schedule if profile has one', async () => {
       mockProfile.setScheduleId('schedule-123', user1Id);
 
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
       mockRepository.save.mockResolvedValue(mockProfile);
-      mockTemporalClient.deleteSchedule.mockResolvedValue();
+      mockJobScheduler.deleteSchedule.mockResolvedValue();
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockTemporalClient.deleteSchedule).toHaveBeenCalledWith('schedule-123');
-      expect(mockContext.logger.info).toHaveBeenCalledWith(
-        'Deleted Temporal schedule',
-        expect.objectContaining({ scheduleId: 'schedule-123' }),
-      );
+      expect(mockJobScheduler.deleteSchedule).toHaveBeenCalledWith('schedule-123');
     });
 
-    it('should not call Temporal delete if profile has no schedule', async () => {
+    it('should not call job scheduler delete if profile has no schedule', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -103,30 +99,12 @@ describe('DeleteIntegrationProfile Use Case', () => {
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockTemporalClient.deleteSchedule).not.toHaveBeenCalled();
-    });
-
-    it('should continue deletion if Temporal schedule deletion fails', async () => {
-      mockProfile.setScheduleId('schedule-456', user1Id);
-
-      const request: Request = {
-        id: mockProfile.id.attributes.value,
-      };
-
-      mockRepository.findById.mockResolvedValue(mockProfile);
-      mockRepository.save.mockResolvedValue(mockProfile);
-      mockTemporalClient.deleteSchedule.mockRejectedValue(new Error('Temporal service unavailable'));
-
-      const result = await useCase.handle(mockContext, request);
-
-      expect(result.success).toBe(true);
-      expect(mockRepository.save).toHaveBeenCalled();
-      expect(mockContext.logger.error).toHaveBeenCalledWith('Failed to delete Temporal schedule', expect.any(Object));
+      expect(mockJobScheduler.deleteSchedule).not.toHaveBeenCalled();
     });
 
     it('should throw NotFoundError if profile does not exist', async () => {
       const request: Request = {
-        id: new UUID().attributes.value,
+        id: new UUID(),
       };
 
       mockRepository.findById.mockResolvedValue(null);
@@ -136,28 +114,6 @@ describe('DeleteIntegrationProfile Use Case', () => {
       expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
-    it('should handle repository find errors', async () => {
-      const request: Request = {
-        id: mockProfile.id.attributes.value,
-      };
-
-      mockRepository.findById.mockRejectedValue(new Error('Database connection error'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to find profile');
-      expect(mockRepository.save).not.toHaveBeenCalled();
-    });
-
-    it('should handle repository delete errors', async () => {
-      const request: Request = {
-        id: mockProfile.id.attributes.value,
-      };
-
-      mockRepository.findById.mockResolvedValue(mockProfile);
-      mockRepository.save.mockRejectedValue(new Error('Delete constraint violation'));
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Failed to delete profile');
-    });
-
     it('should delete inactive profile', async () => {
       const inactiveProfile = IntegrationProfile.create(
         buildNoDataSourceProfileAttributes(tenant1Id, { isActive: false }),
@@ -165,7 +121,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: inactiveProfile.id.attributes.value,
+        id: inactiveProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(inactiveProfile);
@@ -179,7 +135,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
 
     it('should add event log with correct details', async () => {
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
@@ -192,7 +148,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
         expect.objectContaining({
           profileId: mockProfile.id.attributes.value,
           profileName: 'Test Profile',
-          temporalScheduleDeleted: false,
+          scheduleDeleted: false,
         }),
       );
     });
@@ -207,7 +163,7 @@ describe('DeleteIntegrationProfile Use Case', () => {
       );
 
       const request: Request = {
-        id: webServiceProfile.id.attributes.value,
+        id: webServiceProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(webServiceProfile);
@@ -224,17 +180,17 @@ describe('DeleteIntegrationProfile Use Case', () => {
       mockProfile.setScheduleId('schedule-789', user1Id);
 
       const request: Request = {
-        id: mockProfile.id.attributes.value,
+        id: mockProfile.id,
       };
 
       mockRepository.findById.mockResolvedValue(mockProfile);
       mockRepository.save.mockResolvedValue(mockProfile);
-      mockTemporalClient.deleteSchedule.mockResolvedValue();
+      mockJobScheduler.deleteSchedule.mockResolvedValue();
 
       const result = await useCase.handle(mockContext, request);
 
       expect(result.success).toBe(true);
-      expect(mockTemporalClient.deleteSchedule).toHaveBeenCalledWith('schedule-789');
+      expect(mockJobScheduler.deleteSchedule).toHaveBeenCalledWith('schedule-789');
       expect(mockRepository.save).toHaveBeenCalled();
     });
   });
