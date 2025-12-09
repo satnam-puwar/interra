@@ -154,8 +154,12 @@ app.generic('locationProcessor', {
 });
 
 // Log function registration on startup with detailed diagnostics
-const envQueueName = process.env.SB_LOCATIONS_QUEUE;
-const resolvedQueueName = envQueueName ?? '%SB_LOCATIONS_QUEUE%';
+// Validate required environment variables (fail fast if missing)
+const envQueueName = process.env.SB_LOCATIONS_QUEUE?.trim();
+if (!envQueueName || envQueueName === '') {
+  throw new ConfigurationError('SB_LOCATIONS_QUEUE must be set');
+}
+
 const sbConn = process.env.SB_CONN;
 const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
 const sbConnPreview = hasConnectionString ? `${sbConn.substring(0, 30)}...` : 'NOT SET';
@@ -164,7 +168,7 @@ logger.info(
   {
     functionName: 'locationProcessor',
     triggerType: 'serviceBusTrigger',
-    queueName: resolvedQueueName,
+    queueName: envQueueName, // Use actual resolved value for logging
     connectionName: 'SB_CONN',
     hasConnectionString,
     connectionStringPreview: sbConnPreview,
@@ -182,7 +186,7 @@ setTimeout(() => {
   logger.info(
     {
       functionName: 'locationProcessor',
-      queueName: resolvedQueueName,
+      queueName: envQueueName, // Use actual resolved value for logging
       hasConnectionString,
       timeSinceStartup: '5s',
     },
