@@ -1,4 +1,5 @@
 import type { ILocationOfInterestRepository } from '@domain/repositories';
+import { BadValueError } from '@intterra/errors';
 import type {
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
@@ -16,8 +17,6 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
-import { BadValueError } from '@intterra/errors';
-
   /**
    * Parse a POINT WKT string and create a Coordinate value object.
    *
@@ -33,7 +32,7 @@ import { BadValueError } from '@intterra/errors';
 
     const match = /^POINT\(\s*([-+]?\d+(\.\d+)?)\s+([-+]?\d+(\.\d+)?)\s*\)$/i.exec(pointPart);
     if (!match) {
-      throw new BadValueError('location', pointWkt);
+      throw new BadValueError('Invalid LOI location format. Expected POINT(lon lat) or SRID=4326;POINT(lon lat)');
     }
 
     const lon = Number(match[1]);
