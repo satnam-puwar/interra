@@ -154,12 +154,10 @@ app.generic('locationProcessor', {
 });
 
 // Log function registration on startup with detailed diagnostics
-// Validate required environment variables (fail fast if missing)
+// Note: SB_LOCATIONS_QUEUE validation happens lazily when createProximityAlertsContainer() is called
+// This allows tests to import the module without setting all environment variables upfront
 const envQueueNameRaw = process.env.SB_LOCATIONS_QUEUE;
-if (envQueueNameRaw == null || envQueueNameRaw.trim() === '') {
-  throw new ConfigurationError('SB_LOCATIONS_QUEUE must be set');
-}
-const envQueueName = envQueueNameRaw.trim();
+const envQueueName = envQueueNameRaw != null && envQueueNameRaw.trim() !== '' ? envQueueNameRaw.trim() : null;
 
 const sbConn = process.env.SB_CONN;
 const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
@@ -169,7 +167,7 @@ logger.info(
   {
     functionName: 'locationProcessor',
     triggerType: 'serviceBusTrigger',
-    queueName: envQueueName, // Use actual resolved value for logging
+    queueName: envQueueName ?? '%SB_LOCATIONS_QUEUE%', // Show placeholder if not set (tests)
     connectionName: 'SB_CONN',
     hasConnectionString,
     allEnvVars: {
