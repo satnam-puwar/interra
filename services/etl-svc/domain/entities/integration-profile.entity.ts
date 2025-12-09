@@ -156,14 +156,14 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
     // Build schedule union and validate if both are provided
     let scheduleUnion: ScheduleUnion = {};
-     if (input.scheduleType !== undefined || input.scheduleConfig !== undefined) {
-       // Ensure both are provided together
-       if (input.scheduleType === undefined || input.scheduleConfig === undefined) {
-         throw new BadValueError('Both scheduleType and scheduleConfig must be provided together');
-       }
-       IntegrationProfile.validateScheduleConfig(input.scheduleType, input.scheduleConfig);
-       scheduleUnion = { scheduleType: input.scheduleType, scheduleConfig: input.scheduleConfig };
-     }
+    if (input.scheduleType !== undefined || input.scheduleConfig !== undefined) {
+      // Ensure both are provided together
+      if (input.scheduleType === undefined || input.scheduleConfig === undefined) {
+        throw new BadValueError('Both scheduleType and scheduleConfig must be provided together');
+      }
+      IntegrationProfile.validateScheduleConfig(input.scheduleType, input.scheduleConfig);
+      scheduleUnion = { scheduleType: input.scheduleType, scheduleConfig: input.scheduleConfig };
+    }
 
     // Validate data source configuration
     const dataSourceUnion = IntegrationProfile.validateAndBuildDataSource(input.dataSourceType, input.dataSourceConfig);
