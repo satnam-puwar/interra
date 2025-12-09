@@ -10,13 +10,9 @@ import type { ETLServiceDIContainer } from './bootstrap';
 import { buildServer } from '@adapters/http/server';
 import { createTemporalWorker, runTemporalWorker } from '@adapters/worker/worker';
 import { SERVICE_NAME } from './service-name';
-import { createTypeBoxValidators } from './validation/create-typebox-validators';
 
 // Load .env from the service directory
 loadDotenv({ path: resolve(__dirname, '.env') });
-
-// Register TypeBox format validators (used by entity validation)
-createTypeBoxValidators();
 
 const logger = pino({
   name: SERVICE_NAME,
