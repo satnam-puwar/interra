@@ -163,8 +163,8 @@ const envQueueName = envQueueNameRaw.trim();
 
 const sbConn = process.env.SB_CONN;
 const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
-const sbConnPreview = hasConnectionString ? `${sbConn.substring(0, 30)}...` : 'NOT SET';
 
+// Do NOT log any fragments of the connection string. Only expose a presence indicator.
 logger.info(
   {
     functionName: 'locationProcessor',
@@ -172,7 +172,6 @@ logger.info(
     queueName: envQueueName, // Use actual resolved value for logging
     connectionName: 'SB_CONN',
     hasConnectionString,
-    connectionStringPreview: sbConnPreview,
     allEnvVars: {
       SB_LOCATIONS_QUEUE: envQueueName,
       SB_CONN: hasConnectionString ? 'SET (hidden)' : 'NOT SET',
