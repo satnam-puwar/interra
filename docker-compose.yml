@@ -638,7 +638,7 @@ services:
 
   notification-svc-api:
     container_name: horizon-platform-notification-svc-api
-    image: node:22-alpine
+    image: node:24-alpine
     profiles: ["notification"]
     working_dir: /app
     environment:

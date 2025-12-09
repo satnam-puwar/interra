@@ -17,11 +17,6 @@ export interface EnvironmentVariables {
   CASBIN_IGNORE_AUTHORIZATION?: string;
   CASBIN_REDIS?: string;
 
-  // Azure Service Bus
-  AZURE_SERVICE_BUS_CONNECTION_STRING?: string;
-  SERVICE_BUS_NOTIFICATION_EVENTS_QUEUE?: string;
-  SERVICE_BUS_DISPATCHER_QUEUE?: string;
-
   // Event Log Publisher
   EVENT_LOG_SERVICE_BUS_CONNECTION_STRING?: string;
   EVENT_LOG_TOPIC_NAME?: string;
@@ -51,12 +46,6 @@ export type AuthorizationConfiguration = {
   casbinRedis?: string | undefined;
 };
 
-export type ServiceBusConfiguration = {
-  connectionString?: string | undefined;
-  notificationEventsTopic: string;
-  dispatcherQueue: string;
-};
-
 export type CorsConfiguration = {
   allowedOrigins: string[];
 };
@@ -70,7 +59,6 @@ export interface ServiceConfig {
   db: DatabaseConfiguration;
   jwt: JwtConfiguration;
   auth: AuthorizationConfiguration;
-  serviceBus: ServiceBusConfiguration;
   cors: CorsConfiguration;
   logging: LoggingConfiguration;
   openApi: IntterraOpenAPIOptions;
@@ -127,11 +115,6 @@ export function loadEnvironment(): ServiceConfig {
     auth: {
       casbinIgnoreAuthorization,
       casbinRedis: env.CASBIN_REDIS?.trim(),
-    },
-    serviceBus: {
-      connectionString: env.AZURE_SERVICE_BUS_CONNECTION_STRING?.trim(),
-      notificationEventsTopic: env.SERVICE_BUS_NOTIFICATION_EVENTS_QUEUE?.trim() ?? 'notification',
-      dispatcherQueue: env.SERVICE_BUS_DISPATCHER_QUEUE?.trim() ?? 'notification-dispatcher',
     },
     cors: {
       allowedOrigins,

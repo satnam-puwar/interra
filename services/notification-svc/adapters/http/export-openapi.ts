@@ -89,11 +89,6 @@ function createServiceConfigStub(): ServiceConfig {
       casbinIgnoreAuthorization: false,
       casbinRedis: undefined,
     },
-    serviceBus: {
-      connectionString: undefined,
-      notificationEventsTopic: 'notification',
-      dispatcherQueue: 'notification-dispatcher',
-    },
     cors: {
       allowedOrigins: [],
     },

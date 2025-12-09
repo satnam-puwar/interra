@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -22,7 +22,7 @@ RUN NODE_ENV=development pnpm install
 RUN pnpm run build:notification-svc
 
 # Stage 2: Runtime
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 
 # Expose default port
 EXPOSE 3007

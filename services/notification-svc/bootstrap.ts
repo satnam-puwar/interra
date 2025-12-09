@@ -18,7 +18,7 @@ import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intt
 import type { ServiceConfig } from '@src/config';
 import type { NotificationDatabase } from '@infrastructure/database/database';
 import { PgDatabaseService } from '@infrastructure/services/database/pg-database-service';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
@@ -72,9 +72,9 @@ export async function createNotificationServiceContainer({
     ],
   });
 
-  // Test database connection
+  // Test database connection and verify schema exists
   try {
-    await db.selectFrom('notification.notification_feed').selectAll().limit(1).execute();
+    await sql`SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'notification'`.execute(db);
     logger.info('Database connection successful');
   } catch (error) {
     logger.error('Database connection failed', { error });

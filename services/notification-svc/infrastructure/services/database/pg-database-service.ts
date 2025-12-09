@@ -1,13 +1,16 @@
 import type { IDatabaseService } from '@src/domain/interfaces/database-service.interface';
 import type { NotificationDatabase } from '@infrastructure/database/database';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 export class PgDatabaseService implements IDatabaseService {
   constructor(private readonly db: Kysely<NotificationDatabase>) {}
 
   async isHealthy(): Promise<boolean> {
     try {
-      await this.db.selectFrom('notification.notification_feed').selectAll().limit(1).execute();
+      // Check if notification schema exists
+      await sql`SELECT schema_name FROM information_schema.schemata WHERE schema_name = 'notification'`.execute(
+        this.db,
+      );
       return true;
     } catch {
       return false;

@@ -542,12 +542,6 @@ importers:
 
   services/notification-svc:
     dependencies:
-      '@azure/identity':
-        specifier: ^4.4.1
-        version: 4.13.0
-      '@azure/service-bus':
-        specifier: ^7.9.4
-        version: 7.9.5
       '@fastify/cors':
         specifier: ^11.1.0
         version: 11.1.0
@@ -573,17 +567,17 @@ importers:
         specifier: workspace:*
         version: link:../../lib/shared-domain
       '@sinclair/typebox':
-        specifier: ^0.34.40
+        specifier: ^0.34.41
         version: 0.34.41
       dotenv:
-        specifier: ^17.2.1
-        version: 17.2.1
+        specifier: ^17.2.3
+        version: 17.2.3
       fastify:
-        specifier: ^5.5.0
-        version: 5.6.0
+        specifier: ^5.6.2
+        version: 5.6.2
       kysely:
-        specifier: ^0.28.5
-        version: 0.28.5
+        specifier: ^0.28.8
+        version: 0.28.8
       pg:
         specifier: ^8.16.3
         version: 8.16.3
@@ -2136,6 +2130,10 @@ packages:
 
   '@types/dockerode@3.3.47':
     resolution: {integrity: sha512-ShM1mz7rCjdssXt7Xz0u1/R2BJC7piWa3SJpUBiVjCf2A3XNn4cP6pUVaD8bLanpPVVn4IKzJuw3dOvkJ8IbYw==}
+
+  '@types/dotenv@8.2.3':
+    resolution: {integrity: sha512-g2FXjlDX/cYuc5CiQvyU/6kkbP1JtmGzh0obW50zD7OKeILVL0NSpPWLXVfqoAGQjom2/SLLx9zHq0KXvD6mbw==}
+    deprecated: This is a stub types definition. dotenv provides its own type definitions, so you do not need this installed.
 
   '@types/eslint-scope@3.7.7':
     resolution: {integrity: sha512-MzMFlSLBqNF2gcHWO0G1vP/YQyfvrxZ0bF+u7mzUdZ1/xK4A4sru+nraZz5i3iEIk1l1uyicaDVTB4QbbEkAYg==}
@@ -6704,6 +6702,10 @@ snapshots:
       '@types/docker-modem': 3.0.6
       '@types/node': 24.10.1
       '@types/ssh2': 1.15.5
+
+  '@types/dotenv@8.2.3':
+    dependencies:
+      dotenv: 17.2.3
 
   '@types/eslint-scope@3.7.7':
     dependencies:

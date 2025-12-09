@@ -13,8 +13,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@azure/identity": "^4.4.1",
-    "@azure/service-bus": "^7.9.4",
     "@fastify/cors": "^11.1.0",
     "@fastify/multipart": "^9.1.0",
     "@intterra/authz": "workspace:*",
@@ -23,10 +21,10 @@
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
-    "@sinclair/typebox": "^0.34.40",
-    "dotenv": "^17.2.1",
-    "fastify": "^5.5.0",
-    "kysely": "^0.28.5",
+    "@sinclair/typebox": "^0.34.41",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "kysely": "^0.28.8",
     "pg": "^8.16.3",
     "pino": "^9.5.0"
   },

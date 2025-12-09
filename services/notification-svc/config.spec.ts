@@ -155,46 +155,6 @@ describe('Configuration', () => {
       });
     });
 
-    describe('Service Bus Configuration', () => {
-      beforeEach(() => {
-        vi.stubEnv('JWT_SECRET', 'test-secret');
-        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
-      });
-
-      it('should parse Azure Service Bus connection string when provided', () => {
-        vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'Endpoint=sb://test.servicebus.windows.net/');
-        const config = loadEnvironment();
-        expect(config.serviceBus.connectionString).toBe('Endpoint=sb://test.servicebus.windows.net/');
-      });
-
-      it('should leave connectionString undefined when not set', () => {
-        const config = loadEnvironment();
-        expect(config.serviceBus.connectionString).toBeUndefined();
-      });
-
-      it('should use default notificationEventsTopic when not set', () => {
-        const config = loadEnvironment();
-        expect(config.serviceBus.notificationEventsTopic).toBe('notification');
-      });
-
-      it('should parse notificationEventsTopic when provided', () => {
-        vi.stubEnv('SERVICE_BUS_NOTIFICATION_EVENTS_QUEUE', 'custom-notification-topic');
-        const config = loadEnvironment();
-        expect(config.serviceBus.notificationEventsTopic).toBe('custom-notification-topic');
-      });
-
-      it('should use default dispatcherQueue when not set', () => {
-        const config = loadEnvironment();
-        expect(config.serviceBus.dispatcherQueue).toBe('notification-dispatcher');
-      });
-
-      it('should parse dispatcherQueue when provided', () => {
-        vi.stubEnv('SERVICE_BUS_DISPATCHER_QUEUE', 'custom-dispatcher-queue');
-        const config = loadEnvironment();
-        expect(config.serviceBus.dispatcherQueue).toBe('custom-dispatcher-queue');
-      });
-    });
-
     describe('CORS Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
@@ -281,9 +241,6 @@ describe('Configuration', () => {
         vi.stubEnv('JWT_SECRET', 'super-secret-key');
         vi.stubEnv('CASBIN_IGNORE_AUTHORIZATION', 'false');
         vi.stubEnv('CASBIN_REDIS', 'redis://localhost:6379');
-        vi.stubEnv('AZURE_SERVICE_BUS_CONNECTION_STRING', 'Endpoint=sb://test.servicebus.windows.net/');
-        vi.stubEnv('SERVICE_BUS_NOTIFICATION_EVENTS_QUEUE', 'notification-events');
-        vi.stubEnv('SERVICE_BUS_DISPATCHER_QUEUE', 'dispatcher-queue');
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
         vi.stubEnv('LOG_LEVEL', 'debug');
         vi.stubEnv('OPEN_API_INFO_VERSION', '2.5.0');
@@ -303,11 +260,6 @@ describe('Configuration', () => {
         expect(config.auth).toEqual({
           casbinIgnoreAuthorization: false,
           casbinRedis: 'redis://localhost:6379',
-        });
-        expect(config.serviceBus).toEqual({
-          connectionString: 'Endpoint=sb://test.servicebus.windows.net/',
-          notificationEventsTopic: 'notification-events',
-          dispatcherQueue: 'dispatcher-queue',
         });
         expect(config.cors).toEqual({
           allowedOrigins: ['http://localhost:3000', 'https://example.com'],
