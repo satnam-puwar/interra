@@ -540,6 +540,51 @@ importers:
         specifier: ^7.0.4
         version: 7.0.4
 
+  services/notification-svc:
+    dependencies:
+      '@fastify/cors':
+        specifier: ^11.1.0
+        version: 11.1.0
+      '@fastify/multipart':
+        specifier: ^9.1.0
+        version: 9.3.0
+      '@intterra/authz':
+        specifier: workspace:*
+        version: link:../../lib/authz
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../../lib/errors
+      '@intterra/event-log':
+        specifier: workspace:*
+        version: link:../../lib/event-log
+      '@intterra/http':
+        specifier: workspace:*
+        version: link:../../lib/http
+      '@intterra/mediator':
+        specifier: workspace:*
+        version: link:../../lib/mediator
+      '@intterra/shared-domain':
+        specifier: workspace:*
+        version: link:../../lib/shared-domain
+      '@sinclair/typebox':
+        specifier: ^0.34.41
+        version: 0.34.41
+      dotenv:
+        specifier: ^17.2.3
+        version: 17.2.3
+      fastify:
+        specifier: ^5.6.2
+        version: 5.6.2
+      kysely:
+        specifier: ^0.28.8
+        version: 0.28.8
+      pg:
+        specifier: ^8.16.3
+        version: 8.16.3
+      pino:
+        specifier: ^9.5.0
+        version: 9.7.0
+
   services/proximity-alerts:
     dependencies:
       '@azure/functions':

@@ -1,0 +1,33 @@
+{
+  "name": "@intterra/notification-svc",
+  "version": "1.0.0",
+  "description": "Notification Service - Multi-channel notification management",
+  "main": "index.js",
+  "scripts": {
+    "test": "vitest --config vitest.config.ts --run",
+    "test:watch": "vitest --config vitest.config.ts --watch",
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@fastify/cors": "^11.1.0",
+    "@fastify/multipart": "^9.1.0",
+    "@intterra/authz": "workspace:*",
+    "@intterra/errors": "workspace:*",
+    "@intterra/event-log": "workspace:*",
+    "@intterra/http": "workspace:*",
+    "@intterra/mediator": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@sinclair/typebox": "^0.34.41",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "kysely": "^0.28.8",
+    "pg": "^8.16.3",
+    "pino": "^9.5.0"
+  },
+  "devDependencies": {
+  }
+}
