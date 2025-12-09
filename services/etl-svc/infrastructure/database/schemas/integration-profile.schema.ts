@@ -26,9 +26,6 @@ export interface IntegrationProfilesTable extends EntityTable {
   /** Target entity type where synced entities should be transformed to */
   targetEntityType: 'incident' | null;
 
-  /** Whether to batch entities during ETL processing */
-  shouldBatchEntities: boolean;
-
   // ===== Cloud Pull Configuration =====
 
   /** Human-readable name for the integration profile */

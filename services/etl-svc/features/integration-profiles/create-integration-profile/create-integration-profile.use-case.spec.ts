@@ -1,0 +1,240 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import type { MockedObject } from 'vitest';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { Ctx } from '@intterra/event-log';
+import type { IAuthorizationService } from '@intterra/authz';
+import { CreateIntegrationProfile, type Request, type Deps } from './create-integration-profile.use-case';
+import { IntegrationProfile } from '../../../domain/entities/integration-profile.entity';
+import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
+import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
+import {
+  buildDatabaseProfileAttributes,
+  buildWebServiceProfileAttributes,
+  buildEntityMetadata,
+  sampleDbConfig,
+  sampleWebServiceConfig,
+  sampleScheduleConfig,
+  createMockIntegrationProfileRepository,
+  createMockAuthorizationService,
+  createMockJobScheduler,
+  buildMockedContextWithSpies,
+} from '@tests/fixtures';
+
+describe('CreateIntegrationProfile Use Case', () => {
+  let mockRepository: MockedObject<IIntegrationProfileRepository>;
+  let mockAuthService: MockedObject<IAuthorizationService>;
+  let mockJobScheduler: MockedObject<IJobScheduler>;
+  let deps: Deps;
+  let useCase: CreateIntegrationProfile;
+  let mockContext: Ctx;
+
+  beforeEach(() => {
+    mockRepository = createMockIntegrationProfileRepository();
+    mockAuthService = createMockAuthorizationService();
+    mockJobScheduler = createMockJobScheduler();
+
+    deps = {
+      integrationProfileRepository: mockRepository,
+      authorizationService: mockAuthService,
+      jobScheduler: mockJobScheduler,
+    };
+
+    useCase = new CreateIntegrationProfile(deps);
+
+    mockContext = buildMockedContextWithSpies();
+  });
+
+  describe('handle', () => {
+    it('should create an inactive integration profile successfully', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
+        isActive: false,
+        targetEntityType: 'incident',
+        profileName: 'Test Profile',
+        dataSourceType: 'database',
+        dataSourceConfig: {
+          host: 'localhost',
+          port: 5432,
+          database: 'test_db',
+          username: 'test_user',
+          password: 'test_password',
+          dbType: 'postgresql',
+          query: 'SELECT * FROM incidents',
+        },
+        scheduleType: 'interval',
+        scheduleConfig: {
+          intervalValue: 5,
+          intervalUnit: 'minutes',
+        },
+      };
+
+      const savedProfile = IntegrationProfile.create(
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
+          isActive: false,
+          profileName: 'Test Profile',
+          scheduleType: 'interval',
+          scheduleConfig: sampleScheduleConfig,
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
+      );
+
+      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile).toBeDefined();
+      expect(result.profile.type).toBe('cloud_pull');
+      expect(result.profile.isActive).toBe(false);
+      expect(result.profile.profileName).toBe('Test Profile');
+      expect(mockRepository.save).toHaveBeenCalledTimes(1);
+      expect(mockJobScheduler.createSchedule).not.toHaveBeenCalled();
+      expect(mockContext.events.add).toHaveBeenCalled();
+    });
+
+    it('should create an active profile and create job schedule', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
+        isActive: true,
+        targetEntityType: 'incident',
+        profileName: 'Active Profile',
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
+        scheduleType: 'interval',
+        scheduleConfig: {
+          intervalValue: 10,
+          intervalUnit: 'minutes',
+        },
+      };
+
+      const profileId = new UUID();
+      const savedProfile = IntegrationProfile.create(
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
+          isActive: true,
+          profileName: 'Active Profile',
+          scheduleType: 'interval',
+          scheduleConfig: { intervalValue: 10, intervalUnit: 'minutes' },
+          workflowId: `workflow-${profileId.attributes.value}`,
+          scheduleId: `schedule-${profileId.attributes.value}`,
+        }),
+        buildEntityMetadata(mockContext.principal.userId, { id: profileId }),
+      );
+
+      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile.isActive).toBe(true);
+      expect(mockRepository.save).toHaveBeenCalled();
+      expect(mockJobScheduler.createSchedule).toHaveBeenCalled();
+      expect(mockContext.events.add).toHaveBeenCalled();
+    });
+
+    it('should add version to database config', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
+        isActive: false,
+        targetEntityType: 'incident',
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
+      };
+
+      const savedProfile = IntegrationProfile.create(
+        buildDatabaseProfileAttributes(mockContext.resolvedTenantId, {
+          isActive: false,
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
+      );
+
+      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect(mockRepository.save).toHaveBeenCalled();
+    });
+
+    it('should handle web service configuration', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
+        isActive: false,
+        targetEntityType: 'incident',
+        dataSourceType: 'web_service',
+        dataSourceConfig: sampleWebServiceConfig,
+      };
+
+      const savedProfile = IntegrationProfile.create(
+        buildWebServiceProfileAttributes(mockContext.resolvedTenantId, {
+          isActive: false,
+        }),
+        buildEntityMetadata(mockContext.principal.userId),
+      );
+
+      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile.dataSourceType).toBe('web_service');
+      expect(result.profile.dataSourceConfig).toBeDefined();
+      expect((result.profile.dataSourceConfig as typeof sampleWebServiceConfig).endpointUrl).toBe(
+        'https://api.example.com/data',
+      );
+      expect(mockRepository.save).toHaveBeenCalled();
+    });
+
+    it('should use custom tenant ID if provided', async () => {
+      const customTenantId = new UUID();
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: customTenantId,
+        isActive: false,
+        targetEntityType: 'incident',
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
+      };
+
+      const savedProfile = IntegrationProfile.create(
+        {
+          tenantId: customTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: sampleDbConfig,
+        },
+        buildEntityMetadata(mockContext.principal.userId),
+      );
+
+      vi.mocked(mockRepository.save).mockResolvedValue(savedProfile);
+
+      const result = await useCase.handle(mockContext, request);
+
+      expect(result.profile.tenantId).toBe(customTenantId.attributes.value);
+      expect(mockRepository.save).toHaveBeenCalled();
+    });
+
+    it('should handle repository save errors', async () => {
+      const request: Request = {
+        type: 'cloud_pull',
+        tenantId: mockContext.resolvedTenantId,
+        isActive: false,
+        targetEntityType: 'incident',
+        dataSourceType: 'database',
+        dataSourceConfig: sampleDbConfig,
+      };
+
+      vi.mocked(mockRepository.save).mockRejectedValue(new Error('Database error'));
+
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow();
+    });
+  });
+
+  describe('use case key', () => {
+    it('should have the correct key', () => {
+      expect(useCase.key).toBe('integration-profile.create');
+    });
+  });
+});
