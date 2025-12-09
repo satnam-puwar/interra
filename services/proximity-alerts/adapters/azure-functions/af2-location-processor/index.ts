@@ -155,10 +155,11 @@ app.generic('locationProcessor', {
 
 // Log function registration on startup with detailed diagnostics
 // Validate required environment variables (fail fast if missing)
-const envQueueName = process.env.SB_LOCATIONS_QUEUE?.trim();
-if (!envQueueName || envQueueName === '') {
+const envQueueNameRaw = process.env.SB_LOCATIONS_QUEUE;
+if (envQueueNameRaw == null || envQueueNameRaw.trim() === '') {
   throw new ConfigurationError('SB_LOCATIONS_QUEUE must be set');
 }
+const envQueueName = envQueueNameRaw.trim();
 
 const sbConn = process.env.SB_CONN;
 const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
