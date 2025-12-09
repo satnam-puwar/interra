@@ -1,5 +1,4 @@
 import type { ILocationOfInterestRepository } from '@domain/repositories';
-import { BadValueError } from '@intterra/errors';
 import type {
   CreateLocationOfInterestPayload,
   UpdateLocationOfInterestPayload,
@@ -17,35 +16,10 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     this._client = client;
   }
 
-  /**
-   * Parse a POINT WKT string and create a Coordinate value object.
-   *
-   * Supports both:
-   * - "POINT(lon lat)"
-   * - "SRID=4326;POINT(lon lat)"
-   */
-  private static parseWktToCoordinate(pointWkt: string): Coordinate {
-    const trimmed = pointWkt.trim();
-    const pointPart = trimmed.toUpperCase().startsWith('SRID=')
-      ? trimmed.substring(trimmed.toUpperCase().indexOf('POINT'))
-      : trimmed;
-
-    const match = /^POINT\(\s*([-+]?\d+(\.\d+)?)\s+([-+]?\d+(\.\d+)?)\s*\)$/i.exec(pointPart);
-    if (!match) {
-      throw new BadValueError('Invalid LOI location format. Expected POINT(lon lat) or SRID=4326;POINT(lon lat)');
-    }
-
-    const lon = Number(match[1]);
-    const lat = Number(match[3]);
-
-    // Coordinate constructor will validate the values
-    return new Coordinate({ wkid: 4326, coordinate: { lat, lon } });
-  }
-
   async create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest> {
     const userIdValue = loi.userId.attributes.value;
     const actorIdValue = actorId.attributes.value;
-    const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(loi.location);
+    const coordinate = Coordinate.fromWkt(loi.location);
     const locationValue = sql<string>`
       ST_SetSRID(
         ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
@@ -119,7 +93,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
     if (updates.location !== undefined && updates.location !== null) {
-      const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(updates.location);
+      const coordinate = Coordinate.fromWkt(updates.location);
       updateData.location = sql<string>`
         ST_SetSRID(
           ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
@@ -172,7 +146,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     pointWkt: string,
     maxDistanceMeters: number,
   ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>> {
-    const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(pointWkt);
+    const coordinate = Coordinate.fromWkt(pointWkt);
 
     const rows = await this._client
       .selectFrom('proximity.locations_of_interest as loi')
