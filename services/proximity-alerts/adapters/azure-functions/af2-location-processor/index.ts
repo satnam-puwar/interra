@@ -181,19 +181,6 @@ logger.info(
   'Azure Function registered - Service Bus trigger configuration',
 );
 
-// Additional diagnostic: Log after a short delay to see if trigger connects
-setTimeout(() => {
-  logger.info(
-    {
-      functionName: 'locationProcessor',
-      queueName: envQueueName, // Use actual resolved value for logging
-      hasConnectionString,
-      timeSinceStartup: '5s',
-    },
-    'Service Bus trigger diagnostic check (5s after startup)',
-  );
-}, 5000);
-
 // Cleanup on process termination (Azure Functions may not always invoke this)
 process.on('SIGTERM', async () => {
   logger.info('SIGTERM received, disposing container...');
