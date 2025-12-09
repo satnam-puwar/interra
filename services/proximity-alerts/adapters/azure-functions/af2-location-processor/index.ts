@@ -15,12 +15,16 @@ import { locationEventSchema } from '@adapters/events/schemas/location-event.sch
 import { TypeCompiler } from '@sinclair/typebox/compiler';
 import { FormatRegistry } from '@sinclair/typebox';
 import { validate as validateUuid } from 'uuid';
+import { getEnvironment } from '@infrastructure/config/environment';
 
 // Register UUID format validator for TypeBox (required for format: 'uuid' validation)
 FormatRegistry.Set('uuid', validateUuid);
 
+// Get validated configuration at module initialization
+const env = getEnvironment();
+
 const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
+  level: env.logLevel,
   base: { service: 'proximity-alerts-af2' },
 });
 
@@ -128,11 +132,12 @@ export const processLocationEventsHandler = async (events: unknown[], context: I
 };
 
 // Define a Service Bus queue trigger using the v4 code-first generic interface so tests don't require app.serviceBusQueue()
+// Use the validated environment variable value
 const sbTrigger = trigger.generic({
   type: 'serviceBusTrigger',
   name: 'events',
   direction: 'in',
-  queueName: '%SB_LOCATIONS_QUEUE%',
+  queueName: env.locationsServiceBusQueueName,
   connection: 'SB_CONN',
 });
 
@@ -154,26 +159,21 @@ app.generic('locationProcessor', {
 });
 
 // Log function registration on startup with detailed diagnostics
-// Note: SB_LOCATIONS_QUEUE validation happens lazily when createProximityAlertsContainer() is called
-// This allows tests to import the module without setting all environment variables upfront
-const envQueueNameRaw = process.env.SB_LOCATIONS_QUEUE;
-const envQueueName = envQueueNameRaw != null && envQueueNameRaw.trim() !== '' ? envQueueNameRaw.trim() : null;
-
-const sbConn = process.env.SB_CONN;
-const hasConnectionString = typeof sbConn === 'string' && sbConn.length > 0;
+// Configuration is validated via getEnvironment() which ensures required values are set
+const hasConnectionString = typeof env.serviceBusConnectionString === 'string' && env.serviceBusConnectionString.length > 0;
 
 // Do NOT log any fragments of the connection string. Only expose a presence indicator.
 logger.info(
   {
     functionName: 'locationProcessor',
     triggerType: 'serviceBusTrigger',
-    queueName: envQueueName ?? '%SB_LOCATIONS_QUEUE%', // Show placeholder if not set (tests)
+    queueName: env.locationsServiceBusQueueName,
     connectionName: 'SB_CONN',
     hasConnectionString,
     allEnvVars: {
-      SB_LOCATIONS_QUEUE: envQueueName,
+      SB_LOCATIONS_QUEUE: env.locationsServiceBusQueueName,
       SB_CONN: hasConnectionString ? 'SET (hidden)' : 'NOT SET',
-      SB_NOTIFICATIONS_QUEUE: process.env.SB_NOTIFICATIONS_QUEUE ?? null,
+      SB_NOTIFICATIONS_QUEUE: env.notificationServiceBusQueueName,
     },
   },
   'Azure Function registered - Service Bus trigger configuration',
