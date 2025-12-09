@@ -199,13 +199,13 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
   private static mapSortField(field: string): string {
     const fieldMap: Record<string, string> = {
       username: 'u.username',
-      firstName: 'u.firstName',
-      lastName: 'u.lastName',
+      firstName: 'u.first_name',
+      lastName: 'u.last_name',
       email: 'u.email',
-      phoneNumber: 'u.phoneNumber',
-      createdAt: 'u.createdAt',
-      updatedAt: 'u.updatedAt',
-      isActive: 'u.isActive',
+      phoneNumber: 'u.phone_number',
+      createdAt: 'u.created_at',
+      updatedAt: 'u.updated_at',
+      isActive: 'u.is_active',
     };
     return fieldMap[field] || 'u.username';
   }
