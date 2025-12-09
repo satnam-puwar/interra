@@ -1,5 +1,6 @@
 import {
   IntegrationProfile,
+  type IntegrationProfileCreateInput,
   type DatabaseConfig,
   type WebServiceConfig,
   type ScheduleConfig,
@@ -50,13 +51,25 @@ describe('PgIntegrationProfileRepository', () => {
     repository = new PgIntegrationProfileRepository(db, encryptionKey);
   });
 
-  function createBasicProfile(overrides?: Partial<IntegrationProfile['attributes']>): IntegrationProfile {
+  const defaultDatabaseConfig: DatabaseConfig = {
+    dbType: 'postgresql',
+    host: 'localhost',
+    port: 5432,
+    database: 'test_db',
+    username: 'test_user',
+    password: 'test_password',
+    query: 'SELECT * FROM incidents',
+  };
+
+  function createBasicProfile(overrides?: Partial<IntegrationProfileCreateInput>): IntegrationProfile {
     return IntegrationProfile.create(
       {
         tenantId: testTenantId,
         type: 'cloud_pull',
         isActive: false,
         targetEntityType: 'incident',
+        dataSourceType: 'database',
+        dataSourceConfig: defaultDatabaseConfig,
         ...overrides,
       },
       {

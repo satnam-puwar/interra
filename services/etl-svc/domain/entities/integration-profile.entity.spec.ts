@@ -34,6 +34,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -92,6 +94,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -122,6 +126,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -148,6 +154,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -179,6 +187,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -206,6 +216,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -233,6 +245,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -265,6 +279,8 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
         },
         {
           id: new UUID(),
@@ -276,10 +292,15 @@ describe('IntegrationProfile Entity', () => {
         },
       );
 
-      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: mockDatabaseConfig }, mockUserId);
+      const newDbConfig: DatabaseConfig = {
+        ...mockDatabaseConfig,
+        query: 'SELECT * FROM updated_incidents',
+      };
+
+      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: newDbConfig }, mockUserId);
 
       expect(profile.attributes.dataSourceType).toBe('database');
-      expect(profile.attributes.dataSourceConfig).toEqual(mockDatabaseConfig);
+      expect(profile.attributes.dataSourceConfig).toEqual(newDbConfig);
       expect(profile.updatedBy).toBe(mockUserId);
     });
 
@@ -365,6 +386,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -394,6 +417,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -426,6 +451,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -455,6 +482,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -487,6 +516,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -520,6 +551,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -559,6 +592,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),
@@ -600,6 +635,8 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
+            dataSourceType: 'database',
+            dataSourceConfig: mockDatabaseConfig,
           },
           {
             id: new UUID(),

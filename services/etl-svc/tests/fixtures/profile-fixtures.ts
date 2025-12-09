@@ -7,7 +7,7 @@
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import type {
-  IntegrationProfileAttributes,
+  IntegrationProfileCreateInput,
   DatabaseConfig,
   WebServiceConfig,
   ESRIConfig,
@@ -216,66 +216,51 @@ function buildScheduleUnion(overrides: AttributeOverrides): object {
 export function buildDatabaseProfileAttributes(
   tenantId: UUID,
   overrides: AttributeOverrides = {},
-): IntegrationProfileAttributes {
-  const baseAttributes = {
+): IntegrationProfileCreateInput {
+  const scheduleUnion = buildScheduleUnion(overrides);
+  return {
     tenantId,
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
     profileName: overrides.profileName ?? 'Test Database Profile',
-    workflowId: overrides.workflowId,
-    scheduleId: overrides.scheduleId,
-  };
-
-  return {
-    ...baseAttributes,
-    ...buildScheduleUnion(overrides),
     dataSourceType: 'database' as const,
     dataSourceConfig: sampleDbConfig,
+    ...scheduleUnion,
   };
 }
 
 export function buildWebServiceProfileAttributes(
   tenantId: UUID,
   overrides: AttributeOverrides = {},
-): IntegrationProfileAttributes {
-  const baseAttributes = {
+): IntegrationProfileCreateInput {
+  const scheduleUnion = buildScheduleUnion(overrides);
+  return {
     tenantId,
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
     profileName: overrides.profileName ?? 'Test Web Service Profile',
-    workflowId: overrides.workflowId,
-    scheduleId: overrides.scheduleId,
-  };
-
-  return {
-    ...baseAttributes,
-    ...buildScheduleUnion(overrides),
     dataSourceType: 'web_service' as const,
     dataSourceConfig: sampleWebServiceConfig,
+    ...scheduleUnion,
   };
 }
 
 export function buildEsriProfileAttributes(
   tenantId: UUID,
   overrides: AttributeOverrides = {},
-): IntegrationProfileAttributes {
-  const baseAttributes = {
+): IntegrationProfileCreateInput {
+  const scheduleUnion = buildScheduleUnion(overrides);
+  return {
     tenantId,
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
     profileName: overrides.profileName ?? 'Test ESRI Profile',
-    workflowId: overrides.workflowId,
-    scheduleId: overrides.scheduleId,
-  };
-
-  return {
-    ...baseAttributes,
-    ...buildScheduleUnion(overrides),
     dataSourceType: 'esri_service' as const,
     dataSourceConfig: sampleEsriConfig,
+    ...scheduleUnion,
   };
 }
 
@@ -283,42 +268,17 @@ export function buildFileLocationProfileAttributes(
   tenantId: UUID,
   overrides: AttributeOverrides = {},
   fileConfig: FileLocationConfig = sampleSftpConfig,
-): IntegrationProfileAttributes {
-  const baseAttributes = {
+): IntegrationProfileCreateInput {
+  const scheduleUnion = buildScheduleUnion(overrides);
+  return {
     tenantId,
     type: 'cloud_pull' as const,
     isActive: overrides.isActive ?? true,
     targetEntityType: overrides.targetEntityType ?? ('incident' as const),
     profileName: overrides.profileName ?? 'Test File Location Profile',
-    workflowId: overrides.workflowId,
-    scheduleId: overrides.scheduleId,
-  };
-
-  return {
-    ...baseAttributes,
-    ...buildScheduleUnion(overrides),
     dataSourceType: 'file_location' as const,
     dataSourceConfig: fileConfig,
-  };
-}
-
-export function buildNoDataSourceProfileAttributes(
-  tenantId: UUID,
-  overrides: AttributeOverrides = {},
-): IntegrationProfileAttributes {
-  const baseAttributes = {
-    tenantId,
-    type: 'cloud_pull' as const,
-    isActive: overrides.isActive ?? false,
-    targetEntityType: overrides.targetEntityType ?? ('incident' as const),
-    profileName: overrides.profileName ?? 'Test Profile (No Data Source)',
-    workflowId: overrides.workflowId,
-    scheduleId: overrides.scheduleId,
-  };
-
-  return {
-    ...baseAttributes,
-    ...buildScheduleUnion(overrides),
+    ...scheduleUnion,
   };
 }
 

@@ -2,16 +2,14 @@ import type { Ctx } from '@intterra/event-log';
 import type { Handler, KeyedUseCase } from '@intterra/mediator';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
-import type { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type {
+  IntegrationProfile,
   IntegrationProfileType,
   TargetEntityType,
   ScheduleType,
   ScheduleConfig,
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
+  DataSourceType,
+  DataSourceConfig,
 } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IAuthorizationService, Resource } from '@intterra/authz';
@@ -24,26 +22,22 @@ import {
 export const key = 'integration-profile.update' as const;
 
 /**
- * Discriminated union for data source updates.
- * When updating data source, both type and config must be provided together.
+ * Request type for updating an integration profile.
+ * When updating data source, both dataSourceType and dataSourceConfig must be provided together.
+ * Entity validates that dataSourceConfig matches the dataSourceType.
  */
-type DataSourceUpdate =
-  | { dataSourceType: 'database'; dataSourceConfig: DatabaseConfig }
-  | { dataSourceType: 'web_service'; dataSourceConfig: WebServiceConfig }
-  | { dataSourceType: 'esri_service'; dataSourceConfig: ESRIConfig }
-  | { dataSourceType: 'file_location'; dataSourceConfig: FileLocationConfig }
-  | { dataSourceType?: undefined; dataSourceConfig?: undefined };
-
 export type Request = {
   id: UUID;
-  type?: IntegrationProfileType;
-  tenantId?: UUID;
-  isActive?: boolean;
-  targetEntityType?: TargetEntityType;
-  profileName?: string;
-  scheduleType?: ScheduleType;
-  scheduleConfig?: ScheduleConfig;
-} & DataSourceUpdate;
+  type?: IntegrationProfileType | undefined;
+  tenantId?: UUID | undefined;
+  isActive?: boolean | undefined;
+  targetEntityType?: TargetEntityType | undefined;
+  profileName?: string | undefined;
+  scheduleType?: ScheduleType | undefined;
+  scheduleConfig?: ScheduleConfig | undefined;
+  dataSourceType?: DataSourceType | undefined;
+  dataSourceConfig?: DataSourceConfig | undefined;
+};
 
 export type Response = {
   profile: IntegrationProfileResponseDTO;
@@ -69,7 +63,7 @@ export type Deps = {
 
 /**
  * Apply updates to profile entity.
- * Uses domain entity methods for state changes.
+ * Uses entity methods that validate and handle type narrowing internally.
  */
 const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): void => {
   if (request.type !== undefined) {
@@ -92,23 +86,11 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
     profile.attributes.profileName = request.profileName;
   }
 
-  // Update data source if provided - use switch for discriminated union narrowing
-  switch (request.dataSourceType) {
-    case 'database':
-      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: request.dataSourceConfig }, userId);
-      break;
-    case 'web_service':
-      profile.updateDataSource({ dataSourceType: 'web_service', dataSourceConfig: request.dataSourceConfig }, userId);
-      break;
-    case 'esri_service':
-      profile.updateDataSource({ dataSourceType: 'esri_service', dataSourceConfig: request.dataSourceConfig }, userId);
-      break;
-    case 'file_location':
-      profile.updateDataSource({ dataSourceType: 'file_location', dataSourceConfig: request.dataSourceConfig }, userId);
-      break;
-    case undefined:
-      // No data source update
-      break;
+  // Update data source if both type and config are provided
+  // Entity validates dataSourceConfig matches dataSourceType at runtime
+  const { dataSourceType, dataSourceConfig } = request;
+  if (dataSourceType !== undefined && dataSourceConfig !== undefined) {
+    profile.updateDataSource({ dataSourceType, dataSourceConfig }, userId);
   }
 
   // Update schedule if provided
@@ -153,8 +135,8 @@ export class UpdateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
     applyUpdates(profile, request, principal.userId);
 
     const { isActive } = profile.attributes;
-    const hasSchedule =
-      profile.attributes.scheduleType !== undefined && profile.attributes.scheduleConfig !== undefined;
+    // Due to discriminated union, scheduleType defined means scheduleConfig is also defined
+    const hasSchedule = profile.attributes.scheduleType !== undefined;
 
     let scheduleAction: ScheduleAction = 'none';
 

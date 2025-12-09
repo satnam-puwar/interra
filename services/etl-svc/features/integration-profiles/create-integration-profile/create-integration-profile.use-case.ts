@@ -4,12 +4,10 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
 import type {
   IntegrationProfileType,
   TargetEntityType,
+  ScheduleType,
   ScheduleConfig,
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
-  IntegrationProfileAttributes,
+  DataSourceType,
+  DataSourceConfig,
 } from '@domain/entities/integration-profile.entity';
 import { IntegrationProfile } from '@domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
@@ -23,37 +21,20 @@ import {
 export const key = 'integration-profile.create' as const;
 
 /**
- * Discriminated union for data source configuration.
- * This ensures the correct config type is provided for each data source type.
- */
-type DataSourceRequest =
-  | { dataSourceType: 'database'; dataSourceConfig: DatabaseConfig }
-  | { dataSourceType: 'web_service'; dataSourceConfig: WebServiceConfig }
-  | { dataSourceType: 'esri_service'; dataSourceConfig: ESRIConfig }
-  | { dataSourceType: 'file_location'; dataSourceConfig: FileLocationConfig };
-
-/**
- * Discriminated union for schedule configuration.
- * When scheduleType is provided, scheduleConfig is required.
- */
-type ScheduleRequest =
-  | { scheduleType: 'interval'; scheduleConfig: ScheduleConfig }
-  | { scheduleType: 'specific_time'; scheduleConfig: ScheduleConfig }
-  | { scheduleType: 'one_time'; scheduleConfig: ScheduleConfig }
-  | { scheduleType?: undefined; scheduleConfig?: undefined };
-
-/**
- * Request type combining base fields with discriminated unions.
- * The route is responsible for building this request with proper types.
+ * Request type for creating an integration profile.
+ * Entity validates that dataSourceConfig matches the dataSourceType.
  */
 export type Request = {
   type: IntegrationProfileType;
   tenantId: UUID;
-  isActive?: boolean;
-  targetEntityType?: TargetEntityType;
-  profileName?: string;
-} & DataSourceRequest &
-  ScheduleRequest;
+  isActive?: boolean | undefined;
+  targetEntityType?: TargetEntityType | undefined;
+  profileName?: string | undefined;
+  dataSourceType: DataSourceType;
+  dataSourceConfig: DataSourceConfig;
+  scheduleType?: ScheduleType | undefined;
+  scheduleConfig?: ScheduleConfig | undefined;
+};
 
 export type Response = {
   profile: IntegrationProfileResponseDTO;
@@ -77,60 +58,6 @@ export type Deps = {
   authorizationService: IAuthorizationService;
   jobScheduler: IJobScheduler;
 };
-
-/**
- * Build the profile attributes based on request.
- * Uses discriminated union narrowing to ensure correct types.
- */
-function buildProfileAttributes(request: Request): IntegrationProfileAttributes {
-  const { tenantId, type, isActive, targetEntityType, profileName } = request;
-
-  const baseAttributes = {
-    tenantId,
-    type,
-    isActive: isActive ?? false,
-    targetEntityType,
-    profileName,
-  };
-
-  // Build schedule attributes based on discriminated union
-  const scheduleAttributes =
-    request.scheduleType !== undefined
-      ? { scheduleType: request.scheduleType, scheduleConfig: request.scheduleConfig }
-      : {};
-
-  // Build data source attributes and combine with schedule
-  switch (request.dataSourceType) {
-    case 'database':
-      return {
-        ...baseAttributes,
-        dataSourceType: 'database' as const,
-        dataSourceConfig: request.dataSourceConfig,
-        ...scheduleAttributes,
-      };
-    case 'web_service':
-      return {
-        ...baseAttributes,
-        dataSourceType: 'web_service' as const,
-        dataSourceConfig: request.dataSourceConfig,
-        ...scheduleAttributes,
-      };
-    case 'esri_service':
-      return {
-        ...baseAttributes,
-        dataSourceType: 'esri_service' as const,
-        dataSourceConfig: request.dataSourceConfig,
-        ...scheduleAttributes,
-      };
-    case 'file_location':
-      return {
-        ...baseAttributes,
-        dataSourceType: 'file_location' as const,
-        dataSourceConfig: request.dataSourceConfig,
-        ...scheduleAttributes,
-      };
-  }
-}
 
 export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, Request, Response> {
   readonly key = key;
@@ -158,9 +85,21 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       updatedBy: principal.userId,
     };
 
-    // Build profile attributes and create entity
-    const profileAttributes = buildProfileAttributes(request);
-    const profile = IntegrationProfile.create(profileAttributes, entityMetadata);
+    // Create entity - entity validates dataSourceConfig matches dataSourceType at runtime
+    const profile = IntegrationProfile.create(
+      {
+        tenantId: request.tenantId,
+        type: request.type,
+        isActive: request.isActive,
+        targetEntityType: request.targetEntityType,
+        profileName: request.profileName,
+        dataSourceType: request.dataSourceType,
+        dataSourceConfig: request.dataSourceConfig,
+        scheduleType: request.scheduleType,
+        scheduleConfig: request.scheduleConfig,
+      },
+      entityMetadata,
+    );
 
     // Set workflow ID for the profile
     const workflowId = `workflow-${profile.id.attributes.value}`;

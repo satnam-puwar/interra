@@ -5,6 +5,8 @@ import { Value } from '@sinclair/typebox/value';
 import {
   databaseConfigSchema,
   fileLocationConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
@@ -32,27 +34,27 @@ export type { DatabaseConfig, WebServiceConfig, ESRIConfig, FileLocationConfig, 
 export type DataSourceConfig = DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig;
 
 // Discriminated union for data source configuration
-type DatabaseDataSource = {
+export type DatabaseDataSource = {
   dataSourceType: 'database';
   dataSourceConfig: DatabaseConfig;
 };
 
-type WebServiceDataSource = {
+export type WebServiceDataSource = {
   dataSourceType: 'web_service';
   dataSourceConfig: WebServiceConfig;
 };
 
-type ESRIDataSource = {
+export type ESRIDataSource = {
   dataSourceType: 'esri_service';
   dataSourceConfig: ESRIConfig;
 };
 
-type FileLocationDataSource = {
+export type FileLocationDataSource = {
   dataSourceType: 'file_location';
   dataSourceConfig: FileLocationConfig;
 };
 
-type NoDataSource = {
+export type NoDataSource = {
   dataSourceType?: undefined;
   dataSourceConfig?: undefined;
 };
@@ -63,6 +65,16 @@ export type DataSourceUnion =
   | ESRIDataSource
   | FileLocationDataSource
   | NoDataSource;
+
+/**
+ * Simple input type for data source (not a discriminated union).
+ * Used by use cases to pass data from validated HTTP requests.
+ * Entity validates that config matches type at runtime.
+ */
+export type DataSourceInput = {
+  dataSourceType: DataSourceType;
+  dataSourceConfig: DataSourceConfig;
+};
 
 // Discriminated union for schedule configuration
 type IntervalSchedule = {
@@ -105,38 +117,110 @@ interface IntegrationProfileBaseAttributes {
 // Combine base attributes with discriminated unions
 export type IntegrationProfileAttributes = IntegrationProfileBaseAttributes & DataSourceUnion & ScheduleUnion;
 
+/**
+ * Input type for creating integration profiles.
+ * Uses simple types - entity validates and narrows at runtime using TypeBox.
+ * dataSourceType and dataSourceConfig are optional for backward compatibility with legacy data.
+ */
+export interface IntegrationProfileCreateInput {
+  tenantId: UUID;
+  type: IntegrationProfileType;
+  isActive?: boolean | undefined;
+  targetEntityType?: TargetEntityType | undefined;
+  profileName?: string | undefined;
+  dataSourceType?: DataSourceType | undefined;
+  dataSourceConfig?: DataSourceConfig | undefined;
+  scheduleType?: ScheduleType | undefined;
+  scheduleConfig?: ScheduleConfig | undefined;
+  fieldMappings?: FieldMappingsConfig | undefined;
+  // These are typically set via entity methods but needed for repository reconstruction
+  workflowId?: string | undefined;
+  scheduleId?: string | undefined;
+}
+
 export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
-  static create(attributes: IntegrationProfileAttributes, entityMetadata: EntityMetadata): IntegrationProfile {
-    // Validate data source configuration if provided
-    if (attributes.dataSourceType !== undefined) {
-      IntegrationProfile.validateDataSourceConfig(attributes.dataSourceType, attributes.dataSourceConfig);
-    }
+  /**
+   * Create an integration profile.
+   * Validates data source configuration at runtime using TypeBox type guards.
+   */
+  static create(input: IntegrationProfileCreateInput, entityMetadata: EntityMetadata): IntegrationProfile {
+    // Build base attributes
+    const baseAttributes: IntegrationProfileBaseAttributes = {
+      tenantId: input.tenantId,
+      type: input.type,
+      isActive: input.isActive ?? false,
+      targetEntityType: input.targetEntityType,
+      profileName: input.profileName,
+      fieldMappings: input.fieldMappings,
+      workflowId: input.workflowId,
+      scheduleId: input.scheduleId,
+    };
+
+    // Build schedule union
+    const scheduleUnion: ScheduleUnion =
+      input.scheduleType !== undefined && input.scheduleConfig !== undefined
+        ? { scheduleType: input.scheduleType, scheduleConfig: input.scheduleConfig }
+        : {};
+
+    // Build data source union using TypeBox type guards (no casting)
+    const dataSourceUnion = IntegrationProfile.buildDataSourceUnion(input.dataSourceType, input.dataSourceConfig);
+
+    const attributes: IntegrationProfileAttributes = {
+      ...baseAttributes,
+      ...scheduleUnion,
+      ...dataSourceUnion,
+    };
 
     return new IntegrationProfile(attributes, entityMetadata);
   }
 
   /**
-   * Validate data source configuration using TypeBox schemas.
+   * Build a properly typed data source union using TypeBox type guards.
+   * Validates that config matches type and returns the correctly typed union.
+   * Returns empty object (NoDataSource) if type/config not provided.
    * Throws BadValueError if validation fails.
    */
-  private static validateDataSourceConfig(dataSourceType: DataSourceType, dataSourceConfig: DataSourceConfig): void {
+  private static buildDataSourceUnion(
+    dataSourceType: DataSourceType | undefined,
+    dataSourceConfig: DataSourceConfig | undefined,
+  ): DataSourceUnion {
+    // Handle no data source case
+    if (dataSourceType === undefined || dataSourceConfig === undefined) {
+      return {};
+    }
+
     switch (dataSourceType) {
       case 'database':
-        if (!Value.Check(databaseConfigSchema, dataSourceConfig)) {
-          const errors = [...Value.Errors(databaseConfigSchema, dataSourceConfig)];
-          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
+        if (Value.Check(databaseConfigSchema, dataSourceConfig)) {
+          return { dataSourceType: 'database', dataSourceConfig };
         }
-        break;
-      case 'file_location':
-        if (!Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
-          const errors = [...Value.Errors(fileLocationConfigSchema, dataSourceConfig)];
-          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
-        }
-        break;
+        throw new BadValueError(
+          `Invalid Database configuration: ${[...Value.Errors(databaseConfigSchema, dataSourceConfig)].map(e => e.message).join(', ')}`,
+        );
+
       case 'web_service':
+        if (Value.Check(webServiceConfigSchema, dataSourceConfig)) {
+          return { dataSourceType: 'web_service', dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid Web Service configuration: ${[...Value.Errors(webServiceConfigSchema, dataSourceConfig)].map(e => e.message).join(', ')}`,
+        );
+
       case 'esri_service':
-        // TypeBox validation happens at HTTP layer for these types
-        break;
+        if (Value.Check(esriConfigSchema, dataSourceConfig)) {
+          return { dataSourceType: 'esri_service', dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid ESRI Service configuration: ${[...Value.Errors(esriConfigSchema, dataSourceConfig)].map(e => e.message).join(', ')}`,
+        );
+
+      case 'file_location':
+        if (Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
+          return { dataSourceType: 'file_location', dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid File Location configuration: ${[...Value.Errors(fileLocationConfigSchema, dataSourceConfig)].map(e => e.message).join(', ')}`,
+        );
     }
   }
 
@@ -172,13 +256,14 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  updateDataSource(dataSource: Exclude<DataSourceUnion, NoDataSource>, userId: UUID): void {
-    // Validate configuration using TypeBox schemas
-    IntegrationProfile.validateDataSourceConfig(dataSource.dataSourceType, dataSource.dataSourceConfig);
-
-    // Update the discriminated union fields
-    this.attributes.dataSourceType = dataSource.dataSourceType;
-    this.attributes.dataSourceConfig = dataSource.dataSourceConfig;
+  /**
+   * Update data source configuration.
+   * Validates at runtime that dataSourceConfig matches dataSourceType using TypeBox.
+   */
+  updateDataSource(input: DataSourceInput, userId: UUID): void {
+    const dataSourceUnion = IntegrationProfile.buildDataSourceUnion(input.dataSourceType, input.dataSourceConfig);
+    this.attributes.dataSourceType = dataSourceUnion.dataSourceType;
+    this.attributes.dataSourceConfig = dataSourceUnion.dataSourceConfig;
     this.touch(userId);
   }
 
