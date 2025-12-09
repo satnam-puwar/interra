@@ -5,7 +5,7 @@ import type {
 } from '@domain/interfaces/location-of-interest-service';
 import { LocationOfInterest, type LocationOfInterestAttributes } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID, Coordinate } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
@@ -17,13 +17,13 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   }
 
   /**
-   * Parse a POINT WKT string into longitude/latitude components.
+   * Parse a POINT WKT string and create a Coordinate value object.
    *
    * Supports both:
    * - "POINT(lon lat)"
    * - "SRID=4326;POINT(lon lat)"
    */
-  private static parsePointWkt(pointWkt: string): { lon: number; lat: number } {
+  private static parseWktToCoordinate(pointWkt: string): Coordinate {
     const trimmed = pointWkt.trim();
     const pointPart = trimmed.toUpperCase().startsWith('SRID=')
       ? trimmed.substring(trimmed.toUpperCase().indexOf('POINT'))
@@ -37,28 +37,20 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     const lon = Number(match[1]);
     const lat = Number(match[3]);
 
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
-      throw new Error('Invalid LOI coordinates in point WKT');
-    }
-
-    return { lon, lat };
+    // Coordinate constructor will validate the values
+    return new Coordinate({ wkid: 4326, coordinate: { lat, lon } });
   }
 
   async create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest> {
     const userIdValue = loi.userId.attributes.value;
     const actorIdValue = actorId.attributes.value;
-    let locationValue: ReturnType<typeof sql<string>>;
-    if (loi.location != null) {
-      const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(loi.location);
-      locationValue = sql<string>`
-        ST_SetSRID(
-          ST_MakePoint(${lon}::double precision, ${lat}::double precision),
-          4326
-        )
-      `;
-    } else {
-      locationValue = sql<string>`NULL`;
-    }
+    const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(loi.location);
+    const locationValue = sql<string>`
+      ST_SetSRID(
+        ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+        4326
+      )
+    `;
     const values = {
       userId: userIdValue,
       name: loi.name,
@@ -125,17 +117,14 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
     if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
-    if (updates.location !== undefined) {
-      if (updates.location !== null) {
-        const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(updates.location);
-        updateData.location = sql<string>`
-          ST_SetSRID(
-            ST_MakePoint(${lon}::double precision, ${lat}::double precision),
-            4326
-          )
-        `;
-      }
-      // if updates.location === null, do nothing (no-op like the domain)
+    if (updates.location !== undefined && updates.location !== null) {
+      const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(updates.location);
+      updateData.location = sql<string>`
+        ST_SetSRID(
+          ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+          4326
+        )
+      `;
     }
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
@@ -182,7 +171,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     pointWkt: string,
     maxDistanceMeters: number,
   ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>> {
-    const { lon, lat } = PgLocationOfInterestRepository.parsePointWkt(pointWkt);
+    const coordinate = PgLocationOfInterestRepository.parseWktToCoordinate(pointWkt);
 
     const rows = await this._client
       .selectFrom('proximity.locations_of_interest as loi')
@@ -194,7 +183,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
           ST_Distance(
             loi.location,
             ST_SetSRID(
-              ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+              ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
               4326
             ),
             true
@@ -207,7 +196,7 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
           ST_DWithin(
             loi.location,
             ST_SetSRID(
-              ST_MakePoint(${lon}::double precision, ${lat}::double precision),
+              ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
               4326
             ),
             ${maxDistanceMeters},
