@@ -160,7 +160,8 @@ app.generic('locationProcessor', {
 
 // Log function registration on startup with detailed diagnostics
 // Configuration is validated via getEnvironment() which ensures required values are set
-const hasConnectionString = typeof env.serviceBusConnectionString === 'string' && env.serviceBusConnectionString.length > 0;
+const hasConnectionString =
+  typeof env.serviceBusConnectionString === 'string' && env.serviceBusConnectionString.length > 0;
 
 // Do NOT log any fragments of the connection string. Only expose a presence indicator.
 logger.info(
