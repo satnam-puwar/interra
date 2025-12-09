@@ -156,8 +156,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
     // Build schedule union and validate if both are provided
     let scheduleUnion: ScheduleUnion = {};
-     // Build schedule union and validate if both are provided
-     let scheduleUnion: ScheduleUnion = {};
      if (input.scheduleType !== undefined || input.scheduleConfig !== undefined) {
        // Ensure both are provided together
        if (input.scheduleType === undefined || input.scheduleConfig === undefined) {
