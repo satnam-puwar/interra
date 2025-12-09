@@ -34,7 +34,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -51,7 +50,6 @@ describe('IntegrationProfile Entity', () => {
       expect(profile.attributes.type).toBe('cloud_pull');
       expect(profile.attributes.isActive).toBe(false);
       expect(profile.attributes.targetEntityType).toBe('incident');
-      expect(profile.attributes.shouldBatchEntities).toBe(false);
     });
 
     it('should create a profile with full cloud pull configuration', () => {
@@ -61,7 +59,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           profileName: 'Test Integration',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -94,7 +92,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -125,7 +122,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -152,7 +148,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -184,7 +179,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -212,7 +206,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -240,7 +233,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -273,7 +265,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
         },
         {
           id: new UUID(),
@@ -299,7 +290,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
         },
@@ -334,7 +325,7 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-          shouldBatchEntities: false,
+
           profileName: 'Test Profile',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -357,7 +348,6 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.profileType).toBe('cloud_pull');
       expect(workflowConfig.tenantId).toBe(mockTenantId.attributes.value);
       expect(workflowConfig.targetEntityType).toBe('incident');
-      expect(workflowConfig.shouldBatchEntities).toBe(false);
       expect(workflowConfig.profileName).toBe('Test Profile');
       expect(workflowConfig.dataSourceType).toBe('database');
       expect(workflowConfig.dataSourceConfig).toEqual(mockDatabaseConfig);
@@ -375,7 +365,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -405,7 +394,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -438,7 +426,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -458,17 +445,16 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: invalidDbConfig }, mockUserId);
-        }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+        }).toThrow(/Invalid Database configuration/);
       });
 
-      it('should reject database config with empty query and no storedProcedure', () => {
+      it('should reject database config with whitespace-only query', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -480,14 +466,49 @@ describe('IntegrationProfile Entity', () => {
           },
         );
 
-        const invalidDbConfig = {
+        const dbConfigWithWhitespace = {
           ...mockDatabaseConfig,
-          query: '   ', // Empty/whitespace only
+          query: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
+        };
+
+        // Whitespace-only strings are now rejected by schema pattern validation
+        expect(() => {
+          profile.updateDataSource(
+            { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespace },
+            mockUserId,
+          );
+        }).toThrow(/Invalid Database configuration/);
+      });
+
+      it('should reject database config with whitespace-only host', () => {
+        const profile = IntegrationProfile.create(
+          {
+            tenantId: mockTenantId,
+            type: 'cloud_pull',
+            isActive: true,
+            targetEntityType: 'incident',
+          },
+          {
+            id: new UUID(),
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: mockUserId,
+            updatedBy: mockUserId,
+            isDeleted: false,
+          },
+        );
+
+        const dbConfigWithWhitespaceHost = {
+          ...mockDatabaseConfig,
+          host: '   ', // Whitespace-only is now rejected
         };
 
         expect(() => {
-          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: invalidDbConfig }, mockUserId);
-        }).toThrow('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
+          profile.updateDataSource(
+            { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespaceHost },
+            mockUserId,
+          );
+        }).toThrow(/Invalid Database configuration/);
       });
     });
 
@@ -499,7 +520,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -539,7 +559,6 @@ describe('IntegrationProfile Entity', () => {
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -551,11 +570,12 @@ describe('IntegrationProfile Entity', () => {
           },
         );
 
+        // Test with fileNamingPattern omitted entirely to verify validation rejects it
         const invalidFileConfig = {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          fileNamingPattern: undefined as unknown as string,
+          // fileNamingPattern intentionally omitted to test validation
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -565,20 +585,21 @@ describe('IntegrationProfile Entity', () => {
 
         expect(() => {
           profile.updateDataSource(
+            // @ts-expect-error - Testing validation with missing required field
             { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
             mockUserId,
           );
-        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
+        }).toThrow(/Invalid File Location configuration/);
       });
 
-      it('should reject file location config with empty fileNamingPattern', () => {
+      // Whitespace-only strings are now rejected by NonEmptyString pattern validation
+      it('should reject file location config with whitespace fileNamingPattern', () => {
         const profile = IntegrationProfile.create(
           {
             tenantId: mockTenantId,
             type: 'cloud_pull',
             isActive: true,
             targetEntityType: 'incident',
-            shouldBatchEntities: false,
           },
           {
             id: new UUID(),
@@ -590,11 +611,11 @@ describe('IntegrationProfile Entity', () => {
           },
         );
 
-        const invalidFileConfig = {
+        const fileConfigWithWhitespace = {
           locationType: 's3' as const,
           bucket: 'my-bucket',
           path: '/data',
-          fileNamingPattern: '   ', // Empty/whitespace only
+          fileNamingPattern: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
           credentials: {
             accessKeyId: 'test-key',
             secretAccessKey: 'test-secret',
@@ -602,12 +623,13 @@ describe('IntegrationProfile Entity', () => {
           },
         };
 
+        // Whitespace-only strings are now rejected by schema pattern validation
         expect(() => {
           profile.updateDataSource(
-            { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
+            { dataSourceType: 'file_location', dataSourceConfig: fileConfigWithWhitespace },
             mockUserId,
           );
-        }).toThrow('Invalid File Location configuration: "fileNamingPattern" is required');
+        }).toThrow(/Invalid File Location configuration/);
       });
     });
   });
