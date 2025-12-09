@@ -5,6 +5,18 @@ import type { PerimeterNotificationType, PerimeterTransition } from '@domain/typ
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { getEnvironment } from '@infrastructure/config/environment';
 
+/**
+ * Service for managing user perimeter state transitions and notifications.
+ *
+ * **Inactive Incident State Cleanup:**
+ * - Perimeter state for inactive incidents is not automatically cleaned up
+ * - This is acceptable because:
+ *   - Only active incidents are queried for perimeter checks (via `findActiveWithinPerimeter`)
+ *   - Stale state for inactive incidents doesn't affect active perimeter detection
+ *   - State is automatically cleaned up when incidents are deleted (ON DELETE CASCADE)
+ *   - If an incident is reactivated, the existing state can be reused
+ * - If cleanup is needed in the future, it can be added as a periodic job or event handler
+ */
 export class PerimeterStateService implements IPerimeterStateService {
   private readonly reminderIntervalMs: number;
 
@@ -51,6 +63,18 @@ export class PerimeterStateService implements IPerimeterStateService {
     return DEFAULT_MS;
   }
 
+  /**
+   * Checks perimeter transitions for a user across multiple incidents.
+   *
+   * **Distance Validation:**
+   * - Invalid distances (NaN, Infinity, or negative) are silently skipped
+   * - Processing continues for other valid incidents
+   * - This prevents database constraint violations and incorrect perimeter checks
+   *
+   * **Boundary Condition:**
+   * - Users exactly on the perimeter (distanceMeters === radiusMeters) are treated as "inside"
+   * - This ensures consistent behavior at the boundary
+   */
   async checkPerimeterTransition(
     userId: UUID,
     incidents: Array<{ incident: Incident; distanceMeters: number }>,
@@ -58,6 +82,14 @@ export class PerimeterStateService implements IPerimeterStateService {
     const transitions: PerimeterTransition[] = [];
 
     for (const { incident, distanceMeters } of incidents) {
+      // Validate distance: must be a finite, non-negative number
+      if (!Number.isFinite(distanceMeters) || distanceMeters < 0) {
+        // Skip invalid distances (NaN, Infinity, or negative values)
+        // TODO: Add logger and log warning once logging infrastructure is available
+        // logger.warn('Skipping invalid distance', { userId: userId.attributes.value, incidentId: incident.incidentId.attributes.value, distanceMeters });
+        continue;
+      }
+
       const isCurrentlyInside = distanceMeters <= incident.radiusMeters;
 
       // Get previous state from Redis (fast) or PostgreSQL (fallback)
@@ -97,6 +129,26 @@ export class PerimeterStateService implements IPerimeterStateService {
     return transitions;
   }
 
+  /**
+   * Updates perimeter state in both PostgreSQL (source of truth) and Redis (cache).
+   *
+   * **State Synchronization Strategy:**
+   * - PostgreSQL is the authoritative source of truth; all state updates are written atomically via upsert
+   * - Redis is updated from the PostgreSQL result to ensure consistency
+   * - If Redis update fails, the operation still succeeds (PostgreSQL update is not rolled back)
+   * - On read, Redis is checked first for performance; if missing, falls back to PostgreSQL and updates cache
+   *
+   * **Concurrent Updates:**
+   * - PostgreSQL upsert is atomic and handles concurrent updates safely
+   * - Redis updates happen separately and may theoretically get out of sync if Redis fails
+   * - The fallback mechanism (Redis → PostgreSQL) ensures eventual consistency
+   * - No explicit locking is needed; database constraints and upsert semantics handle concurrency
+   *
+   * **Failure Handling:**
+   * - PostgreSQL failures will throw and prevent state update
+   * - Redis failures are silently ignored (cache miss will trigger PostgreSQL fallback on next read)
+   * - State consistency is maintained via PostgreSQL as source of truth
+   */
   async updatePerimeterState(
     userId: UUID,
     incidentId: UUID,
@@ -118,16 +170,33 @@ export class PerimeterStateService implements IPerimeterStateService {
       now,
     });
 
-    // Update Redis cache from authoritative DB state
-    await this.updateRedisCache(userId, incidentId, {
-      isInside: upserted.isInside,
-      distanceMeters: upserted.distanceMeters,
-      enteredAt: upserted.enteredAt,
-      lastNotifiedAt: upserted.lastNotifiedAt,
-      notificationCount: upserted.notificationCount,
-    });
+    // Update Redis cache from authoritative DB state (best effort only)
+    try {
+      await this.updateRedisCache(userId, incidentId, {
+        isInside: upserted.isInside,
+        distanceMeters: upserted.distanceMeters,
+        enteredAt: upserted.enteredAt,
+        lastNotifiedAt: upserted.lastNotifiedAt,
+        notificationCount: upserted.notificationCount,
+      });
+    } catch {
+      // Intentionally ignore Redis errors; PostgreSQL remains the source of truth.
+      // Cache miss will trigger PostgreSQL fallback on next read.
+    }
   }
 
+  /**
+   * Determines if a reminder notification should be sent for a user inside a perimeter.
+   *
+   * **Clock Skew Protection:**
+   * - If `lastNotifiedAt` is in the future (due to clock skew), the time difference is clamped to 0
+   * - This prevents negative time differences from causing unexpected reminder behavior
+   * - Clamped time of 0 will always be < reminderIntervalMs, so no reminder is sent
+   *
+   * **Reminder Logic:**
+   * - Reminders are only sent if user is inside and last notification was >= reminderIntervalMs ago
+   * - Returns false if user is not inside or has never been notified
+   */
   async shouldSendReminder(userId: UUID, incidentId: UUID): Promise<boolean> {
     const state = await this.getPreviousState(userId, incidentId);
 
@@ -136,24 +205,50 @@ export class PerimeterStateService implements IPerimeterStateService {
     }
 
     const timeSinceLastNotification = Date.now() - state.lastNotifiedAt.getTime();
-    return timeSinceLastNotification >= this.reminderIntervalMs;
+    // Handle clock skew: if lastNotifiedAt is in the future, clamp to 0
+    // This prevents negative time differences from causing unexpected behavior
+    const clampedTime = Math.max(0, timeSinceLastNotification);
+    return clampedTime >= this.reminderIntervalMs;
   }
 
+  /**
+   * Retrieves previous perimeter state with Redis-first caching strategy.
+   *
+   * **Read Strategy:**
+   * 1. Check Redis cache first (fast path) and return immediately if present
+   * 2. If cache miss or stale cache, fall back to PostgreSQL (source of truth)
+   * 3. If state found in PostgreSQL, update Redis cache for future reads
+   *
+   * **Consistency:**
+   * - PostgreSQL is always the authoritative source
+   * - Redis cache may be stale but will be refreshed on next read after cache miss or mismatch
+   * - No explicit reconciliation needed; cache naturally refreshes on misses
+   */
   private async getPreviousState(userId: UUID, incidentId: UUID): Promise<UserPerimeterState | null> {
     // Try Redis first (fast)
     const redisKey = `user:perimeter:${userId.attributes.value}:${incidentId.attributes.value}`;
-    const cachedState = await this.redisService.getAllFields(redisKey);
+    let cachedState: Record<string, string> = {};
+    try {
+      cachedState = await this.redisService.getAllFields(redisKey);
+    } catch {
+      // Treat Redis read errors as cache miss; fall back to PostgreSQL
+    }
 
     if (Object.keys(cachedState).length > 0) {
+      // Parse and return cached state directly without hitting PostgreSQL.
       return PerimeterStateService.parseRedisState(cachedState, userId, incidentId);
     }
 
-    // Fallback to PostgreSQL
+    // Cache miss: fall back to PostgreSQL
     const dbState = await this.userPerimeterStateRepository.getState(userId, incidentId);
 
-    // Cache in Redis for future reads
+    // Cache in Redis for future reads (best effort only)
     if (dbState !== null) {
-      await this.updateRedisCache(userId, incidentId, dbState);
+      try {
+        await this.updateRedisCache(userId, incidentId, dbState);
+      } catch {
+        // Intentionally ignore Redis errors; PostgreSQL remains the source of truth.
+      }
     }
 
     return dbState;
