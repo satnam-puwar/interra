@@ -41,28 +41,50 @@ export class BulkUserService implements IBulkUserService {
       uri: `tenant/${tenantId.attributes.value}/user`,
     });
 
-    // Step 1: Normalize and validate user data formats
-    const { normalizedRows, errors: validationErrors } = BulkUserValidator.validateAndNormalize(request);
+    const roleNames = new Set<string>();
+    const groupNames = new Set<string>();
 
-    // Step 2: Check for existing users in database (batched)
-    const databaseErrors = await this.checkDatabaseDuplicates(normalizedRows, tenantId);
+    // Collect all role and group names from the request
+    for (const row of request) {
+      if (row.roles) {
+        for (const roleName of row.roles) {
+          roleNames.add(roleName);
+        }
+      }
+      if (row.groups) {
+        for (const groupName of row.groups) {
+          groupNames.add(groupName);
+        }
+      }
+    }
 
-    // Step 3: Validate roles and groups exist (batched)
-    const roleGroupErrors = await this.validateRolesAndGroups(normalizedRows, tenantId);
+    const [existingRoles, existingGroups] = await Promise.all([
+      this.roleRepo.getRolesByNames([...roleNames], tenantId),
+      this.groupRepo.getByNames([...groupNames], tenantId),
+    ]);
+    // Step 1: Normalize and validate user data formats (includes role/group existence checks)
+    const { normalizedRows, errors: validationErrors } = await BulkUserValidator.validateAndNormalize(
+      request,
+      existingRoles,
+      existingGroups,
+      tenantId,
+    );
+
+    // Check for existing user conflicts (emails/usernames) in DB
+    const databaseErrors = await this.checkExistingUserConflicts(normalizedRows, tenantId);
 
     // Combine all errors
-    const allErrors = [...validationErrors, ...databaseErrors, ...roleGroupErrors];
+    const allErrors = [...validationErrors, ...databaseErrors];
 
     // Build response
     const response = this.buildValidationResponse(normalizedRows, allErrors);
-    response.normalizedRows = normalizedRows;
     return response;
   }
 
   /**
    * Checks for duplicate emails and usernames in the database
    */
-  private async checkDatabaseDuplicates(rows: NormalizedUserRow[], tenantId: UUID): Promise<BulkUploadErrorDTO[]> {
+  private async checkExistingUserConflicts(rows: NormalizedUserRow[], tenantId: UUID): Promise<BulkUploadErrorDTO[]> {
     const errors: BulkUploadErrorDTO[] = [];
 
     if (rows.length === 0) return errors;
@@ -97,7 +119,7 @@ export class BulkUserService implements IBulkUserService {
 
       // Check each row for conflicts
       for (const row of rows) {
-        const rowNumber = row.rowNumber ?? row.rowIndex;
+        const rowNumber = row.rowIndex;
 
         if (existingEmails.has(row.emailLower)) {
           errors.push({
@@ -124,84 +146,6 @@ export class BulkUserService implements IBulkUserService {
   }
 
   /**
-   * Validates that all roles and groups exist for the tenant
-   */
-  private async validateRolesAndGroups(rows: NormalizedUserRow[], tenantId: UUID): Promise<BulkUploadErrorDTO[]> {
-    const errors: BulkUploadErrorDTO[] = [];
-
-    if (rows.length === 0) return errors;
-
-    // Extract all unique role and group names in a single pass
-    const allRoleNames = new Set<string>();
-    const allGroupNames = new Set<string>();
-
-    for (const row of rows) {
-      for (const roleName of row.roles) {
-        allRoleNames.add(roleName);
-      }
-      for (const groupName of row.groups) {
-        allGroupNames.add(groupName);
-      }
-    }
-
-    try {
-      // Skip validation if no roles/groups to check
-      if (allRoleNames.size === 0 && allGroupNames.size === 0) {
-        return errors;
-      }
-
-      // Batch check roles and groups exist
-      const [existingRoles, existingGroups] = await Promise.all([
-        this.roleRepo.getRolesByNames([...allRoleNames], tenantId),
-        this.groupRepo.getByNames([...allGroupNames], tenantId),
-      ]);
-
-      // Create lookup sets - build in single pass
-      const existingRoleNames = new Set<string>();
-      const existingGroupNames = new Set<string>();
-
-      for (const role of existingRoles) {
-        existingRoleNames.add(role.attributes.name);
-      }
-
-      for (const group of existingGroups) {
-        existingGroupNames.add(group.attributes.name);
-      }
-
-      // Check each row for missing roles/groups
-      for (const row of rows) {
-        const rowNumber = row.rowNumber ?? row.rowIndex;
-
-        // Check roles
-        for (const roleName of row.roles) {
-          if (!existingRoleNames.has(roleName)) {
-            errors.push({
-              type: 'ROLE_NOT_FOUND',
-              message: `Role '${roleName}' not found or not accessible to tenant`,
-              rowNumber,
-            });
-          }
-        }
-
-        // Check groups
-        for (const groupName of row.groups) {
-          if (!existingGroupNames.has(groupName)) {
-            errors.push({
-              type: 'GROUP_NOT_FOUND',
-              message: `Group '${groupName}' not found in tenant`,
-              rowNumber,
-            });
-          }
-        }
-      }
-    } catch (error) {
-      throw error;
-    }
-
-    return errors;
-  }
-
-  /**
    * Builds a validation-only response
    */
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
@@ -213,8 +157,8 @@ export class BulkUserService implements IBulkUserService {
 
     // Build results array (optional at validation stage)
     const results = rows.map(row => ({
-      success: !errorRowNumbers.has(row.rowNumber ?? row.rowIndex),
-      rowNumber: row.rowNumber ?? row.rowIndex,
+      success: !errorRowNumbers.has(row.rowIndex),
+      rowNumber: row.rowIndex,
       // user and error will be populated during actual creation
     }));
 
@@ -224,6 +168,7 @@ export class BulkUserService implements IBulkUserService {
       errorCount,
       results,
       errors,
+      normalizedRows: rows,
     };
   }
 }

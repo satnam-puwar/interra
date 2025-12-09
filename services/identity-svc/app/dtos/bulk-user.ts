@@ -1,12 +1,11 @@
 export interface BulkUserInput {
-  rowNumber?: number;
   firstName: string;
   lastName: string;
   email: string;
   username: string;
   phoneNumber?: string;
-  roles: string[];
-  groups: string[];
+  roles?: string[];
+  groups?: string[];
 }
 
 export interface UserCreationResultDTO {

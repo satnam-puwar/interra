@@ -68,7 +68,7 @@ export async function registerIdentityRoutes(fastify: FastifyInstance): Promise<
   await fastify.register(userMfaRoutes, { prefix: '/users' });
   await fastify.register(notificationRoutes, { prefix: '/users' });
   await fastify.register(user2FaRoutes, { prefix: '/users/2fa' });
-  await fastify.register(bulkUserUploadRoutes, { prefix: '/users/bulk-upload' });
+  await fastify.register(bulkUserUploadRoutes, { prefix: '/users/bulk' });
 }
 
 async function registerIdentityPlugins(
@@ -135,7 +135,7 @@ export async function buildServer(opts: {
   await registerIdentityRoutes(fastify);
 
   fastify.addHook('onClose', async () => {
-    await diContainer.eventLogPublisher?.close();
+    await diContainer.eventLogPublisher.close();
   });
 
   await fastify.ready();
