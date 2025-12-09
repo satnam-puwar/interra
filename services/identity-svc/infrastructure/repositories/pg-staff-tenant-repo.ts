@@ -299,17 +299,71 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     // Determine sort direction
     const sortDirection = sort?.direction ?? 'asc';
 
-    // Apply sorting to base query
-    if (sort) {
-      const sortColumn = PgStaffTenantRepo.mapSortField(sort.field);
-      baseQuery = baseQuery.orderBy(sql.raw(sortColumn), sortDirection);
-    } else {
-      // Default sort by username
-      baseQuery = baseQuery.orderBy('u.username', 'asc');
+    // Step 1: Get distinct user IDs with pagination applied at database level
+    // First, get distinct user IDs from the filtered query
+    const distinctUsersSubquery = baseQuery.select('u.id').distinctOn('u.id');
+
+    // For distinctOn, PostgreSQL requires ordering by the distinct column first
+    // We'll order by id first, then apply our desired sort in the outer query
+    const distinctUserIds = await distinctUsersSubquery.orderBy('u.id', 'asc').select('u.id as userId').execute();
+
+    const allDistinctUserIds = distinctUserIds.map(row => row.userId);
+
+    if (allDistinctUserIds.length === 0) {
+      return {
+        users: [],
+        pagination: {
+          total,
+          page: pagination.page,
+          limit: pagination.limit,
+        },
+      };
     }
 
-    // Get distinct users with their data (will have multiple rows per user due to tenants)
+    // Step 2: Get user data for all distinct users, sort, and paginate
+    let userDataQuery = this._client
+      .selectFrom('identity.users as u')
+      .select([
+        'u.id as userId',
+        'u.username',
+        'u.firstName',
+        'u.lastName',
+        'u.email',
+        'u.phoneNumber',
+        'u.isActive',
+        'u.createdAt',
+        'u.updatedAt',
+      ])
+      .where('u.id', 'in', allDistinctUserIds)
+      .where('u.isDeleted', '=', false);
+
+    // Apply sorting
+    if (sort) {
+      const sortColumn = PgStaffTenantRepo.mapSortField(sort.field);
+      userDataQuery = userDataQuery.orderBy(sql.raw(sortColumn), sortDirection);
+    } else {
+      userDataQuery = userDataQuery.orderBy('u.username', 'asc');
+    }
+
+    // Apply pagination at database level
+    const paginatedUsersResult = await userDataQuery.limit(pagination.limit).offset(offset).execute();
+
+    const paginatedUserIds = paginatedUsersResult.map(row => row.userId);
+
+    if (paginatedUserIds.length === 0) {
+      return {
+        users: [],
+        pagination: {
+          total,
+          page: pagination.page,
+          limit: pagination.limit,
+        },
+      };
+    }
+
+    // Now fetch user data and tenants only for the paginated users
     const staffTenantsData = await baseQuery
+      .where('u.id', 'in', paginatedUserIds)
       .select([
         'u.id as userId',
         'u.username',
@@ -358,23 +412,6 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
         name: row.tenantName,
         email: row.tenantEmail,
       });
-    }
-
-    // Get user IDs in order (maintaining database sort order)
-    const allUserIds = Array.from(new Set(staffTenantsData.map(row => row.userId)));
-
-    // Apply pagination
-    const paginatedUserIds = allUserIds.slice(offset, offset + pagination.limit);
-
-    if (paginatedUserIds.length === 0) {
-      return {
-        users: [],
-        pagination: {
-          total,
-          page: pagination.page,
-          limit: pagination.limit,
-        },
-      };
     }
 
     // Fetch roles for paginated users in one query

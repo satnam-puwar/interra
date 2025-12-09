@@ -389,6 +389,8 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Get all staff',
+        description: 'Returns staff from all tenants. Requires staff:read permission.',
         tags: ['Staff'],
         querystring: staffListQuerySchema,
         response: {
@@ -398,9 +400,18 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           403: errorResponseSchemas[403],
         },
       },
+      config: {
+        auth: {
+          requires: [
+            {
+              action: 'staff:read',
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'staff', SERVICE_NAME),
+            },
+          ],
+        },
+      },
     },
     async (req, reply) => {
-      const { resolvedTenantId } = req;
       const queryParams = req.query;
 
       const queryBuilder = new QueryBuilder({
@@ -411,10 +422,7 @@ const staffRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         maxLimit: 100,
       });
 
-      const processedQuery = queryBuilder
-        // Ensure filters.tenantId is a string UUID, not a UUID value object
-        .addRequiredField('tenantId', resolvedTenantId.attributes.value)
-        .build(queryParams);
+      const processedQuery = queryBuilder.build(queryParams);
 
       // Build filters with proper type conversion
       const filters: StaffListFilters = {};
