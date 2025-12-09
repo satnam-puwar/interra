@@ -218,11 +218,11 @@ export class PgStaffTenantRepo implements IStaffTenantRepository {
     const { filters = {}, sort, pagination = { page: 1, limit: 20 } } = query;
     const offset = (pagination.page - 1) * pagination.limit;
 
-    // Build the base query starting from staff_tenants (main table)
-    // Join with users and tenants to get all details
+    // Build the base query starting from users (main table)
+    // Join with staff_tenants and tenants to get all details
     let baseQuery = this._client
-      .selectFrom('identity.staff_tenants as st')
-      .innerJoin('identity.users as u', 'u.id', 'st.userId')
+      .selectFrom('identity.users as u')
+      .innerJoin('identity.staff_tenants as st', 'st.userId', 'u.id')
       .innerJoin('identity.tenants as t', 't.id', 'st.tenantId')
       .where('st.isActive', '=', true)
       .where('u.isDeleted', '=', false);
