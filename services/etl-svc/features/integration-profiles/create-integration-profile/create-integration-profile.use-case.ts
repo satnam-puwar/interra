@@ -22,6 +22,7 @@ export const key = 'integration-profile.create' as const;
 
 /**
  * Request type for creating an integration profile.
+ * Uses flat dataSourceType + dataSourceConfig fields matching the entity/DB structure.
  * Entity validates that dataSourceConfig matches the dataSourceType.
  */
 export type Request = {
@@ -85,7 +86,7 @@ export class CreateIntegrationProfile implements KeyedUseCase<Ctx, typeof key, R
       updatedBy: principal.userId,
     };
 
-    // Create entity - entity validates dataSourceConfig matches dataSourceType at runtime
+    // Create entity - entity validates that dataSourceConfig matches dataSourceType
     const profile = IntegrationProfile.create(
       {
         tenantId: request.tenantId,

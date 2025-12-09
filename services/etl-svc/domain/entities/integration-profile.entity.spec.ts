@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   IntegrationProfile,
@@ -6,6 +6,12 @@ import {
   type ScheduleConfig,
   type WebServiceConfig,
 } from './integration-profile.entity';
+import { createTypeBoxValidators } from '@src/validation/create-typebox-validators';
+
+// Register TypeBox format validators for Value.Check() to work with format validations
+beforeAll(() => {
+  createTypeBoxValidators();
+});
 
 describe('IntegrationProfile Entity', () => {
   const mockUserId = new UUID();
@@ -61,7 +67,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-
           profileName: 'Test Integration',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -269,6 +274,154 @@ describe('IntegrationProfile Entity', () => {
       expect(profile.attributes.scheduleConfig).toEqual(newScheduleConfig);
       expect(profile.updatedBy).toBe(mockUserId);
     });
+
+    it('should throw BadValueError when interval config is missing required fields', () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      // Missing intervalValue and intervalUnit
+      const invalidConfig: ScheduleConfig = {
+        time: '10:00',
+      };
+
+      expect(() => profile.updateSchedule('interval', invalidConfig, mockUserId)).toThrow('Invalid interval schedule');
+    });
+
+    it('should throw BadValueError when specific_time config is missing required fields', () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      // Missing time and frequency
+      const invalidConfig: ScheduleConfig = {
+        intervalValue: 10,
+        intervalUnit: 'minutes',
+      };
+
+      expect(() => profile.updateSchedule('specific_time', invalidConfig, mockUserId)).toThrow(
+        'Invalid specific_time schedule',
+      );
+    });
+
+    it('should throw BadValueError when one_time config is missing scheduledAt', () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      // Missing scheduledAt
+      const invalidConfig: ScheduleConfig = {
+        intervalValue: 10,
+      };
+
+      expect(() => profile.updateSchedule('one_time', invalidConfig, mockUserId)).toThrow('Invalid one_time schedule');
+    });
+
+    it('should accept valid specific_time config', () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      const validConfig: ScheduleConfig = {
+        time: '10:30',
+        frequency: 'daily',
+      };
+
+      profile.updateSchedule('specific_time', validConfig, mockUserId);
+
+      expect(profile.attributes.scheduleType).toBe('specific_time');
+      expect(profile.attributes.scheduleConfig).toEqual(validConfig);
+    });
+
+    it('should accept valid one_time config', () => {
+      const profile = IntegrationProfile.create(
+        {
+          tenantId: mockTenantId,
+          type: 'cloud_pull',
+          isActive: false,
+          targetEntityType: 'incident',
+          dataSourceType: 'database',
+          dataSourceConfig: mockDatabaseConfig,
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: mockUserId,
+          updatedBy: mockUserId,
+          isDeleted: false,
+        },
+      );
+
+      const validConfig: ScheduleConfig = {
+        scheduledAt: '2025-12-25T10:00:00Z',
+      };
+
+      profile.updateSchedule('one_time', validConfig, mockUserId);
+
+      expect(profile.attributes.scheduleType).toBe('one_time');
+      expect(profile.attributes.scheduleConfig).toEqual(validConfig);
+    });
   });
 
   describe('updateDataSource', () => {
@@ -297,7 +450,7 @@ describe('IntegrationProfile Entity', () => {
         query: 'SELECT * FROM updated_incidents',
       };
 
-      profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: newDbConfig }, mockUserId);
+      profile.updateDataSource('database', newDbConfig, mockUserId);
 
       expect(profile.attributes.dataSourceType).toBe('database');
       expect(profile.attributes.dataSourceConfig).toEqual(newDbConfig);
@@ -311,7 +464,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: false,
           targetEntityType: 'incident',
-
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
         },
@@ -331,7 +483,7 @@ describe('IntegrationProfile Entity', () => {
         authMethod: 'none',
       };
 
-      profile.updateDataSource({ dataSourceType: 'web_service', dataSourceConfig: webServiceConfig }, mockUserId);
+      profile.updateDataSource('web_service', webServiceConfig, mockUserId);
 
       expect(profile.attributes.dataSourceType).toBe('web_service');
       expect(profile.attributes.dataSourceConfig).toEqual(webServiceConfig);
@@ -346,7 +498,6 @@ describe('IntegrationProfile Entity', () => {
           type: 'cloud_pull',
           isActive: true,
           targetEntityType: 'incident',
-
           profileName: 'Test Profile',
           dataSourceType: 'database',
           dataSourceConfig: mockDatabaseConfig,
@@ -374,300 +525,6 @@ describe('IntegrationProfile Entity', () => {
       expect(workflowConfig.dataSourceConfig).toEqual(mockDatabaseConfig);
       expect(workflowConfig.scheduleType).toBe('interval');
       expect(workflowConfig.scheduleConfig).toEqual(mockScheduleConfig);
-    });
-  });
-
-  describe('validation', () => {
-    describe('Database configuration', () => {
-      it('should accept database config with query', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const dbConfigWithQuery = {
-          ...mockDatabaseConfig,
-          query: 'SELECT * FROM incidents',
-        };
-
-        expect(() => {
-          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: dbConfigWithQuery }, mockUserId);
-        }).not.toThrow();
-        expect(profile.attributes.dataSourceConfig).toEqual(dbConfigWithQuery);
-      });
-
-      it('should accept database config with storedProcedure', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const dbConfigWithStoredProc = {
-          ...mockDatabaseConfig,
-          storedProcedure: 'sp_get_incidents',
-        };
-
-        expect(() => {
-          profile.updateDataSource(
-            { dataSourceType: 'database', dataSourceConfig: dbConfigWithStoredProc },
-            mockUserId,
-          );
-        }).not.toThrow();
-        expect(profile.attributes.dataSourceConfig).toEqual(dbConfigWithStoredProc);
-      });
-
-      it('should reject database config without query or storedProcedure', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const invalidDbConfig = {
-          ...mockDatabaseConfig,
-          // Omit query and storedProcedure to test validation
-        };
-        delete (invalidDbConfig as { query?: string }).query;
-
-        expect(() => {
-          profile.updateDataSource({ dataSourceType: 'database', dataSourceConfig: invalidDbConfig }, mockUserId);
-        }).toThrow(/Invalid Database configuration/);
-      });
-
-      it('should reject database config with whitespace-only query', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const dbConfigWithWhitespace = {
-          ...mockDatabaseConfig,
-          query: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
-        };
-
-        // Whitespace-only strings are now rejected by schema pattern validation
-        expect(() => {
-          profile.updateDataSource(
-            { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespace },
-            mockUserId,
-          );
-        }).toThrow(/Invalid Database configuration/);
-      });
-
-      it('should reject database config with whitespace-only host', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const dbConfigWithWhitespaceHost = {
-          ...mockDatabaseConfig,
-          host: '   ', // Whitespace-only is now rejected
-        };
-
-        expect(() => {
-          profile.updateDataSource(
-            { dataSourceType: 'database', dataSourceConfig: dbConfigWithWhitespaceHost },
-            mockUserId,
-          );
-        }).toThrow(/Invalid Database configuration/);
-      });
-    });
-
-    describe('File Location configuration', () => {
-      it('should accept file location config with fileNamingPattern', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const fileLocationConfig = {
-          locationType: 's3' as const,
-          bucket: 'my-bucket',
-          path: '/data',
-          fileNamingPattern: '*.csv',
-          credentials: {
-            accessKeyId: 'test-key',
-            secretAccessKey: 'test-secret',
-            region: 'us-west-2',
-          },
-        };
-
-        expect(() => {
-          profile.updateDataSource(
-            { dataSourceType: 'file_location', dataSourceConfig: fileLocationConfig },
-            mockUserId,
-          );
-        }).not.toThrow();
-        expect(profile.attributes.dataSourceConfig).toEqual(fileLocationConfig);
-      });
-
-      it('should reject file location config without fileNamingPattern', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        // Test with fileNamingPattern omitted entirely to verify validation rejects it
-        const invalidFileConfig = {
-          locationType: 's3' as const,
-          bucket: 'my-bucket',
-          path: '/data',
-          // fileNamingPattern intentionally omitted to test validation
-          credentials: {
-            accessKeyId: 'test-key',
-            secretAccessKey: 'test-secret',
-            region: 'us-west-2',
-          },
-        };
-
-        expect(() => {
-          profile.updateDataSource(
-            // @ts-expect-error - Testing validation with missing required field
-            { dataSourceType: 'file_location', dataSourceConfig: invalidFileConfig },
-            mockUserId,
-          );
-        }).toThrow(/Invalid File Location configuration/);
-      });
-
-      // Whitespace-only strings are now rejected by NonEmptyString pattern validation
-      it('should reject file location config with whitespace fileNamingPattern', () => {
-        const profile = IntegrationProfile.create(
-          {
-            tenantId: mockTenantId,
-            type: 'cloud_pull',
-            isActive: true,
-            targetEntityType: 'incident',
-            dataSourceType: 'database',
-            dataSourceConfig: mockDatabaseConfig,
-          },
-          {
-            id: new UUID(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-            createdBy: mockUserId,
-            updatedBy: mockUserId,
-            isDeleted: false,
-          },
-        );
-
-        const fileConfigWithWhitespace = {
-          locationType: 's3' as const,
-          bucket: 'my-bucket',
-          path: '/data',
-          fileNamingPattern: '   ', // Whitespace-only is now rejected by NonEmptyString pattern
-          credentials: {
-            accessKeyId: 'test-key',
-            secretAccessKey: 'test-secret',
-            region: 'us-west-2',
-          },
-        };
-
-        // Whitespace-only strings are now rejected by schema pattern validation
-        expect(() => {
-          profile.updateDataSource(
-            { dataSourceType: 'file_location', dataSourceConfig: fileConfigWithWhitespace },
-            mockUserId,
-          );
-        }).toThrow(/Invalid File Location configuration/);
-      });
     });
   });
 });

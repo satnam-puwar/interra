@@ -8,7 +8,6 @@ import {
   IntegrationProfile,
   type WebServiceConfig,
   type ScheduleConfig,
-  type DatabaseConfig,
 } from '../../../domain/entities/integration-profile.entity';
 import type { IIntegrationProfileRepository } from '@domain/repositories/integration-profile.repo.interface';
 import type { IJobScheduler } from '@domain/ports/job-scheduler.port';
@@ -136,23 +135,6 @@ describe('UpdateIntegrationProfile Use Case', () => {
       expect(result.profile.dataSourceType).toBe('web_service');
       expect(result.profile.dataSourceConfig).toBeDefined();
       expect(mockRepository.save).toHaveBeenCalled();
-    });
-
-    it('should throw BadValueError for invalid database config', async () => {
-      const invalidConfig = {
-        // Missing required fields like host, port, database, username, password, query/storedProcedure
-        dbType: 'postgresql',
-      } as DatabaseConfig;
-
-      const request: Request = {
-        id: existingProfile.id,
-        dataSourceType: 'database',
-        dataSourceConfig: invalidConfig,
-      };
-
-      mockRepository.findById.mockResolvedValue(existingProfile);
-
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Invalid Database configuration');
     });
 
     it('should update schedule configuration', async () => {

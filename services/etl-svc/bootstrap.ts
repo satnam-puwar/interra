@@ -31,6 +31,10 @@ import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
+import { createTypeBoxValidators } from '@src/validation/create-typebox-validators';
+
+// Register TypeBox format validators for Value.Check() to work with format validations
+createTypeBoxValidators();
 
 export type ETLServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 

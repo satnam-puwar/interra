@@ -23,7 +23,7 @@ export const key = 'integration-profile.update' as const;
 
 /**
  * Request type for updating an integration profile.
- * When updating data source, both dataSourceType and dataSourceConfig must be provided together.
+ * Uses flat dataSourceType/dataSourceConfig fields to match HTTP schema and DB structure.
  * Entity validates that dataSourceConfig matches the dataSourceType.
  */
 export type Request = {
@@ -67,7 +67,7 @@ export type Deps = {
  */
 const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUID): void => {
   if (request.type !== undefined) {
-    profile.attributes.type = request.type;
+    profile.updateType(request.type, userId);
   }
 
   if (request.isActive !== undefined) {
@@ -79,18 +79,16 @@ const applyUpdates = (profile: IntegrationProfile, request: Request, userId: UUI
   }
 
   if (request.targetEntityType !== undefined) {
-    profile.attributes.targetEntityType = request.targetEntityType;
+    profile.updateTargetEntityType(request.targetEntityType, userId);
   }
 
   if (request.profileName !== undefined) {
-    profile.attributes.profileName = request.profileName;
+    profile.updateProfileName(request.profileName, userId);
   }
 
-  // Update data source if both type and config are provided
-  // Entity validates dataSourceConfig matches dataSourceType at runtime
-  const { dataSourceType, dataSourceConfig } = request;
-  if (dataSourceType !== undefined && dataSourceConfig !== undefined) {
-    profile.updateDataSource({ dataSourceType, dataSourceConfig }, userId);
+  // Update data source if both type and config are provided - entity validates the config
+  if (request.dataSourceType !== undefined && request.dataSourceConfig !== undefined) {
+    profile.updateDataSource(request.dataSourceType, request.dataSourceConfig, userId);
   }
 
   // Update schedule if provided
