@@ -444,8 +444,6 @@ export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier
 export function createMockBulkUserService(): MockedObject<BulkUserService> {
   return {
     validateBulkUsers: vi.fn(),
-    createBulkUsers: vi.fn(),
-    getAllowedFields: vi.fn(),
   } as unknown as MockedObject<BulkUserService>;
 }
 

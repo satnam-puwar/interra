@@ -111,9 +111,6 @@ export class BulkUserService implements IBulkUserService {
 
       for (const user of getUsersByEmailAndUsername.users) {
         existingEmails.add(user.email.toLowerCase());
-      }
-
-      for (const user of getUsersByEmailAndUsername.users) {
         existingUsernames.add(user.username);
       }
 
