@@ -422,7 +422,7 @@ export class PgUserRepo implements IUserRepository {
     }
 
     // Apply notInGroup filter. Fetch users NOT in the specified group ID
-    if (filters.notInGroup !== undefined && filters.notInGroup !== null) {
+    if (filters.notInGroup !== undefined) {
       baseQuery = baseQuery.where(
         eb =>
           sql<boolean>`not exists (
@@ -437,7 +437,7 @@ export class PgUserRepo implements IUserRepository {
 
     // Apply search filter
     const searchText = filters.search?.trim();
-    if (searchText !== undefined && searchText !== null && searchText.length > 0) {
+    if (searchText !== undefined && searchText.length > 0) {
       const searchTerm = `%${searchText}%`;
       baseQuery = baseQuery.where(eb =>
         eb.or([
@@ -448,6 +448,17 @@ export class PgUserRepo implements IUserRepository {
           sql<boolean>`(identity.users.first_name || ' ' || identity.users.last_name) ilike ${searchTerm}`,
         ]),
       );
+    }
+
+    // Apply emails and usernames filters
+    if (filters.emails && filters.emails.length > 0) {
+      const normalizedEmails = filters.emails.map(email => email.toLowerCase());
+      baseQuery = baseQuery.where('identity.users.email', 'in', normalizedEmails);
+    }
+
+    if (filters.usernames && filters.usernames.length > 0) {
+      const normalizedUsernames = filters.usernames.map(username => username.toLowerCase());
+      baseQuery = baseQuery.where('identity.users.username', 'in', normalizedUsernames);
     }
 
     baseQuery = baseQuery.where('isDeleted', '=', false);
@@ -568,40 +579,6 @@ export class PgUserRepo implements IUserRepository {
       .where('identity.users_groups.userId', '=', userId)
       .where('identity.users_groups.isActive', '=', true)
       .execute();
-  }
-
-  // Batch operations for bulk user creation
-  async getByEmails(emails: string[], tenantId: UUID): Promise<User[]> {
-    if (emails.length === 0) return [];
-
-    // Normalize emails to lowercase to match LOWER() index in database
-    const normalizedEmails = emails.map(email => email.toLowerCase());
-
-    const users = await this._client
-      .selectFrom('identity.users')
-      .where('email', 'in', normalizedEmails)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .selectAll()
-      .execute();
-
-    return users.map(user => reconstructUser(user));
-  }
-
-  async getByUsernames(usernames: string[], tenantId: UUID): Promise<User[]> {
-    if (usernames.length === 0) return [];
-
-    const normalizedUsernames = usernames.map(username => username.toLowerCase());
-
-    const users = await this._client
-      .selectFrom('identity.users')
-      .where('username', 'in', normalizedUsernames)
-      .where('tenantId', '=', tenantId.attributes.value)
-      .where('isDeleted', '=', false)
-      .selectAll()
-      .execute();
-
-    return users.map(user => reconstructUser(user));
   }
 
   private async defaultNotificationPreferences(user: User): Promise<void> {

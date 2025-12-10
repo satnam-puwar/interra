@@ -41,6 +41,7 @@ export class BulkUserService implements IBulkUserService {
       uri: `tenant/${tenantId.attributes.value}/user`,
     });
 
+    // Unique set of role and group names from the request
     const roleNames = new Set<string>();
     const groupNames = new Set<string>();
 
@@ -58,12 +59,13 @@ export class BulkUserService implements IBulkUserService {
       }
     }
 
+    // Fetch existing roles and groups in bulk
     const [existingRoles, existingGroups] = await Promise.all([
       this.roleRepo.getRolesByNames([...roleNames], tenantId),
       this.groupRepo.getByNames([...groupNames], tenantId),
     ]);
     // Step 1: Normalize and validate user data formats (includes role/group existence checks)
-    const { normalizedRows, errors: validationErrors } = await BulkUserValidator.validateAndNormalize(
+    const { normalizedRows, errors: validationErrors } = BulkUserValidator.validateAndNormalize(
       request,
       existingRoles,
       existingGroups,
@@ -100,21 +102,24 @@ export class BulkUserService implements IBulkUserService {
 
     try {
       // Batch check existing users
-      const [existingUsersByEmail, existingUsersByUsername] = await Promise.all([
-        this.userRepo.getByEmails([...uniqueEmails], tenantId),
-        this.userRepo.getByUsernames([...uniqueUsernames], tenantId),
-      ]);
+      const getUsersByEmailAndUsername = await this.userRepo.getUsers({
+        tenantId,
+        filters: {
+          emails: Array.from(uniqueEmails),
+          usernames: Array.from(uniqueUsernames),
+        },
+      });
 
       // Create lookup sets for fast checking - build in single pass
       const existingEmails = new Set<string>();
       const existingUsernames = new Set<string>();
 
-      for (const user of existingUsersByEmail) {
-        existingEmails.add(user.attributes.email.toLowerCase());
+      for (const user of getUsersByEmailAndUsername.users) {
+        existingEmails.add(user.email.toLowerCase());
       }
 
-      for (const user of existingUsersByUsername) {
-        existingUsernames.add(user.attributes.username);
+      for (const user of getUsersByEmailAndUsername.users) {
+        existingUsernames.add(user.username);
       }
 
       // Check each row for conflicts

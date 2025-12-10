@@ -1,5 +1,4 @@
 import type { BulkUserInput, NormalizedUserRow, BulkUploadErrorDTO } from '@app/dtos/bulk-user';
-import { ValidationError } from '@intterra/errors';
 import { User } from '@domain/entities/user';
 import type { Role } from '@domain/entities/role';
 import type { Group } from '@domain/entities/group';
@@ -11,49 +10,28 @@ export interface BulkValidationResult {
 }
 
 export class BulkUserValidator {
-  // Domain `User` entity performs field validation now.
-
   /**
    * Normalizes and validates the bulk user payload
    */
-  static async validateAndNormalize(
+  static validateAndNormalize(
     users: BulkUserInput[],
     existingRoles: Role[],
     existingGroups: Group[],
     tenantId: UUID,
-  ): Promise<BulkValidationResult> {
+  ): BulkValidationResult {
     const normalizedRows: NormalizedUserRow[] = [];
     const errors: BulkUploadErrorDTO[] = [];
 
-    // Single pass: normalize, validate, and check for duplicates
+    // Single pass: normalize
     users.forEach((user, index) => {
       const rowIndex = index + 1;
-      const rowNumber = rowIndex;
-
-      try {
-        const normalizedRow = this.normalizeUserRow(user, rowIndex);
-
-        normalizedRows.push(normalizedRow);
-      } catch (error) {
-        // Convert to ValidationError if needed and extract message
-        const validationError =
-          error instanceof ValidationError
-            ? error
-            : new ValidationError(error instanceof Error ? error.message : 'Invalid data format');
-
-        errors.push({
-          type: 'SCHEMA_ERROR',
-          message: `Row ${rowNumber}: ${validationError.message}`,
-          rowNumber,
-        });
-      }
+      normalizedRows.push(this.normalizeUserRow(user, rowIndex));
     });
 
     if (existingRoles.length === 0 && existingGroups.length === 0) {
       return { normalizedRows, errors };
     }
 
-    // Validate roles and groups existence when fetch functions are provided
     const roleGroupErrors: BulkUploadErrorDTO[] = [];
 
     try {
@@ -66,7 +44,7 @@ export class BulkUserValidator {
           const userEntity = User.create(
             {
               authId: new UUID(),
-              tenantId: tenantId as unknown as UUID,
+              tenantId: tenantId,
               firstName: row.firstName,
               middleName: null,
               lastName: row.lastName,
@@ -87,7 +65,7 @@ export class BulkUserValidator {
         }
       }
 
-      // After creating entities, check for duplicate email and username within payload
+      // After creating entities, check for duplicate email and username within payload in one pass
       const seenEmailMap = new Map<string, number>();
       const seenUsernameMap = new Map<string, number>();
       for (const { row } of createdUsers) {
@@ -118,6 +96,16 @@ export class BulkUserValidator {
       }
 
       // Phase 2: assign roles and groups to each created entity and capture assignment errors
+      const existingRoleNames = new Set<string>(existingRoles.map(r => r.attributes.name));
+      const existingGroupNames = new Set<string>(existingGroups.map(g => g.attributes.name));
+
+      // Prepare a lookup map for roles and groups by name
+      const rolesMapByName = new Map<string, Role>();
+      existingRoles.forEach(role => rolesMapByName.set(role.attributes.name, role));
+
+      const groupsMapByName = new Map<string, Group>();
+      existingGroups.forEach(group => groupsMapByName.set(group.attributes.name, group));
+
       for (const { row, entity } of createdUsers) {
         const rowNumber = row.rowIndex;
 
@@ -144,26 +132,22 @@ export class BulkUserValidator {
 
         if (!entity) continue; // skip assignment when entity creation failed
 
-        const rolesToAssign = (row.roles ?? [])
-          .map(rn => roleByName.get(rn) as Role | undefined)
-          .filter((v): v is Role => v !== undefined);
+        const rolesToAssign = row.roles?.map(rn => rolesMapByName.get(rn)).filter(v => v !== undefined);
 
-        if (rolesToAssign.length > 0) {
+        if (rolesToAssign !== undefined && rolesToAssign.length > 0) {
           try {
-            (entity as unknown as User).setRoles(rolesToAssign as Role[]);
+            entity.setRoles(rolesToAssign);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             roleGroupErrors.push({ type: 'SCHEMA_ERROR', message: `Row ${rowNumber}: ${msg}`, rowNumber });
           }
         }
 
-        const groupsToAssign = (row.groups ?? [])
-          .map(gn => groupByName.get(gn) as Group | undefined)
-          .filter((v): v is Group => v !== undefined);
+        const groupsToAssign = row.groups?.map(gn => groupsMapByName.get(gn)).filter(v => v !== undefined);
 
-        if (groupsToAssign.length > 0) {
+        if (groupsToAssign !== undefined && groupsToAssign.length > 0) {
           try {
-            (entity as unknown as User).setGroups(groupsToAssign as Group[]);
+            entity.setGroups(groupsToAssign);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             roleGroupErrors.push({ type: 'SCHEMA_ERROR', message: `Row ${rowNumber}: ${msg}`, rowNumber });
@@ -212,7 +196,6 @@ export class BulkUserValidator {
       rowIndex,
     };
 
-    // Add optional fields only if defined (matches project pattern from incident.ts and invitation.ts)
     if (phoneNumber !== undefined) normalizedRow.phoneNumber = phoneNumber;
 
     return normalizedRow;

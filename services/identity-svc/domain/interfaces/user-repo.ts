@@ -21,6 +21,8 @@ export interface UserListFilter {
   groupIds?: string[];
   search?: string; // Search by username, name, or email
   notInGroup?: string; // Fetch users not in this group ID
+  emails?: string[]; // Filter by list of emails
+  usernames?: string[]; // Filter by list of usernames
 }
 
 export interface UserListSorts {
@@ -82,8 +84,6 @@ export interface IUserRepository {
   getByUsername(username: string): Promise<User | null>;
   delete(id: UUID): Promise<void>;
   getUsers(query: UserListQueryData): Promise<UserListData>;
-  getByEmails(emails: string[], tenantId: UUID): Promise<User[]>;
-  getByUsernames(usernames: string[], tenantId: UUID): Promise<User[]>;
   getUsersByIds(userIds: UUID[], tenantId: UUID): Promise<User[]>;
   savePasswordResetRequest(userId: UUID, initiatedBy: UUID, status: 'success' | 'failed'): Promise<void>;
   assignRolesToUser(userId: UUID, roleIds: UUID[]): Promise<void>;
