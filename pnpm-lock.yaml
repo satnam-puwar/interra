@@ -216,6 +216,12 @@ importers:
         specifier: 9.7.0
         version: 9.7.0
 
+  lib/message-bus:
+    dependencies:
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
+
   lib/shared-domain:
     dependencies:
       '@intterra/errors':

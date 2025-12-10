@@ -1,7 +1,7 @@
 {
   "name": "@intterra/event-log",
   "version": "1.0.0",
-  "description": "Intterra Event Log client for publishing events to event-log-svc via Azure Service Bus",
+  "description": "Intterra Event Log client for publishing events to event-log-svc",
   "type": "module",
   "main": "index.ts",
   "dependencies": {
@@ -22,7 +22,6 @@
   },
   "keywords": [
     "event-log",
-    "azure-service-bus",
     "event-publisher",
     "observability"
   ],
