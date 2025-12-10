@@ -15,22 +15,12 @@ const bulkUserInputSchema = Type.Object({
     minLength: 3,
   }),
   phoneNumber: Type.Optional(Type.String()),
-  roles: Type.Optional(Type.Array(Type.String(), { uniqueItems: true })),
-  groups: Type.Optional(Type.Array(Type.String(), { uniqueItems: true })),
+  roles: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),
+  groups: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),
 });
 
 const userCreationResultSchema = Type.Object({
   success: Type.Boolean(),
-  user: Type.Optional(
-    Type.Object({
-      id: Type.String({ format: 'uuid' }),
-      email: Type.String({ format: 'email' }),
-      username: Type.String(),
-      firstName: Type.String(),
-      lastName: Type.String(),
-    }),
-  ),
-  error: Type.Optional(Type.String()),
   rowNumber: Type.Number(),
 });
 

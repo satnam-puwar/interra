@@ -1,9 +1,4 @@
-import type {
-  BulkUserUploadResponseDTO,
-  NormalizedUserRow,
-  BulkUploadErrorDTO,
-  BulkUserInput,
-} from '@app/dtos/bulk-user';
+import type { BulkUserUploadResponseDTO, BulkUploadErrorDTO, BulkUserInput } from '@app/dtos/bulk-user';
 import { BulkUserValidator } from '@app/validator/bulk-user-validator';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
@@ -65,7 +60,7 @@ export class BulkUserService implements IBulkUserService {
       this.groupRepo.getByNames([...groupNames], tenantId),
     ]);
     // Step 1: Normalize and validate user data formats (includes role/group existence checks)
-    const { normalizedRows, errors: validationErrors } = BulkUserValidator.validateAndNormalize(
+    const { rows, errors: validationErrors } = BulkUserValidator.validateAndNormalize(
       request,
       existingRoles,
       existingGroups,
@@ -73,20 +68,20 @@ export class BulkUserService implements IBulkUserService {
     );
 
     // Check for existing user conflicts (emails/usernames) in DB
-    const databaseErrors = await this.checkExistingUserConflicts(normalizedRows, tenantId);
+    const databaseErrors = await this.checkExistingUserConflicts(rows, tenantId);
 
     // Combine all errors
     const allErrors = [...validationErrors, ...databaseErrors];
 
     // Build response
-    const response = this.buildValidationResponse(normalizedRows, allErrors);
+    const response = this.buildValidationResponse(rows, allErrors);
     return response;
   }
 
   /**
    * Checks for duplicate emails and usernames in the database
    */
-  private async checkExistingUserConflicts(rows: NormalizedUserRow[], tenantId: UUID): Promise<BulkUploadErrorDTO[]> {
+  private async checkExistingUserConflicts(rows: BulkUserInput[], tenantId: UUID): Promise<BulkUploadErrorDTO[]> {
     const errors: BulkUploadErrorDTO[] = [];
 
     if (rows.length === 0) return errors;
@@ -96,8 +91,8 @@ export class BulkUserService implements IBulkUserService {
     const uniqueUsernames = new Set<string>();
 
     for (const row of rows) {
-      uniqueEmails.add(row.emailLower);
-      uniqueUsernames.add(row.usernameNorm);
+      uniqueEmails.add(row.email);
+      uniqueUsernames.add(row.username);
     }
 
     try {
@@ -124,9 +119,9 @@ export class BulkUserService implements IBulkUserService {
 
       // Check each row for conflicts
       for (const row of rows) {
-        const rowNumber = row.rowIndex;
+        const rowNumber = row.rowNumber!;
 
-        if (existingEmails.has(row.emailLower)) {
+        if (existingEmails.has(row.email)) {
           errors.push({
             type: 'EMAIL_ALREADY_EXISTS',
             message: `Email already exists in tenant`,
@@ -134,7 +129,7 @@ export class BulkUserService implements IBulkUserService {
           });
         }
 
-        if (existingUsernames.has(row.usernameNorm)) {
+        if (existingUsernames.has(row.username)) {
           errors.push({
             type: 'USERNAME_ALREADY_EXISTS',
             message: `Username already exists in tenant`,
@@ -154,7 +149,7 @@ export class BulkUserService implements IBulkUserService {
    * Builds a validation-only response
    */
   // eslint-disable-next-line @typescript-eslint/class-methods-use-this
-  private buildValidationResponse(rows: NormalizedUserRow[], errors: BulkUploadErrorDTO[]): BulkUserUploadResponseDTO {
+  private buildValidationResponse(rows: BulkUserInput[], errors: BulkUploadErrorDTO[]): BulkUserUploadResponseDTO {
     const totalProcessed = rows.length;
     const errorRowNumbers = new Set(errors.map(e => e.rowNumber).filter(Boolean));
     const successCount = totalProcessed - errorRowNumbers.size;
@@ -162,8 +157,8 @@ export class BulkUserService implements IBulkUserService {
 
     // Build results array (optional at validation stage)
     const results = rows.map(row => ({
-      success: !errorRowNumbers.has(row.rowIndex),
-      rowNumber: row.rowIndex,
+      success: !errorRowNumbers.has(row.rowNumber!),
+      rowNumber: row.rowNumber!,
       // user and error will be populated during actual creation
     }));
 
@@ -173,7 +168,7 @@ export class BulkUserService implements IBulkUserService {
       errorCount,
       results,
       errors,
-      normalizedRows: rows,
+      rows,
     };
   }
 }

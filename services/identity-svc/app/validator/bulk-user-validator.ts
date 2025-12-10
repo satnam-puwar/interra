@@ -1,11 +1,11 @@
-import type { BulkUserInput, NormalizedUserRow, BulkUploadErrorDTO } from '@app/dtos/bulk-user';
+import type { BulkUserInput, BulkUploadErrorDTO } from '@app/dtos/bulk-user';
 import { User } from '@domain/entities/user';
 import type { Role } from '@domain/entities/role';
 import type { Group } from '@domain/entities/group';
 import { UUID } from '@intterra/shared-domain/value-objects/uuid';
 
 export interface BulkValidationResult {
-  normalizedRows: NormalizedUserRow[];
+  rows: BulkUserInput[];
   errors: BulkUploadErrorDTO[];
 }
 
@@ -19,58 +19,50 @@ export class BulkUserValidator {
     existingGroups: Group[],
     tenantId: UUID,
   ): BulkValidationResult {
-    const normalizedRows: NormalizedUserRow[] = [];
     const errors: BulkUploadErrorDTO[] = [];
-
-    // Single pass: normalize
-    users.forEach((user, index) => {
-      const rowIndex = index + 1;
-      normalizedRows.push(this.normalizeUserRow(user, rowIndex));
-    });
+    // Phase 1: convert all normalized rows into User entities (entity will validate fields)
+    const createdUsers: Array<{ row: BulkUserInput; entity?: User }> = [];
 
     if (existingRoles.length === 0 && existingGroups.length === 0) {
-      return { normalizedRows, errors };
+      return { rows: users, errors };
     }
 
     const roleGroupErrors: BulkUploadErrorDTO[] = [];
 
     try {
-      // Phase 1: convert all normalized rows into User entities (entity will validate fields)
-      const createdUsers: Array<{ row: NormalizedUserRow; entity?: User }> = [];
-
-      for (const row of normalizedRows) {
-        const rowNumber = row.rowIndex;
+      users.forEach((user, index) => {
+        const rowNumber = index + 1;
+        user.rowNumber = rowNumber;
         try {
           const userEntity = User.create(
             {
               authId: new UUID(),
               tenantId: tenantId,
-              firstName: row.firstName,
+              firstName: user.firstName,
               middleName: null,
-              lastName: row.lastName,
-              email: row.email,
-              username: row.username,
-              phoneNumber: row.phoneNumber ?? '',
+              lastName: user.lastName,
+              email: user.email.toLowerCase(),
+              username: user.username.toLowerCase(),
+              ...(user.phoneNumber != null && { phoneNumber: user.phoneNumber }),
             },
             [],
             new UUID(),
             new UUID(),
           );
-
-          createdUsers.push({ row, entity: userEntity });
+          createdUsers.push({ row: user, entity: userEntity });
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           roleGroupErrors.push({ type: 'SCHEMA_ERROR', message: `Row ${rowNumber}: ${msg}`, rowNumber });
-          createdUsers.push({ row });
+          createdUsers.push({ row: user });
         }
-      }
+      });
 
       // After creating entities, check for duplicate email and username within payload in one pass
       const seenEmailMap = new Map<string, number>();
       const seenUsernameMap = new Map<string, number>();
       for (const { row } of createdUsers) {
-        const rowNumber = row.rowIndex;
-        const emailKey = row.emailLower;
+        const rowNumber = row.rowNumber!;
+        const emailKey = row.email.toLowerCase();
         if (seenEmailMap.has(emailKey)) {
           const firstSeen = seenEmailMap.get(emailKey)!;
           errors.push({
@@ -82,7 +74,7 @@ export class BulkUserValidator {
           seenEmailMap.set(emailKey, rowNumber);
         }
 
-        const usernameKey = row.usernameNorm;
+        const usernameKey = row.username.toLowerCase();
         if (seenUsernameMap.has(usernameKey)) {
           const firstSeen = seenUsernameMap.get(usernameKey)!;
           errors.push({
@@ -107,7 +99,7 @@ export class BulkUserValidator {
       existingGroups.forEach(group => groupsMapByName.set(group.attributes.name, group));
 
       for (const { row, entity } of createdUsers) {
-        const rowNumber = row.rowIndex;
+        const rowNumber = row.rowNumber!;
 
         // Check for missing roles/groups first
         for (const roleName of row.roles ?? []) {
@@ -158,46 +150,6 @@ export class BulkUserValidator {
       throw error;
     }
 
-    return { normalizedRows, errors: [...errors, ...roleGroupErrors] };
-  }
-
-  /**
-   * Normalizes a single user row
-   */
-  private static normalizeUserRow(user: BulkUserInput, rowIndex: number): NormalizedUserRow {
-    // Trim and normalize strings
-    const firstName = (user.firstName || '').toString().trim();
-    const lastName = (user.lastName || '').toString().trim();
-    const email = (user.email || '').toString().trim();
-    const username = (user.username || '').toString().trim();
-    const phoneNumber =
-      user.phoneNumber != null && user.phoneNumber !== '' ? user.phoneNumber.toString().trim() : undefined;
-
-    // Normalize email to lowercase for uniqueness checks
-    const emailLower = email.toLowerCase();
-
-    const usernameNorm = username.toLowerCase();
-
-    // Normalize roles and groups arrays
-    const roles = Array.isArray(user.roles) ? user.roles.map(role => String(role).trim()).filter(Boolean) : [];
-    const groups = Array.isArray(user.groups) ? user.groups.map(group => String(group).trim()).filter(Boolean) : [];
-
-    // Build normalized row with required fields first
-    const normalizedRow: NormalizedUserRow = {
-      ...user,
-      firstName,
-      lastName,
-      email,
-      username,
-      roles,
-      groups,
-      emailLower,
-      usernameNorm,
-      rowIndex,
-    };
-
-    if (phoneNumber !== undefined) normalizedRow.phoneNumber = phoneNumber;
-
-    return normalizedRow;
+    return { rows: createdUsers.map(cu => cu.row), errors: [...errors, ...roleGroupErrors] };
   }
 }

@@ -6,6 +6,7 @@ export interface BulkUserInput {
   phoneNumber?: string;
   roles?: string[];
   groups?: string[];
+  rowNumber?: number;
 }
 
 export interface UserCreationResultDTO {
@@ -40,11 +41,5 @@ export interface BulkUserUploadResponseDTO {
   errorCount: number;
   results: UserCreationResultDTO[];
   errors: BulkUploadErrorDTO[];
-  normalizedRows?: NormalizedUserRow[];
-}
-
-export interface NormalizedUserRow extends BulkUserInput {
-  emailLower: string;
-  usernameNorm: string;
-  rowIndex: number;
+  rows?: BulkUserInput[];
 }
