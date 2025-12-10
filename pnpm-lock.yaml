@@ -136,15 +136,12 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../shared-domain
-      fastify:
-        specifier: ^5.5.0
-        version: 5.6.0
-      fastify-plugin:
-        specifier: ^5.1.0
-        version: 5.1.0
       pino:
         specifier: 9.7.0
         version: 9.7.0
@@ -181,6 +178,9 @@ importers:
       casbin:
         specifier: ^5.41.0
         version: 5.41.0
+      fastify:
+        specifier: ^5.6.2
+        version: 5.6.2
       fastify-plugin:
         specifier: ^5.1.0
         version: 5.1.0
@@ -197,9 +197,6 @@ importers:
       '@types/jsonwebtoken':
         specifier: ^9.0.10
         version: 9.0.10
-      fastify:
-        specifier: ^5.6.2
-        version: 5.6.2
 
   lib/mediator:
     dependencies:
@@ -3199,9 +3196,6 @@ packages:
 
   fastify-plugin@5.1.0:
     resolution: {integrity: sha512-FAIDA8eovSt5qcDgcBvDuX/v0Cjz0ohGhENZ/wpc3y+oZCY2afZ9Baqql3g/lC+OHRnciQol4ww7tuthOb9idw==}
-
-  fastify@5.6.0:
-    resolution: {integrity: sha512-9j2r9TnwNsfGiCKGYT0Voqy244qwcoYM9qvNi/i+F8sNNWDnqUEVuGYNc9GyjldhXmMlJmVPS6gI1LdvjYGRJw==}
 
   fastify@5.6.2:
     resolution: {integrity: sha512-dPugdGnsvYkBlENLhCgX8yhyGCsCPrpA8lFWbTNU428l+YOnLgYHR69hzV8HWPC79n536EqzqQtvhtdaCE0dKg==}
@@ -7878,24 +7872,6 @@ snapshots:
   fastify-plugin@4.5.1: {}
 
   fastify-plugin@5.1.0: {}
-
-  fastify@5.6.0:
-    dependencies:
-      '@fastify/ajv-compiler': 4.0.2
-      '@fastify/error': 4.2.0
-      '@fastify/fast-json-stringify-compiler': 5.0.3
-      '@fastify/proxy-addr': 5.0.0
-      abstract-logging: 2.0.1
-      avvio: 9.1.0
-      fast-json-stringify: 6.0.1
-      find-my-way: 9.3.0
-      light-my-request: 6.6.0
-      pino: 9.7.0
-      process-warning: 5.0.0
-      rfdc: 1.4.1
-      secure-json-parse: 4.0.0
-      semver: 7.7.2
-      toad-cache: 3.7.0
 
   fastify@5.6.2:
     dependencies:

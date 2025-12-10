@@ -9,10 +9,9 @@
     "@intterra/errors": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
-    "fastify-plugin": "^5.1.0"
+    "@intterra/message-bus": "workspace:*"
   },
   "peerDependencies": {
-    "fastify": "^5.5.0",
     "pino": "9.7.0"
   },
   "scripts": {

@@ -1,12 +1,12 @@
 import type { KeyedUseCase, Middleware } from '@intterra/mediator';
 import type { Ctx } from './context';
-import type { IEventLogPublisher } from '../publisher.interface';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 export interface EventPublisherMiddlewareOptions {
   /**
    * Event log publisher instance for publishing events
    */
-  publisher: IEventLogPublisher;
+  publisher: IMessagePublisher;
 
   /**
    * Whether to log errors when event publishing fails
