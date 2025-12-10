@@ -8,11 +8,13 @@ import { SERVICE_NAME } from 'service-name';
 // === BULK USER UPLOAD SCHEMAS ===
 
 const bulkUserInputSchema = Type.Object({
-  firstName: Type.String({ minLength: 1 }),
-  lastName: Type.String({ minLength: 1 }),
+  firstName: Type.String({ minLength: 1, maxLength: 100 }),
+  lastName: Type.String({ minLength: 1, maxLength: 100 }),
   email: Type.String({ format: 'email' }),
   username: Type.String({
     minLength: 3,
+    maxLength: 50,
+    pattern: '^\\S+$',
   }),
   phoneNumber: Type.Optional(Type.String()),
   roles: Type.Optional(Type.Array(Type.String({ minLength: 1 }), { uniqueItems: true })),

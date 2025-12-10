@@ -72,24 +72,12 @@ describe('bulk user upload routes', () => {
       results: [
         {
           success: true,
-          user: {
-            id: new UUID().attributes.value,
-            email: 'ada@example.com',
-            username: 'ada.lovelace',
-            firstName: 'Ada',
-            lastName: 'Lovelace',
-          },
+          // user object removed; validator now returns success flag and rowNumber
           rowNumber: 1,
         },
         {
           success: true,
-          user: {
-            id: new UUID().attributes.value,
-            email: 'grace@example.com',
-            username: 'grace.hopper',
-            firstName: 'Grace',
-            lastName: 'Hopper',
-          },
+          // user object removed; validator now returns success flag and rowNumber
           rowNumber: 2,
         },
       ],
@@ -149,13 +137,7 @@ describe('bulk user upload routes', () => {
       results: [
         {
           success: true,
-          user: {
-            id: new UUID().attributes.value,
-            email: 'ada@example.com',
-            username: 'ada.lovelace',
-            firstName: 'Ada',
-            lastName: 'Lovelace',
-          },
+          // user object removed in new validator flow
           rowNumber: 1,
         },
         {
@@ -367,13 +349,7 @@ describe('bulk user upload routes', () => {
       results: [
         {
           success: true,
-          user: {
-            id: new UUID().attributes.value,
-            email: 'ada@example.com',
-            username: 'ada.lovelace',
-            firstName: 'Ada',
-            lastName: 'Lovelace',
-          },
+          // user object removed in new validator flow
           rowNumber: 1,
         },
       ],

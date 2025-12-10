@@ -102,8 +102,6 @@ export function createMockUserRepository(): MockedObject<IUserRepository> {
     getByUsername: vi.fn(),
     delete: vi.fn(),
     getUsers: vi.fn(),
-    getByEmails: vi.fn(),
-    getByUsernames: vi.fn(),
     getUsersByIds: vi.fn(),
     savePasswordResetRequest: vi.fn(),
     assignGroupsToUser: vi.fn(),

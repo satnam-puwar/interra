@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { BulkUserService } from './bulk-user';
+import { BulkUserValidator } from '../validator/bulk-user-validator';
 import type { BulkUserInput } from '@app/dtos/bulk-user';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Principal } from '@intterra/authz';
@@ -13,7 +14,7 @@ const principal: Principal = {
 
 interface ServiceMocks {
   authz: { enforceOrThrow: ReturnType<typeof vi.fn>; can: ReturnType<typeof vi.fn> };
-  userRepo: { getByEmails: ReturnType<typeof vi.fn>; getByUsernames: ReturnType<typeof vi.fn> };
+  userRepo: { getUsers: ReturnType<typeof vi.fn> };
   roleRepo: { getRolesByNames: ReturnType<typeof vi.fn> };
   groupRepo: { getByNames: ReturnType<typeof vi.fn> };
 }
@@ -27,10 +28,7 @@ function makeService(
   }>,
 ): { svc: BulkUserService } & ServiceMocks {
   const authz = mocks?.authz ?? { enforceOrThrow: vi.fn().mockResolvedValue(undefined), can: vi.fn() };
-  const userRepo = (mocks?.userRepo ?? {
-    getByEmails: vi.fn().mockResolvedValue([]),
-    getByUsernames: vi.fn().mockResolvedValue([]),
-  }) as any;
+  const userRepo = (mocks?.userRepo ?? { getUsers: vi.fn().mockResolvedValue({ users: [] }) }) as any;
   const roleRepo = (mocks?.roleRepo ?? { getRolesByNames: vi.fn().mockResolvedValue([]) }) as any;
   const groupRepo = (mocks?.groupRepo ?? { getByNames: vi.fn().mockResolvedValue([]) }) as any;
   const svc = new BulkUserService(authz, userRepo, roleRepo, groupRepo);
@@ -42,6 +40,7 @@ const tenantId = new UUID('67498291-cd19-4d59-a9a9-826c467812de');
 describe('BulkUserService.validateBulkUsers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('calls authorization with correct parameters', async () => {
@@ -54,6 +53,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'alice.adams',
         roles: [],
         groups: [],
+        rowNumber: 1,
       },
     ];
 
@@ -74,12 +74,13 @@ describe('BulkUserService.validateBulkUsers', () => {
     expect(result.successCount).toBe(0);
     expect(result.errors).toHaveLength(0);
     expect(result.results).toHaveLength(0);
-    expect(result.normalizedRows).toHaveLength(0);
-    // No downstream repo calls since no rows to process
-    expect(userRepo.getByEmails).not.toHaveBeenCalled();
-    expect(userRepo.getByUsernames).not.toHaveBeenCalled();
-    expect(roleRepo.getRolesByNames).not.toHaveBeenCalled();
-    expect(groupRepo.getByNames).not.toHaveBeenCalled();
+    expect(result.rows).toHaveLength(0);
+    // No downstream user lookups; service still fetches role/group lists (empty)
+    expect(userRepo.getUsers).not.toHaveBeenCalled();
+    expect(roleRepo.getRolesByNames).toHaveBeenCalledTimes(1);
+    expect(roleRepo.getRolesByNames).toHaveBeenCalledWith([], tenantId);
+    expect(groupRepo.getByNames).toHaveBeenCalledTimes(1);
+    expect(groupRepo.getByNames).toHaveBeenCalledWith([], tenantId);
   });
 
   it('returns all success for valid unique rows with existing roles/groups', async () => {
@@ -96,6 +97,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'alice.adams',
         roles: ['Admin'],
         groups: ['Ops'],
+        rowNumber: 1,
       },
       {
         firstName: 'Bob',
@@ -104,13 +106,20 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'bob_baker',
         roles: ['Admin'],
         groups: ['Ops'],
+        rowNumber: 2,
       },
     ];
 
+    // Mock validator to isolate service behavior for this test
+    vi.spyOn(BulkUserValidator, 'validateAndNormalize').mockReturnValue({ rows: input, errors: [] });
     const result = await svc.validateBulkUsers(input, tenantId, principal);
+    // (removed debug log)
 
-    expect(userRepo.getByEmails).toHaveBeenCalledTimes(1);
-    expect(userRepo.getByUsernames).toHaveBeenCalledTimes(1);
+    expect(userRepo.getUsers).toHaveBeenCalledTimes(1);
+    expect(userRepo.getUsers).toHaveBeenCalledWith({
+      tenantId,
+      filters: { emails: ['alice@example.com', 'bob@example.com'], usernames: ['alice.adams', 'bob_baker'] },
+    });
     expect(roleRepo.getRolesByNames).toHaveBeenCalledWith(['Admin'], tenantId);
     expect(groupRepo.getByNames).toHaveBeenCalledWith(['Ops'], tenantId);
 
@@ -119,8 +128,7 @@ describe('BulkUserService.validateBulkUsers', () => {
     expect(result.errorCount).toBe(0);
     expect(result.errors).toHaveLength(0);
     expect(result.results.map(r => r.success)).toEqual([true, true]);
-    expect(result.normalizedRows).toBeDefined();
-    expect(result.normalizedRows!.map(r => r.emailLower)).toEqual(['alice@example.com', 'bob@example.com']);
+    expect(result.rows).toBeDefined();
   });
 
   it('reports duplicate email and username within payload for second row', async () => {
@@ -134,6 +142,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'dupuser',
         roles: [],
         groups: [],
+        rowNumber: 1,
       },
       {
         firstName: 'Alex',
@@ -142,6 +151,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'dupuser',
         roles: [],
         groups: [],
+        rowNumber: 2,
       },
     ];
 
@@ -163,8 +173,12 @@ describe('BulkUserService.validateBulkUsers', () => {
 
     const { svc } = makeService({
       userRepo: {
-        getByEmails: vi.fn().mockResolvedValue([{ attributes: { email: existingEmail } }]),
-        getByUsernames: vi.fn().mockResolvedValue([{ attributes: { username: existingUsername } }]),
+        getUsers: vi.fn().mockResolvedValue({
+          users: [
+            { email: existingEmail, username: 'alice' },
+            { email: 'bob@example.com', username: existingUsername },
+          ],
+        }),
       },
     });
 
@@ -176,6 +190,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'alice_unique',
         roles: [],
         groups: [],
+        rowNumber: 1,
       },
       {
         firstName: 'Bob',
@@ -184,6 +199,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: existingUsername,
         roles: [],
         groups: [],
+        rowNumber: 2,
       },
     ];
 
@@ -212,6 +228,7 @@ describe('BulkUserService.validateBulkUsers', () => {
         username: 'charlie_c',
         roles: ['Admin', 'Viewer'],
         groups: ['Ops', 'Field'],
+        rowNumber: 1,
       },
     ];
 

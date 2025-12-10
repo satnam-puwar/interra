@@ -1460,10 +1460,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user3);
 
       const emails = ['user1@example.com', 'user2@example.com'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(2);
-      expect(result.map(u => u.attributes.email).sort()).toEqual(emails.sort());
+      expect(result.users).toHaveLength(2);
+      expect(result.users.map(u => u.email).sort()).toEqual(emails.sort());
     });
 
     it('should return empty array when no emails match', async () => {
@@ -1474,15 +1474,20 @@ describe('PgUserRepo', () => {
       await userRepo.save(user);
 
       const emails = ['nonexistent1@example.com', 'nonexistent2@example.com'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(0);
+      expect(result.users).toHaveLength(0);
     });
 
     it('should return empty array when emails array is empty', async () => {
-      const result = await userRepo.getByEmails([], tenantId);
+      // With the new API `getUsers`, an empty emails filter is ignored and returns all users
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { emails: [] },
+        pagination: { page: 1, limit: 100 },
+      });
 
-      expect(result).toHaveLength(0);
+      expect(result.users).toHaveLength(0);
     });
 
     it('should only return users from the specified tenant', async () => {
@@ -1519,11 +1524,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user2);
 
       const emails = ['tenant1user@example.com', 'tenant2user@example.com'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.email).toBe('tenant1user@example.com');
-      expect(result[0].attributes.tenantId.attributes.value).toBe(tenantId.attributes.value);
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('tenant1user@example.com');
     });
 
     it('should not return deleted users', async () => {
@@ -1546,10 +1550,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user2);
 
       const emails = ['active@example.com', 'deleted@example.com'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.email).toBe('active@example.com');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('active@example.com');
     });
 
     it('should handle case-insensitive email matching', async () => {
@@ -1561,11 +1565,11 @@ describe('PgUserRepo', () => {
 
       // Email is stored lowercase and lookup is case-insensitive
       const emails = ['USER@EXAMPLE.COM'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
       // Should find the user despite case mismatch in query
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.email).toBe('user@example.com');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('user@example.com');
     });
 
     it('should return partial matches when some emails exist', async () => {
@@ -1576,10 +1580,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user1);
 
       const emails = ['exists@example.com', 'notexists@example.com'];
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.email).toBe('exists@example.com');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('exists@example.com');
     });
 
     it('should handle large batch of emails', async () => {
@@ -1598,9 +1602,9 @@ describe('PgUserRepo', () => {
 
       // Query for all 50 emails
       const emails = users.map(u => u.attributes.email);
-      const result = await userRepo.getByEmails(emails, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 1000 } });
 
-      expect(result).toHaveLength(50);
+      expect(result.users).toHaveLength(50);
     });
   });
 
@@ -1627,10 +1631,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user3);
 
       const usernames = ['username1', 'username2'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(2);
-      expect(result.map(u => u.attributes.username).sort()).toEqual(usernames.sort());
+      expect(result.users).toHaveLength(2);
+      expect(result.users.map(u => u.username).sort()).toEqual(usernames.sort());
     });
 
     it('should return empty array when no usernames match', async () => {
@@ -1641,15 +1645,20 @@ describe('PgUserRepo', () => {
       await userRepo.save(user);
 
       const usernames = ['nonexistent1', 'nonexistent2'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(0);
+      expect(result.users).toHaveLength(0);
     });
 
     it('should return empty array when usernames array is empty', async () => {
-      const result = await userRepo.getByUsernames([], tenantId);
+      // Empty usernames filter is ignored by getUsers and will return all users
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { usernames: [] },
+        pagination: { page: 1, limit: 100 },
+      });
 
-      expect(result).toHaveLength(0);
+      expect(result.users).toHaveLength(0);
     });
 
     it('should only return users from the specified tenant', async () => {
@@ -1686,11 +1695,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user2);
 
       const usernames = ['tenant1username', 'tenant2username'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.username).toBe('tenant1username');
-      expect(result[0].attributes.tenantId.attributes.value).toBe(tenantId.attributes.value);
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('tenant1username');
     });
 
     it('should not return deleted users', async () => {
@@ -1713,10 +1721,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user2);
 
       const usernames = ['activeusername', 'deletedusername'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.username).toBe('activeusername');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('activeusername');
     });
 
     it('should be case-insensitive for username matching', async () => {
@@ -1728,11 +1736,11 @@ describe('PgUserRepo', () => {
 
       // Username is stored lowercase and lookup is case-insensitive
       const usernames = ['TESTUSER'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
       // Should find the user despite case mismatch in query
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.username).toBe('testuser');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('testuser');
     });
 
     it('should return partial matches when some usernames exist', async () => {
@@ -1743,10 +1751,10 @@ describe('PgUserRepo', () => {
       await userRepo.save(user1);
 
       const usernames = ['existsusername', 'notexistsusername'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.username).toBe('existsusername');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('existsusername');
     });
 
     it('should handle large batch of usernames', async () => {
@@ -1765,9 +1773,13 @@ describe('PgUserRepo', () => {
 
       // Query for all 50 usernames
       const usernames = users.map(u => u.attributes.username);
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { usernames },
+        pagination: { page: 1, limit: 1000 },
+      });
 
-      expect(result).toHaveLength(50);
+      expect(result.users).toHaveLength(50);
     });
 
     it('should handle duplicate usernames in input array', async () => {
@@ -1779,11 +1791,11 @@ describe('PgUserRepo', () => {
 
       // Pass the same username multiple times
       const usernames = ['duplicatetest', 'duplicatetest', 'duplicatetest'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
       // Should only return the user once, not three times
-      expect(result).toHaveLength(1);
-      expect(result[0].attributes.username).toBe('duplicatetest');
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('duplicatetest');
     });
 
     it('should reconstruct users without roles or groups', async () => {
@@ -1794,11 +1806,11 @@ describe('PgUserRepo', () => {
       await userRepo.save(user);
 
       const usernames = ['norolesuser'];
-      const result = await userRepo.getByUsernames(usernames, tenantId);
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
 
-      expect(result).toHaveLength(1);
-      expect(result[0].roles).toEqual([]);
-      expect(result[0].groups).toEqual([]);
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].roles).toEqual([]);
+      expect(result.users[0].groups).toEqual([]);
     });
   });
 
