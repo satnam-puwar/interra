@@ -46,7 +46,7 @@ function createMockTenant(tenantId: UUID): Tenant {
       address: '123 Test St',
       isActive: true,
       isPublic: false,
-      externalAuthId: new UUID(),
+      externalAuthId: new UUID().attributes.value,
     },
     {
       id: tenantId,
