@@ -5,7 +5,6 @@
   "type": "module",
   "main": "index.ts",
   "dependencies": {
-    "@azure/service-bus": "^7.9.5",
     "@intterra/errors": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
