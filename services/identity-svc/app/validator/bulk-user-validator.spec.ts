@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BulkUserValidator } from './bulk-user-validator';
 import { UUID } from '@intterra/shared-domain/value-objects/uuid';
+import type { Group, Role } from '@src/domain/entities';
 
 describe('BulkUserValidator', () => {
   describe('validateAndNormalize', () => {
@@ -18,8 +19,8 @@ describe('BulkUserValidator', () => {
       ];
 
       const tenantId = new UUID();
-      const existingRoles = [{ id: new UUID(), attributes: { name: 'Admin', isActive: true } } as any];
-      const existingGroups = [{ id: new UUID(), attributes: { name: 'IT Department', isActive: true } } as any];
+      const existingRoles = [{ id: new UUID(), attributes: { name: 'Admin', isActive: true } } as Role];
+      const existingGroups = [{ id: new UUID(), attributes: { name: 'IT Department', isActive: true } } as Group];
       const result = BulkUserValidator.validateAndNormalize(users, existingRoles, existingGroups, tenantId);
 
       expect(result.rows).toHaveLength(1);
@@ -87,7 +88,7 @@ describe('BulkUserValidator', () => {
       expect(duplicateError!.message).toContain('Email already used in payload');
     });
 
-    it('should normalize email case and trim whitespace', () => {
+    it('should validate the basic details', () => {
       // Use trimmed/clean inputs because validator delegates validation to the User entity
       const cleanUsers = [
         {

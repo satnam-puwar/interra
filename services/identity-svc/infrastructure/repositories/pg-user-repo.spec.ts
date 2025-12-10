@@ -1480,7 +1480,6 @@ describe('PgUserRepo', () => {
     });
 
     it('should return empty array when emails array is empty', async () => {
-      // With the new API `getUsers`, an empty emails filter is ignored and returns all users
       const result = await userRepo.getUsers({
         tenantId,
         filters: { emails: [] },
@@ -1651,7 +1650,6 @@ describe('PgUserRepo', () => {
     });
 
     it('should return empty array when usernames array is empty', async () => {
-      // Empty usernames filter is ignored by getUsers and will return all users
       const result = await userRepo.getUsers({
         tenantId,
         filters: { usernames: [] },
