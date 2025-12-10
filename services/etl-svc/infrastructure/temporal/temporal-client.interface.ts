@@ -1,4 +1,9 @@
-export interface ScheduleConfig {
+/**
+ * Internal interface for Temporal client operations.
+ * This is an infrastructure-level contract used only within the Temporal adapter.
+ * Features should use IJobScheduler from domain/ports instead.
+ */
+export interface TemporalScheduleConfig {
   scheduleId: string;
   workflowId: string;
   workflowType: string;
@@ -8,9 +13,9 @@ export interface ScheduleConfig {
 }
 
 /**
- * Port for interacting with Temporal workflow orchestration service.
- * This allows use cases to manage workflows and schedules without
- * depending on the Temporal implementation details.
+ * Internal interface for interacting with Temporal workflow orchestration service.
+ * This interface is an implementation detail of the Temporal adapter and should NOT
+ * be used by domain or feature layers. Use IJobScheduler instead.
  */
 export interface ITemporalClient {
   /**
@@ -21,12 +26,12 @@ export interface ITemporalClient {
   /**
    * Create a new workflow schedule
    */
-  createSchedule(config: ScheduleConfig): Promise<void>;
+  createSchedule(config: TemporalScheduleConfig): Promise<void>;
 
   /**
    * Update an existing workflow schedule
    */
-  updateSchedule(scheduleId: string, config: ScheduleConfig): Promise<void>;
+  updateSchedule(scheduleId: string, config: TemporalScheduleConfig): Promise<void>;
 
   /**
    * Pause a workflow schedule

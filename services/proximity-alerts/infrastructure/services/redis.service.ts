@@ -1,5 +1,5 @@
 import type { IKeyValueService } from '@domain/interfaces';
-import type { RedisClientType } from 'redis';
+import type { createClient } from 'redis';
 import pino from 'pino';
 import { getEnvironment } from '@infrastructure/config/environment';
 
@@ -9,27 +9,60 @@ const logger = pino({
 });
 
 export class RedisService implements IKeyValueService {
-  constructor(private readonly _client: RedisClientType) {
+  constructor(private readonly _client: ReturnType<typeof createClient>) {
     this.attachEventHandlers();
   }
 
   private attachEventHandlers(): void {
     this._client.on('error', err => {
-      logger.error({ error: err }, 'Redis Client Error');
+      logger.error(
+        {
+          error: err,
+          message: err instanceof Error ? err.message : String(err),
+        },
+        'Redis Client Error',
+      );
     });
     this._client.on('connect', () => {
       logger.info('Redis Client Connected');
     });
+    this._client.on('ready', () => {
+      logger.info('Redis Client Ready');
+    });
+    this._client.on('reconnecting', () => {
+      logger.warn('Redis Client Reconnecting');
+    });
   }
 
   // Intentionally avoid exposing raw client via the interface; keep internal.
-  get client(): RedisClientType {
+  get client(): ReturnType<typeof createClient> {
     return this._client;
   }
 
   async connect(): Promise<void> {
-    if (!this._client.isOpen) {
+    if (this._client.isOpen) {
+      logger.info('✅ Redis already connected');
+      return;
+    }
+
+    // Simple connection attempt - the client handles retries internally
+    try {
+      logger.info('Attempting Redis connection...');
       await this._client.connect();
+
+      // Verify connection with a ping
+      await this._client.ping();
+      logger.info('✅ Redis connection successful');
+    } catch (error) {
+      logger.error(
+        {
+          error,
+          message: error instanceof Error ? error.message : String(error),
+          stack: error instanceof Error ? error.stack : undefined,
+        },
+        '❌ Redis connection failed',
+      );
+      throw error;
     }
   }
 

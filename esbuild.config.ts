@@ -64,6 +64,11 @@ const serviceConfig = {
     outfile: 'dist/cad-svc.cjs',
     tsconfig: 'services/cad-svc/tsconfig.json',
   },
+  'notification-svc': {
+    entryPoint: 'services/notification-svc/main.ts',
+    outfile: 'dist/notification-svc.cjs',
+    tsconfig: 'services/notification-svc/tsconfig.json',
+  },
 } as const;
 
 type ServiceName = keyof typeof serviceConfig;
@@ -82,7 +87,7 @@ build({
   bundle: true,
   platform: 'node',
   outfile: config.outfile,
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   sourcemap: true,
   tsconfig: config.tsconfig,

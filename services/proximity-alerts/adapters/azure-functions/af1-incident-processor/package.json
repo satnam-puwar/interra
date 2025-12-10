@@ -13,8 +13,8 @@
     "docker:run": "docker compose --profile proximity-alerts up proximity-alerts-af1"
   },
   "dependencies": {
-    "@azure/functions": "^4.0.0",
+    "@azure/functions": "^4.10.0",
     "@azure/service-bus": "^7.9.5",
-    "pino": "^9.5.0"
+    "pino": "^10.1.0"
   }
 }

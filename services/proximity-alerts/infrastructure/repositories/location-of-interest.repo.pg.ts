@@ -5,7 +5,7 @@ import type {
 } from '@domain/interfaces/location-of-interest-service';
 import { LocationOfInterest, type LocationOfInterestAttributes } from '@domain/entities';
 import type { ProximityDatabase } from '@infrastructure/database';
-import { UUID } from '@intterra/shared-domain/value-objects';
+import { UUID, Coordinate } from '@intterra/shared-domain/value-objects';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { sql, type Kysely, type Selectable } from 'kysely';
 
@@ -19,7 +19,13 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
   async create(loi: CreateLocationOfInterestPayload, actorId: UUID): Promise<LocationOfInterest> {
     const userIdValue = loi.userId.attributes.value;
     const actorIdValue = actorId.attributes.value;
-    const locationValue = loi.location != null ? sql<string>`ST_GeogFromText(${loi.location})` : sql<string>`NULL`;
+    const coordinate = Coordinate.fromWkt(loi.location);
+    const locationValue = sql<string>`
+      ST_SetSRID(
+        ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+        4326
+      )
+    `;
     const values = {
       userId: userIdValue,
       name: loi.name,
@@ -86,9 +92,14 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     if (updates.enabled !== undefined) updateData.enabled = updates.enabled;
     if ('incidentCreationTimestamp' in updates)
       updateData.incidentCreationTimestamp = updates.incidentCreationTimestamp ?? null;
-    if ('location' in updates) {
-      updateData.location =
-        updates.location != null ? sql<string>`ST_GeogFromText(${updates.location})` : sql<string>`NULL`;
+    if (updates.location !== undefined && updates.location !== null) {
+      const coordinate = Coordinate.fromWkt(updates.location);
+      updateData.location = sql<string>`
+        ST_SetSRID(
+          ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+          4326
+        )
+      `;
     }
     const [updated] = await this._client
       .updateTable('proximity.locations_of_interest')
@@ -135,16 +146,39 @@ export class PgLocationOfInterestRepository implements ILocationOfInterestReposi
     pointWkt: string,
     maxDistanceMeters: number,
   ): Promise<Array<{ loiId: UUID; userId: UUID; radiusMeters: number; distanceMeters: number }>> {
+    const coordinate = Coordinate.fromWkt(pointWkt);
+
     const rows = await this._client
       .selectFrom('proximity.locations_of_interest as loi')
       .select(_eb => [
         'loi.loiId',
         'loi.userId',
         'loi.radiusMeters',
-        sql<number>`ST_Distance(loi.location, ST_GeogFromText(${pointWkt}))`.as('distanceMeters'),
+        sql<number>`
+          ST_Distance(
+            loi.location,
+            ST_SetSRID(
+              ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+              4326
+            ),
+            true
+          )
+        `.as('distanceMeters'),
       ])
       .where('loi.enabled', '=', true)
-      .where(sql<boolean>`ST_DWithin(loi.location, ST_GeogFromText(${pointWkt}), ${maxDistanceMeters})`)
+      .where(
+        sql<boolean>`
+          ST_DWithin(
+            loi.location,
+            ST_SetSRID(
+              ST_MakePoint(${coordinate.lon}::double precision, ${coordinate.lat}::double precision),
+              4326
+            ),
+            ${maxDistanceMeters},
+            true
+          )
+        `,
+      )
       .execute();
 
     return rows.map(r => ({

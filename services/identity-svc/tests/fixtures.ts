@@ -200,7 +200,8 @@ export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> 
 
 export function createMockUser2FaRepository(): MockedObject<IUser2FaRepository> {
   return {
-    send2FaCode: vi.fn(),
+    sendEmailCode: vi.fn(),
+    generateTotpSecret: vi.fn(),
     activate2Fa: vi.fn(),
     deactivate2Fa: vi.fn(),
   };
@@ -232,6 +233,8 @@ export function createMockInvitationRepository(): MockedObject<IInvitationReposi
     getAllInvitationsForTenant: vi.fn(),
     getAllGuestInvitationsForTenant: vi.fn(),
     useInvitation: vi.fn(),
+    markEmailTokenVerified: vi.fn(),
+    getGuestInvitationByEmailToken: vi.fn(),
   };
 }
 
@@ -365,6 +368,7 @@ export function createMockInvitationService(): MockedObject<IInvitationService> 
     acceptInvitation: vi.fn(),
     exportGuestInvitations: vi.fn(),
     exportInvitations: vi.fn(),
+    consumeGuestInvitationToken: vi.fn(),
   };
 }
 
