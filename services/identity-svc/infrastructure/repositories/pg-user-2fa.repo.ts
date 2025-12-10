@@ -26,7 +26,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   /**
    * Sends a 2FA verification code to the user's email
    *
-   * @param body - Request containing tenant ID, authId, and email
+   * @param body - Request containing external auth tenant ID, authId, and email
    * @returns Response with success message
    * @throws {BadValueError} When email validation fails
    * @throws {ForbiddenError} When FusionAuth API call fails
@@ -41,7 +41,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-FusionAuth-TenantId': body.tenantId.attributes.value,
+        'X-FusionAuth-TenantId': body.externalAuthTenantId.attributes.value,
         Authorization: this.config.apiKey ?? '',
       },
       body: JSON.stringify({
@@ -64,17 +64,17 @@ export class PgUser2FaRepo implements IUser2FaRepository {
   /**
    * Generates a TOTP secret from FusionAuth for authenticator setup
    *
-   * @param tenantId - The tenant ID for the request
+   * @param externalAuthTenantId - The external auth tenant ID for the request
    * @returns Object containing the secret and its base32 encoded version
    * @throws {ForbiddenError} When FusionAuth API call fails
    * @throws {BadValueError} When returns invalid data
    */
-  async generateTotpSecret(tenantId: UUID): Promise<Send2FaCodeResponse> {
+  async generateTotpSecret(externalAuthTenantId: UUID): Promise<Send2FaCodeResponse> {
     const fetchResponse = await fetch(`${this.config.baseUrl}/api/two-factor/secret`, {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        'X-FusionAuth-TenantId': tenantId.attributes.value,
+        'X-FusionAuth-TenantId': externalAuthTenantId.attributes.value,
         Authorization: this.config.apiKey ?? '',
       },
     });
@@ -115,7 +115,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * For email method, requires email parameter.
    * For authenticator method, requires secret from generateTotpSecret.
    *
-   * @param body - Request containing tenant ID, authId, method, code, and method-specific fields
+   * @param body - Request containing external auth tenant ID, authId, method, code, and method-specific fields
    * @returns Response confirming 2FA activation
    * @throws {BadValueError} When required fields are missing or invalid
    * @throws {ForbiddenError} When FusionAuth API call fails or database update fails
@@ -148,7 +148,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
+          'X-FusionAuth-TenantId': body.externalAuthTenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
         body: JSON.stringify(payload),
@@ -201,7 +201,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
    * FusionAuth and local database. If deactivation succeeds in FusionAuth but fails
    * in the database, it attempts to rollback the database state.
    *
-   * @param body - Request containing tenant ID, authId, method, and verification code
+   * @param body - Request containing external auth tenant ID, authId, method, and verification code
    * @returns Success message confirming 2FA deactivation
    * @throws {BadValueError} When 2FA is not enabled, or method is not enabled
    * @throws {NotFoundError} When user is not found in external auth provider
@@ -213,7 +213,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
+          'X-FusionAuth-TenantId': body.externalAuthTenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
       });
@@ -241,7 +241,7 @@ export class PgUser2FaRepo implements IUser2FaRepository {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
-          'X-FusionAuth-TenantId': body.tenantId.attributes.value,
+          'X-FusionAuth-TenantId': body.externalAuthTenantId.attributes.value,
           Authorization: this.config.apiKey ?? '',
         },
         body: JSON.stringify({

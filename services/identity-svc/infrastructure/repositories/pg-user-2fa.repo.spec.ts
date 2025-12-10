@@ -92,7 +92,7 @@ describe('PgUser2FaRepo', () => {
     const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     const body: User2FaActivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -120,7 +120,7 @@ describe('PgUser2FaRepo', () => {
 
   it('throws when trying to activate authenticator method without secret', async () => {
     const body: User2FaActivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'authenticator',
       code: '123456',
@@ -135,7 +135,7 @@ describe('PgUser2FaRepo', () => {
     const textMock = vi.fn().mockResolvedValue('Bad Request');
     fetchMock.mockResolvedValueOnce({ status: 400, ok: false, text: textMock });
     const body: User2FaActivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -151,7 +151,7 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -163,7 +163,7 @@ describe('PgUser2FaRepo', () => {
     });
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -182,7 +182,7 @@ describe('PgUser2FaRepo', () => {
   it('throws if user not found in FusionAuth', async () => {
     fetchMock.mockResolvedValueOnce({ ok: false });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -196,7 +196,7 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [] } } }),
     });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -210,7 +210,7 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ user: { twoFactor: { methods: [{ id: 'mid', method: 'sms' }] } } }),
     });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -225,7 +225,7 @@ describe('PgUser2FaRepo', () => {
     });
     fetchMock.mockResolvedValueOnce({ status: 400 });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -236,7 +236,7 @@ describe('PgUser2FaRepo', () => {
   it('sendEmailCode returns Success on 200 response', async () => {
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true });
     const body: UserCodeRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -251,7 +251,7 @@ describe('PgUser2FaRepo', () => {
     const textMock = vi.fn().mockResolvedValue('Bad Request');
     fetchMock.mockResolvedValueOnce({ status: 400, ok: false, statusText: 'Bad Request', text: textMock });
     const body: UserCodeRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -263,7 +263,7 @@ describe('PgUser2FaRepo', () => {
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
     fetchMock.mockResolvedValueOnce({ status: 500, ok: false, text: textMock });
     const body: User2FaActivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -297,7 +297,7 @@ describe('PgUser2FaRepo', () => {
       json: vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] }),
     });
     await repo.activate2Fa({
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -313,7 +313,7 @@ describe('PgUser2FaRepo', () => {
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
     fetchMock.mockResolvedValueOnce({ status: 500, text: textMock });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',
@@ -332,7 +332,7 @@ describe('PgUser2FaRepo', () => {
     const jsonMock = vi.fn().mockResolvedValue({ recoveryCodes: ['code1', 'code2', 'code3'] });
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     await repo.activate2Fa({
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -341,7 +341,7 @@ describe('PgUser2FaRepo', () => {
     // Try to activate again
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
     await repo.activate2Fa({
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -396,7 +396,7 @@ describe('PgUser2FaRepo', () => {
     fetchMock.mockResolvedValueOnce({ status: 200, ok: true, json: jsonMock });
 
     const body: User2FaActivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       email: 'testuser@example.com',
@@ -438,7 +438,7 @@ describe('PgUser2FaRepo', () => {
     const textMock = vi.fn().mockResolvedValue('Internal Server Error');
     fetchMock.mockResolvedValueOnce({ status: 500, ok: false, text: textMock });
     const body: User2FaDeactivateRequest = {
-      tenantId: tenantId,
+      externalAuthTenantId: tenantId,
       authId: userId,
       method: 'email',
       code: '123456',

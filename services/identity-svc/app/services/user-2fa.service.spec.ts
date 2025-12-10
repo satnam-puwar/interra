@@ -29,7 +29,11 @@ describe('User2FaService', () => {
     getUserAuthId: ReturnType<typeof vi.fn>;
     getById: ReturnType<typeof vi.fn>;
   };
+  let mockTenantRepo: {
+    getById: ReturnType<typeof vi.fn>;
+  };
   let principal: Principal;
+  const externalAuthId = '123e4567-e89b-12d3-a456-426614174000'; // Valid UUID format
 
   beforeEach(() => {
     mockAuthz = {
@@ -49,7 +53,14 @@ describe('User2FaService', () => {
         },
       }),
     };
-    service = new User2FaService(mockAuthz as any, mockRepo as any, mockUserRepo as any);
+    mockTenantRepo = {
+      getById: vi.fn().mockResolvedValue({
+        attributes: {
+          externalAuthId: externalAuthId,
+        },
+      }),
+    };
+    service = new User2FaService(mockAuthz as any, mockRepo as any, mockUserRepo as any, mockTenantRepo as any);
     principal = createMockPrincipal();
   });
 
@@ -74,11 +85,12 @@ describe('User2FaService', () => {
         '2fa-activation-code:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
+      expect(mockTenantRepo.getById).toHaveBeenCalledWith(body.tenantId);
       expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
       expect(mockRepo.sendEmailCode).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantId: body.tenantId,
-          authId: authId,
+          externalAuthTenantId: expect.any(UUID),
+          authId: expect.any(UUID),
           method: 'email',
           email: 'user@example.com',
         }),
@@ -103,12 +115,39 @@ describe('User2FaService', () => {
         '2fa-activation-code:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
-      expect(mockRepo.generateTotpSecret).toHaveBeenCalledWith(principal.tenantId);
+      expect(mockTenantRepo.getById).toHaveBeenCalledWith(body.tenantId);
+      expect(mockRepo.generateTotpSecret).toHaveBeenCalledWith(expect.any(UUID));
       expect(result).toEqual({
         message: 'TOTP secret generated. Use the secret to set up your authenticator app.',
         secret: 'test-secret',
         secretBase32Encoded: 'test-secret-base32',
       });
+    });
+
+    it('throws NotFoundError when tenant is not found', async () => {
+      mockTenantRepo.getById.mockResolvedValue(null);
+      const body: User2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+      };
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow('Tenant not found');
+    });
+
+    it('throws NotFoundError when externalAuthId is null', async () => {
+      mockTenantRepo.getById.mockResolvedValue({
+        attributes: {
+          externalAuthId: null,
+        },
+      });
+      const body: User2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+      };
+      await expect(service.send2FaCode(principal, body)).rejects.toThrow('External Auth Tenant ID not found');
     });
 
     it('throws NotFoundError when user is not found for email method', async () => {
@@ -145,10 +184,11 @@ describe('User2FaService', () => {
         '2fa-activation:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
+      expect(mockTenantRepo.getById).toHaveBeenCalledWith(body.tenantId);
       expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
       expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantId: body.tenantId,
+          externalAuthTenantId: expect.any(UUID),
           method: 'email',
           code: body.code,
           email: body.email,
@@ -179,10 +219,11 @@ describe('User2FaService', () => {
         '2fa-activation:create',
         expect.objectContaining({ id: principal.userId.attributes.value }),
       );
+      expect(mockTenantRepo.getById).toHaveBeenCalledWith(body.tenantId);
       expect(mockUserRepo.getById).toHaveBeenCalledWith(body.userId);
       expect(mockRepo.activate2Fa).toHaveBeenCalledWith(
         expect.objectContaining({
-          tenantId: body.tenantId,
+          externalAuthTenantId: expect.any(UUID),
           method: 'authenticator',
           code: body.code,
           secret: body.secret,
@@ -190,6 +231,18 @@ describe('User2FaService', () => {
         }),
       );
       expect(result).toEqual({ recoveryCodes: ['abc', 'def'] });
+    });
+
+    it('throws NotFoundError when tenant is not found', async () => {
+      mockTenantRepo.getById.mockResolvedValue(null);
+      const body: UserActivate2FaRequest = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        method: 'email',
+        email: 'user@example.com',
+        code: '123456',
+      };
+      await expect(service.activate2Fa(principal, body)).rejects.toThrow('Tenant not found');
     });
 
     it('throws NotFoundError when user is not found', async () => {
@@ -225,13 +278,27 @@ describe('User2FaService', () => {
       '2fa-deactivation:delete',
       expect.objectContaining({ id: principal.userId.attributes.value }),
     );
+    expect(mockTenantRepo.getById).toHaveBeenCalledWith(body.tenantId);
     expect(mockUserRepo.getById).toHaveBeenCalledWith(principal.userId);
     expect(mockRepo.deactivate2Fa).toHaveBeenCalledWith(
       expect.objectContaining({
-        ...body,
+        externalAuthTenantId: expect.any(UUID),
+        method: body.method,
+        code: body.code,
         authId: authId,
       }),
     );
     expect(result).toBe('deactivated');
+  });
+
+  it('throws NotFoundError when tenant is not found in deactivate2Fa', async () => {
+    mockTenantRepo.getById.mockResolvedValue(null);
+    const body: UserDeactivate2FaRequest = {
+      tenantId: principal.tenantId,
+      userId: principal.userId,
+      method: 'email',
+      code: '123456',
+    };
+    await expect(service.deactivate2Fa(principal, body)).rejects.toThrow('Tenant not found');
   });
 });

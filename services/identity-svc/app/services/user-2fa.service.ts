@@ -1,5 +1,6 @@
 import type { IUser2FaRepository } from '@domain/interfaces/user-2fa-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
+import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
 import type {
@@ -14,12 +15,14 @@ import type {
   User2FaDeactivateRequest,
 } from '@domain/interfaces/user-2fa-service';
 import { NotFoundError } from '@intterra/errors';
+import { UUID } from '@intterra/shared-domain/value-objects';
 
 export class User2FaService implements IUser2FaService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly user2FaRepo: IUser2FaRepository,
     private readonly userRepo: IUserRepository,
+    private readonly tenantRepo: ITenantRepository,
   ) {}
 
   async send2FaCode(principal: Principal, body: User2FaRequest): Promise<Send2FaCodeResponse> {
@@ -30,11 +33,23 @@ export class User2FaService implements IUser2FaService {
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
 
+    // Get tenant to retrieve externalAuthId
+    const tenant = await this.tenantRepo.getById(body.tenantId);
+    if (tenant === null) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    if (tenant.attributes.externalAuthId === null) {
+      throw new NotFoundError('External Auth Tenant ID not found');
+    }
+
+    const externalAuthTenantId = new UUID(tenant.attributes.externalAuthId);
+
     // Handle method-specific logic in service layer
     switch (body.method) {
       case 'authenticator':
         // For authenticator method, generate TOTP secret directly
-        return await this.user2FaRepo.generateTotpSecret(body.tenantId);
+        return await this.user2FaRepo.generateTotpSecret(externalAuthTenantId);
       case 'email':
         // Get authId from user repository
         const userData = await this.userRepo.getById(body.userId);
@@ -43,7 +58,7 @@ export class User2FaService implements IUser2FaService {
         }
 
         const emailRequest: UserCodeRequest = {
-          tenantId: body.tenantId,
+          externalAuthTenantId: externalAuthTenantId,
           authId: userData.attributes.authId,
           method: body.method,
           email: body.email,
@@ -61,6 +76,18 @@ export class User2FaService implements IUser2FaService {
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
 
+    // Get tenant to retrieve externalAuthId
+    const tenant = await this.tenantRepo.getById(body.tenantId);
+    if (tenant === null) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    if (tenant.attributes.externalAuthId === null) {
+      throw new NotFoundError('External Auth Tenant ID not found');
+    }
+
+    const externalAuthTenantId = new UUID(tenant.attributes.externalAuthId);
+
     // Get authId from user repository
     const userData = await this.userRepo.getById(body.userId);
     if (userData === null) {
@@ -71,7 +98,7 @@ export class User2FaService implements IUser2FaService {
     switch (body.method) {
       case 'email':
         activateRequest = {
-          tenantId: body.tenantId,
+          externalAuthTenantId: externalAuthTenantId,
           method: 'email',
           email: body.email,
           code: body.code,
@@ -80,7 +107,7 @@ export class User2FaService implements IUser2FaService {
         break;
       case 'authenticator':
         activateRequest = {
-          tenantId: body.tenantId,
+          externalAuthTenantId: externalAuthTenantId,
           method: 'authenticator',
           code: body.code,
           secret: body.secret,
@@ -100,6 +127,18 @@ export class User2FaService implements IUser2FaService {
       uri: `tenant/${principal.tenantId.attributes.value}/user/${principal.userId.attributes.value}`,
     });
 
+    // Get tenant to retrieve externalAuthId
+    const tenant = await this.tenantRepo.getById(body.tenantId);
+    if (tenant === null) {
+      throw new NotFoundError('Tenant not found');
+    }
+
+    if (tenant.attributes.externalAuthId === null) {
+      throw new NotFoundError('External Auth Tenant ID not found');
+    }
+
+    const externalAuthTenantId = new UUID(tenant.attributes.externalAuthId);
+
     // Get authId from user repository
     const userData = await this.userRepo.getById(principal.userId);
     if (userData === null) {
@@ -107,7 +146,9 @@ export class User2FaService implements IUser2FaService {
     }
 
     const deactivateRequest: User2FaDeactivateRequest = {
-      ...body,
+      externalAuthTenantId: externalAuthTenantId,
+      method: body.method,
+      code: body.code,
       authId: userData.attributes.authId,
     };
 
