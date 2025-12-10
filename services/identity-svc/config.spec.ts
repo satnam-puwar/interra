@@ -103,6 +103,29 @@ describe('Configuration', () => {
         expect(() => loadEnvironment()).toThrow(Error);
         expect(() => loadEnvironment()).toThrow('Nodemailer environment variables');
       });
+
+      it('should throw ConfigurationError when USER_ACTION_ID is missing', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
+        vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
+        vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('USER_ACTION_ID must be set');
+      });
+
+      it('should throw ConfigurationError when USER_ACTION_ID is empty', () => {
+        vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
+        vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
+        vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', '   ');
+
+        expect(() => loadEnvironment()).toThrow(ConfigurationError);
+        expect(() => loadEnvironment()).toThrow('USER_ACTION_ID must be set');
+      });
     });
 
     describe('Server Configuration', () => {
@@ -112,6 +135,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should use default port 3000 when PORT is not set', () => {
@@ -175,6 +199,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should parse PG_CONNECTION_STRING correctly', () => {
@@ -197,6 +222,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should default casbinIgnoreAuthorization to true when not set', () => {
@@ -235,6 +261,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should return empty array when ALLOWED_ORIGINS is not set', () => {
@@ -268,6 +295,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should use default logLevel of "info" when not set', () => {
@@ -292,6 +320,7 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should parse NodeMailer configuration correctly', () => {
@@ -313,6 +342,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
       });
 
       it('should include OpenAPI configuration with overridden title and description', () => {
@@ -356,6 +386,7 @@ describe('Configuration', () => {
         vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
         vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
         vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+        vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
         vi.stubEnv('OPEN_API_INFO_VERSION', '2.5.0');
 
         const config = loadEnvironment();
@@ -385,6 +416,7 @@ describe('Configuration', () => {
           email: 'test@example.com',
           password: 'password123',
         });
+        expect(config.userActionId).toBe('test-user-action-id');
         expect(config.openApi.info.title).toBe('Identity Service API');
         expect(config.openApi.info.version).toBe('2.5.0');
       });
@@ -398,6 +430,7 @@ describe('Configuration', () => {
       vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
       vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
       vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+      vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
     });
 
     it('should return the same instance on multiple calls (singleton)', () => {
@@ -433,6 +466,7 @@ describe('Configuration', () => {
       vi.stubEnv('NODEMAILER_SERVICE', 'gmail');
       vi.stubEnv('NODEMAILER_EMAIL', 'test@example.com');
       vi.stubEnv('NODEMAILER_PASSWORD', 'password123');
+      vi.stubEnv('USER_ACTION_ID', 'test-user-action-id');
     });
 
     it('should clear the cached configuration', () => {
