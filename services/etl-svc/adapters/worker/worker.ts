@@ -12,9 +12,8 @@ import type { BaseLogger } from 'pino';
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
 export interface TemporalWorkerDependencies {
-  // Will be populated in next PR:
+  // Will be populated in future PRs:
   // db?: Kysely<ETLDatabase>;
-  // odsRepository?: IODSRepository;
   // integrationProfileRepository?: IIntegrationProfileRepository;
 }
 
@@ -23,7 +22,7 @@ export async function createTemporalWorker(
   _deps: TemporalWorkerDependencies,
   logger: BaseLogger,
 ): Promise<Worker> {
-  logger.info('Connecting to Temporal server...', { address: config.temporal.address });
+  logger.info({ address: config.temporal.address }, 'Connecting to Temporal server...');
 
   const connection = await NativeConnection.connect({
     address: config.temporal.address,
@@ -39,10 +38,7 @@ export async function createTemporalWorker(
     },
   });
 
-  logger.info('Temporal worker created', {
-    namespace: config.temporal.namespace,
-    taskQueue: TASK_QUEUES.etl,
-  });
+  logger.info({ namespace: config.temporal.namespace, taskQueue: TASK_QUEUES.etl }, 'Temporal worker created');
 
   return worker;
 }

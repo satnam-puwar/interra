@@ -10,7 +10,8 @@
       "@domain/*": ["./domain/*"],
       "@features/*": ["./features/*"],
       "@infrastructure/*": ["./infrastructure/*"],
-      "@adapters/*": ["./adapters/*"]
+      "@adapters/*": ["./adapters/*"],
+      "@tests/*": ["./tests/*"]
     }
   },
   "include": ["**/*.ts"],

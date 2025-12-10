@@ -1,0 +1,3 @@
+ALTER TABLE identity.invitation_usages
+ADD CONSTRAINT invitation_usages_invitation_link_id_user_id_unique
+UNIQUE (invitation_link_id, user_id);

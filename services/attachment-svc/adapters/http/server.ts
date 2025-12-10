@@ -18,6 +18,7 @@ import Fastify from 'fastify';
 export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
     logger: true,
+    pluginTimeout: 20000,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
   // register open api tooling

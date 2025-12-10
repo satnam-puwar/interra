@@ -2,10 +2,10 @@
   "files": [],
   "references": [
     {
-      "path": "services/tsconfig.json"
+      "path": "./services/tsconfig.json"
     },
     {
-      "path": "lib/tsconfig.json"
+      "path": "./lib/tsconfig.json"
     }
   ]
 }

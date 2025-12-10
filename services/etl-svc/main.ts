@@ -63,18 +63,17 @@ async function startHttpServer(
 /**
  * Start Temporal Worker (non-blocking)
  *
- * Database dependencies will be added in next PR
  * @param onFailure - Optional callback to handle worker failure (for coordinated shutdown in "both" mode)
  */
 async function startTemporalWorker(
   config: ServiceConfig,
-  _diContainer: ETLServiceDIContainer,
+  diContainer: ETLServiceDIContainer,
   onFailure?: (error: unknown) => void,
 ): Promise<Worker> {
   const worker = await createTemporalWorker(
     config,
     {
-      // Dependencies will be passed here
+      db: diContainer.db,
     },
     logger,
   );
@@ -97,14 +96,11 @@ async function startTemporalWorker(
 /**
  * Start Temporal Worker (blocking - for worker-only mode)
  */
-async function startTemporalWorkerBlocking(
-  config: ServiceConfig,
-  _diContainer: ETLServiceDIContainer,
-): Promise<Worker> {
+async function startTemporalWorkerBlocking(config: ServiceConfig, diContainer: ETLServiceDIContainer): Promise<Worker> {
   const worker = await createTemporalWorker(
     config,
     {
-      // Dependencies will be passed here
+      db: diContainer.db,
     },
     logger,
   );
@@ -127,14 +123,14 @@ async function initializeService(mode: RunMode): Promise<{
   const logData: Record<string, unknown> = {
     nodeEnv: config.server.nodeEnv,
     temporalAddress: config.temporal.address,
-    databaseUrl: config.db.pgConnectionString?.replace(/:[^:@]+@/, ':***@'),
+    databaseUrl: config.db.pgConnectionString.replace(/:[^:@]+@/, ':***@'),
   };
 
   if (mode === 'server' || mode === 'both') {
     logData.port = config.server.port;
   }
 
-  logger.info('Configuration loaded', logData);
+  logger.info(logData, 'Configuration loaded');
 
   // Create DI container (Temporal client created in all modes)
   const diContainer = await createServiceLayers(config, logger);
@@ -148,14 +144,11 @@ async function initializeService(mode: RunMode): Promise<{
 }
 
 /**
- * Close database connection (placeholder for PR #2)
+ * Close database connection
  */
-async function closeDatabaseConnection(_diContainer: ETLServiceDIContainer): Promise<void> {
-  // TODO: Close database connection when added in PR #2
-  // if (diContainer?.db != null) {
-  //   await diContainer.db.destroy();
-  //   logger.info('✅ Database connection closed');
-  // }
+async function closeDatabaseConnection(diContainer: ETLServiceDIContainer): Promise<void> {
+  await diContainer.db.destroy();
+  logger.info('✅ Database connection closed');
 }
 
 /**

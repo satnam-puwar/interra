@@ -105,7 +105,16 @@ export class LocationProcessorCoreService implements IProcessorCoreService<Locat
       try {
         await this.processLocationEvent(locationEvent);
       } catch (error) {
-        logger.error({ error, userId: locationEvent.userId }, 'Error processing location event');
+        const err = error as Error;
+        logger.error(
+          {
+            userId: locationEvent.userId,
+            errorName: err?.name,
+            errorMessage: err?.message,
+            errorStack: err?.stack,
+          },
+          'Error processing location event',
+        );
         // Continue processing other events even if one fails
       }
     }

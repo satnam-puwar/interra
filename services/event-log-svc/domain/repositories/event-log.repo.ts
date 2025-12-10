@@ -6,11 +6,11 @@ import type {
   PaginatedResult,
   AggregationCriteria,
   AggregationResult,
-} from '../entities/event-log.entity';
+} from '@domain/entities';
 
 export interface IEventLogRepository {
   create(request: CreateEventLogRequest): Promise<EventLog>;
-  findById(id: string, tenantId: UUID): Promise<EventLog | null>;
+  findById(id: UUID, tenantId: UUID): Promise<EventLog | null>;
   findMany(criteria: EventSearchCriteria, tenantId: UUID): Promise<PaginatedResult<EventLog>>;
   aggregate(criteria: AggregationCriteria, tenantId: UUID): Promise<AggregationResult>;
 }

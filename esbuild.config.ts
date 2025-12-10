@@ -54,10 +54,20 @@ const serviceConfig = {
     outfile: 'dist/proximity-alerts-af2-func.cjs',
     tsconfig: 'services/proximity-alerts/tsconfig.json',
   },
+  'proximity-alerts-af1-func': {
+    entryPoint: 'services/proximity-alerts/adapters/azure-functions/af1-incident-processor/index.ts',
+    outfile: 'dist/proximity-alerts-af1-func.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
   'cad-svc': {
     entryPoint: 'services/cad-svc/main.ts',
     outfile: 'dist/cad-svc.cjs',
     tsconfig: 'services/cad-svc/tsconfig.json',
+  },
+  'notification-svc': {
+    entryPoint: 'services/notification-svc/main.ts',
+    outfile: 'dist/notification-svc.cjs',
+    tsconfig: 'services/notification-svc/tsconfig.json',
   },
 } as const;
 
@@ -77,7 +87,7 @@ build({
   bundle: true,
   platform: 'node',
   outfile: config.outfile,
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   sourcemap: true,
   tsconfig: config.tsconfig,

@@ -118,11 +118,11 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.should-run.outputs.run == 'true'
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 24.x
         if: steps.should-run.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install pnpm
         if: steps.should-run.outputs.run == 'true'
@@ -209,11 +209,11 @@ jobs:
             echo "✅ Will run lint"
           fi
 
-      - name: Use Node.js 22.x
+      - name: Use Node.js 24.x
         if: steps.should-skip.outputs.skip == 'false'
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
 
       - name: Install pnpm
         if: steps.should-skip.outputs.skip == 'false'

@@ -266,6 +266,38 @@ describe('guest invitations routes', () => {
     });
   });
 
+  describe('GET /invitations/guests/verify-email', () => {
+    it('returns 200 when token is valid', async () => {
+      invitationService.consumeGuestInvitationToken.mockResolvedValueOnce(undefined as any);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/verify-email?token=tok-valid',
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Email verification successful.' });
+    });
+
+    it('returns 404 when token is invalid', async () => {
+      // simulate service throwing a NotFound-style error
+      invitationService.consumeGuestInvitationToken.mockRejectedValueOnce(
+        Object.assign(new Error('not found'), { statusCode: 404 }),
+      );
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/verify-email?token=tok-bad',
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 400 when token is missing', async () => {
+      const res = await fastify.inject({ method: 'GET', url: '/invitations/guests/verify-email' });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
   describe('POST /invitations/guests/token/:token/signup', () => {
     it('creates a guest user account when payload is valid', async () => {
       invitationService.acceptGuestInvitation.mockResolvedValueOnce();
@@ -507,7 +539,10 @@ describe('guest invitations routes', () => {
         method: 'DELETE',
         url: '/invitations/guests',
         payload: { invitationIds: [id] },
-        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
       expect(res.statusCode).toBe(200);
       expect(invitationService.deleteGuestInvitations).toHaveBeenCalledWith(
@@ -531,7 +566,10 @@ describe('guest invitations routes', () => {
         method: 'DELETE',
         url: '/invitations/guests',
         payload: { invitationIds: [id] },
-        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
       expect(res.statusCode).toBe(404);
     });
@@ -542,7 +580,10 @@ describe('guest invitations routes', () => {
         method: 'DELETE',
         url: '/invitations/guests',
         payload: { invitationIds: ['not-a-uuid'] },
-        headers: { authorization: `Bearer ${token}`, 'x-tenant-id': userPayload.tenantId.attributes.value },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
       });
       expect(res.statusCode).toBe(400);
     });
