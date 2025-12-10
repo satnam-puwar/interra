@@ -23,10 +23,6 @@ export class BulkUserValidator {
     // Phase 1: convert all normalized rows into User entities (entity will validate fields)
     const createdUsers: Array<{ row: BulkUserInput; entity?: User }> = [];
 
-    if (existingRoles.length === 0 && existingGroups.length === 0) {
-      return { rows: users, errors };
-    }
-
     const roleGroupErrors: BulkUploadErrorDTO[] = [];
 
     try {

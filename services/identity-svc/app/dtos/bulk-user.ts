@@ -9,19 +9,6 @@ export interface BulkUserInput {
   rowNumber?: number;
 }
 
-export interface UserCreationResultDTO {
-  success: boolean;
-  user?: {
-    id: string;
-    email: string;
-    username: string;
-    firstName: string;
-    lastName: string;
-  };
-  error?: string;
-  rowNumber: number;
-}
-
 export interface BulkUploadErrorDTO {
   type:
     | 'SCHEMA_ERROR'
@@ -39,7 +26,10 @@ export interface BulkUserUploadResponseDTO {
   totalProcessed: number;
   successCount: number;
   errorCount: number;
-  results: UserCreationResultDTO[];
+  results: {
+    success: boolean;
+    rowNumber: number;
+  }[];
   errors: BulkUploadErrorDTO[];
   rows?: BulkUserInput[];
 }
