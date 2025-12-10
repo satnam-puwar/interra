@@ -2,22 +2,18 @@ import type { ServiceBusSender } from '@azure/service-bus';
 import { ServiceBusClient } from '@azure/service-bus';
 import type { IMessagePublisher, PublishResult } from './message-publisher.interface';
 
-/**
- * Configuration for Azure Service Bus Message Publisher
- */
-export interface ServiceBusPublisherConfig {
-  maxRetries?: number;
-  retryDelayMs?: number;
-  maxRetryDelayMs?: number;
-}
-
 export type ServiceBusConfiguration = {
   connectionString: string;
   topicName: string;
+  disablePublishing?: true;
   retryConfig?: {
     maxRetries: number;
     retryDelayMs: number;
     maxRetryDelayMs: number;
+  };
+  batchConfig?: {
+    maxSize: number;
+    maxWaitMs: number;
   };
 };
 
@@ -45,6 +41,14 @@ export class AzureServiceBusMessagePublisher implements IMessagePublisher {
    * Publish a single event to the Service Bus topic
    */
   async publish<T extends Record<string, unknown>>(message: T): Promise<PublishResult<T>> {
+    if (this.config.disablePublishing) {
+      console.warn('Publishing is disabled. Message not sent to Azure Service Bus.');
+      return {
+        success: true,
+        message: message,
+      };
+    }
+
     const maxRetries = this.config.retryConfig?.maxRetries ?? 3;
     let lastError: Error | undefined;
 
@@ -80,6 +84,11 @@ export class AzureServiceBusMessagePublisher implements IMessagePublisher {
    * Publish multiple events in batch
    */
   async publishBatch<T extends Record<string, unknown>>(messages: T[]): Promise<PublishResult<T>[]> {
+    if (this.config.disablePublishing) {
+      console.warn('Publishing is disabled. Message not sent to Azure Service Bus.');
+      return [];
+    }
+
     if (messages.length === 0) return [];
 
     const maxRetries = this.config.retryConfig?.maxRetries ?? 3;

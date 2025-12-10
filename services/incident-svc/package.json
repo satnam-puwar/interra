@@ -18,6 +18,7 @@
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
+    "@intterra/message-bus": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
     "@sinclair/typebox": "^0.34.41",

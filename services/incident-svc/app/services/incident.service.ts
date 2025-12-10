@@ -17,11 +17,12 @@ import type {
   PublicIncidentEvent,
 } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { type IEventLogPublisher, createEvent } from '@intterra/event-log';
+import { createEvent } from '@intterra/event-log';
 import { Incident, Perimeter, WildfireMetadata, type Agency, type CommandTeam, type County } from '@domain/entities';
 import { SERVICE_NAME } from 'service-name';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 export class IncidentService implements IIncidentService {
   constructor(
@@ -35,7 +36,7 @@ export class IncidentService implements IIncidentService {
     private readonly perimeterRepo: IPerimeterRepository,
     private readonly wildfireMetadataRepo: IWildfireMetadataRepository,
     private readonly resourceUrlRepo: IResourceUrlRepository,
-    private readonly incidentPublisher: IEventLogPublisher | null = null,
+    private readonly incidentPublisher: IMessagePublisher,
   ) {}
 
   async createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident> {
@@ -307,7 +308,7 @@ export class IncidentService implements IIncidentService {
     await Promise.all(updatePromises);
 
     // Auto-publish to Service Bus when incident becomes public
-    if (!wasPublic && updatedIncident.attributes.isPublic && this.incidentPublisher) {
+    if (!wasPublic && updatedIncident.attributes.isPublic) {
       const details = await this.getIncidentDetailsForPublishing(updatedIncident, tenantId);
 
       const eventData: PublicIncidentEvent = {

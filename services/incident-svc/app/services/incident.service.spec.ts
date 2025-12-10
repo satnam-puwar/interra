@@ -16,8 +16,8 @@ import type {
 } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { IEventLogPublisher } from '@intterra/event-log';
 import { BadValueError, NotFoundError } from '@intterra/errors';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 function createMockIncident(
   overrides: Partial<IncidentAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
@@ -131,10 +131,10 @@ function mockAuthzService(): MockedObject<IAuthorizationService> {
   };
 }
 
-function mockIncidentPublisher(): MockedObject<IEventLogPublisher> {
+function mockIncidentPublisher(): MockedObject<IMessagePublisher> {
   return {
-    publish: vi.fn(),
-    publishBatch: vi.fn(),
+    publish: vi.fn().mockResolvedValue(undefined),
+    publishBatch: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
   };
 }
@@ -150,7 +150,7 @@ describe('IncidentService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
   let incidentTypeRepo: MockedObject<IIncidentTypeRepository>;
   let authzService: MockedObject<IAuthorizationService>;
-  let incidentPublisher: MockedObject<IEventLogPublisher>;
+  let incidentPublisher: MockedObject<IMessagePublisher>;
   let service: IncidentService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -1754,7 +1754,7 @@ describe('IncidentService', () => {
       commandTeamRepo.getById.mockResolvedValue(null);
       wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
       perimeterRepo.getByIncidentId.mockResolvedValue([]);
-      incidentPublisher.publish.mockResolvedValue({ success: true, event: {} as any });
+      incidentPublisher.publish.mockResolvedValue({ success: true, message: {} as any });
 
       await service.updateIncident(testIncidentId, { isPublic: true }, validTenantId, principal);
 
@@ -1834,43 +1834,6 @@ describe('IncidentService', () => {
       incidentRepo.save.mockResolvedValue(updatedIncident);
 
       await service.updateIncident(testIncidentId, { isPublic: false }, validTenantId, principal);
-
-      expect(incidentPublisher.publish).not.toHaveBeenCalled();
-    });
-
-    it('should skip publishing when publisher is not configured', async () => {
-      // Create a new service without publisher
-      const serviceWithoutPublisher = new IncidentService(
-        authzService,
-        incidentRepo,
-        incidentStatusRepo,
-        incidentTypeRepo,
-        countyRepo,
-        agencyRepo,
-        commandTeamRepo,
-        perimeterRepo,
-        wildfireMetadataRepo,
-        resourceUrlRepo,
-        null, // No publisher
-      );
-
-      const existingIncident = createMockIncident({
-        id: testIncidentId,
-        tenantId: validTenantId,
-        isPublic: false,
-      });
-
-      const updatedIncident = createMockIncident({
-        id: testIncidentId,
-        tenantId: validTenantId,
-        isPublic: true,
-      });
-
-      incidentRepo.getById.mockResolvedValue(existingIncident);
-      incidentRepo.save.mockResolvedValue(updatedIncident);
-
-      // Should not throw, just skip publishing
-      await serviceWithoutPublisher.updateIncident(testIncidentId, { isPublic: true }, validTenantId, principal);
 
       expect(incidentPublisher.publish).not.toHaveBeenCalled();
     });

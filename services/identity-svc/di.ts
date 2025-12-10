@@ -70,10 +70,12 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import { getEventLogClientConfig } from '@intterra/event-log';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import type { ServiceConfig } from './config';
+import type { IMessagePublisher } from '@intterra/message-bus';
+import { AzureServiceBusMessagePublisher } from '@intterra/message-bus';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -100,7 +102,7 @@ export interface IdentityServiceDIContainer {
   user2FaService: IUser2FaService;
   loginPolicyService: ILoginPolicyService;
   loginPolicyRepo?: ILoginPolicyRepo;
-  eventLogPublisher: IEventLogPublisher;
+  eventLogPublisher: IMessagePublisher;
   passwordValidationService: PasswordValidationService;
 }
 
@@ -136,7 +138,7 @@ export async function createIdentityServiceContainer({
   }
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
 
   // Create repositories
   // Initialize the user repository using the database connection.

@@ -36,16 +36,16 @@ import type { IPasswordPolicyService } from '@domain/interfaces/password-service
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { Principal } from '@intterra/authz';
 import { type IAuthorizationManagementService, type IAuthorizationService } from '@intterra/authz';
-import { type IEventLogPublisher } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { type IdentityServiceDIContainer } from 'di';
 import { type MockedObject, vi } from 'vitest';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 // ============================================================================
 // Event Log
 // ============================================================================
 
-export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {
+export function createMockEventLogPublisher(): MockedObject<IMessagePublisher> {
   return {
     publish: vi.fn().mockResolvedValue(undefined),
     publishBatch: vi.fn().mockResolvedValue(undefined),

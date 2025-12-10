@@ -166,6 +166,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../shared-domain
@@ -259,6 +262,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -343,6 +349,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -401,6 +410,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -453,6 +465,9 @@ importers:
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -508,6 +523,9 @@ importers:
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -569,6 +587,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain

@@ -93,7 +93,7 @@ function createContainerStub(): IncidentServiceDIContainer {
     wildfireMetadataRepository: createServiceStub('wildfireMetadataRepository'),
     resourceUrlRepository: createServiceStub('resourceUrlRepository'),
     eventPublisher: createServiceStub('eventPublisher'),
-    incidentPublisher: null,
+    incidentPublisher: createServiceStub('incidentPublisher'),
   };
 }
 
@@ -120,5 +120,9 @@ function createServiceConfigStub(): ServiceConfig {
       logLevel: '',
     },
     openApi: getOpenApiInfo(),
+    incidentServiceBus: {
+      connectionString: '',
+      topicName: '',
+    },
   };
 }

@@ -11,12 +11,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IdentityServiceDIContainer } from '../../../di';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import groupRoutes from './groups';
-import type { IEventLogPublisher } from '@intterra/event-log';
 import {
   createMockEventLogPublisher,
   createMockGroupService,
   createMockPasswordValidationService,
 } from 'tests/fixtures';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 vi.mock('@intterra/http', async () => {
   const actual = await vi.importActual('@intterra/http');
@@ -29,7 +29,7 @@ vi.mock('@intterra/http', async () => {
 describe('group routes', () => {
   let fastify: FastifyInstance;
   let mockGroupService: MockedObject<IGroupService>;
-  let mockEventPublisher: MockedObject<IEventLogPublisher>;
+  let mockEventPublisher: MockedObject<IMessagePublisher>;
   let mockGroup: any;
 
   const user1Id = new UUID('550e8400-e29b-41d4-a716-446655440000');

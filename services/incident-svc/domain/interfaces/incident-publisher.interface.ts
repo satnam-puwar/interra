@@ -3,7 +3,7 @@ import type { Agency, CommandTeam, County, Incident, Perimeter, WildfireMetadata
 /**
  * Public incident event data that will be published to Service Bus
  * Uses actual domain entities for consistency with IncidentDetailsServiceData
- * This is wrapped in an Event<> envelope when published via IEventLogPublisher
+ * This is wrapped in an Event<> envelope when published via IMessagePublisher
  */
 export interface PublicIncidentEvent extends Record<string, unknown> {
   // Core incident entity

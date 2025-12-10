@@ -1,10 +1,6 @@
 // Configuration
 export {
-  type EventLogClientConfig,
   type EventLogClientEnvironmentVariables,
-  type ServiceBusConfiguration,
-  type RetryConfiguration,
-  type BatchConfiguration,
   loadEventLogClientConfig,
   getEventLogClientConfig,
   resetEventLogClientConfig,
