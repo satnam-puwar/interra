@@ -19,6 +19,11 @@ process.env.EXTERNALAUTH_CLIENT_SECRET = 'test-client-secret';
 process.env.EXTERNALAUTH_REDIRECT_URI = 'http://localhost:9000/callback';
 process.env.EXTERNALAUTH_API_KEY = 'test-api-key';
 process.env.EXTERNALAUTH_SUPER_KEY = 'test-super-key';
+process.env.MAGIC_LOGIN_TEMPLATE_ID = 'test-magic-login-template-id';
+process.env.ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID = 'test-account-lock-cancel-template-id';
+process.env.ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID = 'test-account-lock-end-template-id';
+process.env.ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID = 'test-account-lock-modify-template-id';
+process.env.ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID = 'test-account-lock-start-template-id';
 
 // Mock fetch globally
 const fetchMock = vi.fn();

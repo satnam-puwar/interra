@@ -39,6 +39,10 @@ const hoisted = vi.hoisted(() => ({
       superKey: 'test-super-key',
       magicLoginTemplateId: 'tmpl-123',
       passwordResetTemplateId: null,
+      accountLockCancelEmailTemplateId: 'tmpl-lock-cancel',
+      accountLockEndEmailTemplateId: 'tmpl-lock-end',
+      accountLockModifyEmailTemplateId: 'tmpl-lock-modify',
+      accountLockStartEmailTemplateId: 'tmpl-lock-start',
     }),
   ),
 }));
@@ -497,6 +501,7 @@ describe('StaffService', () => {
           username: 'u',
           emailVerified: true,
           isActive: true,
+          isLocked: false,
         },
         {
           id: baseUserId,
@@ -565,6 +570,7 @@ describe('StaffService', () => {
           username: 'u',
           emailVerified: true,
           isActive: true,
+          isLocked: false,
         },
         {
           id: baseUserId,
@@ -623,6 +629,7 @@ describe('StaffService', () => {
           username: 'u',
           emailVerified: true,
           isActive: true,
+          isLocked: false,
         },
         {
           id: baseUserId,
@@ -655,6 +662,7 @@ describe('StaffService', () => {
           username: 'u',
           emailVerified: true,
           isActive: true,
+          isLocked: false,
         },
         {
           id: baseUserId,
@@ -692,6 +700,7 @@ describe('StaffService', () => {
           username: 'u',
           emailVerified: true,
           isActive: true,
+          isLocked: false,
         },
         {
           id: baseUserId,

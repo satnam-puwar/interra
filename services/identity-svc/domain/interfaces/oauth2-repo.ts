@@ -161,25 +161,20 @@ export interface ExternalTenantUpdatePayload {
   };
 }
 
-export interface GetUserActionsPayload {
-  authId: UUID;
-  tenantExternalAuthId: string;
-}
-
-export interface UserAction {
-  id: string;
-  name: string;
-  userActionId: string;
-}
-
-export interface GetUserActionsResponse {
-  actions: UserAction[];
-}
-
 export interface UnlockAccountPayload {
   authId: UUID;
   tenantExternalAuthId: string;
   actionId: string;
+}
+
+export interface UpdateFailedAuthConfigPayload {
+  tenantExternalAuthId: string;
+  userActionId: string;
+  lockConfiguration: {
+    duration: number;
+    durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+  };
+  maxFailedAttempts: number;
 }
 
 export interface IOauth2Repository {
@@ -198,6 +193,6 @@ export interface IOauth2Repository {
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(externalTenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
-  getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse>;
   unlockAccount(payload: UnlockAccountPayload): Promise<void>;
+  updateFailedAuthConfig(payload: UpdateFailedAuthConfigPayload): Promise<void>;
 }

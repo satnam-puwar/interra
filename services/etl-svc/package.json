@@ -15,6 +15,7 @@
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
     "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "seed:integration-profiles": "tsx tests/seed-integration-profiles.ts",
     "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
@@ -26,6 +27,7 @@
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
+    "@intterra/message-bus": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
@@ -37,5 +39,8 @@
     "dotenv": "^17.2.3",
     "node-fetch": "^3.3.2",
     "pino": "^10.1.0"
+  },
+  "devDependencies": {
+    "@types/hapi__iron": "^6.0.1"
   }
 }

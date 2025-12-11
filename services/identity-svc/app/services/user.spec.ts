@@ -20,6 +20,7 @@ import {
 } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
+import type { ServiceConfig } from '@src/config';
 import {
   createMockAuthorizationService,
   createMockGroupRepository,
@@ -44,6 +45,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
     phoneNumber: '+1234567890',
     isActive: true,
     isDeleted: false,
+    isLocked: false,
     emailVerificationToken: null,
     emailVerified: true,
     ...overrides,
@@ -156,6 +158,40 @@ describe('UserService', () => {
   let authzMock: MockedObject<IAuthorizationService>;
   let service: UserService;
 
+  const mockConfig: ServiceConfig = {
+    server: {
+      port: 3000,
+      nodeEnv: 'test',
+    },
+    db: {
+      pgConnectionString: 'postgresql://test',
+    },
+    jwt: {
+      jwtSecret: 'test-secret',
+    },
+    auth: {
+      casbinIgnoreAuthorization: true,
+    },
+    cors: {
+      allowedOrigins: [],
+    },
+    nodeMailer: {
+      service: 'test',
+      email: 'test@example.com',
+      password: 'test-password',
+    },
+    logging: {
+      logLevel: 'error',
+    },
+    openApi: {
+      info: {
+        title: 'Identity Service API',
+        version: '1.0.0',
+      },
+    },
+    userActionId: 'test-user-action-id',
+  };
+
   beforeEach(() => {
     userRepo = createMockUserRepository();
     roleRepo = createMockRoleRepository();
@@ -163,7 +199,7 @@ describe('UserService', () => {
     externalAuthRepo = createMockOauth2Repository();
     tenantRepo = createMockTenantRepository();
     authzMock = createMockAuthorizationService();
-    service = new UserService(userRepo, roleRepo, groupRepo, externalAuthRepo, authzMock, tenantRepo);
+    service = new UserService(mockConfig, userRepo, roleRepo, groupRepo, externalAuthRepo, authzMock, tenantRepo);
   });
 
   describe('getUserById', () => {

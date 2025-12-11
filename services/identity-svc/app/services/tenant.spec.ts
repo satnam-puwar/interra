@@ -133,6 +133,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          isLocked: false,
           emailVerified: true,
         },
         {
@@ -965,6 +966,7 @@ describe('TenantService', () => {
           username: 'existinguser',
           phoneNumber: '+1234567890',
           isActive: true,
+          isLocked: false,
           emailVerified: true,
         },
         {
@@ -995,6 +997,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          isLocked: false,
           emailVerified: true,
         },
         {
@@ -1066,6 +1069,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: undefined,
           isActive: true,
+          isLocked: false,
           emailVerified: true,
         },
         {
@@ -1152,6 +1156,7 @@ describe('TenantService', () => {
           username: 'admin',
           phoneNumber: '+1234567890',
           isActive: true,
+          isLocked: false,
           emailVerified: true,
         },
         {

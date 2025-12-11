@@ -127,24 +127,18 @@ importers:
 
   lib/event-log:
     dependencies:
-      '@azure/service-bus':
-        specifier: ^7.9.5
-        version: 7.9.5
       '@intterra/errors':
         specifier: workspace:*
         version: link:../errors
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../shared-domain
-      fastify:
-        specifier: ^5.5.0
-        version: 5.6.0
-      fastify-plugin:
-        specifier: ^5.1.0
-        version: 5.1.0
       pino:
         specifier: 9.7.0
         version: 9.7.0
@@ -169,6 +163,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../shared-domain
@@ -181,6 +178,9 @@ importers:
       casbin:
         specifier: ^5.41.0
         version: 5.41.0
+      fastify:
+        specifier: ^5.6.2
+        version: 5.6.2
       fastify-plugin:
         specifier: ^5.1.0
         version: 5.1.0
@@ -197,9 +197,6 @@ importers:
       '@types/jsonwebtoken':
         specifier: ^9.0.10
         version: 9.0.10
-      fastify:
-        specifier: ^5.6.2
-        version: 5.6.2
 
   lib/mediator:
     dependencies:
@@ -215,6 +212,12 @@ importers:
       pino:
         specifier: 9.7.0
         version: 9.7.0
+
+  lib/message-bus:
+    dependencies:
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
 
   lib/shared-domain:
     dependencies:
@@ -256,6 +259,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -340,6 +346,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -367,6 +376,10 @@ importers:
       pino:
         specifier: ^10.1.0
         version: 10.1.0
+    devDependencies:
+      '@types/hapi__iron':
+        specifier: ^6.0.1
+        version: 6.0.1
 
   services/event-log-svc:
     dependencies:
@@ -394,6 +407,9 @@ importers:
       '@intterra/mediator':
         specifier: workspace:*
         version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -446,6 +462,9 @@ importers:
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -483,6 +502,9 @@ importers:
 
   services/incident-svc:
     dependencies:
+      '@azure/service-bus':
+        specifier: ^7.9.5
+        version: 7.9.5
       '@fastify/cors':
         specifier: ^11.1.0
         version: 11.1.0
@@ -498,6 +520,9 @@ importers:
       '@intterra/http':
         specifier: workspace:*
         version: link:../../lib/http
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
       '@intterra/shared-domain':
         specifier: workspace:*
         version: link:../../lib/shared-domain
@@ -535,6 +560,54 @@ importers:
       '@types/nodemailer':
         specifier: ^7.0.4
         version: 7.0.4
+
+  services/notification-svc:
+    dependencies:
+      '@fastify/cors':
+        specifier: ^11.1.0
+        version: 11.1.0
+      '@fastify/multipart':
+        specifier: ^9.1.0
+        version: 9.3.0
+      '@intterra/authz':
+        specifier: workspace:*
+        version: link:../../lib/authz
+      '@intterra/errors':
+        specifier: workspace:*
+        version: link:../../lib/errors
+      '@intterra/event-log':
+        specifier: workspace:*
+        version: link:../../lib/event-log
+      '@intterra/http':
+        specifier: workspace:*
+        version: link:../../lib/http
+      '@intterra/mediator':
+        specifier: workspace:*
+        version: link:../../lib/mediator
+      '@intterra/message-bus':
+        specifier: workspace:*
+        version: link:../../lib/message-bus
+      '@intterra/shared-domain':
+        specifier: workspace:*
+        version: link:../../lib/shared-domain
+      '@sinclair/typebox':
+        specifier: ^0.34.41
+        version: 0.34.41
+      dotenv:
+        specifier: ^17.2.3
+        version: 17.2.3
+      fastify:
+        specifier: ^5.6.2
+        version: 5.6.2
+      kysely:
+        specifier: ^0.28.8
+        version: 0.28.8
+      pg:
+        specifier: ^8.16.3
+        version: 8.16.3
+      pino:
+        specifier: ^9.5.0
+        version: 9.7.0
 
   services/proximity-alerts:
     dependencies:
@@ -2096,6 +2169,10 @@ packages:
   '@types/geojson@7946.0.16':
     resolution: {integrity: sha512-6C8nqWur3j98U6+lXDfTUWIfgvZU+EumvpHKcYjujKH7woYyLj2sUmff0tRhrqM7BohUw7Pz3ZB1jj2gW9Fvmg==}
 
+  '@types/hapi__iron@6.0.1':
+    resolution: {integrity: sha512-NTr+1FKl+nvEeSwVpfcks36dCm6+tbcQh3tJYbyQ5XWb5sIbCIptW6p38zmCYE5ppOoU/2PK1Y8taGpl6cOl5w==}
+    deprecated: Deprecated
+
   '@types/http-errors@2.0.5':
     resolution: {integrity: sha512-r8Tayk8HJnX0FztbZN7oVqGccWgw98T/0neJphO91KkmOzug1KkofZURD4UaD5uH8AqcFLfdPErnBod0u71/qg==}
 
@@ -3137,9 +3214,6 @@ packages:
 
   fastify-plugin@5.1.0:
     resolution: {integrity: sha512-FAIDA8eovSt5qcDgcBvDuX/v0Cjz0ohGhENZ/wpc3y+oZCY2afZ9Baqql3g/lC+OHRnciQol4ww7tuthOb9idw==}
-
-  fastify@5.6.0:
-    resolution: {integrity: sha512-9j2r9TnwNsfGiCKGYT0Voqy244qwcoYM9qvNi/i+F8sNNWDnqUEVuGYNc9GyjldhXmMlJmVPS6gI1LdvjYGRJw==}
 
   fastify@5.6.2:
     resolution: {integrity: sha512-dPugdGnsvYkBlENLhCgX8yhyGCsCPrpA8lFWbTNU428l+YOnLgYHR69hzV8HWPC79n536EqzqQtvhtdaCE0dKg==}
@@ -6670,6 +6744,10 @@ snapshots:
 
   '@types/geojson@7946.0.16': {}
 
+  '@types/hapi__iron@6.0.1':
+    dependencies:
+      '@hapi/iron': 7.0.1
+
   '@types/http-errors@2.0.5': {}
 
   '@types/is-buffer@2.0.2':
@@ -7812,24 +7890,6 @@ snapshots:
   fastify-plugin@4.5.1: {}
 
   fastify-plugin@5.1.0: {}
-
-  fastify@5.6.0:
-    dependencies:
-      '@fastify/ajv-compiler': 4.0.2
-      '@fastify/error': 4.2.0
-      '@fastify/fast-json-stringify-compiler': 5.0.3
-      '@fastify/proxy-addr': 5.0.0
-      abstract-logging: 2.0.1
-      avvio: 9.1.0
-      fast-json-stringify: 6.0.1
-      find-my-way: 9.3.0
-      light-my-request: 6.6.0
-      pino: 9.7.0
-      process-warning: 5.0.0
-      rfdc: 1.4.1
-      secure-json-parse: 4.0.0
-      semver: 7.7.2
-      toad-cache: 3.7.0
 
   fastify@5.6.2:
     dependencies:

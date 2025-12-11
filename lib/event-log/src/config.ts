@@ -1,4 +1,5 @@
 import { ConfigurationError } from '@intterra/errors';
+import type { ServiceBusConfiguration } from '@intterra/message-bus';
 
 /**
  * Environment configuration for Event Log Client.
@@ -30,50 +31,10 @@ export interface EventLogClientEnvironmentVariables {
 }
 
 /**
- * Service Bus connection configuration
- */
-export type ServiceBusConfiguration = {
-  connectionString: string;
-  topicName: string;
-};
-
-/**
- * Retry configuration for failed publishes
- */
-export type RetryConfiguration = {
-  maxRetries: number;
-  retryDelayMs: number;
-  maxRetryDelayMs: number;
-};
-
-/**
- * Batch publishing configuration
- */
-export type BatchConfiguration = {
-  enabled: boolean;
-  maxSize: number;
-  maxWaitMs: number;
-};
-
-/**
- * Complete Event Log Client configuration
- */
-export interface EventLogClientConfig {
-  /** Whether to use mock publisher instead of Service Bus */
-  useMock: boolean;
-  /** Service Bus connection details (optional, not needed when useMock is true) */
-  serviceBus?: ServiceBusConfiguration;
-  /** Retry configuration */
-  retry: RetryConfiguration;
-  /** Batch publishing configuration */
-  batch: BatchConfiguration;
-}
-
-/**
  * Loads and validates Event Log Client environment variables.
  * Throws ConfigurationError if required variables are missing or invalid.
  */
-export function loadEventLogClientConfig(): EventLogClientConfig {
+export function loadEventLogClientConfig(): ServiceBusConfiguration {
   const env = process.env as unknown as Partial<EventLogClientEnvironmentVariables>;
 
   // Check if mock publisher should be used
@@ -121,36 +82,33 @@ export function loadEventLogClientConfig(): EventLogClientConfig {
   }
 
   return {
-    useMock,
-    ...(useMock
-      ? {}
-      : {
-          serviceBus: {
-            connectionString,
-            topicName,
-          },
-        }),
-    retry: {
+    connectionString,
+    topicName,
+
+    retryConfig: {
       maxRetries,
       retryDelayMs,
       maxRetryDelayMs,
     },
-    batch: {
-      enabled: batchEnabled,
-      maxSize: batchMaxSize,
-      maxWaitMs: batchMaxWaitMs,
-    },
+    ...(batchEnabled
+      ? {
+          batchConfig: {
+            maxSize: batchMaxSize,
+            maxWaitMs: batchMaxWaitMs,
+          },
+        }
+      : {}),
   };
 }
 
 // Singleton instance
-let configInstance: EventLogClientConfig | null = null;
+let configInstance: ServiceBusConfiguration | null = null;
 
 /**
  * Get the Event Log Client configuration.
  * Loads configuration on first call and caches for subsequent calls.
  */
-export function getEventLogClientConfig(): EventLogClientConfig {
+export function getEventLogClientConfig(): ServiceBusConfiguration {
   configInstance ??= loadEventLogClientConfig();
   return configInstance;
 }

@@ -1,13 +1,16 @@
 import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
-import type {
-  DatabaseConfig,
-  WebServiceConfig,
-  ESRIConfig,
-  FileLocationConfig,
-  ScheduleConfig,
-} from '@domain/schemas/configuration.schemas';
+import { Value } from '@sinclair/typebox/value';
+import {
+  databaseConfigSchema,
+  fileLocationConfigSchema,
+  type DatabaseConfig,
+  type WebServiceConfig,
+  type ESRIConfig,
+  type FileLocationConfig,
+} from '@domain/schemas/data-source.schemas';
+import type { ScheduleConfig } from '@domain/schemas/configuration.schemas';
 import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
 
 export const INTEGRATION_PROFILE_TYPES = ['cloud_pull'] as const;
@@ -24,6 +27,9 @@ export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
 
 // Re-export types from schemas for backward compatibility
 export type { DatabaseConfig, WebServiceConfig, ESRIConfig, FileLocationConfig, ScheduleConfig };
+
+// Union type for any data source config
+export type DataSourceConfig = DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig;
 
 // Discriminated union for data source configuration
 type DatabaseDataSource = {
@@ -87,7 +93,6 @@ interface IntegrationProfileBaseAttributes {
   type: IntegrationProfileType;
   isActive: boolean;
   targetEntityType?: TargetEntityType | undefined;
-  shouldBatchEntities: boolean;
   // For type=cloud_pull
   profileName?: string | undefined;
   // Field mappings with transformations
@@ -102,7 +107,37 @@ export type IntegrationProfileAttributes = IntegrationProfileBaseAttributes & Da
 
 export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
   static create(attributes: IntegrationProfileAttributes, entityMetadata: EntityMetadata): IntegrationProfile {
+    // Validate data source configuration if provided
+    if (attributes.dataSourceType !== undefined) {
+      IntegrationProfile.validateDataSourceConfig(attributes.dataSourceType, attributes.dataSourceConfig);
+    }
+
     return new IntegrationProfile(attributes, entityMetadata);
+  }
+
+  /**
+   * Validate data source configuration using TypeBox schemas.
+   * Throws BadValueError if validation fails.
+   */
+  private static validateDataSourceConfig(dataSourceType: DataSourceType, dataSourceConfig: DataSourceConfig): void {
+    switch (dataSourceType) {
+      case 'database':
+        if (!Value.Check(databaseConfigSchema, dataSourceConfig)) {
+          const errors = [...Value.Errors(databaseConfigSchema, dataSourceConfig)];
+          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
+        break;
+      case 'file_location':
+        if (!Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
+          const errors = [...Value.Errors(fileLocationConfigSchema, dataSourceConfig)];
+          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
+        }
+        break;
+      case 'web_service':
+      case 'esri_service':
+        // TypeBox validation happens at HTTP layer for these types
+        break;
+    }
   }
 
   activate(userId: UUID): void {
@@ -137,48 +172,9 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  /**
-   * Validate database configuration
-   * Requirements: Must have either a non-empty query OR storedProcedure
-   */
-  private static validateDatabaseConfig(config: DatabaseConfig): void {
-    const hasQuery = 'query' in config && typeof config.query === 'string' && config.query.trim().length > 0;
-    const hasStoredProcedure =
-      'storedProcedure' in config &&
-      typeof config.storedProcedure === 'string' &&
-      config.storedProcedure.trim().length > 0;
-
-    if (!hasQuery && !hasStoredProcedure) {
-      throw new BadValueError('Invalid Database configuration: Either "query" or "storedProcedure" must be provided');
-    }
-  }
-
-  /**
-   * Validate file location configuration
-   * Requirements: Must have fileNamingPattern
-   */
-  private static validateFileLocationConfig(config: FileLocationConfig): void {
-    if (!config.fileNamingPattern.trim()) {
-      throw new BadValueError(
-        'Invalid File Location configuration: "fileNamingPattern" is required (e.g., "*.csv", "data_*.json")',
-      );
-    }
-  }
-
   updateDataSource(dataSource: Exclude<DataSourceUnion, NoDataSource>, userId: UUID): void {
-    // Validate configuration based on data source type
-    switch (dataSource.dataSourceType) {
-      case 'database':
-        IntegrationProfile.validateDatabaseConfig(dataSource.dataSourceConfig);
-        break;
-      case 'file_location':
-        IntegrationProfile.validateFileLocationConfig(dataSource.dataSourceConfig);
-        break;
-      case 'web_service':
-      case 'esri_service':
-        // No additional validation needed for these types
-        break;
-    }
+    // Validate configuration using TypeBox schemas
+    IntegrationProfile.validateDataSourceConfig(dataSource.dataSourceType, dataSource.dataSourceConfig);
 
     // Update the discriminated union fields
     this.attributes.dataSourceType = dataSource.dataSourceType;
@@ -196,8 +192,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
         `Cannot generate workflow config for profile ${this.id.attributes.value}: dataSourceType is not set`,
       );
     }
-
-    // TypeScript now knows dataSourceConfig is defined when dataSourceType is defined
     const { dataSourceConfig } = this.attributes;
 
     return {
@@ -205,7 +199,6 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
       profileType: this.attributes.type,
       tenantId: this.attributes.tenantId.attributes.value,
       targetEntityType: this.attributes.targetEntityType,
-      shouldBatchEntities: this.attributes.shouldBatchEntities,
       profileName: this.attributes.profileName,
       dataSourceType: this.attributes.dataSourceType,
       dataSourceConfig,

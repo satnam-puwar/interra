@@ -1,5 +1,6 @@
 // application/services/user-service.ts
 
+import type { ServiceConfig } from '@src/config';
 import { User } from '@domain/entities/user';
 import type { IUserService } from '@domain/interfaces/user-service';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
@@ -29,6 +30,7 @@ import { SERVICE_NAME } from 'service-name';
 
 export class UserService implements IUserService {
   constructor(
+    private readonly config: ServiceConfig,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
     private readonly groupRepo: IGroupRepository,
@@ -397,13 +399,11 @@ export class UserService implements IUserService {
       throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
     }
 
-    // TODO: We should be getting a specific action ID when locking the account
-
-    // Unlock account in FusionAuth using the matching action's ID
+    // Unlock account in FusionAuth using the configured user action ID
     await this.externalAuthRepository.unlockAccount({
       authId: principalUser.attributes.authId,
       tenantExternalAuthId: tenant.attributes.externalAuthId,
-      actionId: action.id,
+      actionId: this.config.userActionId,
     });
 
     // Update entity state to unlock the account

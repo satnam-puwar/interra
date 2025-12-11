@@ -32,6 +32,7 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
       username: 'johndoe',
       phoneNumber: '+1234567890',
       isActive: true,
+      isLocked: false,
       emailVerified: true,
       ...overrides,
     },

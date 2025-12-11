@@ -14,12 +14,15 @@ import type {
   IPerimeterRepository,
   IWildfireMetadataRepository,
   IResourceUrlRepository,
+  PublicIncidentEvent,
 } from '@domain/interfaces';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import { Incident, Perimeter, WildfireMetadata } from '@domain/entities';
+import { createEvent } from '@intterra/event-log';
+import { Incident, Perimeter, WildfireMetadata, type Agency, type CommandTeam, type County } from '@domain/entities';
 import { SERVICE_NAME } from 'service-name';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { NotFoundError } from '@intterra/errors';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 export class IncidentService implements IIncidentService {
   constructor(
@@ -33,6 +36,7 @@ export class IncidentService implements IIncidentService {
     private readonly perimeterRepo: IPerimeterRepository,
     private readonly wildfireMetadataRepo: IWildfireMetadataRepository,
     private readonly resourceUrlRepo: IResourceUrlRepository,
+    private readonly incidentPublisher: IMessagePublisher,
   ) {}
 
   async createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident> {
@@ -124,6 +128,9 @@ export class IncidentService implements IIncidentService {
     if (!incident) {
       throw new NotFoundError(`Incident with id ${incidentId.attributes.value} not found`);
     }
+
+    // Store previous isPublic value for auto-publish check
+    const wasPublic = incident.attributes.isPublic;
 
     // Update incident fields using entity methods
     if (payload.name !== undefined) {
@@ -300,6 +307,32 @@ export class IncidentService implements IIncidentService {
     // Wait for all updates to complete
     await Promise.all(updatePromises);
 
+    // Auto-publish to Service Bus when incident becomes public
+    if (!wasPublic && updatedIncident.attributes.isPublic) {
+      const details = await this.getIncidentDetailsForPublishing(updatedIncident, tenantId);
+
+      const eventData: PublicIncidentEvent = {
+        incident: details.incident,
+        counties: details.counties,
+        agencies: details.agencies,
+        ...(details.commandTeam && { commandTeam: details.commandTeam }),
+        ...(details.wildfireMetadata && { wildfireMetadata: details.wildfireMetadata }),
+        perimeters: details.perimeters,
+        eventType: 'CREATED',
+        publishedAt: Date.now(),
+      };
+
+      const event = createEvent<PublicIncidentEvent>()
+        .withUserId(userId)
+        .withTenantId(tenantId)
+        .withService(SERVICE_NAME)
+        .withEventType('incident.published')
+        .withEventData(eventData)
+        .build();
+
+      await this.incidentPublisher.publish(event);
+    }
+
     return updatedIncident;
   }
 
@@ -401,6 +434,44 @@ export class IncidentService implements IIncidentService {
     return {
       incidents: incidentsWithDetails,
       pagination: incidentListResult.pagination,
+    };
+  }
+
+  /**
+   * Get incident details for publishing without authorization checks
+   * This is used internally for publishing public incidents
+   */
+  private async getIncidentDetailsForPublishing(
+    incident: Incident,
+    tenantId: UUID,
+  ): Promise<{
+    incident: Incident;
+    counties: County[];
+    agencies: Agency[];
+    commandTeam?: CommandTeam;
+    wildfireMetadata?: WildfireMetadata;
+    perimeters: Perimeter[];
+  }> {
+    const incidentId = incident.id;
+    const [counties, agencies, wildfireMetadata, perimeters] = await Promise.all([
+      this.countyRepo.getByIncidentId(incidentId, tenantId),
+      this.agencyRepo.getByIncidentId(incidentId, tenantId),
+      this.wildfireMetadataRepo.getByIncidentId(incidentId, tenantId),
+      this.perimeterRepo.getByIncidentId(incidentId, tenantId),
+    ]);
+
+    // Get command team if present
+    const commandTeam = incident.attributes.incidentCommandTeam
+      ? await this.commandTeamRepo.getById(incident.attributes.incidentCommandTeam, tenantId)
+      : undefined;
+
+    return {
+      incident,
+      counties,
+      agencies,
+      ...(commandTeam && { commandTeam }),
+      ...(wildfireMetadata && { wildfireMetadata }),
+      perimeters,
     };
   }
 }

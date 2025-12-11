@@ -8,6 +8,15 @@
 import type { Static } from '@sinclair/typebox';
 import { Type } from '@sinclair/typebox';
 
+// ===== Helper for Non-Empty Trimmed Strings =====
+// Pattern requires at least one non-whitespace character
+const nonEmptyString = (options?: { format?: string }): ReturnType<typeof Type.String> =>
+  Type.String({
+    minLength: 1,
+    pattern: '^(?!\\s*$).+', // Must contain at least one non-whitespace character
+    ...options,
+  });
+
 // ===== Data Source Type Enum =====
 
 export const dataSourceTypeSchema = Type.Union([
@@ -29,18 +38,18 @@ const databaseConfigBase = {
     Type.Literal('mssql'),
     Type.Literal('oracle'),
   ]),
-  host: Type.String({ minLength: 1 }),
+  host: nonEmptyString(),
   port: Type.Number({ minimum: 1, maximum: 65535 }),
-  database: Type.String({ minLength: 1 }),
-  username: Type.String({ minLength: 1 }),
-  password: Type.String({ minLength: 1 }), // Securely stored via encryption
+  database: nonEmptyString(),
+  username: nonEmptyString(),
+  password: nonEmptyString(), // Securely stored via encryption
   schema: Type.Optional(Type.String()),
   ssl: Type.Optional(Type.Boolean()),
 };
 
 export const databaseConfigSchema = Type.Union([
-  Type.Object({ ...databaseConfigBase, query: Type.String({ minLength: 1 }) }),
-  Type.Object({ ...databaseConfigBase, storedProcedure: Type.String({ minLength: 1 }) }),
+  Type.Object({ ...databaseConfigBase, query: nonEmptyString() }),
+  Type.Object({ ...databaseConfigBase, storedProcedure: nonEmptyString() }),
 ]);
 
 export type DatabaseConfig = Static<typeof databaseConfigSchema>;
@@ -105,7 +114,7 @@ export type ESRIConfig = Static<typeof esriConfigSchema>;
 
 // SFTP Credentials
 export const sftpCredentialsSchema = Type.Object({
-  username: Type.String({ minLength: 1 }),
+  username: nonEmptyString(),
   password: Type.Optional(Type.String()),
   privateKey: Type.Optional(Type.String()),
 });
@@ -114,9 +123,9 @@ export type SftpCredentials = Static<typeof sftpCredentialsSchema>;
 
 // S3 Credentials
 export const s3CredentialsSchema = Type.Object({
-  accessKeyId: Type.String({ minLength: 1 }),
-  secretAccessKey: Type.String({ minLength: 1 }),
-  region: Type.String({ minLength: 1 }),
+  accessKeyId: nonEmptyString(),
+  secretAccessKey: nonEmptyString(),
+  region: nonEmptyString(),
 });
 
 export type S3Credentials = Static<typeof s3CredentialsSchema>;
@@ -124,15 +133,15 @@ export type S3Credentials = Static<typeof s3CredentialsSchema>;
 // Azure Storage Credentials (supports multiple auth methods)
 export const azureStorageCredentialsSchema = Type.Union([
   Type.Object({
-    accountName: Type.String({ minLength: 1 }),
-    accountKey: Type.String({ minLength: 1 }),
+    accountName: nonEmptyString(),
+    accountKey: nonEmptyString(),
   }),
   Type.Object({
-    accountName: Type.String({ minLength: 1 }),
-    sasToken: Type.String({ minLength: 1 }),
+    accountName: nonEmptyString(),
+    sasToken: nonEmptyString(),
   }),
   Type.Object({
-    connectionString: Type.String({ minLength: 1 }),
+    connectionString: nonEmptyString(),
   }),
 ]);
 
@@ -150,37 +159,37 @@ export type FileLocationCredentials = Static<typeof fileLocationCredentialsSchem
 // SFTP Location Config
 const sftpLocationConfigSchema = Type.Object({
   locationType: Type.Literal('sftp'),
-  host: Type.String({ minLength: 1 }),
+  host: nonEmptyString(),
   port: Type.Number({ minimum: 1, maximum: 65535, default: 22 }),
-  path: Type.String({ minLength: 1 }),
-  fileNamingPattern: Type.String({ minLength: 1 }),
+  path: nonEmptyString(),
+  fileNamingPattern: nonEmptyString(),
   credentials: sftpCredentialsSchema,
 });
 
 // S3 Location Config
 const s3LocationConfigSchema = Type.Object({
   locationType: Type.Literal('s3'),
-  bucket: Type.String({ minLength: 1 }),
-  path: Type.String({ minLength: 1 }),
-  fileNamingPattern: Type.String({ minLength: 1 }),
+  bucket: nonEmptyString(),
+  path: nonEmptyString(),
+  fileNamingPattern: nonEmptyString(),
   credentials: s3CredentialsSchema,
 });
 
 // Azure Storage Location Config
 const azureStorageLocationConfigSchema = Type.Object({
   locationType: Type.Literal('azure_storage'),
-  container: Type.String({ minLength: 1 }),
-  path: Type.String({ minLength: 1 }),
-  fileNamingPattern: Type.String({ minLength: 1 }),
+  container: nonEmptyString(),
+  path: nonEmptyString(),
+  fileNamingPattern: nonEmptyString(),
   credentials: azureStorageCredentialsSchema,
 });
 
 // Azure Blob Location Config (same structure as Azure Storage)
 const azureBlobLocationConfigSchema = Type.Object({
   locationType: Type.Literal('azure_blob'),
-  container: Type.String({ minLength: 1 }),
-  path: Type.String({ minLength: 1 }),
-  fileNamingPattern: Type.String({ minLength: 1 }),
+  container: nonEmptyString(),
+  path: nonEmptyString(),
+  fileNamingPattern: nonEmptyString(),
   credentials: azureStorageCredentialsSchema,
 });
 
