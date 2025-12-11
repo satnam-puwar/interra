@@ -1,12 +1,12 @@
 import type { KeyedUseCase, Middleware } from '@intterra/mediator';
 import type { Ctx } from './context';
-import type { IEventLogPublisher } from '../publisher.interface';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 export interface EventPublisherMiddlewareOptions {
   /**
    * Event log publisher instance for publishing events
    */
-  publisher: IEventLogPublisher;
+  publisher: IMessagePublisher;
 
   /**
    * Whether to log errors when event publishing fails
@@ -26,7 +26,7 @@ export interface EventPublisherMiddlewareOptions {
  * Creates a middleware that publishes domain events recorded during the execution of a use case.
  *
  * This middleware intercepts the execution of a use case, and after the use case completes,
- * it publishes any recorded events using the provided `IEventLogPublisher`. If no events are recorded,
+ * it publishes any recorded events using the provided `IMessagePublisher`. If no events are recorded,
  * it logs that there are no events to publish. If publishing fails, it logs the error but does not
  * interrupt the main use case flow. If the use case itself fails, event publishing is skipped and the error is logged.
  *

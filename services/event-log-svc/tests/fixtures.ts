@@ -10,8 +10,9 @@ import type { IRetentionPolicyRepository } from '@domain/repositories/retention-
 import { runtimeUseCases } from '@features/use-cases';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import type { EventContext } from '@intterra/event-log';
-import { createEventLoggingContext, MockEventLogPublisher, type Ctx } from '@intterra/event-log';
+import { createEventLoggingContext, type Ctx } from '@intterra/event-log';
 import { Mediator } from '@intterra/mediator';
+import type { IMessagePublisher } from '@intterra/message-bus';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { EventLogServiceDIContainer, EventLogServiceMediator } from '@src/bootstrap';
 import { type AllUseCases, type UseCaseKey, type UseCaseMap } from '@src/features/use-cases';
@@ -231,6 +232,12 @@ export function createMockPiiClassificationService(): MockedObject<IPIIClassifie
   };
 }
 
+const createMockEventLogPublisher: () => MockedObject<IMessagePublisher> = () => ({
+  publish: vi.fn().mockResolvedValue(undefined),
+  publishBatch: vi.fn().mockResolvedValue(undefined),
+  close: vi.fn(),
+});
+
 /**
  * Creates a mock DI container with all services and repositories mocked.
  * Useful for unit testing without real dependencies.
@@ -240,7 +247,7 @@ export function createMockDIContainer(overrides?: Partial<EventLogServiceDIConta
   const mockAuthorizationService = createMockAuthorizationService();
   const mockServiceBusConsumer: IServiceBusConsumer = createMockServiceBusConsumer();
   const mockDatabaseService = createMockDatabaseService();
-  const mockEventLogPublisher = new MockEventLogPublisher();
+  const mockEventLogPublisher = createMockEventLogPublisher();
   const mockPiiClassifier = createMockPiiClassificationService();
 
   // Mock repositories

@@ -7,14 +7,38 @@ import {
   UpdateIntegrationProfile,
   type Deps as UpdateDeps,
 } from './update-integration-profile/update-integration-profile.use-case';
+import {
+  ListIntegrationProfiles,
+  type Deps as ListDeps,
+} from './list-integration-profiles/list-integration-profiles.use-case';
+import {
+  GetIntegrationProfile,
+  type Deps as GetDeps,
+} from './get-integration-profile/get-integration-profile.use-case';
+import {
+  DeleteIntegrationProfile,
+  type Deps as DeleteDeps,
+} from './delete-integration-profile/delete-integration-profile.use-case';
 
 export type Ctx = CommonContext;
-export type Deps = CreateDeps & UpdateDeps;
+export type Deps = CreateDeps & DeleteDeps & ListDeps & GetDeps & UpdateDeps;
 
-export type BuiltUseCases = readonly [CreateIntegrationProfile, UpdateIntegrationProfile];
+export type BuiltUseCases = readonly [
+  CreateIntegrationProfile,
+  DeleteIntegrationProfile,
+  ListIntegrationProfiles,
+  GetIntegrationProfile,
+  UpdateIntegrationProfile,
+];
 
 function buildUseCases(deps: Deps): BuiltUseCases {
-  return [new CreateIntegrationProfile(deps), new UpdateIntegrationProfile(deps)] as const;
+  return [
+    new CreateIntegrationProfile(deps),
+    new DeleteIntegrationProfile(deps),
+    new ListIntegrationProfiles(deps),
+    new GetIntegrationProfile(deps),
+    new UpdateIntegrationProfile(deps),
+  ] as const;
 }
 
 export type AllUseCases = BuiltUseCases[number];

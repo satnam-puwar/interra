@@ -4,6 +4,13 @@ import * as path from 'path';
 import { fileURLToPath } from 'url';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { getEnvironment } from '@infrastructure/config/environment';
+import pino from 'pino';
+
+const logger = pino({
+  level: getEnvironment().logLevel ?? 'info',
+  base: { service: 'proximity-alerts-db-testcontainer' },
+});
 
 export async function setupDatabaseSnapshot(): Promise<{
   pgContainer: StartedPostgreSqlContainer;
@@ -68,6 +75,6 @@ export async function setupDatabaseSnapshot(): Promise<{
     return { pgContainer, connectionConfig };
   }
 
-  console.error('Flyway migration failed. Logs:', logContent);
+  logger.error({ logs: logContent }, 'Flyway migration failed. Logs:');
   throw new Error('Flyway migration failed. Check the logs for details.');
 }

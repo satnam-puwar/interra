@@ -19,18 +19,13 @@ import {
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
-import {
-  createEventLogPublisher,
-  createEventPublisherMiddleware,
-  getEventLogClientConfig,
-  type Ctx,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventPublisherMiddleware, getEventLogClientConfig, type Ctx } from '@intterra/event-log';
 import type { ServiceConfig } from '@src/config';
 import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
+import { AzureServiceBusMessagePublisher, type IMessagePublisher } from '@intterra/message-bus';
 import { createTypeBoxValidators } from '@src/validation/create-typebox-validators';
 
 // Register TypeBox format validators for Value.Check() to work with format validations
@@ -38,7 +33,7 @@ createTypeBoxValidators();
 
 export type ETLServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
-export type Deps = UseCaseDeps & { eventLogPublisher: IEventLogPublisher };
+export type Deps = UseCaseDeps & { eventLogPublisher: IMessagePublisher };
 
 export function buildMediator(deps: Deps): ETLServiceMediator {
   const useCases = runtimeUseCases(deps);
@@ -61,7 +56,7 @@ export interface ETLServiceDIContainer extends Deps {
   db: Kysely<ETLDatabase>;
   integrationProfileRepository: IIntegrationProfileRepository;
   authorizationService: IAuthorizationService;
-  eventLogPublisher: IEventLogPublisher;
+  eventLogPublisher: IMessagePublisher;
   jobScheduler: IJobScheduler;
 }
 
@@ -110,18 +105,6 @@ async function createAuthorizationService(config: ServiceConfig, logger: BaseLog
 }
 
 /**
- * Create Event Publisher
- */
-async function createEventPublisher(): Promise<IEventLogPublisher> {
-  try {
-    const config = getEventLogClientConfig();
-    return await createEventLogPublisher(config);
-  } catch (error) {
-    throw new Error(`Failed to create event publisher: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-
-/**
  * Create Temporal Client
  */
 async function createTemporalClient(config: ServiceConfig, logger: BaseLogger): Promise<TemporalClientService> {
@@ -151,12 +134,13 @@ async function createJobScheduler(config: ServiceConfig, logger: BaseLogger): Pr
  */
 export async function createServiceLayers(config: ServiceConfig, logger: BaseLogger): Promise<ETLServiceDIContainer> {
   // Create all services in parallel where possible
-  const [db, authorizationService, eventLogPublisher, jobScheduler] = await Promise.all([
+  const [db, authorizationService, jobScheduler] = await Promise.all([
     createDatabase(config, logger),
     createAuthorizationService(config, logger),
-    createEventPublisher(),
     createJobScheduler(config, logger),
   ]);
+
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(getEventLogClientConfig());
 
   // Create repositories
   const integrationProfileRepository = new PgIntegrationProfileRepository(db, config.encryption.key);

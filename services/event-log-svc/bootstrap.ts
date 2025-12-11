@@ -13,12 +13,7 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import {
-  createEventLogPublisher,
-  createEventPublisherMiddleware,
-  getEventLogClientConfig,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventPublisherMiddleware, getEventLogClientConfig } from '@intterra/event-log';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { ServiceConfig } from '@src/config/environment';
@@ -39,13 +34,14 @@ import {
   type UseCaseKey,
   type UseCaseMap,
 } from './features/use-cases';
+import { AzureServiceBusMessagePublisher, type IMessagePublisher } from '@intterra/message-bus';
 
 /** Concrete mediator type for this service. */
 export type EventLogServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
 // Define the complete DI container type
 export type EventLogServiceDIContainer = UseCaseDeps & {
-  eventLogPublisher: IEventLogPublisher;
+  eventLogPublisher: IMessagePublisher;
   mediator: EventLogServiceMediator;
 };
 
@@ -88,7 +84,7 @@ export async function createEventLogServiceContainer({
 
   // Create event publisher
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
 
   // Create authorization service
   let authorizationService: IAuthorizationService;

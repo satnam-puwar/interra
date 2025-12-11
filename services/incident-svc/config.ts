@@ -1,6 +1,7 @@
 import { ConfigurationError } from '@intterra/errors';
 import type { IntterraOpenAPIOptions } from '@intterra/http';
 import { getOpenApiInfoFromEnv } from '@intterra/http';
+import type { ServiceBusConfiguration } from '@intterra/message-bus';
 
 /**
  * Environment configuration module for Attachment Service.
@@ -39,6 +40,13 @@ export interface EnvironmentVariables {
   // Logging
   /** Log level: error, warn, info, debug, trace (default: info) */
   LOG_LEVEL?: string;
+
+  // Incident Service Bus Configuration
+  /** Azure Service Bus connection string for Incident Service Bus (required) */
+  INCIDENT_SB_CONNECTION_STRING: string;
+  /** Azure Service Bus topic name for Incident events (required) */
+  INCIDENT_SB_TOPIC_NAME: string;
+  INCIDENT_SB_DISABLE_PUBLISHING?: string;
 }
 
 export type ServerConfiguration = {
@@ -91,6 +99,9 @@ export interface ServiceConfig {
 
   // OpenAPI Configuration
   openApi: IntterraOpenAPIOptions;
+
+  // Incident Service Bus Configuration
+  incidentServiceBus: ServiceBusConfiguration;
 }
 
 /**
@@ -126,6 +137,17 @@ export function loadEnvironment(): ServiceConfig {
 
   // Parse authorization settings
   const casbinIgnoreAuthorization = (env.CASBIN_IGNORE_AUTHORIZATION?.trim() ?? 'true') === 'true';
+
+  // Parse incident service bus configuration
+  const incidentPublishingDisabled = (env.INCIDENT_SB_DISABLE_PUBLISHING?.trim() ?? 'false') === 'true';
+  const incidentServiceBusConnectionString = env.INCIDENT_SB_CONNECTION_STRING?.trim() ?? '';
+  if (incidentServiceBusConnectionString === '') {
+    throw new ConfigurationError('INCIDENT_SB_CONNECTION_STRING must be set for Incident Service Bus');
+  }
+  const incidentTopicName = env.INCIDENT_SB_TOPIC_NAME?.trim() ?? '';
+  if (incidentTopicName === '') {
+    throw new ConfigurationError('INCIDENT_SB_TOPIC_NAME must be set for Incident Service Bus');
+  }
 
   let nodeEnv = env.NODE_ENV?.trim() ?? '';
   if (nodeEnv === '') {
@@ -169,6 +191,13 @@ export function loadEnvironment(): ServiceConfig {
 
     // OpenAPI Configuration
     openApi: getOpenApiInfo(),
+
+    // Incident Service Bus Configuration
+    incidentServiceBus: {
+      connectionString: incidentServiceBusConnectionString,
+      topicName: incidentTopicName,
+      ...(incidentPublishingDisabled && { disablePublishing: incidentPublishingDisabled }),
+    },
   };
 }
 

@@ -10,6 +10,11 @@ describe('getExternalauthConfig', () => {
     EXTERNALAUTH_REDIRECT_URI: 'https://app.example.com/callback',
     EXTERNALAUTH_API_KEY: 'test-api-key',
     EXTERNALAUTH_SUPER_KEY: 'test-super-key',
+    MAGIC_LOGIN_TEMPLATE_ID: 'test-magic-login-template-id',
+    ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID: 'test-account-lock-cancel-template-id',
+    ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID: 'test-account-lock-end-template-id',
+    ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID: 'test-account-lock-modify-template-id',
+    ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID: 'test-account-lock-start-template-id',
   };
 
   const stubEnv = (env: Record<string, string | undefined>): void => {
@@ -21,7 +26,6 @@ describe('getExternalauthConfig', () => {
     }
     // Also unset optional template ID keys if not provided
     const optionalTemplateKeys = [
-      'MAGIC_LOGIN_TEMPLATE_ID',
       'LOGIN_NOTIFICATION_TEMPLATE_ID',
       'PASSWORD_RESET_TEMPLATE_ID',
       'PASSWORD_CHANGE_TEMPLATE_ID',
@@ -67,7 +71,14 @@ describe('getExternalauthConfig', () => {
       stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
-      expect(config.magicLoginTemplateId).toBeNull();
+      // These are now required and should have values from baseEnv
+      expect(config.magicLoginTemplateId).toBe('test-magic-login-template-id');
+      expect(config.accountLockCancelEmailTemplateId).toBe('test-account-lock-cancel-template-id');
+      expect(config.accountLockEndEmailTemplateId).toBe('test-account-lock-end-template-id');
+      expect(config.accountLockModifyEmailTemplateId).toBe('test-account-lock-modify-template-id');
+      expect(config.accountLockStartEmailTemplateId).toBe('test-account-lock-start-template-id');
+
+      // These are optional and should be null
       expect(config.loginNotificationTemplateId).toBeNull();
       expect(config.passwordResetTemplateId).toBeNull();
       expect(config.passwordChangeTemplateId).toBeNull();
@@ -78,7 +89,6 @@ describe('getExternalauthConfig', () => {
     it('should include optional template IDs when provided', () => {
       stubEnv({
         ...baseEnv,
-        MAGIC_LOGIN_TEMPLATE_ID: 'magic-login-template',
         LOGIN_NOTIFICATION_TEMPLATE_ID: 'login-notification-template',
         PASSWORD_RESET_TEMPLATE_ID: 'password-reset-template',
         PASSWORD_CHANGE_TEMPLATE_ID: 'password-change-template',
@@ -87,7 +97,14 @@ describe('getExternalauthConfig', () => {
       });
       const config = getExternalauthConfig();
 
-      expect(config.magicLoginTemplateId).toBe('magic-login-template');
+      // Required fields should have baseEnv values
+      expect(config.magicLoginTemplateId).toBe('test-magic-login-template-id');
+      expect(config.accountLockCancelEmailTemplateId).toBe('test-account-lock-cancel-template-id');
+      expect(config.accountLockEndEmailTemplateId).toBe('test-account-lock-end-template-id');
+      expect(config.accountLockModifyEmailTemplateId).toBe('test-account-lock-modify-template-id');
+      expect(config.accountLockStartEmailTemplateId).toBe('test-account-lock-start-template-id');
+
+      // Optional fields should have custom values
       expect(config.loginNotificationTemplateId).toBe('login-notification-template');
       expect(config.passwordResetTemplateId).toBe('password-reset-template');
       expect(config.passwordChangeTemplateId).toBe('password-change-template');
@@ -98,13 +115,18 @@ describe('getExternalauthConfig', () => {
     it('should handle mixed optional and required fields', () => {
       stubEnv({
         ...baseEnv,
-        MAGIC_LOGIN_TEMPLATE_ID: 'magic-template',
         PASSWORD_RESET_TEMPLATE_ID: 'reset-template',
       });
       const config = getExternalauthConfig();
 
-      expect(config.magicLoginTemplateId).toBe('magic-template');
+      // Required fields from baseEnv
+      expect(config.magicLoginTemplateId).toBe('test-magic-login-template-id');
+      expect(config.accountLockCancelEmailTemplateId).toBe('test-account-lock-cancel-template-id');
+
+      // Custom optional field
       expect(config.passwordResetTemplateId).toBe('reset-template');
+
+      // Other optional fields should be null
       expect(config.loginNotificationTemplateId).toBeNull();
       expect(config.passwordChangeTemplateId).toBeNull();
       expect(config.accountReenabledTemplateId).toBeNull();
@@ -114,14 +136,17 @@ describe('getExternalauthConfig', () => {
     it('should preserve empty string values for optional fields', () => {
       stubEnv({
         ...baseEnv,
-        MAGIC_LOGIN_TEMPLATE_ID: '',
         PASSWORD_RESET_TEMPLATE_ID: '',
+        LOGIN_NOTIFICATION_TEMPLATE_ID: '',
       });
       const config = getExternalauthConfig();
 
+      // Required fields should have baseEnv values
+      expect(config.magicLoginTemplateId).toBe('test-magic-login-template-id');
+
       // The ?? operator only treats null and undefined as nullish, so empty strings remain unchanged
-      expect(config.magicLoginTemplateId).toBe('');
       expect(config.passwordResetTemplateId).toBe('');
+      expect(config.loginNotificationTemplateId).toBe('');
     });
   });
 
@@ -159,6 +184,41 @@ describe('getExternalauthConfig', () => {
 
       expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_API_KEY is required');
+    });
+
+    it('should throw ConfigurationError when MAGIC_LOGIN_TEMPLATE_ID is missing', () => {
+      stubEnv(omitKeys(baseEnv, 'MAGIC_LOGIN_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
+      expect(() => getExternalauthConfig()).toThrow('MAGIC_LOGIN_TEMPLATE_ID is required');
+    });
+
+    it('should throw ConfigurationError when ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID is missing', () => {
+      stubEnv(omitKeys(baseEnv, 'ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
+      expect(() => getExternalauthConfig()).toThrow('ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID is required');
+    });
+
+    it('should throw ConfigurationError when ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID is missing', () => {
+      stubEnv(omitKeys(baseEnv, 'ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
+      expect(() => getExternalauthConfig()).toThrow('ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID is required');
+    });
+
+    it('should throw ConfigurationError when ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID is missing', () => {
+      stubEnv(omitKeys(baseEnv, 'ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
+      expect(() => getExternalauthConfig()).toThrow('ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID is required');
+    });
+
+    it('should throw ConfigurationError when ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID is missing', () => {
+      stubEnv(omitKeys(baseEnv, 'ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow(ConfigurationError);
+      expect(() => getExternalauthConfig()).toThrow('ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID is required');
     });
 
     it('should throw ConfigurationError when EXTERNALAUTH_SUPER_KEY is missing', () => {
@@ -316,8 +376,15 @@ describe('getExternalauthConfig', () => {
       stubEnv(baseEnv);
       const config = getExternalauthConfig();
 
+      // These are now required and should be strings
+      expect(typeof config.magicLoginTemplateId).toBe('string');
+      expect(typeof config.accountLockCancelEmailTemplateId).toBe('string');
+      expect(typeof config.accountLockEndEmailTemplateId).toBe('string');
+      expect(typeof config.accountLockModifyEmailTemplateId).toBe('string');
+      expect(typeof config.accountLockStartEmailTemplateId).toBe('string');
+
+      // These are optional and should be null or string
       const optionalFields = [
-        config.magicLoginTemplateId,
         config.loginNotificationTemplateId,
         config.passwordResetTemplateId,
         config.passwordChangeTemplateId,
@@ -357,9 +424,21 @@ describe('getExternalauthConfig', () => {
     });
 
     it('should validate EXTERNALAUTH_API_KEY fifth', () => {
-      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_API_KEY', 'EXTERNALAUTH_SUPER_KEY'));
+      stubEnv(omitKeys(baseEnv, 'EXTERNALAUTH_API_KEY', 'MAGIC_LOGIN_TEMPLATE_ID'));
 
       expect(() => getExternalauthConfig()).toThrow('EXTERNALAUTH_API_KEY is required');
+    });
+
+    it('should validate MAGIC_LOGIN_TEMPLATE_ID sixth', () => {
+      stubEnv(omitKeys(baseEnv, 'MAGIC_LOGIN_TEMPLATE_ID', 'ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID'));
+
+      expect(() => getExternalauthConfig()).toThrow('MAGIC_LOGIN_TEMPLATE_ID is required');
+    });
+
+    it('should validate account lock template IDs before EXTERNALAUTH_SUPER_KEY', () => {
+      stubEnv(omitKeys(baseEnv, 'ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID', 'EXTERNALAUTH_SUPER_KEY'));
+
+      expect(() => getExternalauthConfig()).toThrow('ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID is required');
     });
 
     it('should validate EXTERNALAUTH_SUPER_KEY last', () => {
@@ -379,6 +458,10 @@ describe('getExternalauthConfig', () => {
         EXTERNALAUTH_API_KEY: 'prod-api-key-abcdef123456',
         EXTERNALAUTH_SUPER_KEY: 'prod-super-key-xyz789',
         MAGIC_LOGIN_TEMPLATE_ID: 'template_magic_login_v2',
+        ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID: 'template_lock_cancel',
+        ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID: 'template_lock_end',
+        ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID: 'template_lock_modify',
+        ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID: 'template_lock_start',
         PASSWORD_RESET_TEMPLATE_ID: 'template_password_reset_v2',
       });
       const config = getExternalauthConfig();
@@ -386,6 +469,7 @@ describe('getExternalauthConfig', () => {
       expect(config.baseUrl).toBe('https://auth.production.company.com');
       expect(config.clientId).toBe('prod-client-a1b2c3d4');
       expect(config.magicLoginTemplateId).toBe('template_magic_login_v2');
+      expect(config.accountLockCancelEmailTemplateId).toBe('template_lock_cancel');
       expect(config.passwordResetTemplateId).toBe('template_password_reset_v2');
     });
 
@@ -397,12 +481,18 @@ describe('getExternalauthConfig', () => {
         EXTERNALAUTH_REDIRECT_URI: 'http://localhost:3000/callback',
         EXTERNALAUTH_API_KEY: 'dev-api-key',
         EXTERNALAUTH_SUPER_KEY: 'dev-super-key',
+        MAGIC_LOGIN_TEMPLATE_ID: 'dev-magic-login',
+        ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID: 'dev-lock-cancel',
+        ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID: 'dev-lock-end',
+        ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID: 'dev-lock-modify',
+        ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID: 'dev-lock-start',
       });
       const config = getExternalauthConfig();
 
       expect(config.baseUrl).toBe('http://localhost:8080');
       expect(config.clientId).toBe('dev-client');
       expect(config.redirectUri).toBe('http://localhost:3000/callback');
+      expect(config.magicLoginTemplateId).toBe('dev-magic-login');
     });
 
     it('should handle staging environment configuration', () => {
@@ -414,6 +504,10 @@ describe('getExternalauthConfig', () => {
         EXTERNALAUTH_API_KEY: 'staging-api-key',
         EXTERNALAUTH_SUPER_KEY: 'staging-super-key',
         MAGIC_LOGIN_TEMPLATE_ID: 'staging_magic_login',
+        ACCOUNT_LOCK_CANCEL_EMAIL_TEMPLATE_ID: 'staging_lock_cancel',
+        ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID: 'staging_lock_end',
+        ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID: 'staging_lock_modify',
+        ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID: 'staging_lock_start',
         LOGIN_NOTIFICATION_TEMPLATE_ID: 'staging_login_notification',
         PASSWORD_RESET_TEMPLATE_ID: 'staging_password_reset',
         PASSWORD_CHANGE_TEMPLATE_ID: 'staging_password_change',
@@ -424,6 +518,7 @@ describe('getExternalauthConfig', () => {
 
       expect(config.baseUrl).toBe('https://auth.staging.company.com');
       expect(config.magicLoginTemplateId).toBe('staging_magic_login');
+      expect(config.accountLockCancelEmailTemplateId).toBe('staging_lock_cancel');
       expect(config.loginNotificationTemplateId).toBe('staging_login_notification');
       expect(config.passwordResetTemplateId).toBe('staging_password_reset');
       expect(config.passwordChangeTemplateId).toBe('staging_password_change');

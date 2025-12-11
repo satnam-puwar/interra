@@ -53,13 +53,6 @@ export const integrationProfileSchema = Type.Object(
   { additionalProperties: false },
 );
 
-export const integrationProfileWithWorkflowConfigSchema = Type.Intersect([
-  integrationProfileSchema,
-  Type.Object({
-    workflowConfig: Type.Union([Type.Record(Type.String(), Type.Unknown()), Type.Null()]),
-  }),
-]);
-
 /**
  * Create integration profile request schema.
  * Uses flat dataSourceType + dataSourceConfig fields matching the entity structure.
@@ -92,12 +85,34 @@ export const updateIntegrationProfileRequestSchema = Type.Object({
 
 export type UpdateIntegrationProfileRequest = Static<typeof updateIntegrationProfileRequestSchema>;
 
+export const listIntegrationProfilesQuerySchema = Type.Object({
+  page: Type.Optional(Type.Number({ minimum: 1 })),
+  limit: Type.Optional(Type.Number({ minimum: 1, maximum: 1000 })),
+  type: Type.Optional(integrationProfileTypeEnum),
+  isActive: Type.Optional(Type.Boolean()),
+});
+
 export const createIntegrationProfileResponseSchema = Type.Object({
   profile: integrationProfileSchema,
 });
 
 export const updateIntegrationProfileResponseSchema = Type.Object({
   profile: integrationProfileSchema,
+});
+
+export const getIntegrationProfileResponseSchema = Type.Object({
+  profile: integrationProfileSchema,
+});
+
+export const listIntegrationProfilesResponseSchema = Type.Object({
+  profiles: Type.Array(integrationProfileSchema),
+  total: Type.Number(),
+  page: Type.Number(),
+  limit: Type.Number(),
+});
+
+export const deleteIntegrationProfileResponseSchema = Type.Object({
+  success: Type.Boolean(),
 });
 
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
