@@ -1,0 +1,12 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./attachment-svc/tsconfig.json" },
+    { "path": "./cad-svc/tsconfig.json" },
+    { "path": "./event-log-svc/tsconfig.json" },
+    { "path": "./identity-svc/tsconfig.json" },
+    { "path": "./incident-svc/tsconfig.json" },
+    { "path": "./public-users/tsconfig.json" },
+    { "path": "./etl-svc/tsconfig.json" }
+  ]
+}

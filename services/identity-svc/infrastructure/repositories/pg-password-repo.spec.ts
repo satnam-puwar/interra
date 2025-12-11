@@ -12,7 +12,7 @@ describe('PgPasswordRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let repo: PgPasswordRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   const systemUserId = new UUID();
   const tenantId = new UUID();
@@ -33,6 +33,9 @@ describe('PgPasswordRepo', () => {
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('pgContainer is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
@@ -88,11 +91,11 @@ describe('PgPasswordRepo', () => {
       requireNumber: overrides.requireNumber ?? false,
       requireSpecialChar: overrides.requireSpecialChar ?? false,
       enforceHistory: overrides.enforceHistory ?? false,
-      historyCount: overrides.historyCount ?? null,
+      historyCount: overrides.historyCount ?? undefined,
       enableMaxAge: overrides.enableMaxAge ?? false,
-      maxAgeDays: overrides.maxAgeDays ?? null,
+      maxAgeDays: overrides.maxAgeDays ?? undefined,
       enableMinAge: overrides.enableMinAge ?? false,
-      minAgeDays: overrides.minAgeDays ?? null,
+      minAgeDays: overrides.minAgeDays ?? undefined,
       requireChangeOnFirstLogin: overrides.requireChangeOnFirstLogin ?? false,
       createdBy: systemUserId.attributes.value,
       updatedBy: systemUserId.attributes.value,
@@ -113,12 +116,18 @@ describe('PgPasswordRepo', () => {
       requireLowercase: true,
       requireNumber: true,
       requireSpecialChar: false,
-      enforceHistory: true,
-      historyCount: 5,
-      enableMaxAge: true,
-      maxAgeDays: 60,
-      enableMinAge: true,
-      minAgeDays: 5,
+      history: {
+        enabled: true,
+        count: 5,
+      },
+      maxAge: {
+        enabled: true,
+        days: 60,
+      },
+      minAge: {
+        enabled: true,
+        days: 5,
+      },
       requireChangeOnFirstLogin: false,
       ...overrides,
     };
@@ -139,11 +148,11 @@ describe('PgPasswordRepo', () => {
         requireNumber: false,
         requireSpecialChar: false,
         enforceHistory: false,
-        historyCount: null,
+        historyCount: undefined,
         enableMaxAge: false,
-        maxAgeDays: null,
+        maxAgeDays: undefined,
         enableMinAge: false,
-        minAgeDays: null,
+        minAgeDays: undefined,
         requireChangeOnFirstLogin: false,
       });
 
@@ -168,25 +177,42 @@ describe('PgPasswordRepo', () => {
     it('updates existing policy when id provided', async () => {
       const initialId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
       const updated = await repo.save(
-        buildAttrs({ minLength: 12, maxLength: 16, enforceHistory: false, historyCount: null }),
+        buildAttrs({ minLength: 12, maxLength: 16, history: { enabled: false, count: undefined } }),
         systemUserId,
         initialId,
       );
       expect(updated.attributes.minLength).toBe(12);
       expect(updated.attributes.maxLength).toBe(16);
-      expect(updated.attributes.enforceHistory).toBe(false);
-      expect(updated.attributes.historyCount).toBeNull();
+      expect(updated.attributes.history.enabled).toBe(false);
+      expect(updated.attributes.history.count).toBeUndefined();
       // Ensure updatedAt changed
       const after = await repo.getByTenantId(tenantId);
       expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());
     });
 
     it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
-      const existingId = await insertPolicyRow({ tenantId: tenantId.attributes.value });
-      const otherId = new UUID();
-      await expect(repo.save(buildAttrs({ minLength: 11 }), systemUserId, otherId)).rejects.toThrow(
-        /do not match/i,
-      );
+      // Create a second tenant first (required for foreign key)
+      const otherTenantId = new UUID();
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Tenant Two',
+          contactEmail: 'tenant2@example.com',
+          contactNumber: null,
+          address: null,
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      // Create a policy for the different tenant
+      const existingId = await insertPolicyRow({ tenantId: otherTenantId.attributes.value });
+      // Try to save with the same ID but different tenantId - should throw mismatch error
+      await expect(
+        repo.save(buildAttrs({ tenantId: tenantId.attributes.value, minLength: 11 }), systemUserId, existingId),
+      ).rejects.toThrow(/tenant id and policy id do not match/i);
       // keep original unchanged
       const row = await db
         .selectFrom('identity.password_policies')

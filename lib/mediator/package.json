@@ -1,0 +1,21 @@
+{
+  "name": "@intterra/mediator",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.ts",
+  "type": "module",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@intterra/authz": "workspace:*",
+    "@intterra/errors": "workspace:*",
+    "@intterra/shared-domain": "workspace:*"
+  },
+  "peerDependencies": {
+    "pino": "9.7.0"
+  }
+}

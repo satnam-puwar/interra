@@ -10,6 +10,7 @@ const external = [
   'tedious',
   'oracledb',
   'pg-query-stream',
+  '@azure/functions-core',
 ];
 
 // Get service from command line arguments
@@ -33,10 +34,40 @@ const serviceConfig = {
     outfile: 'dist/incident-svc.cjs',
     tsconfig: 'services/incident-svc/tsconfig.json',
   },
+  'event-log-svc': {
+    entryPoint: 'services/event-log-svc/main.ts',
+    outfile: 'dist/event-log-svc.cjs',
+    tsconfig: 'services/event-log-svc/tsconfig.json',
+  },
   'attachment-svc': {
     entryPoint: 'services/attachment-svc/main.ts',
     outfile: 'dist/attachment-svc.cjs',
     tsconfig: 'services/attachment-svc/tsconfig.json',
+  },
+  'proximity-alerts-af2-di': {
+    entryPoint: 'services/proximity-alerts/di.ts',
+    outfile: 'dist/proximity-alerts-af2-di.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
+  'proximity-alerts-af2-func': {
+    entryPoint: 'services/proximity-alerts/adapters/azure-functions/af2-location-processor/index.ts',
+    outfile: 'dist/proximity-alerts-af2-func.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
+  'proximity-alerts-af1-func': {
+    entryPoint: 'services/proximity-alerts/adapters/azure-functions/af1-incident-processor/index.ts',
+    outfile: 'dist/proximity-alerts-af1-func.cjs',
+    tsconfig: 'services/proximity-alerts/tsconfig.json',
+  },
+  'cad-svc': {
+    entryPoint: 'services/cad-svc/main.ts',
+    outfile: 'dist/cad-svc.cjs',
+    tsconfig: 'services/cad-svc/tsconfig.json',
+  },
+  'notification-svc': {
+    entryPoint: 'services/notification-svc/main.ts',
+    outfile: 'dist/notification-svc.cjs',
+    tsconfig: 'services/notification-svc/tsconfig.json',
   },
 } as const;
 
@@ -56,7 +87,7 @@ build({
   bundle: true,
   platform: 'node',
   outfile: config.outfile,
-  target: 'node22',
+  target: 'node24',
   format: 'cjs',
   sourcemap: true,
   tsconfig: config.tsconfig,

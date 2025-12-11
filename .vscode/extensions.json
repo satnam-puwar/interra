@@ -1,5 +1,6 @@
 {
   "recommendations": [
+    "ms-azuretools.vscode-azurefunctions",
     "coderabbit.coderabbit-vscode",
     "dbaeumer.vscode-eslint",
     "esbenp.prettier-vscode",

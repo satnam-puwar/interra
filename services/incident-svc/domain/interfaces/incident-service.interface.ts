@@ -5,10 +5,14 @@ import type {
   CommandTeam,
   County,
   Incident,
+  IncidentStatus,
+  IncidentType,
   Perimeter,
   WildfireMetadata,
+  ResourceUrl,
+  IncidentAttributes,
 } from '@domain/entities';
-import type { Point } from 'geojson';
+import type { Point, Polygon } from 'geojson';
 
 export interface CreateIncidentPayload {
   name: string;
@@ -57,17 +61,90 @@ export interface IncidentDetailsServiceData {
   commandTeamDetails?: CommandTeam | undefined;
   wildfireMetadata?: WildfireMetadata | undefined;
   perimeters: Perimeter[];
+  resourceUrls: ResourceUrl[];
+}
+
+export interface UpdateIncidentPayload extends Partial<IncidentAttributes> {
+  // Related entities - these will replace existing ones
+  countyIds?: UUID[];
+  agencyIds?: UUID[];
+
+  // Wildfire metadata (if incident is wildfire type)
+  wildfireMetadata?: {
+    cause?: UUID;
+    acresBurned?: number;
+    fuelType?: string;
+    containmentPercentage?: number;
+    expectedFullContainmentDate?: Date;
+    controlDate?: Date;
+  };
+
+  // Perimeter data
+  perimeter?: {
+    name?: string;
+    description?: string;
+    active?: boolean;
+    affectedArea?: number;
+    affectedAreaUnitOfMeasure?: string;
+    geom?: Polygon;
+  };
+
+  // Resource URLs to add
+  resourceUrls?: Array<{
+    name: string;
+    link: string;
+  }>;
+
+  // Image URLs (stored in hyperlinks)
+  imageUrls?: string[];
+}
+
+export type IncidentListSortField = 'name' | 'startedAt' | 'endedAt' | 'createdAt' | 'updatedAt';
+
+export interface IncidentListQuery {
+  tenantId: UUID;
+  filters?: {
+    search?: string;
+    incidentStatus?: string[];
+    incidentTypeId?: string[];
+    agencyIds?: string[];
+    isPublic?: boolean;
+    startDate?: string;
+  };
+  sort?: {
+    field: IncidentListSortField;
+    direction: 'asc' | 'desc';
+  };
+  pagination?: {
+    page: number;
+    limit: number;
+  };
+}
+
+export interface IncidentListServiceItem {
+  incident: Incident;
+  incidentStatus: IncidentStatus;
+  incidentType: IncidentType;
+  agencies: Agency[];
+}
+
+export interface IncidentListServiceData {
+  incidents: IncidentListServiceItem[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
 }
 
 export interface IIncidentService {
-  createIncident(
-    payload: CreateIncidentPayload,
+  createIncident(payload: CreateIncidentPayload, tenantId: UUID, principal: Principal): Promise<Incident>;
+  updateIncident(
+    incidentId: UUID,
+    payload: UpdateIncidentPayload,
     tenantId: UUID,
     principal: Principal,
   ): Promise<Incident>;
-  getIncidentDetails(
-    incidentId: UUID,
-    tenantId: UUID,
-    principal: Principal,
-  ): Promise<IncidentDetailsServiceData>;
+  getIncidentDetails(incidentId: UUID, tenantId: UUID, principal: Principal): Promise<IncidentDetailsServiceData>;
+  getIncidentList(query: IncidentListQuery, principal: Principal): Promise<IncidentListServiceData>;
 }

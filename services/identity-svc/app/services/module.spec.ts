@@ -1,10 +1,11 @@
-import type { MockedObject } from 'vitest';
-import { describe, it, beforeEach, expect, vi } from 'vitest';
-import { ModuleService } from './module';
 import type { ModuleAttributes } from '@domain/entities/module';
 import { Module } from '@domain/entities/module';
 import type { IModuleRepo } from '@domain/interfaces/module-repo';
 import { UUID } from '@intterra/shared-domain/value-objects';
+import { createMockModuleRepository } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ModuleService } from './module';
 
 // Helper to create a mock module
 function createMockModule(overrides: Partial<ModuleAttributes> = {}): Module {
@@ -29,10 +30,7 @@ describe('ModuleService', () => {
   let mockModuleRepo: MockedObject<IModuleRepo>;
 
   beforeEach(() => {
-    mockModuleRepo = {
-      getAllModules: vi.fn(),
-      getModuleById: vi.fn(),
-    };
+    mockModuleRepo = createMockModuleRepository();
 
     moduleService = new ModuleService(mockModuleRepo);
   });
@@ -256,9 +254,7 @@ describe('ModuleService', () => {
 
       mockModuleRepo.getModuleById.mockRejectedValue(error);
 
-      await expect(moduleService.getModuleById(moduleId)).rejects.toThrow(
-        'Database connection failed',
-      );
+      await expect(moduleService.getModuleById(moduleId)).rejects.toThrow('Database connection failed');
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledTimes(1);
       expect(mockModuleRepo.getModuleById).toHaveBeenCalledWith(new UUID(moduleId));
     });
@@ -329,10 +325,7 @@ describe('ModuleService', () => {
   describe('integration behavior', () => {
     it('should work correctly when both methods are called in sequence', async () => {
       const moduleId = new UUID().attributes.value;
-      const mockModules = [
-        createMockModule({ name: 'Module 1' }),
-        createMockModule({ name: 'Module 2' }),
-      ];
+      const mockModules = [createMockModule({ name: 'Module 1' }), createMockModule({ name: 'Module 2' })];
       const specificModule = createMockModule({ name: 'Specific Module' });
 
       mockModuleRepo.getAllModules.mockResolvedValue(mockModules);

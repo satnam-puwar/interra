@@ -1,25 +1,13 @@
 import type { ModuleAttributes } from '@domain/entities/module';
 import { Module } from '@domain/entities/module';
-import type {
-  IEntraRepository,
-  IEntraService,
-  IGroupService,
-  IModuleService,
-  IOauth2Repository,
-  IOauth2Service,
-  IRoleService,
-  IUserMfaService,
-  IStaffService,
-  ITenantService,
-  IUserService,
-} from '@domain/interfaces';
+import type { IModuleService } from '@domain/interfaces';
 import type { AppTokenPayload, AppTokenPayloadDTO } from '@intterra/http';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import type { IdentityServiceDIContainer } from 'di';
 import type { FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
+import { createMockDiContainer, createMockModuleService } from 'tests/fixtures';
 import type { MockedObject } from 'vitest';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
 import moduleRoutes from './modules';
 
@@ -75,97 +63,9 @@ function buildFastifyWithModuleService(
   userPayload: AppTokenPayload,
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
-  const mockUserService: MockedObject<IUserService> = {
-    createUser: vi.fn(),
-    getUserById: vi.fn(),
-    getUserByEmail: vi.fn(),
-    updateUser: vi.fn(),
-    setUserStatus: vi.fn(),
-    getUsers: vi.fn(),
-    deleteUser: vi.fn(),
-  };
-  const mockTenantService: MockedObject<ITenantService> = {
-    createTenant: vi.fn(),
-    getTenantById: vi.fn(),
-    updateTenant: vi.fn(),
-    setTenantStatus: vi.fn(),
-    setTenantModuleStatus: vi.fn(),
-    getTenantModules: vi.fn(),
-    searchTenantsWithModules: vi.fn(),
-    setTenantPublicStatus: vi.fn(),
-  };
-  const mockExternalUserService: MockedObject<IOauth2Service> = {
-    externalAuthUrl: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    handleCallback: vi.fn(),
-    externalAuthUserCreate: vi.fn(),
-    sendForgotPasswordLink: vi.fn(),
-  };
-  const mockExternalAuthRepo: MockedObject<IOauth2Repository> = {
-    getAuthUrl: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    changeUserPassword: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-    createExternalTenant: vi.fn(),
-  };
-  const mockGroupService: MockedObject<IGroupService> = {
-    createGroup: vi.fn(),
-    deleteGroup: vi.fn(),
-    getGroupById: vi.fn(),
-    updateGroup: vi.fn(),
-    getGroupsByTenantId: vi.fn(),
-    getGroupMembers: vi.fn(),
-    addUsersToGroup: vi.fn(),
-    removeUserFromGroup: vi.fn(),
-  };
-  const mockRoleService: MockedObject<IRoleService> = {
-    getRoleById: vi.fn(),
-    getRolesPaginated: vi.fn(),
-  };
-  const mockUserMfa: MockedObject<IUserMfaService> = {
-    addMfa: vi.fn(),
-    getMfaByUserId: vi.fn(),
-  };
-  const mockEntraRepository: MockedObject<IEntraRepository> = {
-    checkUserByEmail: vi.fn(),
-  };
-  const mockEntraUserService: MockedObject<IEntraService> = {
-    checkUserExists: vi.fn(),
-  };
-  const mockStaffService: MockedObject<IStaffService> = {
-    createStaff: vi.fn(),
-    assignTenantsToStaff: vi.fn(),
-  };
-  const diContainer: IdentityServiceDIContainer = {
+  const diContainer = createMockDiContainer({
     moduleService,
-    termsAndConditionsService: {} as any,
-    userService: mockUserService,
-    tenantService: mockTenantService,
-    externalUserService: mockExternalUserService,
-    externalAuthRepo: mockExternalAuthRepo as IOauth2Repository,
-    groupService: mockGroupService,
-    roleService: mockRoleService,
-    entraAuthRepo: mockEntraRepository,
-    entraUserService: mockEntraUserService,
-    staffService: mockStaffService,
-    userMfaService: mockUserMfa,
-    user2FaService: {} as any,
-    authorizationManagementService: {} as any,
-    authorizationService: {} as any,
-    passwordPolicy: {} as any,
-    invitationService: {} as any,
-    notificationService: {} as any,
-    staffTenantRepo: {} as any,
-  };
+  });
 
   fastify.decorate('diContainer', diContainer);
 
@@ -191,11 +91,7 @@ describe('module routes', () => {
   let userPayload: AppTokenPayload;
 
   beforeEach(async () => {
-    moduleService = {
-      getAllModules: vi.fn(),
-      getModuleById: vi.fn(),
-    };
-
+    moduleService = createMockModuleService();
     userPayload = createMockUserPayload();
     fastify = buildFastifyWithModuleService(moduleService, userPayload);
     await fastify.ready();

@@ -15,4 +15,6 @@ export type * from './incident-repo.interface';
 export type * from './incident-service.interface';
 export type * from './perimeter-repo.interface';
 export type * from './wildfire-metadata-repo.interface';
+export type * from './resource-url-repo.interface';
+export type * from './incident-publisher.interface';
 /* v8 ignore end */

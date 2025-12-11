@@ -16,6 +16,8 @@ import { User, type UserAttributes } from '@domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError, NotFoundError, ForbiddenError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
+import { createMockEventLogPublisher, createMockOauth2Repository, createMockUserRepository } from 'tests/fixtures';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 const MOCK_JWT_SECRET = 'test-jwt-secret';
 const MOCK_AUTH_USER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -46,37 +48,6 @@ function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   });
 }
 
-function mockOauth2Repo(): MockedObject<IOauth2Repository> {
-  return {
-    getAuthUrl: vi.fn(),
-    exchangeCodeForTokens: vi.fn(),
-    decodeIdToken: vi.fn(),
-    getLogoutUrl: vi.fn(),
-    createAuthExternalUser: vi.fn(),
-    updateAuthExternalUserEmail: vi.fn(),
-    deleteAuthExternalUser: vi.fn(),
-    createAuthExternalStaff: vi.fn(),
-    sendForgotPasswordUrl: vi.fn(),
-    verifyUserPassword: vi.fn(),
-    changeUserPassword: vi.fn(),
-    createExternalTenant: vi.fn(),
-    sendAccountStatusEmail: vi.fn(),
-    deleteExternalTenant: vi.fn(),
-  };
-}
-
-function mockUserRepo(): MockedObject<IUserRepository> {
-  return {
-    save: vi.fn(),
-    getById: vi.fn(),
-    getByAuthId: vi.fn(),
-    getByEmail: vi.fn(),
-    getByUsername: vi.fn(),
-    delete: vi.fn(),
-    getUsers: vi.fn(),
-  };
-}
-
 // Mock the jsonwebtoken module
 vi.mock('jsonwebtoken', () => ({
   default: {
@@ -89,14 +60,17 @@ const mockedJwt = vi.mocked(jwt);
 describe('ExternalAuthUserService', () => {
   let oauth2Repo: MockedObject<IOauth2Repository>;
   let userRepo: MockedObject<IUserRepository>;
+  let eventLogPublisher: MockedObject<IMessagePublisher>;
   let service: ExternalAuthUserService;
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv('JWT_SECRET', MOCK_JWT_SECRET);
 
-    oauth2Repo = mockOauth2Repo();
-    userRepo = mockUserRepo();
-    service = new ExternalAuthUserService(oauth2Repo, userRepo);
+    oauth2Repo = createMockOauth2Repository();
+    userRepo = createMockUserRepository();
+    eventLogPublisher = createMockEventLogPublisher();
+
+    service = new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
   });
 
   afterEach(() => {
@@ -108,10 +82,10 @@ describe('ExternalAuthUserService', () => {
       vi.stubEnv('JWT_SECRET', '');
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).toThrow(ConfigurationError);
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).toThrow('JWT_SECRET environment variable is not set');
     });
 
@@ -119,7 +93,7 @@ describe('ExternalAuthUserService', () => {
       vi.stubEnv('JWT_SECRET', MOCK_JWT_SECRET);
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).not.toThrow();
     });
 
@@ -127,7 +101,7 @@ describe('ExternalAuthUserService', () => {
       vi.stubEnv('JWT_SECRET', '   ');
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).toThrow('JWT_SECRET environment variable is not set');
     });
   });
@@ -166,9 +140,7 @@ describe('ExternalAuthUserService', () => {
 
       for (const stateType of testCases) {
         const mockAuthResponse: AuthUrlResponse = {
-          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(
-            stateType,
-          )}`,
+          authUrl: `https://auth.example.com/oauth/authorize?state=${encodeURIComponent(stateType)}`,
         };
 
         oauth2Repo.getAuthUrl.mockResolvedValue(mockAuthResponse);
@@ -248,9 +220,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(null);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(NotFoundError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'User profile not found',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('User profile not found');
     });
 
     it('throws ForbiddenError when user account is deactivated', async () => {
@@ -265,9 +235,7 @@ describe('ExternalAuthUserService', () => {
       userRepo.getByAuthId.mockResolvedValue(inactiveUser);
 
       await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(ForbiddenError);
-      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow(
-        'Account is deactivated',
-      );
+      await expect(service.handleCallback(mockCodePayload)).rejects.toThrow('Account is deactivated');
     });
 
     it('propagates oauth2 repository errors', async () => {
@@ -371,7 +339,13 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(mockCreatePayload);
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: mockCreatePayload.email,
+        password: mockCreatePayload.password,
+        firstName: mockCreatePayload.firstName,
+        lastName: mockCreatePayload.lastName,
+        tenantId: mockCreatePayload.tenantId.attributes.value,
+      });
     });
 
     it('propagates repository errors', async () => {
@@ -403,7 +377,13 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(minimalPayload);
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: minimalPayload.email,
+        password: minimalPayload.password,
+        firstName: minimalPayload.firstName,
+        lastName: minimalPayload.lastName,
+        tenantId: minimalPayload.tenantId.attributes.value,
+      });
     });
 
     it('handles payload with optional fields', async () => {
@@ -426,7 +406,14 @@ describe('ExternalAuthUserService', () => {
         authId: mockResponse.authId,
         email: mockResponse.email,
       });
-      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith(fullPayload);
+      // The service only passes through the required fields defined in AuthUserCreatePayloadData
+      expect(oauth2Repo.createAuthExternalUser).toHaveBeenCalledWith({
+        email: fullPayload.email,
+        password: fullPayload.password,
+        firstName: fullPayload.firstName,
+        lastName: fullPayload.lastName,
+        tenantId: fullPayload.tenantId.attributes.value,
+      });
     });
 
     it('handles various error types from external auth creation', async () => {
@@ -667,7 +654,7 @@ describe('ExternalAuthUserService', () => {
       vi.stubEnv('JWT_SECRET', '');
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).toThrow(ConfigurationError);
     });
 
@@ -675,7 +662,7 @@ describe('ExternalAuthUserService', () => {
       vi.stubEnv('JWT_SECRET', 'valid-secret-123');
 
       expect(() => {
-        new ExternalAuthUserService(oauth2Repo, userRepo);
+        new ExternalAuthUserService(oauth2Repo, userRepo, eventLogPublisher);
       }).not.toThrow();
     });
   });

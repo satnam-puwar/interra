@@ -46,8 +46,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'user-mfa:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'user-mfa', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'user-mfa', SERVICE_NAME),
             },
           ],
         },
@@ -92,8 +91,7 @@ const userMfaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'user-mfa:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'user-mfa', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'user-mfa', SERVICE_NAME),
             },
           ],
         },

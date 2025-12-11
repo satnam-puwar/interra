@@ -1,12 +1,13 @@
 /* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import { ConfigurationError } from '@intterra/errors';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import intterraOpenApi from '@intterra/http/openapi';
+import type { ServiceConfig } from 'config';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createIncidentServiceContainer } from '../../di';
+import { type IncidentServiceDIContainer } from '../../di';
 import agencyRoutes from './routes/agency.route';
 import causeOfFireRoutes from './routes/cause-of-fire.route';
 import commandTeamRoutes from './routes/command-team.route';
@@ -16,115 +17,107 @@ import incidentStatusRoutes from './routes/incident-status.route';
 import incidentTypeRoutes from './routes/incident-type.route';
 import incidentRoutes from './routes/incidents.route';
 
-// Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  if (process.env.JWT_SECRET === undefined || process.env.JWT_SECRET === '')
-    throw new ConfigurationError('JWT_SECRET must be set');
-  // Create Fastify instance with TypeBox for schema validation
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
-    logger: true, // Enable logging for debugging and monitoring
+    logger: true,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Register Swagger and Swagger-UI with Bearer authentication
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Horizon Incident API',
-        version: '1.0.0',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-    },
-  });
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
-  if (process.env.NODE_ENV !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        // control model display in the request/response examples
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        // control the model display in the schema section
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  return fastify;
+}
 
-  // Create dependency injection container
-  const diContainer = await createIncidentServiceContainer();
-
-  // Decorate Fastify instance with DI container (makes it available globally)
+export function decorateWithContainer(fastify: FastifyInstance, diContainer: IncidentServiceDIContainer): void {
   fastify.decorate('diContainer', {
-    getter: () => diContainer, // Provides access to the DI container globally
+    getter: () => diContainer,
   });
 
-  // Decorate request with DI container (makes it available per request)
   fastify.decorateRequest('diContainer', {
-    getter: () => diContainer, // Provides access to the DI container per request
+    getter: () => diContainer,
   });
+}
 
-  // Set custom error handler plugin for handling errors
+export async function registerIncidentRoutes(fastify: FastifyInstance): Promise<void> {
+  await fastify.register(healthRoutes, { prefix: '/health' });
+  await fastify.register(agencyRoutes, { prefix: '/agencies' });
+  await fastify.register(causeOfFireRoutes, { prefix: '/cause-of-fires' });
+  await fastify.register(commandTeamRoutes, { prefix: '/command-teams' });
+  await fastify.register(incidentStatusRoutes, { prefix: '/incident-status' });
+  await fastify.register(countyRoutes, { prefix: '/counties' });
+  await fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
+  await fastify.register(incidentRoutes, { prefix: '/incidents' });
+}
+
+async function registerIncidentPlugins(
+  fastify: FastifyInstance,
+  {
+    config,
+    diContainer,
+  }: {
+    config: ServiceConfig;
+    diContainer: IncidentServiceDIContainer;
+  },
+): Promise<void> {
   fastify.setErrorHandler(errorHandlerPlugin);
 
-  // Register CORS plugin to handle cross-origin requests
-  const corsOrigins = process.env.ALLOWED_ORIGINS?.split(',') ?? [];
-  if (corsOrigins.length > 0) {
-    fastify.log.info(`CORS origins configured: ${corsOrigins.join(', ')}`);
+  if (config.cors.allowedOrigins.length === 0) {
+    console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
     await fastify.register(import('@fastify/cors'), {
-      origin: corsOrigins,
-      credentials: true, // Enable credentials for CORS
+      origin: true,
+      credentials: true,
     });
   } else {
-    fastify.log.info('No CORS origins configured - CORS middleware not registered');
+    await fastify.register(import('@fastify/cors'), {
+      origin: config.cors.allowedOrigins,
+      credentials: true,
+    });
   }
 
-  // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs routes
     ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/docs');
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
     },
   });
 
-  // Apply authorization middleware
   fastify.register(fastifyAuthz, {
     authorizationService: diContainer.authorizationService,
   });
+}
 
-  // register application routes
-  fastify.register(healthRoutes, { prefix: '/health' });
-  fastify.register(agencyRoutes, { prefix: '/agencies' });
-  fastify.register(causeOfFireRoutes, { prefix: '/cause-of-fires' });
-  fastify.register(commandTeamRoutes, { prefix: '/command-teams' });
-  fastify.register(incidentStatusRoutes, { prefix: '/incident-status' });
-  fastify.register(countyRoutes, { prefix: '/counties' });
-  fastify.register(incidentTypeRoutes, { prefix: '/incident-types' });
-  fastify.register(incidentRoutes, { prefix: '/incidents' });
-  // Ensure the server is fully ready before returning
+// Function to build and configure the Fastify server
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: IncidentServiceDIContainer;
+}): Promise<FastifyInstance> {
+  const { config, diContainer } = opts;
+
+  const fastify = await createOpenApiServer({ config });
+
+  decorateWithContainer(fastify, diContainer);
+
+  await registerIncidentPlugins(fastify, { config, diContainer });
+  await registerIncidentRoutes(fastify);
+
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

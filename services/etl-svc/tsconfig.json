@@ -1,0 +1,19 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": ".",
+    "baseUrl": ".",
+    "downlevelIteration": true,
+    "paths": {
+      "@src/*": ["./*"],
+      "@domain/*": ["./domain/*"],
+      "@features/*": ["./features/*"],
+      "@infrastructure/*": ["./infrastructure/*"],
+      "@adapters/*": ["./adapters/*"],
+      "@tests/*": ["./tests/*"]
+    }
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "dist"]
+}

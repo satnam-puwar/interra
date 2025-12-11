@@ -12,7 +12,7 @@ describe('PgIncidentRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let incidentRepo: PgIncidentRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -26,14 +26,19 @@ describe('PgIncidentRepo', () => {
   let testIncidentStatusId: string;
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({
@@ -213,9 +218,7 @@ describe('PgIncidentRepo', () => {
 
       expect(result.id).toBeInstanceOf(UUID);
       expect(result.id.attributes.value).toBeTruthy();
-      expect(result.id.attributes.value).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-      );
+      expect(result.id.attributes.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
     });
 
     it('should save multiple incidents independently', async () => {
@@ -273,10 +276,7 @@ describe('PgIncidentRepo', () => {
     });
 
     it('should handle JSONB hyperlinks correctly', async () => {
-      const hyperlinks = [
-        { url: 'https://example.com' },
-        { url: 'https://test.com', description: 'Test link' },
-      ];
+      const hyperlinks = [{ url: 'https://example.com' }, { url: 'https://test.com', description: 'Test link' }];
 
       const incident = createMockIncident({
         hyperlinks,
@@ -446,9 +446,7 @@ describe('PgIncidentRepo', () => {
 
       expect(result).toBeInstanceOf(Incident);
       expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
-      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
-        savedParent.id.attributes.value,
-      );
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(savedParent.id.attributes.value);
 
       // Verify it was saved to database
       const savedIncident = await db
@@ -521,9 +519,194 @@ describe('PgIncidentRepo', () => {
       expect(result.attributes.incidentCommandTeam).toBeInstanceOf(UUID);
       expect(result.attributes.incidentCommandTeam?.attributes.value).toBe(testCommandTeamId);
       expect(result.attributes.parentIncidentId).toBeInstanceOf(UUID);
-      expect(result.attributes.parentIncidentId?.attributes.value).toBe(
-        savedParent.id.attributes.value,
+      expect(result.attributes.parentIncidentId?.attributes.value).toBe(savedParent.id.attributes.value);
+    });
+  });
+
+  describe('save (update existing)', () => {
+    it('should update an existing incident with new values', async () => {
+      const incident = createMockIncident({
+        name: 'Original Incident Name',
+        description: 'Original description',
+        state: '06',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Updated Incident Name', new UUID(systemUserId));
+      savedIncident.updateDescription('Updated description', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident).toBeInstanceOf(Incident);
+      expect(updatedIncident.attributes.name).toBe('Updated Incident Name');
+      expect(updatedIncident.attributes.description).toBe('Updated description');
+      expect(updatedIncident.id.attributes.value).toBe(savedIncident.id.attributes.value);
+
+      // Verify it was updated in database
+      const dbIncident = await db
+        .selectFrom('core.incidents')
+        .where('id', '=', savedIncident.id.attributes.value)
+        .selectAll()
+        .executeTakeFirst();
+
+      expect(dbIncident?.name).toBe('Updated Incident Name');
+      expect(dbIncident?.description).toBe('Updated description');
+    });
+
+    it('should update incident and preserve updatedBy field', async () => {
+      const originalUser = new UUID(systemUserId);
+      const updateUser = new UUID();
+
+      const incident = createMockIncident({
+        name: 'Test Incident',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Modified Name', updateUser);
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.updatedBy.attributes.value).toBe(updateUser.attributes.value);
+      expect(updatedIncident.createdBy.attributes.value).toBe(originalUser.attributes.value);
+    });
+
+    it('should update incident with optional fields being set to new values', async () => {
+      const incident = createMockIncident({
+        name: 'Test Incident',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateDescription('New description', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.description).toBe('New description');
+    });
+
+    it('should update incident with optional fields being removed', async () => {
+      const incident = createMockIncident({
+        name: 'Test Incident',
+        description: 'Has description',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateDescription(undefined, new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      // When updating with undefined, the field remains unchanged in the database
+      expect(updatedIncident.attributes.description).toBe('Has description');
+    });
+
+    it('should update incident dates correctly', async () => {
+      const originalStartDate = new Date('2025-10-13T10:00:00.000Z');
+      const newEndDate = new Date('2025-10-14T18:00:00.000Z');
+
+      const incident = createMockIncident({
+        startedAt: originalStartDate,
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateEndedAt(newEndDate, new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.startedAt.toISOString()).toBe(originalStartDate.toISOString());
+      expect(updatedIncident.attributes.endedAt?.toISOString()).toBe(newEndDate.toISOString());
+    });
+
+    it('should update incident status', async () => {
+      const newStatusId = await db
+        .selectFrom('core.incident_status')
+        .select('id')
+        .where('tenantId', '=', testTenantId)
+        .where('value', '=', 'Closed')
+        .executeTakeFirst();
+
+      if (!newStatusId) {
+        throw new Error('Closed status not found in database');
+      }
+
+      const incident = createMockIncident();
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateStatus(new UUID(newStatusId.id), new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.incidentStatus.attributes.value).toBe(newStatusId.id);
+    });
+
+    it('should update and preserve metadata fields', async () => {
+      const incident = createMockIncident({
+        name: 'Original Name',
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const originalCreatedAt = savedIncident.createdAt;
+      const originalId = savedIncident.id;
+
+      savedIncident.updateName('New Name', new UUID(systemUserId));
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.id.attributes.value).toBe(originalId.attributes.value);
+      expect(updatedIncident.createdAt).toEqual(originalCreatedAt);
+      expect(updatedIncident.updatedAt.getTime()).toBeGreaterThanOrEqual(originalCreatedAt.getTime());
+    });
+
+    it('should filter update by tenantId', async () => {
+      const incident = createMockIncident();
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      savedIncident.updateName('Modified Name', new UUID(systemUserId));
+
+      // Try to update with wrong tenant ID in the attributes
+      const wrongTenantIncident = new Incident(
+        {
+          ...savedIncident.attributes,
+          tenantId: new UUID('00000000-0000-0000-0000-000000000000'),
+        },
+        {
+          id: savedIncident.id,
+          createdAt: savedIncident.createdAt,
+          updatedAt: savedIncident.updatedAt,
+          createdBy: savedIncident.createdBy,
+          updatedBy: savedIncident.updatedBy,
+        },
       );
+
+      await expect(incidentRepo.save(wrongTenantIncident)).rejects.toThrow();
+    });
+
+    it('should update multiple fields at once', async () => {
+      const incident = createMockIncident({
+        name: 'Original Name',
+        description: 'Original description',
+        state: '06',
+        isPublic: false,
+      });
+
+      const savedIncident = await incidentRepo.save(incident);
+
+      const userId = new UUID(systemUserId);
+      savedIncident.updateName('New Name', userId);
+      savedIncident.updateDescription('New description', userId);
+      savedIncident.markAsPublic(userId);
+
+      const updatedIncident = await incidentRepo.save(savedIncident);
+
+      expect(updatedIncident.attributes.name).toBe('New Name');
+      expect(updatedIncident.attributes.description).toBe('New description');
+      expect(updatedIncident.attributes.isPublic).toBe(true);
     });
   });
 
@@ -610,10 +793,7 @@ describe('PgIncidentRepo', () => {
       expect(result).toBeNull();
 
       // Verify we can get it with correct tenant ID
-      const otherResult = await incidentRepo.getById(
-        savedOtherIncident.id,
-        new UUID(otherTenantId),
-      );
+      const otherResult = await incidentRepo.getById(savedOtherIncident.id, new UUID(otherTenantId));
       expect(otherResult).not.toBeNull();
       expect(otherResult?.attributes.tenantId.attributes.value).toBe(otherTenantId);
     });
@@ -688,6 +868,244 @@ describe('PgIncidentRepo', () => {
       expect(result?.updatedAt).toBeInstanceOf(Date);
       expect(result?.createdBy).toBeInstanceOf(UUID);
       expect(result?.updatedBy).toBeInstanceOf(UUID);
+    });
+  });
+
+  describe('getIncidentList', () => {
+    it('should return paginated and sorted list with filters applied', async () => {
+      // Create agencies
+      const agencyA = await db
+        .insertInto('core.agencies')
+        .values({
+          tenantId: testTenantId,
+          name: 'Agency A',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returningAll()
+        .executeTakeFirst();
+
+      const agencyB = await db
+        .insertInto('core.agencies')
+        .values({
+          tenantId: testTenantId,
+          name: 'Agency B',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+        })
+        .returningAll()
+        .executeTakeFirst();
+
+      // Insert three incidents with different attributes
+      const inc1 = createMockIncident({
+        name: 'SearchMatch One',
+        startedAt: new Date('2025-10-10T00:00:00Z'),
+      });
+      await incidentRepo.save(inc1);
+      const inc2 = createMockIncident({
+        name: 'Another Incident',
+        startedAt: new Date('2025-10-12T00:00:00Z'),
+        isPublic: true,
+      });
+      const saved2 = await incidentRepo.save(inc2);
+
+      const inc3 = createMockIncident({
+        name: 'SearchMatch Two',
+        startedAt: new Date('2025-10-14T00:00:00Z'),
+      });
+      const saved3 = await incidentRepo.save(inc3);
+
+      // Link agencyA to saved3
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          incidentId: saved3.id.attributes.value,
+          agencyId: agencyA!.id,
+        })
+        .execute();
+      // Link agencyB to saved2
+      await db
+        .insertInto('core.incident_agencies')
+        .values({
+          tenantId: testTenantId,
+          createdBy: systemUserId,
+          updatedBy: systemUserId,
+          incidentId: saved2.id.attributes.value,
+          agencyId: agencyB!.id,
+        })
+        .execute();
+
+      // Query: search='SearchMatch', filter by agencyA id, isPublic=false, sortBy startedAt desc, page 1 limit 10
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: {
+          search: 'SearchMatch',
+          agencyIds: [agencyA!.id],
+          isPublic: false,
+          startDate: new Date('2025-10-01T00:00:00Z'),
+        },
+        sort: { field: 'startedAt', direction: 'desc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.pagination.total).toBeGreaterThanOrEqual(1);
+      // Only saved3 should match search + agencyA
+      expect(result.incidents.some(i => i.id.attributes.value === saved3.id.attributes.value)).toBe(true);
+      // Ensure ordering by startedAt desc: since only one match, it's fine; also ensure returned fields exist
+      expect(result.incidents[0]).toBeInstanceOf(Incident);
+      expect(result.incidents[0].attributes.startedAt).toBeInstanceOf(Date);
+    });
+
+    it('should respect pagination limits and default sort when none provided', async () => {
+      // Insert multiple incidents to test pagination
+      const created: string[] = [];
+      for (let i = 0; i < 5; i++) {
+        const inc = createMockIncident({
+          name: `Paginated ${i}`,
+          startedAt: new Date(Date.UTC(2025, 9, 10 + i)),
+        });
+        const saved = await incidentRepo.save(inc);
+        created.push(saved.id.attributes.value);
+      }
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        pagination: { page: 2, limit: 2 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.pagination.page).toBe(2);
+      expect(result.pagination.limit).toBe(2);
+      expect(result.incidents.length).toBeGreaterThanOrEqual(0);
+      // Default sort is by startedAt desc
+      if (result.incidents.length >= 2) {
+        const first = result.incidents[0].attributes.startedAt.getTime();
+        const second = result.incidents[1].attributes.startedAt.getTime();
+        expect(first).toBeGreaterThanOrEqual(second);
+      }
+    });
+
+    it('should allow sorting by incidentStatus field', async () => {
+      // Create two incidents with different statuses by inserting two distinct statuses
+      const statusAId = 'f47ac10b-58cc-4372-a567-0e02b2c3d5a1';
+      const statusBId = 'f47ac10b-58cc-4372-a567-0e02b2c3d5a2';
+
+      // Insert two statuses for the tenant
+      await db
+        .insertInto('core.incident_status')
+        .values([
+          {
+            id: statusAId,
+            tenantId: testTenantId,
+            value: 'Status A',
+            active: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+          {
+            id: statusBId,
+            tenantId: testTenantId,
+            value: 'Status B',
+            active: true,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+            createdBy: systemUserId,
+            updatedBy: systemUserId,
+          },
+        ])
+        .onConflict(oc => oc.column('id').doNothing())
+        .execute();
+
+      const incA = createMockIncident({
+        incidentStatus: new UUID(statusAId),
+        name: 'Status A Incident',
+      });
+      const incB = createMockIncident({
+        incidentStatus: new UUID(statusBId),
+        name: 'Status B Incident',
+      });
+
+      await incidentRepo.save(incA);
+      await incidentRepo.save(incB);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        sort: { field: 'incidentStatus', direction: 'asc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.length).toBeGreaterThanOrEqual(2);
+      // ensure items returned and no error thrown
+      expect(result.pagination).toBeDefined();
+    });
+
+    it('should default to startedAt when unknown sort field provided', async () => {
+      // Create a couple of incidents
+      const a = createMockIncident({
+        name: 'UnknownSort1',
+        startedAt: new Date('2025-10-11T00:00:00Z'),
+      });
+      const b = createMockIncident({
+        name: 'UnknownSort2',
+        startedAt: new Date('2025-10-12T00:00:00Z'),
+      });
+      await incidentRepo.save(a);
+      await incidentRepo.save(b);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        sort: { field: 'nonexistent_field', direction: 'desc' },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+      expect(result.incidents.length).toBeGreaterThanOrEqual(2);
+      expect(result.pagination).toBeDefined();
+    });
+
+    it('should filter by incidentStatus array', async () => {
+      // Create incident with seeded status
+      const inc = createMockIncident({ name: 'StatusFilter Incident' });
+      const saved = await incidentRepo.save(inc);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: { incidentStatus: [testIncidentStatusId] },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.some(i => i.id.attributes.value === saved.id.attributes.value)).toBe(true);
+    });
+
+    it('should filter by incidentTypeId array', async () => {
+      const inc = createMockIncident({ name: 'TypeFilter Incident' });
+      const saved = await incidentRepo.save(inc);
+
+      const query = {
+        tenantId: new UUID(testTenantId),
+        filters: { incidentTypeId: [testIncidentTypeId] },
+        pagination: { page: 1, limit: 10 },
+      } as any;
+
+      const result = await incidentRepo.getIncidentList(query);
+
+      expect(result.incidents.some(i => i.id.attributes.value === saved.id.attributes.value)).toBe(true);
     });
   });
 });

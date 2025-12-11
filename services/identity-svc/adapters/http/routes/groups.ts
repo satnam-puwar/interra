@@ -1,8 +1,4 @@
-import {
-  transformGroupToDTO,
-  type CreateGroupRequestDTO,
-  type UpdateGroupRequestDTO,
-} from '@app/dtos';
+import { transformGroupToDTO, type CreateGroupRequestDTO, type UpdateGroupRequestDTO } from '@app/dtos';
 import type { Resource } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
 import { createEntitySchema, describeResource, errorResponseSchemas } from '@intterra/http';
@@ -11,12 +7,18 @@ import { Type } from '@sinclair/typebox';
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
 import { SERVICE_NAME } from 'service-name';
 
+const roleSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  name: Type.String(),
+  description: Type.Union([Type.String(), Type.Null()]),
+});
+
 const groupAttributes = Type.Object({
   name: Type.String(),
   description: Type.Union([Type.String(), Type.Null()]),
   tenantId: Type.String({ format: 'uuid' }),
   isActive: Type.Optional(Type.Boolean()),
-  roleIds: Type.Array(Type.String({ format: 'uuid' })),
+  roles: Type.Array(roleSchema),
 });
 
 const groupSchema = createEntitySchema(groupAttributes);
@@ -90,8 +92,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'group', SERVICE_NAME),
             },
           ],
         },
@@ -99,8 +100,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId =
-        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+      const tenantId = request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.createGroup(
         {
           ...request.body,
@@ -152,9 +152,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     async (request, reply) => {
       const { principal } = request;
       const result = await groupService.deleteGroup(new UUID(request.params.id), principal);
-      if (result == null) {
-        throw new NotFoundError(`Group with id ${request.params.id} not found`);
-      }
       return reply.code(200).send(transformGroupToDTO(result));
     },
   );
@@ -181,8 +178,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'group:read',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'group', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'group', SERVICE_NAME),
             },
           ],
         },
@@ -190,8 +186,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     },
     async (request, reply) => {
       const { principal } = request;
-      const tenantId =
-        request.routeOptions.config.auth?.getTenantId?.(request) ?? principal.tenantId;
+      const tenantId = request.routeOptions.config.auth.getTenantId?.(request) ?? principal.tenantId;
       const result = await groupService.getGroupsByTenantId(tenantId, principal);
       return reply.code(200).send(result.map(transformGroupToDTO));
     },
@@ -383,9 +378,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
 
       const result = await groupService.getGroupMembers(
         principal,
@@ -479,9 +471,6 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
       await groupService.addUsersToGroup(principal, tenantId, groupUUID, body.userIds);
       return reply.code(201).send({ message: 'Users added to group successfully.' });
     },
@@ -535,9 +524,7 @@ const groupRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       }
 
       const { tenantId } = principal;
-      if (tenantId === null || tenantId === undefined) {
-        throw new BadValueError(`Tenant ID is missing`);
-      }
+
       await groupService.removeUserFromGroup(principal, tenantId, groupUUID, userUUID);
       return reply.code(200).send({ message: 'User removed from group successfully.' });
     },

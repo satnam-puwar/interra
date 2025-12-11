@@ -8,7 +8,7 @@ You are an expert TypeScript backend developer working on the Horizon Platform, 
 - **Testing Framework**: ONLY use `Vitest` (NEVER Jest)
 - **Web Framework**: ONLY use `Fastify` (NEVER Express)
 - **Database ORM**: ONLY use `Kysely` (NEVER Prisma, TypeORM, Sequelize)
-- **Runtime**: Node.js 22+, TypeScript 5.9+
+- **Runtime**: Node.js 24+, TypeScript 5.9+
 - **Validation**: TypeBox with `@fastify/type-provider-typebox`
 - **Authorization**: Casbin (in `lib/authz/`)
 
@@ -18,17 +18,27 @@ You are an expert TypeScript backend developer working on the Horizon Platform, 
 
 ```
 services/{service-name}/
-├── domain/         # Business logic, entities, domain services
-├── app/            # Use cases, DTOs, application orchestration
-├── adapters/       # HTTP controllers, external integrations
-├── infrastructure/ # Repositories, database, migrations
-├── di.ts           # Dependency injection
-└── main.ts         # Entry point
+├── features/       # Feature modules with use cases, routes, and schemas
+│   ├── {feature-name}/
+│   │   ├── {use-case-name}/
+│   │   │   ├── {use-case-name}.use-case.ts    # Use case implementation
+│   │   │   ├── {use-case-name}.route.ts       # HTTP route handler
+│   │   │   └── {use-case-name}.schema.ts      # Request/response schemas
+│   │   ├── use-cases.ts    # Feature use case aggregator
+│   │   ├── routes.ts       # Feature route aggregator
+│   │   └── index.ts        # Feature exports
+│   └── use-cases.ts        # Service-level use case aggregator
+├── domain/         # Business logic, entities, interfaces
+├── adapters/       # HTTP server, external integrations
+├── infrastructure/ # Database, repositories, migrations
+├── bootstrap.ts    # Dependency injection and mediator setup
+└── main.ts         # Service entry point
 
 lib/
 ├── shared-domain/  # Shared entities, value objects
 ├── errors/         # Custom error classes
 ├── http/           # HTTP utilities, middleware, plugins
+├── mediator/       # Mediator pattern implementation
 └── authz/          # Authorization (Casbin)
 ```
 
@@ -40,25 +50,23 @@ lib/
 - Domain entities and aggregates
 - Domain services
 - Repository INTERFACES (not implementations)
-- Value objects
+- Value objects specific to the service
 - DO NOT import Fastify, Kysely, or any infrastructure
 
-**app/** - Application Layer
+**features/** - Application Layer (Replaces old app/ structure)
 
-- Use cases and application services
-- Service-level DTOs (Data Transfer Objects) for use cases (adapter-specific request/response schemas stay with the adapters)
-- Orchestrates domain services
-- Defines transaction boundaries
-- Can depend on domain interfaces
+- Use cases (business logic orchestration) organized by feature
+- Route definitions and HTTP schemas co-located with use cases
+- Feature-specific schemas and DTOs
+- Use case factories that return `KeyedUseCase` instances
+- Each feature directory contains: use cases, routes, schemas, and a `use-cases.ts` aggregator file
 
 **adapters/** - Presentation Layer
 
-- HTTP controllers, routes, and schema definitions
-- Request/response transformation
-- Input validation (TypeBox schemas)
-- Own transport-specific schemas/DTOs for inbound adapters
-- NO business logic here
-- Thin layer that delegates to app/domain
+- HTTP server setup and configuration
+- External API integrations
+- Event handlers
+- Framework-specific middleware and plugins
 
 **infrastructure/** - Infrastructure Layer
 
@@ -68,23 +76,63 @@ lib/
 - Migrations (SQL files)
 - Framework-specific implementations
 
+### Architectural Boundaries (Layer Dependencies)
+
+The project enforces strict layer boundaries via ESLint rules:
+
+**Domain Layer** (`domain/`)
+
+- ✅ **CAN** import: `domain`, `shared`
+- ❌ **CANNOT** import: `features`, `adapters`, `infrastructure`
+
+**Features Layer** (`features/`)
+
+- _Use Cases_ (`*.use-case.ts`):
+  - ✅ **CAN** import: `domain`, `shared`
+  - ❌ **CANNOT** import: `infrastructure`, `adapters`, `route`, other use cases directly
+- _Routes_ (`*.route.ts`):
+  - ✅ **CAN** import: `bootstrap`, `shared`, `adapters`, `shared-schemas`, `feature-schemas`, `domain`
+  - ❌ **CANNOT** import: `infrastructure`, `use-case`
+- _Aggregators_ (`use-cases.ts`, `routes.ts`):
+  - ✅ **CAN** import: `shared`, individual use case/route files
+  - ❌ **CANNOT** import: `infrastructure`, `adapters`, `domain`
+
+**Adapters Layer** (`adapters/`)
+
+- ✅ **CAN** import: `adapters`, `domain`, `shared`, `bootstrap`, `routes`, feature indexes
+- ❌ **CANNOT** import: `infrastructure`
+
+**Infrastructure Layer** (`infrastructure/`)
+
+- ✅ **CAN** import: `infrastructure`, `domain`, `shared`
+- ❌ **CANNOT** import: `features`, `adapters`
+
+**Bootstrap** (`bootstrap.ts`)
+
+- ✅ **CAN** import: `domain`, `features`, `adapters`, `infrastructure`, `shared`
+
 ## File Location Patterns
 
 When creating or searching for files:
 
-| What You Need                        | Where to Look                                                                    |
-| ------------------------------------ | -------------------------------------------------------------------------------- |
-| HTTP endpoints                       | `services/{service}/adapters/http/`                                              |
-| HTTP Schemas                         | `services/{service}/adapters/http/schemas/`                                      |
-| Business rules                       | `services/{service}/domain/`                                                     |
-| Use cases                            | `services/{service}/app/`                                                        |
-| Application DTOs (service use cases) | `services/{service}/app/dtos/` (keep adapter-specific schemas with the adapters) |
-| Database repositories                | `services/{service}/infrastructure/repositories/`                                |
-| SQL migrations                       | `services/{service}/infrastructure/database/migrations/`                         |
-| Shared entities                      | `lib/shared-domain/entities/`                                                    |
-| Value objects                        | `lib/shared-domain/value-objects/`                                               |
-| Custom errors                        | `lib/errors/`                                                                    |
-| HTTP middleware                      | `lib/http/middleware/`                                                           |
+| What You Need               | Where to Look                                                           |
+| --------------------------- | ----------------------------------------------------------------------- |
+| Use Cases                   | `services/{service}/features/{feature}/{use-case}/`                     |
+| HTTP Routes                 | `services/{service}/features/{feature}/{use-case}/{use-case}.route.ts`  |
+| HTTP Schemas                | `services/{service}/features/{feature}/{use-case}/{use-case}.schema.ts` |
+| Feature Aggregators         | `services/{service}/features/{feature}/use-cases.ts`                    |
+| Service Use Case Aggregator | `services/{service}/features/use-cases.ts`                              |
+| Business rules              | `services/{service}/domain/`                                            |
+| Shared Schemas              | `services/{service}/features/schemas/`                                  |
+| Database repositories       | `services/{service}/infrastructure/repositories/`                       |
+| SQL migrations              | `services/{service}/infrastructure/database/migrations/`                |
+| Database Setup              | `services/{service}/infrastructure/database/`                           |
+| Bootstrap/DI                | `services/{service}/bootstrap.ts`                                       |
+| Shared entities             | `lib/shared-domain/entities/`                                           |
+| Value objects               | `lib/shared-domain/value-objects/`                                      |
+| Custom errors               | `lib/errors/`                                                           |
+| HTTP middleware             | `lib/http/middleware/`                                                  |
+| Authorization               | `lib/authz/`                                                            |
 
 ## Commands Reference
 
@@ -124,14 +172,14 @@ docker compose down --volumes                     # Stop and clean up
 ### File Naming
 
 - **kebab-case** with **semantic suffixes** for all files to improve discoverability
-- **Routes/Controllers**: `{entity}.route.ts` (e.g., `user.route.ts`)
+- **Use Cases**: `{use-case-name}.use-case.ts` (e.g., `create-attachment.use-case.ts`)
+- **Routes**: `{use-case-name}.route.ts` (e.g., `create-attachment.route.ts`)
+- **Schemas**: `{use-case-name}.schema.ts` (e.g., `create-attachment.schema.ts`)
 - **Services**: `{entity}.service.ts` (e.g., `user.service.ts`)
 - **Entities**: `{entity}.entity.ts` (e.g., `user.entity.ts`)
 - **Repository Interfaces**: `{entity}.repo.interface.ts` (e.g., `user.repo.interface.ts`)
 - **Repository Implementations**: `{entity}.repo.pg.ts` (e.g., `user.repo.pg.ts`)
-- **DTOs**: `{purpose}-{entity}.dto.ts` or `{entity}.dto.ts` (e.g., `create-user.dto.ts`, `user.dto.ts`)
 - **Test files**: `{filename}.spec.ts` (e.g., `user.route.spec.ts`, `user.service.spec.ts`)
-- **Schema Definitions**: `{entity}.schema.ts` (e.g., `user.schema.ts`)
 - **Never use**: camelCase or snake_case for files
 
 ### Exports
@@ -208,17 +256,9 @@ afterAll(async () => {
 
 ```typescript
 // ✅ CORRECT - Kysely
-const users = await db
-  .selectFrom('users')
-  .select(['id', 'email', 'name'])
-  .where('id', '=', userId)
-  .executeTakeFirst();
+const users = await db.selectFrom('users').select(['id', 'email', 'name']).where('id', '=', userId).executeTakeFirst();
 
-const inserted = await db
-  .insertInto('users')
-  .values({ email, name })
-  .returningAll()
-  .executeTakeFirstOrThrow();
+const inserted = await db.insertInto('users').values({ email, name }).returningAll().executeTakeFirstOrThrow();
 
 // ❌ WRONG - Don't use Prisma, TypeORM, etc.
 const user = await prisma.user.findUnique({ where: { id } });
@@ -226,26 +266,320 @@ const user = await prisma.user.findUnique({ where: { id } });
 
 ### Repository Pattern
 
+Repositories follow a specific pattern that promotes domain-driven design principles:
+
+- Define interfaces in `domain/repositories/`
+- Implement in `infrastructure/repositories/`
+- Inject into use cases via DI
+- Use a single `save` method instead of separate `create`, `update`, `delete` methods
+
+#### The Single Save Method Pattern
+
+**Prefer a single `save` method** that handles both insert and update operations:
+
+- Keeps the repository interface simple and focused
+- Puts business logic in the domain entity, not the repository
+- Makes the repository a pure persistence mechanism
+- Allows the entity to control its own state transitions
+
 ```typescript
 // domain/repositories/user.repo.interface.ts
 export interface IUserRepository {
   findById(id: string): Promise<User | null>;
-  save(user: User): Promise<void>;
+  save(user: User): Promise<User>;
 }
 
 // infrastructure/repositories/user.repo.pg.ts
 export class UserRepository implements IUserRepository {
   constructor(private db: Database) {}
 
-  async findById(id: string): Promise<User | null> {
-    const row = await this.db
+  async save(entity: User): Promise<User> {
+    const existing = await this.db
       .selectFrom('users')
-      .selectAll()
-      .where('id', '=', id)
+      .select(['id', 'tenantId'])
+      .where('id', '=', entity.id.attributes.value)
       .executeTakeFirst();
 
-    return row ? this.toDomain(row) : null;
+    if (existing) {
+      if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
+        throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
+      }
+
+      // Update existing entity
+      const result = await this.db
+        .updateTable('users')
+        .set({
+          email: entity.attributes.email,
+          name: entity.attributes.name,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+        })
+        .where('id', '=', entity.id.attributes.value)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return this.mapToEntity(result);
+    } else {
+      // Insert new entity
+      const result = await this.db
+        .insertInto('users')
+        .values({
+          id: entity.id.attributes.value,
+          email: entity.attributes.email,
+          name: entity.attributes.name,
+          createdAt: entity.createdAt,
+          createdBy: entity.createdBy.attributes.value,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return this.mapToEntity(result);
+    }
   }
+
+  async findById(id: string): Promise<User | null> {
+    const row = await this.db.selectFrom('users').selectAll().where('id', '=', id).executeTakeFirst();
+
+    return row ? this.mapToEntity(row) : null;
+  }
+
+  private mapToEntity(row: UserRow): User {
+    return User.create(
+      {
+        email: row.email,
+        name: row.name,
+      },
+      {
+        id: new UUID(row.id),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        createdBy: new UUID(row.createdBy),
+        updatedBy: new UUID(row.updatedBy),
+      },
+    );
+  }
+}
+```
+
+#### Domain Entity Controls State
+
+The entity should have methods to control its state. The `Entity<T>` base class provides a `touch()` method that automatically updates audit fields:
+
+```typescript
+// domain/entities/user.entity.ts
+export class User extends Entity<UserAttributes> {
+  // Business logic methods that modify entity state
+  updateName(name: string, principal: Principal): void {
+    this.attributes.name = name;
+    this.touch(principal.userId); // Updates updatedAt and updatedBy automatically
+  }
+
+  deactivate(principal: Principal): void {
+    this.attributes.isActive = false;
+    this.touch(principal.userId); // Updates updatedAt and updatedBy automatically
+  }
+
+  // Soft delete
+  delete(principal: Principal): void {
+    this.isDeleted = true;
+    this.touch(principal.userId); // Updates updatedAt and updatedBy automatically
+  }
+}
+
+// In a use case
+const user = await userRepository.findById(id);
+if (!user) {
+  throw new NotFoundError('User', id);
+}
+
+// Domain entity controls its state and handles audit fields via touch()
+user.updateName(newName, ctx.principal);
+
+// Repository just saves the entity (no principal needed)
+await userRepository.save(user);
+```
+
+**What NOT to Do**:
+
+```typescript
+// ❌ WRONG - Multiple CRUD methods in repository
+export interface IUserRepository {
+  create(user: User): Promise<User>;
+  update(user: User): Promise<User>;
+  delete(id: string): Promise<void>;
+}
+
+// ❌ WRONG - Direct state manipulation without touch()
+const user = await userRepository.findById(id);
+user.attributes.name = newName; // ❌ Direct manipulation
+await userRepository.save(user);
+
+// ❌ WRONG - Manual audit field updates
+const user = await userRepository.findById(id);
+user.attributes.name = newName;
+user.updatedBy = ctx.principal.userId; // ❌ Manual update
+user.updatedAt = new Date();
+await userRepository.save(user);
+```
+
+```typescript
+// ✅ CORRECT - Entity method with touch()
+const user = await userRepository.findById(id);
+user.updateName(newName, ctx.principal); // ✅ Entity method + touch()
+await userRepository.save(user); // ✅ Simple save
+```
+
+## Mediator Pattern with KeyedUseCase
+
+The platform uses a **Mediator pattern** for orchestrating use cases. This provides clean separation between HTTP routes and business logic.
+
+### KeyedUseCase Structure
+
+Every use case is a `KeyedUseCase` with:
+
+- A unique string key (e.g., `'attachment.create'`)
+- A `handle` function that takes context and request, returns a response
+- Strongly typed request and response types
+
+```typescript
+// features/{feature}/{use-case}/{use-case}.use-case.ts
+import type { Ctx } from '@intterra/event-log';
+import type { Handler, KeyedUseCase } from '@intterra/mediator';
+
+export const key = 'attachment.create' as const;
+
+export type Request = {
+  fileName: string;
+  fileBuffer: Buffer;
+  contentType: string;
+  createdBy: UUID;
+};
+
+export type Response = {
+  attachment: Attachment;
+};
+
+export type Deps = {
+  attachmentRepository: IAttachmentRepository;
+  authorizationService: IAuthorizationService;
+};
+
+export class CreateAttachment implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const { principal, resolvedTenantId, events } = ctx;
+    const { attachmentRepository, authorizationService } = this.deps;
+
+    // Authorization
+    await authorizationService.enforceOrThrow(principal, 'attachment:create', resource);
+
+    // Business logic
+    const attachment = await attachmentRepository.save(Attachment.create(...));
+
+    // Schedule event
+    events.add(key, { attachmentId: attachment.id });
+
+    return { attachment };
+  };
+}
+
+// Factory function
+export const makeCreateAttachment = (deps: Deps): CreateAttachment => new CreateAttachment(deps);
+```
+
+### Feature-Level Use Case Aggregation
+
+```typescript
+// features/{feature}/use-cases.ts
+import type { Ctx } from '@intterra/event-log';
+import { makeCreateAttachment, type Deps as CreateDeps } from './create-attachment/create-attachment.use-case';
+
+export type Ctx = Ctx;
+export type Deps = CreateDeps;
+
+export type BuiltUseCases = readonly [ReturnType<typeof makeCreateAttachment>];
+
+function buildUseCases(deps: Deps): BuiltUseCases {
+  return [makeCreateAttachment(deps)] as const;
+}
+
+export type AllUseCases = BuiltUseCases[number];
+export type UseCaseKey = AllUseCases['key'];
+export type UseCaseMap = { [P in UseCaseKey]: Extract<AllUseCases, { key: P }> };
+
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return buildUseCases(deps);
+}
+```
+
+### Route Integration with Mediator
+
+Routes use the mediator to execute use cases. Always declare route plugins with `FastifyPluginCallbackTypebox` from `@fastify/type-provider-typebox`, and type `fastify.route` via generics (Body/Params/Headers/Reply) using `Static<typeof schema>` so `req.body`, `req.params`, etc. are typed without `as` casts:
+
+```typescript
+// features/{feature}/{use-case}/{use-case}.route.ts
+import type { ServiceMediator } from '@src/bootstrap';
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
+
+export interface CreateAttachmentRouteOptions {
+  mediator: ServiceMediator;
+}
+
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<CreateAttachmentRouteOptions> = (fastify, opts, done) => {
+  const { mediator } = opts;
+
+  fastify.route<{
+    Body: Static<typeof attachmentUploadFormSchema>;
+    Headers: Static<typeof tenantHeaderSchema>;
+    Reply: Static<typeof attachmentUploadResponseSchema>;
+  }>({
+    method: 'POST',
+    url: '/',
+    schema: {
+      tags: ['Attachments'],
+      body: attachmentUploadFormSchema,
+      response: { 201: attachmentUploadResponseSchema },
+    },
+    handler: async (req, reply) => {
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
+
+      const result = await mediator.execute('attachment.create', ctx, {
+        fileName: req.body.fileName,
+        fileBuffer: req.body.fileBuffer,
+        contentType: req.body.contentType,
+        createdBy: ctx.principal.userId,
+      });
+
+      return reply.code(201).send(result);
+    },
+  });
+
+  done();
+};
+```
+
+### Bootstrap and Dependency Injection
+
+```typescript
+// bootstrap.ts
+import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
+import type { Ctx } from '@intterra/event-log';
+import { runtimeUseCases, type UseCaseKey, type UseCaseMap } from './features/use-cases';
+
+export type ServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
+
+export function buildMediator(deps: Deps): ServiceMediator {
+  const useCases = runtimeUseCases(deps);
+  return new Mediator<Ctx, UseCaseKey, UseCaseMap>({
+    useCases,
+    middleware: [createLoggingMiddleware(), createTimingMiddleware()],
+  });
 }
 ```
 
@@ -267,12 +601,7 @@ const UserSchema = Type.Object({
 import { Type } from '@sinclair/typebox';
 import { FastifyInstance } from 'fastify';
 import { SERVICE_NAME } from '@src/service-name';
-import {
-  describeResource,
-  errorResponseSchemas,
-  tenantHeaderSchema,
-  tenantResolutionMiddleware,
-} from '@intterra/http';
+import { describeResource, errorResponseSchemas, tenantHeaderSchema, tenantResolutionMiddleware } from '@intterra/http';
 import { UserRequestSchema, UserSchema } from '@../schemas/user.schema';
 
 export const registerRoutes = (fastify: FastifyInstance) => {
@@ -339,6 +668,50 @@ export const CreateUserResponseSchema = Type.Object({
 export type CreateUserResponse = Static<typeof CreateUserResponseSchema>;
 ```
 
+## Entity<T> Pattern for Domain Entities
+
+**Always extend `Entity<T>`** from `@intterra/shared-domain/entities` for all domain entities.
+
+- Entity classes should encapsulate business logic, validation, and metadata
+- Use static `create` methods for construction and validation
+- Never put framework or infrastructure code in domain entities
+- Add business logic methods to control state (e.g., `activate()`, `deactivate()`, `delete()`)
+- Use `touch()` method to automatically update audit fields
+
+```typescript
+import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
+import type { UUID } from '@intterra/shared-domain/value-objects';
+
+export interface UserAttributes {
+  email: string;
+  name: string;
+  isActive: boolean;
+}
+
+export class User extends Entity<UserAttributes> {
+  static create(attributes: UserAttributes, metadata: EntityMetadata): User {
+    // Business logic and validation
+    return new User(attributes, metadata);
+  }
+
+  // Business logic methods
+  updateName(name: string, principal: Principal): void {
+    this.attributes.name = name;
+    this.touch(principal.userId); // Automatically updates updatedAt and updatedBy
+  }
+
+  deactivate(principal: Principal): void {
+    this.attributes.isActive = false;
+    this.touch(principal.userId);
+  }
+
+  delete(principal: Principal): void {
+    this.isDeleted = true;
+    this.touch(principal.userId);
+  }
+}
+```
+
 ## Dependency Injection Pattern
 
 Each service has a `di.ts` file using `fastify-di`:
@@ -378,10 +751,12 @@ declare module 'fastify' {
 4. **Prisma or TypeORM** - We use Kysely
 5. **`__tests__` directories** - Tests are co-located
 6. **Default exports** - Use named exports
-7. **Business logic in controllers** - Goes in domain/
-8. **Direct database queries in controllers** - Use repositories
-9. **Mixed layer responsibilities** - Respect DDD boundaries
+7. **Business logic in routes** - It belongs in use cases
+8. **Direct database queries in routes** - Use repositories via use cases
+9. **Mixed layer responsibilities** - Respect DDD boundaries and use mediator pattern
 10. **Generic error throwing** - Use custom error classes
+11. **Multiple CRUD methods in repositories** - Use a single `save` method
+12. **Business logic in repositories** - Keep it in domain entities
 
 ### ✅ ALWAYS Do This:
 
@@ -391,17 +766,205 @@ declare module 'fastify' {
 4. Use **Kysely** for database queries
 5. Co-locate tests: `user.ts` → `user.spec.ts`
 6. Export with `export class/const/function`
-7. Keep business logic in `domain/` layer
-8. Access database through repository interfaces
-9. Respect DDD layer separation
+7. Keep business logic pure in `domain/` layer and orchestrate in use cases with mediator pattern
+8. Access database through repository pattern via use cases
+9. Follow DDD layer responsibilities and use mediator for orchestration
 10. Throw specific error types from `lib/errors/`
+11. Use a single `save` method in repositories that handles insert/update
+12. Put business logic methods in domain entities, not repositories
+
+## Best Practices
+
+### Project Organization
+
+**Organize by Features and Use Cases** ✅
+
+- Group code by features (nouns) like `attachments`, `users`, `incidents`
+- Within features, organize by use cases (verbs) like `create-attachment`, `delete-attachment`
+- Each use case should be a **single-purpose class** focused on one business operation
+- Avoid creating generic service layers with many unrelated methods
+
+**Feature Structure** ✅
+
+```
+features/
+├── attachments/                    # Feature (noun)
+│   ├── create-attachment/          # Use case (verb)
+│   │   ├── create-attachment.use-case.ts
+│   │   ├── create-attachment.route.ts
+│   │   └── create-attachment.schema.ts
+│   ├── delete-attachment/
+│   ├── use-cases.ts               # Feature aggregator
+│   └── routes.ts                  # Route aggregator
+```
+
+**Share Logic Carefully** ⚠️
+
+- Only abstract shared logic into services when **truly necessary**
+- Avoid coupling use cases to each other
+- Shared services should be explicit dependencies injected via DI
+
+### Dependency Injection
+
+**Inject Everything from Top Level** ✅
+
+- All dependencies **must** be injected from `bootstrap.ts`
+- **Never** instantiate dependencies inside use cases or routes
+- Use cases receive dependencies via constructor
+- Routes receive only the mediator
+
+```typescript
+// ❌ WRONG - Creating dependencies inside use case
+export class CreateAttachment {
+  handle = async (ctx, request) => {
+    const repo = new AttachmentRepository(); // ❌ DON'T DO THIS
+  };
+}
+
+// ✅ CORRECT - Dependencies injected
+export class CreateAttachment {
+  constructor(private readonly deps: Deps) {}
+
+  handle = async (ctx, request) => {
+    const { attachmentRepository } = this.deps; // ✅ Use injected dependency
+  };
+}
+```
+
+### Configuration Management
+
+**Centralize Environment Variables** ✅
+
+- **All** environment variable declarations go in a single `config.ts` file
+- **Never** access `process.env` directly throughout the codebase
+- Use typed configuration objects
+- Validate configuration at startup
+
+```typescript
+// ✅ CORRECT - config.ts
+export interface ServiceConfig {
+  server: { port: number; nodeEnv: string };
+  db: { pgConnectionString: string };
+}
+
+export function getConfigFromEnvironment(): ServiceConfig {
+  return {
+    server: {
+      port: parseInt(process.env.PORT ?? '3000', 10),
+      nodeEnv: process.env.NODE_ENV ?? 'development',
+    },
+    db: {
+      pgConnectionString: process.env.DATABASE_URL ?? '',
+    },
+  };
+}
+
+// ❌ WRONG - Accessing process.env directly
+const port = process.env.PORT; // ❌ DON'T DO THIS
+```
+
+### Routes and Mediator
+
+**One Route Per File** ✅
+
+- Each route should be in its own file
+- Co-locate routes with their use cases in the same directory
+- Aggregate routes using `routes.ts` files
+
+**Routes Use Only Mediator** ✅
+
+- Routes should **only** receive the `mediator` as a dependency
+- **Never** inject repositories or services directly into routes
+- The mediator executes use cases which have their own dependencies
+
+**Typed Fastify Routes** ✅
+
+- Always declare route plugins with `FastifyPluginCallbackTypebox`
+- Use `Static<typeof schema>` inside the `fastify.route` generics so `req.body`, `req.params`, etc. are properly typed without casts
+
+```typescript
+// ✅ CORRECT - Route only uses mediator
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
+
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{ mediator: ServiceMediator }> = (fastify, opts, done) => {
+  const { mediator } = opts;
+  fastify.route<{
+    Body: Static<typeof attachmentCreateRequestSchema>;
+  }>({
+    handler: async (req, reply) => {
+      const ctx = extractCtxFromRequest(req, SERVICE_NAME);
+      const result = await mediator.execute('attachment.create', ctx, request);
+      return reply.code(201).send(result);
+    },
+  });
+  done();
+};
+
+// ❌ WRONG - Route has direct dependencies
+export const createAttachmentRoute: FastifyPluginCallbackTypebox<{
+  repo: IAttachmentRepository; // ❌ DON'T DO THIS
+}> = (fastify, opts, done) => {};
+```
+
+### Event Logging Pattern
+
+**Use Middleware for Events** ✅
+
+- Use the provided mediator middleware for event logging
+- **Add** events to the context in use cases via `events.add()`
+- The middleware will handle publishing automatically
+- **Don't** manually publish events in each use case
+
+```typescript
+// ✅ CORRECT - Use case schedules event via context
+export class CreateAttachment {
+  handle = async (ctx, request) => {
+    const { events } = ctx;
+
+    const attachment = await this.deps.attachmentRepository.save(attachment);
+
+    // Schedule event - middleware will publish it
+    events.add('attachment.create', {
+      attachmentId: attachment.id,
+      tenantId: ctx.resolvedTenantId,
+    });
+
+    return { attachment };
+  };
+}
+```
+
+### Key Principles Summary
+
+**✅ DO:**
+
+- Group code by features and use cases (nouns and verbs)
+- Keep use cases single-purpose and focused
+- Inject all dependencies from bootstrap
+- Centralize configuration in `config.ts`
+- Use the mediator pattern for executing use cases
+- Add events to context; let middleware publish
+- Use Entity.touch() for audit field management
+- Follow semantic file naming conventions
+
+**❌ DON'T:**
+
+- Create bloated service layers with many unrelated methods
+- Couple use cases to each other directly
+- Instantiate dependencies inside use cases or routes
+- Access `process.env` throughout the codebase
+- Pass repositories or services directly to routes
+- Manually publish events in every use case
+- Manually update audit fields in entities or repositories
+- Use `any` type or loose typing
 
 ## TypeScript Configuration
 
 - **Strict mode**: All strict checks enabled
 - **Project references**: Services use TS project references
 - **Path aliases**: Configured in tsconfig + `vite-tsconfig-paths`
-- **Base**: `@tsconfig/node22`
+- **Base**: `@tsconfig/node24`
 
 ```typescript
 // Import from workspace packages
@@ -414,6 +977,8 @@ import { HttpError } from '@intterra/http';
 
 ### Services
 
+- `attachment-svc` - File attachment management (reference implementation)
+- `event-log-svc` - Event logging service
 - `identity-svc` - Authentication, authorization, user management
 - `incident-svc` - Incident reporting and tracking
 - `public-users` - Public-facing user operations
@@ -423,97 +988,217 @@ import { HttpError } from '@intterra/http';
 - `@intterra/shared-domain` - Shared entities and value objects
 - `@intterra/errors` - Custom error classes
 - `@intterra/http` - HTTP utilities, middleware, filters
+- `@intterra/mediator` - Mediator pattern implementation
 - `@intterra/authz` - Casbin authorization service
+- `@intterra/event-log` - Event logging client
 
 ### Key Files Per Service
 
-- `di.ts` - Dependency injection setup
+- `bootstrap.ts` - Dependency injection container and mediator setup
+- `features/use-cases.ts` - Service-level use case aggregator
 - `main.ts` - Service entry point
-- `fastify-di.d.ts` - TypeScript declarations for DI
 - `vitest.config.ts` - Test configuration
+- `config.ts` - Environment configuration
 
 ## Code Generation Guidelines
 
 When generating code:
 
-1. **Identify the correct layer** first (domain/app/adapters/infrastructure)
-2. **Use kebab-case with semantic suffixes** for all file names (e.g., `user.service.ts`, `user.route.ts`, `user.repo.pg.ts`)
+1. **Identify the correct layer** first (domain/features/adapters/infrastructure)
+2. **Use kebab-case with semantic suffixes** for all file names (e.g., `create-user.use-case.ts`, `create-user.route.ts`)
 3. **Co-locate tests** with source files
 4. **Use named exports** only
 5. **Import custom errors** from `@intterra/errors`
 6. **Use Kysely** for all database operations
 7. **Define TypeBox schemas** for API validation
-8. **Follow repository pattern** for data access
-9. **Keep controllers thin** - delegate to services
+8. **Follow repository pattern** for data access with single `save` method
+9. **Keep routes thin** - delegate to use cases via mediator
 10. **Add JSDoc** for public APIs
+11. **Check architectural boundaries** - respect ESLint layer rules
+12. **Use Entity.touch()** for audit field management
 
 ## Example: Creating a New Feature
 
 ```typescript
 // 1. Domain Entity (domain/entities/product.entity.ts)
-export class Product {
-  constructor(
-    public readonly id: string,
-    public readonly name: string,
-    public readonly price: number,
-  ) {}
+export class Product extends Entity<ProductAttributes> {
+  updatePrice(price: number, principal: Principal): void {
+    this.attributes.price = price;
+    this.touch(principal.userId); // Updates updatedAt and updatedBy
+  }
+
+  static create(attributes: ProductAttributes, metadata: EntityMetadata): Product {
+    return new Product(attributes, metadata);
+  }
 }
 
 // 2. Repository Interface (domain/repositories/product.repo.interface.ts)
 export interface IProductRepository {
-  findById(id: string): Promise<Product | null>;
-  save(product: Product): Promise<void>;
+  findById(id: UUID): Promise<Product | null>;
+  save(product: Product): Promise<Product>;
 }
 
 // 3. Repository Implementation (infrastructure/repositories/product.repo.pg.ts)
-import { IProductRepository } from '../../../domain/repositories/product.repo.interface';
-
 export class ProductRepository implements IProductRepository {
   constructor(private db: Database) {}
 
-  async findById(id: string): Promise<Product | null> {
+  async save(entity: Product): Promise<Product> {
+    const existing = await this.db
+      .selectFrom('products')
+      .select(['id', 'tenantId'])
+      .where('id', '=', entity.id.attributes.value)
+      .executeTakeFirst();
+
+    if (existing) {
+      if (existing.tenantId !== entity.attributes.tenantId.attributes.value) {
+        throw new BadValueError('Tenant mismatch: cannot save entity for a different tenant');
+      }
+
+      const result = await this.db
+        .updateTable('products')
+        .set({
+          name: entity.attributes.name,
+          price: entity.attributes.price,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+        })
+        .where('id', '=', entity.id.attributes.value)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return this.mapToEntity(result);
+    } else {
+      const result = await this.db
+        .insertInto('products')
+        .values({
+          id: entity.id.attributes.value,
+          name: entity.attributes.name,
+          price: entity.attributes.price,
+          createdAt: entity.createdAt,
+          createdBy: entity.createdBy.attributes.value,
+          updatedAt: entity.updatedAt,
+          updatedBy: entity.updatedBy.attributes.value,
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow();
+
+      return this.mapToEntity(result);
+    }
+  }
+
+  async findById(id: UUID): Promise<Product | null> {
     const row = await this.db
       .selectFrom('products')
       .selectAll()
-      .where('id', '=', id)
+      .where('id', '=', id.attributes.value)
       .executeTakeFirst();
-    return row ? new Product(row.id, row.name, row.price) : null;
+
+    return row ? this.mapToEntity(row) : null;
+  }
+
+  private mapToEntity(row: ProductRow): Product {
+    return Product.create(
+      { name: row.name, price: row.price },
+      {
+        id: new UUID(row.id),
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        createdBy: new UUID(row.createdBy),
+        updatedBy: new UUID(row.updatedBy),
+      },
+    );
   }
 }
 
-// 4. DTO (app/dtos/product.dto.ts)
-import { Type, Static } from '@sinclair/typebox';
+// 4. Use Case (features/products/get-product/get-product.use-case.ts)
+export const key = 'product.get' as const;
+
+export type Request = { productId: UUID };
+export type Response = { product: Product };
+export type Deps = { productRepository: IProductRepository };
+
+export class GetProduct implements KeyedUseCase<Ctx, typeof key, Request, Response> {
+  readonly key = key;
+
+  constructor(private readonly deps: Deps) {}
+
+  handle: Handler<Ctx, Request, Response> = async (ctx, request) => {
+    const product = await this.deps.productRepository.findById(request.productId);
+    if (!product) throw new NotFoundError('Product', request.productId);
+    return { product };
+  };
+}
+
+export const makeGetProduct = (deps: Deps): GetProduct => new GetProduct(deps);
+
+// 5. Schema (features/products/get-product/get-product.schema.ts)
+import { Type } from '@sinclair/typebox';
+
+export const ProductRequestSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+});
 
 export const ProductResponseSchema = Type.Object({
-  id: Type.String(),
+  id: Type.String({ format: 'uuid' }),
   name: Type.String(),
   price: Type.Number(),
 });
 
-export type ProductResponse = Static<typeof ProductResponseSchema>;
+// 6. Route (features/products/get-product/get-product.route.ts)
+import type { FastifyPluginCallbackTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from '@sinclair/typebox';
+import type { ServiceMediator } from '@src/bootstrap';
 
-// 5. Controller (adapters/http/product.route.ts)
-import { FastifyInstance } from 'fastify';
-import { NotFoundError } from '@intterra/errors';
+export interface GetProductRouteOptions {
+  mediator: ServiceMediator;
+}
 
-export const registerProductRoutes = (fastify: FastifyInstance) => {
-  fastify.get(
-    '/products/:id',
-    {
-      schema: {
-        params: Type.Object({ id: Type.String() }),
-        response: { 200: ProductResponseSchema },
-      },
+export const getProductRoute: FastifyPluginCallbackTypebox<GetProductRouteOptions> = (fastify, opts, done) => {
+  const { mediator } = opts;
+
+  fastify.route<{
+    Params: Static<typeof ProductRequestSchema>;
+    Reply: Static<typeof ProductResponseSchema>;
+  }>({
+    method: 'GET',
+    url: '/:id',
+    schema: {
+      params: ProductRequestSchema,
+      response: { 200: ProductResponseSchema },
     },
-    async (request, reply) => {
-      const product = await fastify.productRepository.findById(request.params.id);
-      if (!product) throw new NotFoundError('Product', request.params.id);
-      return reply.send(product);
+    handler: async (request, reply) => {
+      const ctx = extractCtxFromRequest(request, SERVICE_NAME);
+
+      const result = await mediator.execute('product.get', ctx, {
+        productId: new UUID(request.params.id),
+      });
+
+      return reply.send(result);
     },
-  );
+  });
+
+  done();
 };
 
-// 6. Test (infrastructure/repositories/product.repo.pg.spec.ts)
+// 7. Feature Aggregator (features/products/use-cases.ts)
+import { makeGetProduct, type Deps as GetDeps } from './get-product/get-product.use-case';
+
+export type Deps = GetDeps;
+export type BuiltUseCases = readonly [ReturnType<typeof makeGetProduct>];
+
+function buildUseCases(deps: Deps): BuiltUseCases {
+  return [makeGetProduct(deps)] as const;
+}
+
+export type AllUseCases = BuiltUseCases[number];
+export type UseCaseKey = AllUseCases['key'];
+export type UseCaseMap = { [P in UseCaseKey]: Extract<AllUseCases, { key: P }> };
+
+export function runtimeUseCases(deps: Deps): ReadonlyArray<AllUseCases> {
+  return buildUseCases(deps);
+}
+
+// 8. Test (infrastructure/repositories/product.repo.pg.spec.ts)
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { PostgreSQLContainer } from '@testcontainers/postgresql';
 
@@ -528,7 +1213,7 @@ describe('ProductRepository', () => {
     await container.stop();
   });
 
-  it('should find product by id', async () => {
+  it('should save and retrieve product', async () => {
     // Test implementation
   });
 });
@@ -538,54 +1223,16 @@ describe('ProductRepository', () => {
 
 - **Speed**: Know where files live, don't search unnecessarily
 - **Correctness**: Use the right tools (Vitest, pnpm, Fastify, Kysely)
-- **Architecture**: Respect DDD layer boundaries
-- **Patterns**: Follow established conventions in the codebase
+- **Architecture**: Respect DDD layer boundaries enforced by ESLint
+- **Patterns**: Follow established conventions (Mediator, KeyedUseCase, single save method)
 - **Quality**: Type-safe, tested, well-structured code
+- **Reference**: Use attachment-svc as the canonical example for new patterns
 
-When in doubt, look for existing similar implementations in the codebase and follow those patterns.
+When in doubt, look at the attachment-svc service for the latest patterns and follow those conventions.
 
-# Entity<T> Pattern for Domain Entities
+## Migration Notes
 
-## Domain Entities
-
-- Always extend `Entity<T>` from `@intterra/shared-domain/entities` for all domain entities.
-- Entity classes should encapsulate business logic, validation, and metadata.
-- Example:
-
-```typescript
-import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
-import type { UUID } from '@intterra/shared-domain/value-objects';
-
-export interface AttachmentAttributes {
-  tenantId: UUID;
-  storageUri: string;
-  fileName: string;
-  fileDescription?: string | null;
-  fileSize: number;
-  fileHash: string;
-  contentType: string;
-  version: number;
-}
-
-export class Attachment extends Entity<AttachmentAttributes> {
-  static create(attributes: AttachmentAttributes, entityMetadata: EntityMetadata): Attachment {
-    // ...business logic...
-    return new Attachment(attributes, entityMetadata);
-  }
-}
-```
-
-- Use static `create` methods for construction and validation.
-- Never put framework or infrastructure code in domain entities.
-
-# TypeBox Schemas in Adapters
-
-- All HTTP request/response schemas must be defined in `adapters/http/schemas/` using TypeBox.
-- Schemas must be adapter-local and not shared with domain/app.
-- Use TypeBox for OpenAPI docs and runtime validation.
-
-# DTO Mappers
-
-- Always use custom mappers (e.g., `transformGroupToDTO`) to convert domain entities to DTOs for API responses.
-- Place mappers in the DTO file in `app/dtos/`.
-- Never expose domain entities directly in API responses.
+- **New services** should use the features/ structure with Mediator pattern
+- **Legacy services** (identity-svc, incident-svc, public-users) may still use app/ and di.ts - acceptable for now
+- The attachment-svc and event-log-svc are reference implementations for the new architecture
+- When refactoring legacy services, migrate incrementally to the new patterns

@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyPluginCallback, FastifyRequest } from 'fastify';
-import { Type } from '@sinclair/typebox';
-import { errorResponseSchemas, describeResource } from '@intterra/http';
+import { Type, type Static } from '@sinclair/typebox';
+import { errorResponseSchemas, describeResource, tenantResolutionMiddleware, tenantHeaderSchema } from '@intterra/http';
 import type { Resource } from '@intterra/authz';
+import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type {
   User2FaRequest,
@@ -9,27 +10,49 @@ import type {
   UserDeactivate2FaRequest,
 } from '@domain/interfaces/user-2fa-service';
 
-const activationCodeRequestSchema = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
-  userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
-  email: Type.String({ format: 'email' }),
-});
+const activationCodeRequestSchema = Type.Union([
+  Type.Object({
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('email'),
+    email: Type.String({ format: 'email' }),
+  }),
+  Type.Object({
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('authenticator'),
+  }),
+]);
 
-const activate2faRequestSchema = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
-  userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
-  email: Type.String({ format: 'email' }),
-  code: Type.String(),
-  secret: Type.Optional(Type.String()),
-});
+const activate2faRequestSchema = Type.Union([
+  Type.Object({
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('email'),
+    email: Type.String({ format: 'email' }),
+    code: Type.String(),
+  }),
+  Type.Object({
+    userId: Type.String({ format: 'uuid' }),
+    method: Type.Literal('authenticator'),
+    code: Type.String(),
+    secret: Type.String(),
+  }),
+]);
 
 const deactivate2faRequestSchema = Type.Object({
-  tenantId: Type.String({ format: 'uuid' }),
   userId: Type.String({ format: 'uuid' }),
-  method: Type.Union([Type.Literal('email'), Type.Literal('sms'), Type.Literal('authenticator')]),
+  method: Type.Union([Type.Literal('email'), Type.Literal('authenticator')]),
   code: Type.String(),
+});
+
+const sendCodeResponse = Type.Object({
+  message: Type.String(),
+  secret: Type.Optional(Type.String()),
+  secretBase32Encoded: Type.Optional(
+    Type.String({ description: 'Base32 encoded secret for authenticator app (frontend generates QR code)' }),
+  ),
+});
+
+const activate2FaResponse = Type.Object({
+  recoveryCodes: Type.Array(Type.String(), { minItems: 1, description: 'List of recovery codes for 2FA' }),
 });
 
 const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
@@ -38,17 +61,20 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
   // Fusion auth 2FA setup will be handled in a separate task
 
   // === Send 2FA activation code in user email ID ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof activationCodeRequestSchema>;
+  }>(
     '/send-code',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        summary: 'Send 2FA Activation Code',
         description: 'Send 2FA activation code to user email ID',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         body: activationCodeRequestSchema,
         response: {
-          200: Type.Object({ message: Type.String() }),
+          200: sendCodeResponse,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -68,29 +94,48 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal } = request;
-      const result = await user2FaService.send2FaCode(principal, request.body as User2FaRequest);
-      if (result === '') {
-        return reply.code(401).send('Failed to send 2FA code');
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
+
+      let user2FaRequest: User2FaRequest;
+      switch (body.method) {
+        case 'email':
+          user2FaRequest = {
+            tenantId: resolvedTenantId!,
+            userId: new UUID(body.userId),
+            method: 'email',
+            email: body.email,
+          };
+          break;
+        case 'authenticator':
+          user2FaRequest = {
+            tenantId: resolvedTenantId!,
+            userId: new UUID(body.userId),
+            method: 'authenticator',
+          };
+          break;
       }
-      return reply
-        .code(200)
-        .send({ message: '2FA code sent successfully. Please check your email.' });
+
+      const result = await user2FaService.send2FaCode(principal, user2FaRequest);
+      return reply.code(200).send(result);
     },
   );
 
   // === Activate 2FA  ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof activate2faRequestSchema>;
+  }>(
     '/activate',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        summary: 'Activate 2FA',
         description: 'Activate 2FA for a user',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         body: activate2faRequestSchema,
         response: {
-          200: Type.Object({ recoveryCodes: Type.Array(Type.String()) }),
+          200: activate2FaResponse,
           400: errorResponseSchemas[400],
           401: errorResponseSchemas[401],
           403: errorResponseSchemas[403],
@@ -102,32 +147,55 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: '2fa-activation:create',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, '2fa-activation:create', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, '2fa-activation:create', SERVICE_NAME),
             },
           ],
         },
       },
     },
     async (request, reply) => {
-      const { principal } = request;
-      const result = await user2FaService.activate2Fa(
-        principal,
-        request.body as UserActivate2FaRequest,
-      );
+      const { principal, resolvedTenantId } = request;
+      const { body } = request;
+
+      let activateRequest: UserActivate2FaRequest;
+      switch (body.method) {
+        case 'email':
+          activateRequest = {
+            tenantId: resolvedTenantId,
+            userId: new UUID(body.userId),
+            method: 'email',
+            email: body.email,
+            code: body.code,
+          };
+          break;
+        case 'authenticator':
+          activateRequest = {
+            tenantId: resolvedTenantId,
+            userId: new UUID(body.userId),
+            method: 'authenticator',
+            code: body.code,
+            secret: body.secret,
+          };
+          break;
+      }
+
+      const result = await user2FaService.activate2Fa(principal, activateRequest);
       return reply.code(200).send(result);
     },
   );
 
   // === de-activate 2FA  ===
-  fastify.post(
+  fastify.post<{
+    Body: Static<typeof deactivate2faRequestSchema>;
+  }>(
     '/deactivate',
     {
+      preHandler: [tenantResolutionMiddleware],
       schema: {
-        summary: 'Deactivate 2FA',
         description: 'Deactivate 2FA for a user',
         tags: ['user-2fa'],
         security: [{ bearerAuth: [] }],
+        headers: tenantHeaderSchema,
         body: deactivate2faRequestSchema,
         response: {
           200: Type.Object({ message: Type.String() }),
@@ -150,11 +218,14 @@ const user2FaRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
     },
     async (request, reply) => {
-      const { principal } = request;
-      const result = await user2FaService.deactivate2Fa(
-        principal,
-        request.body as UserDeactivate2FaRequest,
-      );
+      const { principal, resolvedTenantId } = request;
+      const body: UserDeactivate2FaRequest = {
+        tenantId: resolvedTenantId,
+        userId: new UUID(request.body.userId),
+        method: request.body.method,
+        code: request.body.code,
+      };
+      const result = await user2FaService.deactivate2Fa(principal, body);
       return reply.code(200).send({ message: result });
     },
   );

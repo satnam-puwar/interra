@@ -1,12 +1,19 @@
 import { Entity } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 
+// Domain-level projection of role information for groups
+export interface RoleInfo {
+  id: UUID;
+  name: string;
+  description: string | null;
+}
+
 export interface GroupAttributes {
   name: string;
   description?: string | null;
   tenantId: UUID;
   isActive: boolean;
-  roleIds?: UUID[];
+  roles?: RoleInfo[];
 }
 
 export class Group extends Entity<GroupAttributes> {
@@ -16,7 +23,7 @@ export class Group extends Entity<GroupAttributes> {
       description?: string | null;
       tenantId: UUID;
       isActive?: boolean;
-      roleIds?: UUID[];
+      roles?: RoleInfo[];
     },
     createdBy: UUID,
     updatedBy: UUID,
@@ -31,7 +38,7 @@ export class Group extends Entity<GroupAttributes> {
         description: attributes.description ?? null,
         tenantId: attributes.tenantId,
         isActive: attributes.isActive ?? true,
-        roleIds: attributes.roleIds ?? [],
+        roles: attributes.roles ?? [],
       },
       {
         createdBy,
@@ -60,12 +67,12 @@ export class Group extends Entity<GroupAttributes> {
     this.touch(actorId);
   }
 
-  assignRoles(roleIds: UUID[], actorId: UUID): void {
-    this.attributes.roleIds = roleIds;
+  assignRoles(roles: RoleInfo[], actorId: UUID): void {
+    this.attributes.roles = roles;
     this.touch(actorId);
   }
 
-  getRoleIds(): UUID[] {
-    return this.attributes.roleIds ?? [];
+  getRoles(): RoleInfo[] {
+    return this.attributes.roles ?? [];
   }
 }

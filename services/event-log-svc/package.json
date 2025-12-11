@@ -1,0 +1,40 @@
+{
+  "name": "@intterra/event-log-svc",
+  "version": "1.0.0",
+  "description": "Event Log Service for audit trail and compliance",
+  "main": "main.ts",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --tsconfig ./tsconfig.json --inspect=0.0.0.0:9231 main.ts",
+    "build": "tsx ../../esbuild.config.ts --service=event-log-svc",
+    "test": "vitest --config ../../vitest.config.ts --run",
+    "test:watch": "vitest --config ../../vitest.config.ts --watch",
+    "lint": "eslint . --config ../../eslint.config.ts",
+    "type-check": "tsc -b",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
+  },
+  "dependencies": {
+    "@azure/service-bus": "^7.9.5",
+    "@fastify/cors": "^11.1.0",
+    "@fastify/type-provider-typebox": "^6.1.0",
+    "@intterra/authz": "workspace:*",
+    "@intterra/errors": "workspace:*",
+    "@intterra/event-log": "workspace:*",
+    "@intterra/message-bus": "workspace:*",
+    "@intterra/http": "workspace:*",
+    "@intterra/mediator": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@sinclair/typebox": "^0.34.41",
+    "fastify": "^5.6.2",
+    "kysely": "^0.28.8",
+    "pg": "^8.16.3",
+    "pino": "^10.1.0",
+    "uuid": "^13.0.0"
+  },
+  "devDependencies": {
+    "@fastify/swagger": "^9.6.1",
+    "@testcontainers/postgresql": "^11.9.0",
+    "@types/pg": "^8.15.6",
+    "testcontainers": "^11.9.0"
+  }
+}

@@ -1,4 +1,6 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
+import type { User } from '@domain/entities/user';
+import type { Tenant } from '@domain/entities/tenant';
 
 export interface CreateStaffTenantData {
   userId: UUID;
@@ -19,6 +21,13 @@ export interface StaffTenantData {
   };
 }
 
+export interface SaveStaffTenantPayload {
+  userId: UUID;
+  tenantIds: UUID[];
+  createdBy: UUID;
+  updatedBy: UUID;
+}
+
 export interface IStaffTenantRepository {
   save(input: CreateStaffTenantData, userId: UUID): Promise<StaffTenantData>;
   getAllTenantsAndUpdateStaffTenantTable(
@@ -27,4 +36,5 @@ export interface IStaffTenantRepository {
     defaultTenantId: string,
     assignAll: boolean,
   ): Promise<string[]>;
+  saveUserWithTenants(payload: { user: User; tenants: Tenant[] }): Promise<{ user: User; tenants: Tenant[] }>;
 }

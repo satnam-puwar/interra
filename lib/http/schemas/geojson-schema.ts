@@ -5,10 +5,7 @@ import { Type, type TSchema } from '@sinclair/typebox';
  * Reference: https://tools.ietf.org/html/rfc7946#section-5
  */
 const bboxSchema = Type.Union(
-  [
-    Type.Array(Type.Number(), { minItems: 4, maxItems: 4 }),
-    Type.Array(Type.Number(), { minItems: 6, maxItems: 6 }),
-  ],
+  [Type.Array(Type.Number(), { minItems: 4, maxItems: 4 }), Type.Array(Type.Number(), { minItems: 6, maxItems: 6 })],
   { description: 'GeoJSON bounding box' },
 );
 
@@ -121,13 +118,6 @@ export const multiPolygonSchema: TSchema = Type.Object(
  * Reference: https://tools.ietf.org/html/rfc7946#section-3.1
  */
 export const geometrySchema: TSchema = Type.Union(
-  [
-    pointSchema,
-    lineStringSchema,
-    polygonSchema,
-    multiPointSchema,
-    multiLineStringSchema,
-    multiPolygonSchema,
-  ],
+  [pointSchema, lineStringSchema, polygonSchema, multiPointSchema, multiLineStringSchema, multiPolygonSchema],
   { description: 'GeoJSON Geometry' },
 );

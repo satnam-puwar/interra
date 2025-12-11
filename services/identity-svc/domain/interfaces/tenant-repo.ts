@@ -53,6 +53,30 @@ export interface TenantListResponseData {
     limit: number;
   };
 }
+
+// User tenant list data (without modules)
+export interface UserTenantListItemData {
+  id: string;
+  name: string;
+  description: string | null;
+  contactEmail: string;
+  contactNumber?: string;
+  address?: string;
+  isActive: boolean;
+  isPublic: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UserTenantListResponseData {
+  tenants: UserTenantListItemData[];
+  pagination: {
+    total: number;
+    page: number;
+    limit: number;
+  };
+}
+
 export interface TenantModuleStatusPayload {
   tenant_id: UUID;
   module_id: UUID;
@@ -62,6 +86,7 @@ export interface TenantModuleStatusPayload {
 export interface ITenantRepository {
   save(tenant: Tenant): Promise<Tenant>;
   getById(id: UUID): Promise<Tenant | null>;
+  getAllTenants(): Promise<Tenant[]>;
   getByName(tenantName: string): Promise<Tenant | null>;
   enableModuleForTenant(input: { tenantId: UUID; moduleId: UUID; enabledBy: UUID }): Promise<void>;
   getTenantModules(id: UUID): Promise<
@@ -74,5 +99,6 @@ export interface ITenantRepository {
   >;
   setTenantModuleStatus(payload: TenantModuleStatusPayload): Promise<void>;
   searchTenantsWithModules(query: TenantListQueryData): Promise<TenantListResponseData>;
+  getTenantsByUserId(userId: UUID, query: TenantListQueryData): Promise<UserTenantListResponseData>;
   delete(id: UUID): Promise<void>;
 }

@@ -1,6 +1,49 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { ForgetPasswordPayload } from './oauth2-service';
 
+export type ExternalTenantPasswordPolicy = {
+  minLength: number;
+  maxLength: number;
+  requireUppercase: boolean;
+  requireLowercase: boolean;
+  requireNumber: boolean;
+  requireSpecialChar: boolean;
+  enforceHistory: boolean;
+  historyCount: number | undefined;
+  enableMaxAge: boolean;
+  maxAgeDays: number | undefined;
+  enableMinAge: boolean;
+  minAgeDays: number | undefined;
+  requireChangeOnFirstLogin: boolean;
+};
+
+/**
+ * External auth password policy format used in API requests.
+ * This represents the password policy structure expected by the external auth provider's API.
+ */
+export type ExternalAuthPasswordPolicy = {
+  passwordValidationRules: {
+    minLength: number;
+    maxLength: number;
+    requireMixedCase: boolean;
+    requireNonAlpha: boolean;
+    requireNumber: boolean;
+    rememberPreviousPasswords: {
+      enabled: boolean;
+      count: number;
+    };
+  };
+  maximumPasswordAge: {
+    enabled: boolean;
+    days: number;
+  };
+  minimumPasswordAge: {
+    enabled: boolean;
+    seconds: number;
+  };
+  requireChangePasswordOnFirstLogin: boolean;
+};
+
 export interface AuthUser {
   authId: string;
   email: string;
@@ -45,7 +88,7 @@ export interface AuthUserCreatePayloadData {
   password: string;
   firstName: string;
   lastName: string;
-  tenantId: UUID;
+  tenantId: string;
 }
 
 export interface Oauth2CreateResponseData {
@@ -54,7 +97,7 @@ export interface Oauth2CreateResponseData {
 }
 
 export interface AuthTenantResponseData {
-  tenantId: UUID;
+  tenantId: string;
   tenantName: string;
 }
 
@@ -63,6 +106,110 @@ export interface ChangePasswordPayload {
   loginId: string;
   currentPassword: string;
   newPassword: string;
+}
+
+export interface ExternalTenantCreatePayload {
+  tenant: {
+    name: string;
+    passwordValidationRules?: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin?: boolean;
+    };
+    maximumPasswordAge?: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge?: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin?: boolean;
+  };
+}
+
+export interface ExternalTenantUpdatePayload {
+  tenant: {
+    passwordValidationRules: {
+      minLength: number;
+      maxLength: number;
+      requireMixedCase: boolean;
+      requireNonAlpha: boolean;
+      requireNumber: boolean;
+      rememberPreviousPasswords: {
+        enabled: boolean;
+        count: number;
+      };
+      validateOnLogin?: boolean;
+    };
+    maximumPasswordAge: {
+      enabled: boolean;
+      days: number;
+    };
+    minimumPasswordAge: {
+      enabled: boolean;
+      seconds: number;
+    };
+    requireChangePasswordOnFirstLogin: boolean;
+  };
+}
+
+export interface GetUserActionsPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+}
+
+export interface UserAction {
+  id: string;
+  name: string;
+  active: boolean;
+  preventingLogin: boolean;
+  userActionId: string;
+}
+
+export interface GetUserActionsResponse {
+  actions: UserAction[];
+}
+
+export interface UnlockAccountPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+  actionId: string;
+}
+
+export interface CreateUserActionPayload {
+  name: string;
+  description: string | null;
+  allowManualApplication: boolean;
+  preventLogin: boolean;
+  temporal: boolean;
+  userEmailingEnabled: boolean;
+  cancelEmailTemplateId?: string | null;
+  endEmailTemplateId?: string | null;
+  modifyEmailTemplateId?: string | null;
+  startEmailTemplateId?: string | null;
+  tenantExternalAuthId: string;
+}
+
+export interface CreateUserActionResponse {
+  userActionId: string;
+}
+
+export interface UpdateFailedAuthConfigPayload {
+  tenantExternalAuthId: string;
+  userActionId: string;
+  lockConfiguration: {
+    duration: number;
+    durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+  };
+  maxFailedAttempts: number;
 }
 
 export interface IOauth2Repository {
@@ -75,9 +222,14 @@ export interface IOauth2Repository {
   deleteAuthExternalUser(authId: UUID): Promise<void>;
   createAuthExternalStaff(payload: AuthUserCreatePayloadData): Promise<Oauth2CreateResponseData>;
   sendForgotPasswordUrl(payload: ForgetPasswordPayload): Promise<void>;
-  verifyUserPassword(loginId: string, password: string): Promise<boolean>;
   changeUserPassword(payload: ChangePasswordPayload): Promise<void>;
-  createExternalTenant(tenantName: string): Promise<AuthTenantResponseData>;
+  createExternalTenant(tenantName: string, policy?: ExternalTenantPasswordPolicy): Promise<AuthTenantResponseData>;
+  updateExternalTenantPasswordPolicy(externalTenantId: string, policy: ExternalTenantPasswordPolicy): Promise<void>;
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
-  deleteExternalTenant(tenantId: UUID): Promise<void>;
+  deleteExternalTenant(externalTenantId: string): Promise<void>;
+  sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
+  getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse>;
+  unlockAccount(payload: UnlockAccountPayload): Promise<void>;
+  createUserAction(payload: CreateUserActionPayload): Promise<CreateUserActionResponse>;
+  updateFailedAuthConfig(payload: UpdateFailedAuthConfigPayload): Promise<void>;
 }

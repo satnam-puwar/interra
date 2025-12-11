@@ -1,0 +1,18 @@
+{
+  "name": "@intterra/temporal-contracts",
+  "version": "1.0.0",
+  "description": "Shared TypeScript interfaces for Temporal activities across services",
+  "main": "index.ts",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -b",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "temporal",
+    "activities",
+    "contracts"
+  ],
+  "author": "",
+  "license": "ISC"
+}

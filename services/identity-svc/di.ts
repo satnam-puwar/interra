@@ -1,77 +1,82 @@
 /* v8 ignore start */
 // Import necessary types and services
+import { ExternalAuthUserService } from '@app/services/oauth2';
 import type {
-  IOauth2Service,
-  IOauth2Repository,
-  IUserService,
+  IDefaultPasswordPolicyService,
   IGroupService,
-  IRoleService,
   IModuleService,
-  IUserMfaService,
-  IStaffService,
-  IPasswordPolicyService,
-  ITermsAndConditionsService,
   INotificationService,
+  IOauth2Repository,
+  IOauth2Service,
+  IPasswordPolicyService,
+  IRoleService,
+  IStaffService,
+  IStaffTenantRepository,
+  ITenantService,
+  ITermsAndConditionsService,
   IUser2FaService,
+  IUserMfaService,
+  IUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { ExternalAuthUserService } from '@app/services/oauth2';
+import type { ILoginPolicyService } from '@domain/interfaces/login-policy-service';
+import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
-import type { ITenantService } from '@domain/interfaces';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 
-import type { IdentityDatabase } from '@infrastructure/database/database';
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
-import pg from 'pg';
-import {
-  PgGroupRepo,
-  PgModuleRepo,
-  PgUserRepo,
-  PgPasswordRepo,
-} from '@infrastructure/repositories';
-import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
-import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
-import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
+import { InvitationNotifier } from '@app/notifications/invitation-notifier';
 import {
   GroupService,
-  TenantService,
-  UserService,
-  RoleService,
   ModuleService,
   PasswordPolicyService,
+  RoleService,
+  TenantService,
   UserMfaService,
+  UserService,
 } from '@app/services';
+import { DefaultPasswordPolicyService } from '@app/services/default-password-policy.service';
+import { EntraUserService } from '@app/services/entra';
+import { InvitationService } from '@app/services/invitation';
+import { NotificationService } from '@app/services/notifications';
+import { PermissionService } from '@app/services/permission';
+import { StaffService } from '@app/services/staff';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
-// import { PgUserRepo } from '@infrastructure/repositories';
-// import { TenantService, UserService } from '@app/services';
+import { User2FaService } from '@app/services/user-2fa.service';
+import { PasswordValidationService } from '@app/services/password-validation.service';
+import { LoginPolicyService } from '@app/services/login-policy.service';
+import type { IEntraRepository, IEntraService } from '@domain/interfaces';
+import type { IdentityDatabase } from '@infrastructure/database/database';
+import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
+import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
+import { PgGroupRepo, PgModuleRepo, PgPasswordRepo, PgUserRepo } from '@infrastructure/repositories';
+import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
+import { PgLoginPolicyRepo } from '@infrastructure/repositories/pg-login-policy.repo';
+import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
+import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
+import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
 import { PgRoleRepo } from '@infrastructure/repositories/pg-role-repo';
+import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
+import { PgTermsAndConditionsRepo } from '@infrastructure/repositories/pg-terms-and-conditions-repo';
+import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
+import { PgUserMfaRepo } from '@infrastructure/repositories/pg-user-mfa-repo';
+import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
 import {
-  buildEnforcer,
-  buildCasbinAuthorizationService,
+  addWatcherToEnforcer,
   buildAlwaysTrueAuthorizationService,
   buildCasbinAuthorizationManagementService,
-  getDefaultPGEnforcerOptions,
-  buildRedisWatcher,
-  addWatcherToEnforcer,
+  buildCasbinAuthorizationService,
+  buildEnforcer,
   buildNoOptAuthorizationManagementService,
+  buildRedisWatcher,
+  getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
+import { getEventLogClientConfig } from '@intterra/event-log';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import pg from 'pg';
+import type { ServiceConfig } from './config';
+import type { IMessagePublisher } from '@intterra/message-bus';
+import { AzureServiceBusMessagePublisher } from '@intterra/message-bus';
 
-// Entra imports
-import type { IEntraService, IEntraRepository } from '@domain/interfaces';
-import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
-import { EntraUserService } from '@app/services/entra';
-import { StaffService } from '@app/services/staff';
-import { InvitationService } from '@app/services/invitation';
-import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
-import { InvitationNotifier } from '@app/notifications/invitation-notifier';
-import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
-import { PermissionService } from '@app/services/permission';
-import { NotificationService } from '@app/services/notifications';
-import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
-import { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
-import { User2FaService } from '@app/services/user-2fa.service';
-import { PgUser2FaRepo } from '@infrastructure/repositories/pg-user-2fa.repo';
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
 export interface IdentityServiceDIContainer {
@@ -89,30 +94,33 @@ export interface IdentityServiceDIContainer {
   userMfaService: IUserMfaService;
   staffService: IStaffService;
   passwordPolicy: IPasswordPolicyService;
+  defaultPasswordPolicy: IDefaultPasswordPolicyService;
   termsAndConditionsService: ITermsAndConditionsService;
   invitationService: IInvitationService;
   notificationService: INotificationService;
-  staffTenantRepo: PgStaffTenantRepo;
+  staffTenantRepo: IStaffTenantRepository;
   user2FaService: IUser2FaService;
+  loginPolicyService: ILoginPolicyService;
+  loginPolicyRepo?: ILoginPolicyRepo;
+  eventLogPublisher: IMessagePublisher;
+  passwordValidationService: PasswordValidationService;
 }
 
 // Create and configure the DI container
 // This function initializes the DI container by setting up the database connection,
 // creating repositories, and initializing services.
-export async function createIdentityServiceContainer(): Promise<IdentityServiceDIContainer> {
-  // Run migrations first (optional - you can also run them separately)
-  // if (process.env.AUTO_MIGRATE === 'true') {
-  //   console.log('🔄 Auto-migration enabled, running migrations...');
-  //   await runMigrations();
-  // }
-
+export async function createIdentityServiceContainer({
+  config,
+}: {
+  config: ServiceConfig;
+}): Promise<IdentityServiceDIContainer> {
   // Create database connection with PostgreSQL
   // Configure Kysely with PostgreSQL dialect and plugins for snake_case to camelCase conversion.
 
   const db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env.PG_CONNECTION_STRING,
+        connectionString: config.db.pgConnectionString,
       }),
     }),
     plugins: [
@@ -129,6 +137,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     throw error;
   }
 
+  const eventPublisherConfig = getEventLogClientConfig();
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
+
   // Create repositories
   // Initialize the user repository using the database connection.
   const externalAuthRepository = new ExternalAuthRepository();
@@ -138,20 +149,20 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
   const roleRepo = new PgRoleRepo(db);
   const moduleRepo = new PgModuleRepo(db);
   const passwordPolicyRepo = new PgPasswordRepo(db);
+  const defaultPasswordPolicyRepo = new PgDefaultPasswordRepo(db);
   const termsAndConditionsRepo = new PgTermsAndConditionsRepo(db);
   const userMfaRepo = new PgUserMfaRepo(db);
   const invitationRepo = new PgInvitationRepo(db);
   const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
+  const loginPolicyRepo = new PgLoginPolicyRepo(db);
 
   // Create services
 
-  const ignoreAuthorization = (process.env.CASBIN_IGNORE_AUTHORIZATION ?? 'true') === 'true';
-
   let authorizationService: IAuthorizationService;
   let authorizationManagementService: IAuthorizationManagementService;
-  if (ignoreAuthorization) {
+  if (config.auth.casbinIgnoreAuthorization === true) {
     console.warn('[authz] CASBIN authorization is DISABLED (CASBIN_IGNORE_AUTHORIZATION=true)');
     authorizationService = buildAlwaysTrueAuthorizationService();
     authorizationManagementService = buildNoOptAuthorizationManagementService();
@@ -159,9 +170,9 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     // Initialize the authentication service and user service.
     const enforcerSettings = getDefaultPGEnforcerOptions();
     const enforcer = await buildEnforcer('pg', enforcerSettings);
-    const redisUrlRaw = process.env.CASBIN_REDIS;
+    const redisUrlRaw = config.auth.casbinRedis;
     const redisUrl = typeof redisUrlRaw === 'string' ? redisUrlRaw.trim() : '';
-    if (redisUrl !== '' && process.env.NODE_ENV !== 'test') {
+    if (redisUrl !== '') {
       try {
         const watcher = await buildRedisWatcher(redisUrl);
         addWatcherToEnforcer(enforcer, watcher);
@@ -173,7 +184,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     authorizationManagementService = await buildCasbinAuthorizationManagementService(enforcer);
   }
 
-  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo);
+  const externalUserService = new ExternalAuthUserService(externalAuthRepository, userRepo, eventLogPublisher);
 
   // Entra auth (new)
   const entraAuthRepository = new EntraRepository();
@@ -185,59 +196,59 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     roleRepo,
     groupRepo,
     externalAuthRepository,
+    authorizationService,
     tenantRepo,
   );
-  const groupService = new GroupService(authorizationService, groupRepo, userRepo);
+  const groupService = new GroupService(authorizationService, groupRepo, userRepo, roleRepo, eventLogPublisher);
+  const permissionRepo = new PermissionRepository(db);
+  const permissionService = new PermissionService(permissionRepo);
+  const roleService = new RoleService(roleRepo, permissionService, authorizationService);
+  const moduleService = new ModuleService(moduleRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
+  const passwordValidationService = new PasswordValidationService(passwordPolicyRepo, defaultPasswordPolicyRepo);
   const tenantService = new TenantService(
     authorizationService,
     tenantRepo,
     userRepo,
     externalAuthRepository,
     roleRepo,
+    passwordValidationService,
+    passwordPolicyRepo,
+    defaultPasswordPolicyRepo,
   );
-  const permissionRepo = new PermissionRepository(db);
-  const permissionService = new PermissionService(permissionRepo);
-  const roleService = new RoleService(roleRepo, permissionService, authorizationService);
-  const moduleService = new ModuleService(moduleRepo);
-  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
     authorizationService,
     userRepo,
     roleRepo,
-    groupRepo,
-    externalAuthRepository,
-    tenantRepo,
     staffTenantRepo,
+    tenantRepo,
+    entraUserService,
+    externalAuthRepository,
   );
   // Inject authorizationService so PasswordPolicyService can call authz.enforceOrThrow
-  const passwordPolicyService = new PasswordPolicyService(passwordPolicyRepo, authorizationService);
+  const passwordPolicyService = new PasswordPolicyService(
+    passwordPolicyRepo,
+    tenantRepo,
+    externalAuthRepository,
+    authorizationService,
+  );
+  const defaultPasswordPolicyService = new DefaultPasswordPolicyService(
+    defaultPasswordPolicyRepo,
+    authorizationService,
+  );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
-  const user2FaService = new User2FaService(authorizationService, user2FaRepo);
-
-  // Get nodemailer configuration from environment
-  const nodemailerService = process.env.NODEMAILER_SERVICE;
-  const nodemailerEmail = process.env.NODEMAILER_EMAIL;
-  const nodemailerPassword = process.env.NODEMAILER_PASSWORD;
-
-  if (
-    nodemailerService == null ||
-    nodemailerService === '' ||
-    nodemailerEmail == null ||
-    nodemailerEmail === '' ||
-    nodemailerPassword == null ||
-    nodemailerPassword === ''
-  ) {
-    throw new Error(
-      'Nodemailer environment variables (NODEMAILER_SERVICE, NODEMAILER_EMAIL, NODEMAILER_PASSWORD) are required',
-    );
-  }
-
-  const emailService = new NodemailerEmailService(
-    nodemailerService,
-    nodemailerEmail,
-    nodemailerPassword,
+  const loginPolicyService = new LoginPolicyService(
+    authorizationService,
+    loginPolicyRepo,
+    tenantRepo,
+    externalAuthRepository,
+    config,
   );
+  const user2FaService = new User2FaService(authorizationService, user2FaRepo, userRepo);
+
+  const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
+  const emailService = new NodemailerEmailService(nodemailerService, nodemailerEmail, nodemailerPassword);
   const invitationNotifier = new InvitationNotifier(emailService);
   const invitationService = new InvitationService(
     invitationRepo,
@@ -249,6 +260,7 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userRepo,
     tenantRepo,
   );
+
   // Return configured container
   // Provide the initialized services in the DI container.
   return {
@@ -266,10 +278,15 @@ export async function createIdentityServiceContainer(): Promise<IdentityServiceD
     userMfaService,
     staffService,
     passwordPolicy: passwordPolicyService,
+    defaultPasswordPolicy: defaultPasswordPolicyService,
     termsAndConditionsService,
     invitationService,
     notificationService,
     staffTenantRepo,
     user2FaService,
+    loginPolicyService,
+    loginPolicyRepo,
+    eventLogPublisher: eventLogPublisher,
+    passwordValidationService,
   };
 }

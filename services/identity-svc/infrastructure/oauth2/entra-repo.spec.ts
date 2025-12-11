@@ -72,6 +72,106 @@ describe('EntraRepository (Success Cases Only)', () => {
       exists: true,
       id: 'user-123',
       email: 'found@example.com',
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
+      username: 'found',
+    });
+  });
+
+  it('should derive username from email without @ as the full email string', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        Promise.resolve(
+          JSON.stringify({
+            user: { id: 'user-456', email: 'plaintext' },
+          }),
+        ),
+    });
+
+    const result = await repo.checkUserByEmail('plaintext');
+    expect(result).toEqual({
+      exists: true,
+      id: 'user-456',
+      email: 'plaintext',
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
+      username: 'plaintext',
+    });
+  });
+
+  it('should derive username as empty string when email is empty', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        Promise.resolve(
+          JSON.stringify({
+            user: { id: 'user-789', email: '' },
+          }),
+        ),
+    });
+
+    const result = await repo.checkUserByEmail('');
+    expect(result).toEqual({
+      exists: true,
+      id: 'user-789',
+      email: '',
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
+      username: '',
+    });
+  });
+
+  it('should handle null email by deriving username as null', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        Promise.resolve(
+          JSON.stringify({
+            user: { id: 'user-null', email: null },
+          }),
+        ),
+    });
+
+    const result = await repo.checkUserByEmail('test@example.com');
+    expect(result).toEqual({
+      exists: true,
+      id: 'user-null',
+      email: null,
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
+      username: null,
+    });
+  });
+
+  it('should handle undefined email by deriving username as undefined', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        Promise.resolve(
+          JSON.stringify({
+            user: { id: 'user-undefined' },
+          }),
+        ),
+    });
+
+    const result = await repo.checkUserByEmail('test@example.com');
+    expect(result).toEqual({
+      exists: true,
+      id: 'user-undefined',
+      email: undefined,
+      firstname: undefined,
+      lastname: undefined,
+      middlename: '',
+      username: undefined,
     });
   });
 });

@@ -1,0 +1,206 @@
+// Code-first Azure Functions entrypoint (TypeScript)
+// - Builds to index.cjs via esbuild (CommonJS) for the Functions host
+// - index.js (loader shim) will require this compiled output or run TS under tsx in dev
+
+// Use TypeScript ESM-style imports; esbuild will transpile to CJS for the Functions host
+import { app, trigger, type InvocationContext } from '@azure/functions';
+import pino from 'pino';
+
+// Direct import of DI container creation function
+import { createProximityAlertsContainer, disposeContainer, type ProximityAlertsDIContainer } from '@src/di';
+import { ConfigurationError } from '@intterra/errors';
+import type { LocationEvent } from '@src/domain/interfaces';
+import { mapAzureContextToDomain } from '../context-mapper';
+import { locationEventSchema } from '@adapters/events/schemas/location-event.schema';
+import { TypeCompiler } from '@sinclair/typebox/compiler';
+import { FormatRegistry } from '@sinclair/typebox';
+import { validate as validateUuid } from 'uuid';
+import { getEnvironment } from '@infrastructure/config/environment';
+
+// Register UUID format validator for TypeBox (required for format: 'uuid' validation)
+FormatRegistry.Set('uuid', validateUuid);
+
+// Get validated configuration at module initialization
+const env = getEnvironment();
+
+const logger = pino({
+  level: env.logLevel,
+  base: { service: 'proximity-alerts-af2' },
+});
+
+let container: ProximityAlertsDIContainer | null = null;
+let containerInitPromise: Promise<ProximityAlertsDIContainer> | null = null;
+
+export const processLocationEventsHandler = async (events: unknown[], context: InvocationContext): Promise<void> => {
+  try {
+    // Map Azure-specific context to domain-agnostic type
+    const contextData = mapAzureContextToDomain(context);
+    const { partitionId } = contextData;
+
+    logger.info({ count: Array.isArray(events) ? events.length : 0, partitionId }, 'Received location events');
+
+    if (!Array.isArray(events) || events.length === 0) {
+      logger.info('No events in batch; nothing to process');
+      return;
+    }
+
+    // Lazy-initialize DI container once per instance, serialized across concurrent invocations
+    if (container == null) {
+      try {
+        containerInitPromise ??= createProximityAlertsContainer()
+          .then(c => {
+            container = c;
+            containerInitPromise = null;
+            return c;
+          })
+          .catch((err: unknown) => {
+            // Clear the promise so subsequent attempts can retry
+            containerInitPromise = null;
+            throw err;
+          });
+        await containerInitPromise;
+        logger.info('Proximity alerts container initialized');
+      } catch (error: unknown) {
+        const isErr = error instanceof Error;
+        logger.error(
+          {
+            errorMessage: isErr ? error.message : String(error),
+            stack: isErr ? error.stack : undefined,
+          },
+          'Failed to initialize container',
+        );
+        throw error;
+      }
+    }
+
+    // Guarded resolution to satisfy strictNullChecks
+    const resolvedContainer = container;
+    if (resolvedContainer == null) {
+      throw new ConfigurationError(
+        'Proximity Alerts DI container was not initialized after attempted initialization in AF2 handler',
+      );
+    }
+
+    const { locationProcessorService } = resolvedContainer;
+
+    // Parse and validate each event with TypeBox; skip invalid entries but log details
+    // Service Bus messages may have a 'body' property, so extract it if present
+    const C = TypeCompiler.Compile(locationEventSchema);
+    const validEvents: LocationEvent[] = [];
+    let invalidCount = 0;
+    for (const item of events) {
+      // Extract body from Service Bus message if present, otherwise use item directly
+      const raw = typeof item === 'object' && item != null && 'body' in item ? item.body : item;
+      let parsed: unknown = raw;
+      try {
+        parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      } catch (error: unknown) {
+        invalidCount += 1;
+        logger.warn({ error: error instanceof Error ? error.message : String(error) }, 'Invalid JSON event');
+        continue;
+      }
+
+      if (!C.Check(parsed)) {
+        invalidCount += 1;
+        logger.warn({ validationErrors: Array.from(C.Errors(parsed)) }, 'Event failed schema validation');
+        continue;
+      }
+
+      // After validation, parsed is guaranteed to match LocationEvent schema
+      const event = parsed;
+      validEvents.push(event);
+    }
+
+    if (validEvents.length === 0) {
+      logger.info({ invalidCount }, 'No valid events after validation; nothing to process');
+      return;
+    }
+
+    // Process only valid events
+    await locationProcessorService.processEvents(validEvents, {
+      sourcePartitionId: partitionId ?? 'unknown',
+    });
+
+    logger.info(
+      { count: validEvents.length, invalidCount, partitionId, success: true },
+      'Successfully processed location events',
+    );
+  } catch (error: unknown) {
+    logger.error({ error }, 'AF2 handler error');
+    throw error;
+  }
+};
+
+// Define a Service Bus queue trigger using the v4 code-first generic interface so tests don't require app.serviceBusQueue()
+// Use the validated environment variable value
+const sbTrigger = trigger.generic({
+  type: 'serviceBusTrigger',
+  name: 'events',
+  direction: 'in',
+  queueName: env.locationsServiceBusQueueName,
+  connection: 'SB_CONN',
+});
+
+app.generic('locationProcessor', {
+  trigger: sbTrigger,
+  handler: async (eventOrEvents: unknown | unknown[], context: InvocationContext) => {
+    logger.info(
+      {
+        functionName: 'locationProcessor',
+        eventCount: Array.isArray(eventOrEvents) ? eventOrEvents.length : 1,
+        invocationId: context.invocationId,
+        timestamp: new Date().toISOString(),
+      },
+      'Function triggered - received Service Bus message(s)',
+    );
+    const batch = Array.isArray(eventOrEvents) ? eventOrEvents : [eventOrEvents];
+    await processLocationEventsHandler(batch, context);
+  },
+});
+
+// Log function registration on startup with detailed diagnostics
+// Configuration is validated via getEnvironment() which ensures required values are set
+const hasConnectionString =
+  typeof env.serviceBusConnectionString === 'string' && env.serviceBusConnectionString.length > 0;
+
+// Do NOT log any fragments of the connection string. Only expose a presence indicator.
+logger.info(
+  {
+    functionName: 'locationProcessor',
+    triggerType: 'serviceBusTrigger',
+    queueName: env.locationsServiceBusQueueName,
+    connectionName: 'SB_CONN',
+    hasConnectionString,
+    allEnvVars: {
+      SB_LOCATIONS_QUEUE: env.locationsServiceBusQueueName,
+      SB_CONN: hasConnectionString ? 'SET (hidden)' : 'NOT SET',
+      SB_NOTIFICATIONS_QUEUE: env.notificationServiceBusQueueName,
+    },
+  },
+  'Azure Function registered - Service Bus trigger configuration',
+);
+
+// Cleanup on process termination (Azure Functions may not always invoke this)
+process.on('SIGTERM', async () => {
+  logger.info('SIGTERM received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error: unknown) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
+  process.exit(0);
+});
+
+process.on('SIGINT', async () => {
+  logger.info('SIGINT received, disposing container...');
+  if (container) {
+    try {
+      await disposeContainer(container);
+    } catch (error: unknown) {
+      logger.error({ error }, 'Error during cleanup');
+    }
+  }
+  process.exit(0);
+});

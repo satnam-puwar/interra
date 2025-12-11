@@ -25,7 +25,7 @@ on:
           - qa
           - production
       apps:
-        description: "Applications to deploy. e.g. identity-service, incident-service, public-users, all"
+        description: "Applications to deploy. e.g. identity-service, incident-service, all"
         required: true
         type: choice
         default: all
@@ -33,6 +33,9 @@ on:
           - identity-service
           - incident-service
           - public-users
+          - attachment-service
+          - event-log-service
+          - cad-service
           - all
       image_tag:
         description: "The image tag to deploy (e.g. sha-abcdef123)"
@@ -92,8 +95,17 @@ jobs:
             "public-users")
               IMAGES="${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
               ;;
+            "attachment-service")
+              IMAGES="${ACR_REGISTRY}/attachment-service,${ACR_REGISTRY}/attachment-service-migrations"
+              ;;
+            "event-log-service")
+              IMAGES="${ACR_REGISTRY}/event-log-service,${ACR_REGISTRY}/event-log-service-migrations"
+              ;;
+            "cad-service")
+              IMAGES="${ACR_REGISTRY}/cad-service,${ACR_REGISTRY}/cad-service-migrations"
+              ;;
             "all")
-              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations,${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations,${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations"
+              IMAGES="${ACR_REGISTRY}/identity-service,${ACR_REGISTRY}/identity-service-migrations,${ACR_REGISTRY}/incident-service,${ACR_REGISTRY}/incident-service-migrations,${ACR_REGISTRY}/public-users-service,${ACR_REGISTRY}/public-users-service-migrations,${ACR_REGISTRY}/attachment-service,${ACR_REGISTRY}/attachment-service-migrations,${ACR_REGISTRY}/event-log-service,${ACR_REGISTRY}/event-log-service-migrations,${ACR_REGISTRY}/cad-service,${ACR_REGISTRY}/cad-service-migrations"
               ;;
             *)
               echo "❌ Unknown app selection: ${{ inputs.apps }}"

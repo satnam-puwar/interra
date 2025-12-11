@@ -1,7 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { Incident, WildfireMetadata, Perimeter, Agency, CommandTeam } from '@domain/entities';
+import {
+  Incident,
+  WildfireMetadata,
+  Perimeter,
+  Agency,
+  CommandTeam,
+  IncidentStatus,
+  IncidentType,
+} from '@domain/entities';
 import type { IIncidentService } from '@domain/interfaces';
 import type { IAuthorizationService } from '@intterra/authz';
 import { fastifyAuthn, fastifyAuthz } from '@intterra/http';
@@ -50,7 +58,9 @@ describe('Incident Routes', () => {
     mockIncidentService = {
       createIncident: vi.fn(),
       getIncidentDetails: vi.fn(),
-    };
+      updateIncident: vi.fn(),
+      getIncidentList: vi.fn(),
+    } as unknown as IIncidentService;
 
     // Mock the complete DI container
     const mockDiContainer: Partial<IncidentServiceDIContainer> = {
@@ -427,9 +437,7 @@ describe('Incident Routes', () => {
         startedAt: '2025-10-13T10:30:00Z',
       };
 
-      vi.mocked(mockIncidentService.createIncident).mockRejectedValue(
-        new Error('Internal server error'),
-      );
+      vi.mocked(mockIncidentService.createIncident).mockRejectedValue(new Error('Internal server error'));
 
       const response = await fastify.inject({
         method: 'POST',
@@ -545,6 +553,7 @@ describe('Incident Routes', () => {
 
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [mockPerimeter],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -595,6 +604,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -619,9 +629,7 @@ describe('Incident Routes', () => {
     });
 
     it('should return 404 when incident is not found', async () => {
-      vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(
-        new NotFoundError('Incident not found'),
-      );
+      vi.mocked(mockIncidentService.getIncidentDetails).mockRejectedValue(new NotFoundError('Incident not found'));
 
       const response = await fastify.inject({
         method: 'GET',
@@ -684,6 +692,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -741,6 +750,7 @@ describe('Incident Routes', () => {
         agencyDetails: [],
         wildfireMetadata: mockWildfireMetadata,
         perimeters: [],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -817,6 +827,7 @@ describe('Incident Routes', () => {
         countyDetails: [],
         agencyDetails: [],
         perimeters: [mockPerimeter1, mockPerimeter2],
+        resourceUrls: [],
       };
 
       vi.mocked(mockIncidentService.getIncidentDetails).mockResolvedValue(mockDetailsData);
@@ -837,6 +848,103 @@ describe('Incident Routes', () => {
       expect(body.attributes.perimeters[0].attributes.affectedArea).toBe(100);
       expect(body.attributes.perimeters[1].attributes.active).toBe(false);
       expect(body.attributes.perimeters[1].attributes.affectedArea).toBe(50);
+    });
+  });
+
+  describe('GET /incidents', () => {
+    it('should return paginated list of incidents', async () => {
+      const status = new IncidentStatus(
+        { tenantId: testTenantId, value: 'Active', active: true },
+        { id: new UUID(), createdBy: testUserId, updatedBy: testUserId },
+      );
+
+      const type = new IncidentType(
+        { tenantId: testTenantId, value: 'Wildfire', active: true },
+        { id: new UUID(), createdBy: testUserId, updatedBy: testUserId },
+      );
+
+      const agency = new Agency(
+        { name: 'Cal Fire', tenantId: testTenantId },
+        { id: new UUID(), createdBy: testUserId, updatedBy: testUserId },
+      );
+
+      const incident = Incident.create(
+        {
+          tenantId: testTenantId,
+          name: 'List Incident',
+          incidentTypeId: type.id,
+          incidentStatus: status.id,
+          state: '06',
+          startedAt: new Date(),
+          isPublic: false,
+          hasAttachments: false,
+        },
+        testUserId,
+        testUserId,
+      );
+
+      const incidentItem = {
+        incident,
+        incidentStatus: status,
+        incidentType: type,
+        agencies: [agency],
+      };
+
+      vi.mocked(mockIncidentService.getIncidentList).mockResolvedValue({
+        incidents: [incidentItem],
+        pagination: { total: 1, page: 1, limit: 20 },
+      } as any);
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: '/incidents',
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      const body = response.json();
+      expect(body.incidents).toHaveLength(1);
+      expect(body.pagination).toEqual({ total: 1, page: 1, limit: 20 });
+      expect(mockIncidentService.getIncidentList).toHaveBeenCalledTimes(1);
+    });
+
+    it('should pass query params as filters to service', async () => {
+      vi.mocked(mockIncidentService.getIncidentList).mockResolvedValue({
+        incidents: [],
+        pagination: { total: 0, page: 2, limit: 5 },
+      } as any);
+
+      const params = new URLSearchParams();
+      params.append('page', '2');
+      params.append('limit', '5');
+      params.append('search', 'test');
+      params.append('incidentStatus', testIncidentStatusId.attributes.value);
+      params.append('incidentTypeId', testIncidentTypeId.attributes.value);
+      params.append('agencyIds', new UUID().attributes.value);
+      params.append('isPublic', 'true');
+      params.append('startDate', '2025-10-01T00:00:00Z');
+      params.append('sortBy', 'name');
+      params.append('sortDir', 'asc');
+
+      const response = await fastify.inject({
+        method: 'GET',
+        url: `/incidents?${params.toString()}`,
+        headers: {
+          authorization: `Bearer ${generateAuthToken(testUserId, testTenantId)}`,
+          'x-tenant-id': testTenantId.attributes.value,
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(mockIncidentService.getIncidentList).toHaveBeenCalledTimes(1);
+      const [[callArg]] = vi.mocked(mockIncidentService.getIncidentList).mock.calls as any;
+      // basic assertions about pagination and filters shape
+      expect(callArg.pagination).toEqual({ page: 2, limit: 5 });
+      expect(callArg.filters).toBeDefined();
+      expect(callArg.sort).toEqual({ field: 'name', direction: 'asc' });
     });
   });
 });

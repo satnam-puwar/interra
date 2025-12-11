@@ -1,14 +1,13 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { MockedObject } from 'vitest';
-import jwt from 'jsonwebtoken';
-import type { FastifyInstance } from 'fastify';
-import guestInvitationRoutes from './guest-invitations.route';
-
-import type { IdentityServiceDIContainer } from 'di';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
-import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AppTokenPayload } from '@intterra/http';
+import { UUID } from '@intterra/shared-domain/value-objects';
+import type { FastifyInstance } from 'fastify';
+import jwt from 'jsonwebtoken';
+import { createMockAuthorizationService, createMockDiContainer, createMockInvitationService } from 'tests/fixtures';
+import type { MockedObject } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFastifyTestServer } from '../tests/server-factory';
+import guestInvitationRoutes from './guest-invitations.route';
 
 // Keep jwt secret consistent with the test server helper
 const jwtSecret =
@@ -44,15 +43,12 @@ function buildFastifyWithGuestInvitations(
 ): FastifyInstance {
   const fastify = buildFastifyTestServer();
 
-  const mockAuthorizationService = {
-    can: vi.fn().mockResolvedValue(true),
-    enforceOrThrow: vi.fn().mockResolvedValue(undefined),
-  };
+  const mockAuthorizationService = createMockAuthorizationService();
 
-  const diContainer = {
+  const diContainer = createMockDiContainer({
     invitationService,
     authorizationService: mockAuthorizationService,
-  } as unknown as IdentityServiceDIContainer;
+  });
 
   fastify.decorate('diContainer', diContainer);
   fastify.decorateRequest('diContainer', { getter: () => diContainer });
@@ -77,27 +73,10 @@ describe('guest invitations routes', () => {
   let fastify: FastifyInstance;
 
   beforeEach(async (context: GuestInvitationsTestContext) => {
-    invitationService = {
-      createGuestInvitations: vi.fn(),
-      getGuestInvitations: vi.fn(),
-      getGuestInvitationByToken: vi.fn(),
-      acceptGuestInvitation: vi.fn(),
-      getGuestInvitationById: vi.fn(),
-      revokeGuestInvitation: vi.fn(),
-      // Unused here but part of the interface
-      createInvitationLink: vi.fn(),
-      getUserInvitations: vi.fn(),
-      extendInvitationExpiration: vi.fn(),
-      revokeInvitations: vi.fn(),
-      deleteInvitations: vi.fn(),
-      getInvitationById: vi.fn(),
-    } as unknown as MockedObject<IInvitationService>;
+    invitationService = createMockInvitationService();
 
     context.userPayload = createMockUserPayload();
-    context.token = generateAuthToken(
-      context.userPayload.userId,
-      context.userPayload.externalAuthUserId,
-    );
+    context.token = generateAuthToken(context.userPayload.userId, context.userPayload.externalAuthUserId);
 
     fastify = buildFastifyWithGuestInvitations(invitationService, context.userPayload);
     await fastify.ready();
@@ -287,6 +266,38 @@ describe('guest invitations routes', () => {
     });
   });
 
+  describe('GET /invitations/guests/verify-email', () => {
+    it('returns 200 when token is valid', async () => {
+      invitationService.consumeGuestInvitationToken.mockResolvedValueOnce(undefined as any);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/verify-email?token=tok-valid',
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body).toEqual({ message: 'Email verification successful.' });
+    });
+
+    it('returns 404 when token is invalid', async () => {
+      // simulate service throwing a NotFound-style error
+      invitationService.consumeGuestInvitationToken.mockRejectedValueOnce(
+        Object.assign(new Error('not found'), { statusCode: 404 }),
+      );
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/verify-email?token=tok-bad',
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 400 when token is missing', async () => {
+      const res = await fastify.inject({ method: 'GET', url: '/invitations/guests/verify-email' });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
   describe('POST /invitations/guests/token/:token/signup', () => {
     it('creates a guest user account when payload is valid', async () => {
       invitationService.acceptGuestInvitation.mockResolvedValueOnce();
@@ -454,6 +465,192 @@ describe('guest invitations routes', () => {
         headers: { authorization: `Bearer ${token}`, 'x-tenant-id': new UUID().attributes.value },
       });
       expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('PATCH /invitations/guests/extend-expiry', () => {
+    it('extends link expiry and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/extend-expiry`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: '2026-12-31T12:00:00Z' },
+      });
+
+      expect(res.statusCode).toBe(200);
+      // The route forwards the ids, date and principal; depending on wiring there may
+      // be an extra tenant arg. Inspect the actual call to make robust assertions.
+      expect(invitationService.extendGuestInvitationExpiry).toHaveBeenCalled();
+      const [[idsArg, dateArg, principalArg]] = invitationService.extendGuestInvitationExpiry.mock.calls;
+      // first arg should be an array containing UUID(s)
+      expect(Array.isArray(idsArg)).toBe(true);
+      expect(idsArg).toEqual(expect.arrayContaining([expect.any(UUID)]));
+      // second arg should be a Date
+      expect(dateArg).toEqual(expect.any(Date));
+      // third arg should be a principal-like object that includes userId and tenantId
+      expect(principalArg).toEqual(
+        expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
+      );
+    });
+
+    it('extends account expiry and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/extend-expiry`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: '2026-01-01T10:00:00Z' },
+      });
+      expect(res.statusCode).toBe(200);
+    });
+
+    it('returns 400 for invalid id', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/extend-expiry`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: ['not-a-uuid'], newExpiry: '2026-12-31' },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 for invalid date format', async (context: GuestInvitationsTestContext) => {
+      const { token } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/invitations/guests/extend-expiry`,
+        headers: { authorization: `Bearer ${token}` },
+        payload: { invitationIds: [id], newExpiry: 'bad-date' },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('DELETE /invitations/guests/:id', () => {
+    it('deletes guest invitations (bulk) and returns 200', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const id = new UUID().attributes.value;
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations/guests',
+        payload: { invitationIds: [id] },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(invitationService.deleteGuestInvitations).toHaveBeenCalledWith(
+        expect.arrayContaining([expect.any(UUID)]),
+        expect.objectContaining({ userId: userPayload.userId, tenantId: userPayload.tenantId }),
+        expect.any(UUID),
+      );
+      const body = JSON.parse(res.body);
+      expect(body).toHaveProperty('message');
+    });
+
+    it('returns 404 when service throws NotFoundError (bulk)', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const id = new UUID().attributes.value;
+      invitationService.deleteGuestInvitations.mockRejectedValueOnce(
+        new (class extends Error {
+          statusCode = 404;
+        })('not found'),
+      );
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations/guests',
+        payload: { invitationIds: [id] },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 400 for invalid id format (bulk)', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      const res = await fastify.inject({
+        method: 'DELETE',
+        url: '/invitations/guests',
+        payload: { invitationIds: ['not-a-uuid'] },
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+  });
+
+  describe('GET /invitations/guests/export', () => {
+    it('exports guest invitations and returns transformed json array', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+
+      // Build a minimal domain-shaped GuestInvitation entity that matches the
+      // expectations of transformGuestInvitationExportToDTO() used by the route.
+      const guestEntity = {
+        id: { attributes: { value: new UUID().attributes.value } },
+        createdAt: new Date('2024-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2024-01-01T00:00:00.000Z'),
+        isDeleted: false,
+        attributes: {
+          tenantId: userPayload.tenantId,
+          email: 'a@example.com',
+          token: 'tok-1',
+          linkExpiresAt: new Date('2025-02-01T00:00:00.000Z'),
+          accountExpiresAt: new Date('2025-12-31T00:00:00.000Z'),
+          purpose: 'Vendors',
+          acceptedAt: null,
+          acceptedUserId: null,
+          revokedAt: null,
+          // roleIds/groupIds expected to be arrays of UUID-like objects with attributes.value
+          roleIds: [{ attributes: { value: new UUID().attributes.value } }],
+          groupIds: [{ attributes: { value: new UUID().attributes.value } }],
+        },
+      };
+
+      (invitationService as any).exportGuestInvitations = vi.fn().mockResolvedValueOnce([guestEntity] as any);
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/export',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const bodyJson = JSON.parse(res.body);
+      expect(Array.isArray(bodyJson)).toBe(true);
+      expect(bodyJson[0]).toHaveProperty('email', 'a@example.com');
+      // roles/groups should be arrays of UUID strings in the exported DTO
+      expect(Array.isArray(bodyJson[0].roles)).toBe(true);
+      expect(Array.isArray(bodyJson[0].groups)).toBe(true);
+      expect(invitationService.exportGuestInvitations).toHaveBeenCalledWith(expect.anything(), expect.anything());
+    });
+
+    it('returns 500 when export service errors', async (context: GuestInvitationsTestContext) => {
+      const { token, userPayload } = context;
+      (invitationService as any).exportGuestInvitations = vi.fn().mockRejectedValueOnce(new Error('export-fail'));
+
+      const res = await fastify.inject({
+        method: 'GET',
+        url: '/invitations/guests/export',
+        headers: {
+          authorization: `Bearer ${token}`,
+          'x-tenant-id': userPayload.tenantId.attributes.value,
+        },
+      });
+
+      expect(res.statusCode).toBe(500);
     });
   });
 });

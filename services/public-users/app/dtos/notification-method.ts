@@ -5,9 +5,7 @@ export interface NotificationMethodDTO {
   name: string;
 }
 
-export function transformNotificationMethodToDTO(
-  method: NotificationMethod,
-): NotificationMethodDTO {
+export function transformNotificationMethodToDTO(method: NotificationMethod): NotificationMethodDTO {
   return {
     id: method.id.attributes.value,
     name: method.name,

@@ -12,7 +12,7 @@ describe('PgCountyRepo', () => {
   let db: Kysely<IncidentDatabase>;
   let countyRepo: PgCountyRepo;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
@@ -23,14 +23,19 @@ describe('PgCountyRepo', () => {
   const testStateId2 = 'f47ac10b-58cc-4372-a567-0e02b2c3d481';
 
   afterAll(async () => {
-    await pgContainer.stop();
+    if (pgContainer) {
+      await pgContainer.stop();
+    }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await db?.destroy();
   });
 
   beforeEach(async () => {
+    if (!pgContainer) {
+      throw new Error('Database container is not initialized');
+    }
     await pgContainer.restoreSnapshot();
     db = new Kysely<IncidentDatabase>({
       dialect: new PostgresDialect({
@@ -165,12 +170,8 @@ describe('PgCountyRepo', () => {
 
       expect(result).toHaveLength(2);
 
-      const state1Counties = result.filter(
-        c => c.attributes.stateId.attributes.value === testStateId1,
-      );
-      const state2Counties = result.filter(
-        c => c.attributes.stateId.attributes.value === testStateId2,
-      );
+      const state1Counties = result.filter(c => c.attributes.stateId.attributes.value === testStateId1);
+      const state2Counties = result.filter(c => c.attributes.stateId.attributes.value === testStateId2);
 
       expect(state1Counties).toHaveLength(1);
       expect(state2Counties).toHaveLength(1);
@@ -630,10 +631,7 @@ describe('PgCountyRepo', () => {
         ])
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(2);
       expect(result[0].id).toBeInstanceOf(UUID);
@@ -643,10 +641,7 @@ describe('PgCountyRepo', () => {
     });
 
     it('should return empty array when incident has no counties', async () => {
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(0);
       expect(Array.isArray(result)).toBe(true);
@@ -683,10 +678,7 @@ describe('PgCountyRepo', () => {
         })
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(otherTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(otherTenantId));
 
       expect(result).toHaveLength(0);
     });
@@ -721,10 +713,7 @@ describe('PgCountyRepo', () => {
         })
         .execute();
 
-      const result = await countyRepo.getByIncidentId(
-        new UUID(testIncidentId),
-        new UUID(testTenantId),
-      );
+      const result = await countyRepo.getByIncidentId(new UUID(testIncidentId), new UUID(testTenantId));
 
       expect(result).toHaveLength(1);
       expect(result[0].attributes.stateId.attributes.value).toBe(testStateId1);

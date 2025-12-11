@@ -70,8 +70,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
           requires: [
             {
               action: 'password-policy:update',
-              resource: (req: FastifyRequest): Resource =>
-                describeResource(req, 'passwordPolicy', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'passwordPolicy', SERVICE_NAME),
             },
           ],
         },
@@ -81,11 +80,7 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const { principal } = request;
       const { tenantId } = request.params;
       const payload = request.body;
-      const result = await passwordPolicy.updatePasswordPolicy(
-        payload,
-        principal,
-        new UUID(tenantId),
-      );
+      const result = await passwordPolicy.updatePasswordPolicy(payload, principal, new UUID(tenantId));
 
       return reply.code(200).send(transformPasswordPolicyToDTO(result));
     },
@@ -130,13 +125,10 @@ const passwordPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) =
       const { principal } = request;
       const { tenantId } = request.params;
 
-      const result = await passwordPolicy.getPasswordPoliciesByTenantId(
-        new UUID(tenantId),
-        principal,
-      );
+      const result = await passwordPolicy.getPasswordPoliciesByTenantId(new UUID(tenantId), principal);
 
       if (result === null) {
-        throw new NotFoundError(`Password policy details not found`);
+        throw new NotFoundError('Password policy for tenant not found');
       }
 
       return reply.code(200).send(transformPasswordPolicyToDTO(result));

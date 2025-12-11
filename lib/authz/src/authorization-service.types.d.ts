@@ -47,6 +47,16 @@ export type Resource = {
    * Optional - service that owns the resource
    */
   service?: string | undefined;
+
+  /**
+   * Optional - URI of the resource used in fine grained authorization checks
+   * Prefer using `uri` over `id` for fine-grained checks when possible.
+   */
+  uri?: string | undefined;
+
+  /**
+   * Optional - additional properties for flexibility in resource representation.
+   */
   [k: string]: unknown;
 };
 
@@ -65,12 +75,7 @@ export interface IAuthorizationService {
    * @param level - (Optional) The granularity level of authorization to check.
    * @returns A promise that resolves to `true` if authorized, otherwise `false`.
    */
-  can(
-    principal: Principal,
-    act: string,
-    obj: Resource,
-    level?: AuthorizationGranularity,
-  ): Promise<boolean>;
+  can(principal: Principal, act: string, obj: Resource, level?: AuthorizationGranularity): Promise<boolean>;
 
   /**
    * Enforces authorization for the given principal to perform the specified action
@@ -84,12 +89,7 @@ export interface IAuthorizationService {
    * @throws {Error} If the principal is not authorized to perform the action.
    * @returns A promise that resolves if authorized, otherwise rejects.
    */
-  enforceOrThrow(
-    principal: Principal,
-    act: string,
-    obj: Resource,
-    level?: AuthorizationGranularity,
-  ): Promise<void>;
+  enforceOrThrow(principal: Principal, act: string, obj: Resource, level?: AuthorizationGranularity): Promise<void>;
 }
 
 /**

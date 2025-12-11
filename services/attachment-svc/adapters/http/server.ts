@@ -1,131 +1,124 @@
-/* v8 ignore start */
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
 import { errorHandlerPlugin } from '@intterra/http';
 import fastifyAuthn from '@intterra/http/middleware/authn/fastify-authn';
 import fastifyAuthz from '@intterra/http/middleware/authz/fastify-authz';
+import fastifyEvents from '@intterra/http/middleware/event-log/fastify-events';
+import intterraOpenApi from '@intterra/http/openapi';
+import type { AttachmentServiceDIContainer, AttachmentServiceMediator } from '@src/bootstrap';
+import type { ServiceConfig } from '@src/config';
+import { attachmentServiceRoutes } from '@src/features/routes';
+import { SERVICE_NAME } from '@src/service-name';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import Fastify from 'fastify';
-import { createAttachmentServiceContainer } from '@src/di';
-import { getEnvironment } from '@src/infrastructure/config/environment';
-import { healthRoutes } from './routes/health.route';
-import { attachmentRoutes } from './routes/attachment.route';
-import { attachmentLinkRoutes } from './routes/attachment-link.route';
-import { entityRoutes } from './routes/entity.route';
 
-// Function to build and configure the Fastify server
-export async function buildServer(): Promise<FastifyInstance> {
-  const env = getEnvironment();
-
-  // Create Fastify instance with TypeBox for schema validation
+/**
+ * Create the base Fastify instance with Swagger configured. This instance is safe to use for
+ * generating OpenAPI specs because no infrastructure plugins are registered yet.
+ */
+export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
-    logger: true, // Enable logging for debugging and monitoring
+    logger: true,
+    pluginTimeout: 20000,
   }).withTypeProvider<TypeBoxTypeProvider>();
 
-  // Register Swagger and Swagger-UI with Bearer authentication
-  await fastify.register(import('@fastify/swagger'), {
-    openapi: {
-      openapi: '3.1.0',
-      info: {
-        title: 'Attachment Service API',
-        version: '1.0.0',
-        description: 'Manages file attachments and metadata for the Horizon Platform',
-      },
-      components: {
-        securitySchemes: {
-          bearerAuth: {
-            type: 'http',
-            scheme: 'bearer',
-            bearerFormat: 'JWT',
-          },
-        },
-      },
-      security: [
-        {
-          bearerAuth: [],
-        },
-      ],
-    },
-  });
+  // register open api tooling
+  await fastify.register(intterraOpenApi, config.openApi);
 
-  if (env.nodeEnv !== 'production') {
-    await fastify.register(import('@fastify/swagger-ui'), {
-      routePrefix: '/docs',
-      uiConfig: {
-        docExpansion: 'list',
-        deepLinking: false,
-        persistAuthorization: true,
-        syntaxHighlight: {
-          theme: 'monokai',
-          activate: true,
-        },
-        tryItOutEnabled: true,
-        // control model display in the request/response examples
-        defaultModelExpandDepth: 2,
-        defaultModelRendering: 'example',
-        // control the model display in the schema section
-        defaultModelsExpandDepth: 0,
-        showExtensions: true,
-        showCommonExtensions: true,
-      },
-    });
-  }
+  return fastify;
+}
 
-  // Register multipart for file uploads
+async function registerAttachmentPlugins(
+  fastify: FastifyInstance,
+  {
+    config,
+    diContainer,
+  }: {
+    config: ServiceConfig;
+    diContainer: AttachmentServiceDIContainer;
+  },
+): Promise<void> {
   await fastify.register(import('@fastify/multipart'), {
     limits: {
-      fileSize: env.maxFileSize,
-      files: 1, // One file at a time
+      fileSize: config.fileUploads.maxFileSize,
+      files: 1,
     },
   });
 
-  // Create dependency injection container
-  const diContainer = await createAttachmentServiceContainer();
-
-  // Set custom error handler plugin for handling errors
   fastify.setErrorHandler(errorHandlerPlugin);
 
-  // Register CORS plugin to handle cross-origin requests
-  if (env.allowedOrigins.length === 0) {
+  if (config.cors.allowedOrigins.length === 0) {
     console.warn('ALLOWED_ORIGINS not set, allowing all origins for development');
-    // For development, allow all origins
     await fastify.register(import('@fastify/cors'), {
       origin: true,
       credentials: true,
     });
   } else {
     await fastify.register(import('@fastify/cors'), {
-      origin: env.allowedOrigins,
+      origin: config.cors.allowedOrigins,
       credentials: true,
     });
   }
 
-  // Apply authentication middleware
   fastify.register(fastifyAuthn, {
-    // Skip auth for docs and health routes
     ignoreRoute: (request: FastifyRequest) => {
-      return request.url.startsWith('/docs') || request.url.startsWith('/health');
+      // Build a list of ignored route prefixes
+      const ignoredPrefixes = ['/health'];
+
+      // ignore swagger if enabled
+      const swaggerUIEnabled: boolean = config.openApi.ui?.swaggerUI?.enabled ?? true;
+      if (swaggerUIEnabled) {
+        const prefix = config.openApi.ui?.swaggerUI?.routePrefix ?? '/docs';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // ignore scalar if enabled
+      const scalarEnabled: boolean = config.openApi.ui?.scalar?.enabled ?? true;
+      if (scalarEnabled) {
+        const prefix = config.openApi.ui?.scalar?.routePrefix ?? '/api-reference';
+        ignoredPrefixes.push(prefix);
+      }
+
+      // Ignore authn for health checks
+      return ignoredPrefixes.some(prefix => request.url.startsWith(prefix));
     },
   });
 
-  // Apply authorization middleware
   fastify.register(fastifyAuthz, {
     authorizationService: diContainer.authorizationService,
   });
 
-  // Register application routes - pass services as parameters
-  healthRoutes(fastify, diContainer.db, diContainer.storageClient);
+  await fastify.register(fastifyEvents, {
+    publisher: diContainer.eventLogPublisher,
+    serviceName: SERVICE_NAME,
+    logPublishErrors: true,
+    throwOnPublishError: false,
+  });
+}
 
-  // Register attachment routes
-  attachmentRoutes(fastify, diContainer.attachmentService);
+// Function to build and configure the Fastify server
+export async function buildServer(opts: {
+  config: ServiceConfig;
+  diContainer: AttachmentServiceDIContainer;
+  mediator: AttachmentServiceMediator;
+}): Promise<FastifyInstance> {
+  const fastify = await createOpenApiServer({ config: opts.config });
 
-  // Register attachment link routes
-  attachmentLinkRoutes(fastify, diContainer.attachmentLinkService);
+  await registerAttachmentPlugins(fastify, {
+    config: opts.config,
+    diContainer: opts.diContainer,
+  });
 
-  // Register entity routes
-  entityRoutes(fastify, diContainer.attachmentService, diContainer.attachmentLinkService);
+  fastify.register(attachmentServiceRoutes, {
+    mediator: opts.mediator,
+    urlGenerator: opts.diContainer.urlGenerator,
+  });
 
-  // Ensure the server is fully ready before returning
+  fastify.addHook('onClose', async () => {
+    await opts.diContainer.dbService?.close();
+    await opts.diContainer.eventLogPublisher?.close();
+  });
+
   await fastify.ready();
 
-  return fastify; // Return the configured Fastify instance
+  return fastify;
 }

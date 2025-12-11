@@ -1,13 +1,10 @@
-import {
-  Attachment,
-  type AttachmentSearchCriteria,
-  type CreateAttachmentRequest,
-} from '@domain/entities/attachment.entity';
+import { Attachment, type AttachmentSearchCriteria, type CreateAttachmentRequest } from '@domain/entities';
 import type { PaginatedResult } from '@domain/entities/paginated-result';
-import type { IAttachmentRepository } from '@domain/repositories/attachment.repo.interface';
+import type { IAttachmentRepository } from '@domain/repositories';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
 import type { AttachmentsTable } from '@infrastructure/database/schemas/attachments-table';
 import type { Principal } from '@intterra/authz';
+import { BadValueError } from '@intterra/errors';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { Kysely, Selectable } from 'kysely';
 import { sql } from 'kysely';
@@ -20,7 +17,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
 
     // Ensure storageUri and fileHash are set by the caller
     if (!('storageUri' in request) || !('fileHash' in request)) {
-      throw new Error('storageUri and fileHash must be set by caller before creating attachment');
+      throw new BadValueError('storageUri and fileHash must be set by caller before creating attachment');
     }
 
     const result = await this.db
@@ -28,11 +25,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       .values({
         id: id.attributes.value,
         tenantId: request.tenantId.attributes.value,
-        storageUri: (request as CreateAttachmentRequest & { storageUri: string }).storageUri,
+        storageUri: request.storageUri,
         fileName: request.fileName,
         fileDescription: request.fileDescription ?? null,
         fileSize: request.fileBuffer.length,
-        fileHash: (request as CreateAttachmentRequest & { fileHash: string }).fileHash,
+        fileHash: request.fileHash,
         contentType: request.contentType,
         createdBy: request.createdBy.attributes.value,
         updatedBy: request.createdBy.attributes.value,
@@ -57,10 +54,28 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     return result ? PgAttachmentRepository.mapToEntity(result) : null;
   }
 
+  async findByIds(ids: UUID[], tenantId: UUID): Promise<Attachment[]> {
+    // Return empty array if no IDs provided
+    if (ids.length === 0) {
+      return [];
+    }
+
+    const idStrings = ids.map(id => id.attributes.value);
+
+    const results = await this.db
+      .selectFrom('attachment.attachments')
+      .selectAll()
+      .where('id', 'in', idStrings)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isDeleted', '=', false)
+      .execute();
+
+    return results.map(result => PgAttachmentRepository.mapToEntity(result));
+  }
+
   async findMany(criteria: AttachmentSearchCriteria): Promise<PaginatedResult<Attachment>> {
     let query = this.db
       .selectFrom('attachment.attachments')
-      .selectAll('attachment.attachments')
       .where('attachment.attachments.tenantId', '=', criteria.tenantId.attributes.value);
 
     if (!(criteria.includeDeleted ?? false)) {
@@ -82,20 +97,23 @@ export class PgAttachmentRepository implements IAttachmentRepository {
     if (criteria.entityType !== undefined && criteria.entityType !== null && criteria.entityId) {
       // Join with attachment_links to filter by entity
       query = query
-        .innerJoin(
-          'attachment.attachment_links as al',
-          'al.attachmentId',
-          'attachment.attachments.id',
-        )
+        .innerJoin('attachment.attachment_links as al', 'al.attachmentId', 'attachment.attachments.id')
         .where('al.entityType', '=', criteria.entityType)
         .where('al.entityId', '=', criteria.entityId.attributes.value)
         .where('al.isDeleted', '=', false);
     }
 
-    if (criteria.cursor !== undefined && criteria.cursor !== null) {
+    // build the query for the page data
+    let pageDataQuery = query
+      .selectAll('attachment.attachments')
+      .orderBy('attachment.attachments.createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
+      .orderBy('attachment.attachments.id', 'asc');
+
+    // Handle cursor-based pagination
+    if (criteria.cursor != null) {
       const cursorData = PgAttachmentRepository.decodeCursor(criteria.cursor);
       if (criteria.sortOrder === 'asc') {
-        query = query.where(eb =>
+        pageDataQuery = pageDataQuery.where(eb =>
           eb.or([
             eb('attachment.attachments.createdAt', '>', cursorData.createdAt),
             eb.and([
@@ -105,7 +123,7 @@ export class PgAttachmentRepository implements IAttachmentRepository {
           ]),
         );
       } else {
-        query = query.where(eb =>
+        pageDataQuery = pageDataQuery.where(eb =>
           eb.or([
             eb('attachment.attachments.createdAt', '<', cursorData.createdAt),
             eb.and([
@@ -117,14 +135,11 @@ export class PgAttachmentRepository implements IAttachmentRepository {
       }
     }
 
-    // Apply ordering
-    query = query
-      .orderBy('attachment.attachments.createdAt', criteria.sortOrder === 'asc' ? 'asc' : 'desc')
-      .orderBy('attachment.attachments.id', 'asc');
-
     // Fetch one more than limit to check if there are more results
     const limit = Math.min(criteria.limit, 1000);
-    const results = await query.limit(limit + 1).execute();
+
+    // Get the data rows matching the filters
+    const results = await pageDataQuery.limit(limit + 1).execute();
 
     const hasMore = results.length > limit;
     const data = results.slice(0, limit).map(r => PgAttachmentRepository.mapToEntity(r));
@@ -137,23 +152,24 @@ export class PgAttachmentRepository implements IAttachmentRepository {
           })
         : undefined;
 
+    let totalCount = data.length;
+    if (hasMore) {
+      const countResult = await query.select(eb => eb.fn.countAll<number>().as('count')).executeTakeFirst();
+      totalCount = countResult?.count ?? 0;
+    }
+
     return {
       data,
       pagination: {
         limit,
         hasMore,
         nextCursor,
-        totalCount: undefined, // Not calculated for performance
+        totalCount,
       },
     };
   }
 
-  async update(
-    id: UUID,
-    updates: Partial<Attachment>,
-    principal: Principal,
-    tenantId: UUID,
-  ): Promise<Attachment> {
+  async update(id: UUID, updates: Partial<Attachment>, principal: Principal, tenantId: UUID): Promise<Attachment> {
     let query = this.db
       .updateTable('attachment.attachments')
       .set({

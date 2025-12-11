@@ -6,33 +6,35 @@
   "scripts": {
     "test": "vitest --config vitest.config.ts --run",
     "test:watch": "vitest --config vitest.config.ts --watch",
-    "test:coverage": "vitest --config vitest.config.ts --coverage"
+    "test:coverage": "vitest --config vitest.config.ts --coverage",
+    "openapi:export": "tsx --tsconfig ./tsconfig.json adapters/http/export-openapi.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@azure/event-hubs": "^5.12.2",
     "@fastify/cors": "^11.1.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/shared-domain": "workspace:*",
-    "@sinclair/typebox": "^0.34.40",
-    "bcryptjs": "^3.0.2",
+    "@sinclair/typebox": "^0.34.41",
+    "bcryptjs": "^3.0.3",
     "crypto-random-string": "^5.0.0",
-    "dotenv": "^17.2.1",
-    "fastify": "^5.5.0",
-    "firebase-admin": "^13.4.0",
-    "google-auth-library": "^10.2.1",
+    "dotenv": "^17.2.3",
+    "fastify": "^5.6.2",
+    "firebase-admin": "^13.6.0",
+    "google-auth-library": "^10.5.0",
     "jsonwebtoken": "^9.0.2",
-    "kysely": "^0.28.5",
-    "nodemailer": "^7.0.5",
+    "kysely": "^0.28.8",
+    "nodemailer": "^7.0.11",
     "pg": "^8.16.3",
-    "redis": "^5.8.1"
+    "pino": "^10.1.0",
+    "redis": "^5.10.0"
   },
   "devDependencies": {
-    "@types/dotenv": "^8.2.3",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/nodemailer": "^7.0.0"
+    "@types/nodemailer": "^7.0.4"
   }
 }

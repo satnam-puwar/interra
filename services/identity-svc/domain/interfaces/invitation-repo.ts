@@ -3,6 +3,7 @@
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import type { InvitationTargetAudience, UserInvitationDetails } from './invitation-service';
 import type { Principal } from '@intterra/authz';
+import type { GuestInvitation, Invitation } from '@domain/entities/index';
 
 export interface CreateInvitationData {
   tenantId: UUID;
@@ -164,28 +165,45 @@ export interface UserInvitationRepoResult {
   };
 }
 
+export interface GetGuestInvitationById {
+  id: UUID;
+  email: string;
+  linkExpiresAt: string;
+  accountExpiresAt: string | null;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+}
+
 export interface IInvitationRepository {
   createInvitation(data: CreateInvitationData): Promise<InvitationData>;
   getInvitationByToken(token: string): Promise<InvitationData | null>;
   getInvitationById(id: UUID): Promise<InvitationData | null>;
   revokeInvitation(id: UUID, revokedBy: UUID): Promise<InvitationData>;
   updateLastUsed(id: UUID): Promise<void>;
-
-  createGuestInvitation(data: CreateGuestInvitationData): Promise<GuestInvitationData>;
-  getGuestInvitationByToken(
-    token: string,
-  ): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
+  /**
+   * Batch create or update guest invitations.
+   * - For creates, pass objects matching CreateGuestInvitationData with an additional `type: 'create'`.
+   * - For updates, pass objects with `type: 'update'`, `id` and a `patch` containing fields to update.
+   */
+  saveMany(
+    items: Array<
+      | (CreateGuestInvitationData & { type: 'create' })
+      | { type: 'update'; id: UUID; patch: Partial<CreateGuestInvitationData> }
+    >,
+  ): Promise<GuestInvitationData[]>;
+  getGuestInvitationByToken(token: string): Promise<{ id: UUID; token: string; email: string; agency: string } | null>;
   getGuestInvitationById(id: UUID, tenantId: UUID): Promise<GuestInvitationData | null>;
   getGuestInvitations(query: GuestInvitationRepoQuery): Promise<GuestInvitationRepoResult>;
   getActiveGuestInvitationsByEmail(tenantId: UUID, email: string): Promise<GuestInvitationData[]>;
   getUserInvitations(query: UserInvitationRepoQuery): Promise<UserInvitationRepoResult>;
   revokeInvitations(ids: UUID[], tenantId: UUID, revokedBy: UUID): Promise<void>;
   deleteInvitations(ids: UUID[], tenantId: UUID): Promise<void>;
-  extendInvitationExpiration(
-    expiresAt: Date,
-    invitationIds: UUID[],
-    principal: Principal,
-  ): Promise<void>;
+  deleteGuestInvitations(ids: UUID[], deletedBy: UUID, tenantId: UUID): Promise<void>;
+  extendInvitationExpiration(expiresAt: Date, invitationIds: UUID[], principal: Principal): Promise<void>;
+  getUserInvitationByToken(token: string): Promise<Invitation | null>;
+  useInvitation(id: UUID, userId: UUID): Promise<void>;
+  getAllInvitationsForTenant(tenantId: UUID): Promise<Invitation[]>;
+  getAllGuestInvitationsForTenant(tenantId: UUID): Promise<GuestInvitation[]>;
   markGuestInvitationAsAccepted(
     id: UUID,
     userId: UUID,
@@ -194,9 +212,8 @@ export interface IInvitationRepository {
   ): Promise<GuestInvitationData>;
   verifyGuestTokenAndGetDetails(token: string): Promise<GuestInvitationData | null>;
   getInvitationWithUsages(id: UUID, tenantId: UUID): Promise<UserInvitationDetails | null>;
-  revokeGuestInvitation(
-    invitationIds: UUID[],
-    revokedBy: UUID,
-    tenantId: UUID,
-  ): Promise<GuestInvitationData[]>;
+  revokeGuestInvitation(invitationIds: UUID[], revokedBy: UUID, tenantId: UUID): Promise<GuestInvitationData[]>;
+  getGuestInvitationsById(ids: UUID[], tenantId: UUID): Promise<GetGuestInvitationById[] | []>;
+  markEmailTokenVerified(token: string): Promise<void>;
+  getGuestInvitationByEmailToken(token: string): Promise<GuestInvitationData | null>;
 }

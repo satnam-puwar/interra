@@ -11,5 +11,6 @@ export interface WildfireMetadataDTO {
     fuelType?: string | undefined;
     containmentPercentage: number;
     expectedFullContainmentDate?: string | undefined;
+    controlDate?: string | undefined;
   };
 }

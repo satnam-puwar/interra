@@ -1,0 +1,28 @@
+{
+  "name": "@intterra/event-log",
+  "version": "1.0.0",
+  "description": "Intterra Event Log client for publishing events to event-log-svc",
+  "type": "module",
+  "main": "index.ts",
+  "dependencies": {
+    "@intterra/errors": "workspace:*",
+    "@intterra/mediator": "workspace:*",
+    "@intterra/shared-domain": "workspace:*",
+    "@intterra/message-bus": "workspace:*"
+  },
+  "peerDependencies": {
+    "pino": "9.7.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:coverage": "vitest run --coverage"
+  },
+  "keywords": [
+    "event-log",
+    "event-publisher",
+    "observability"
+  ],
+  "author": "",
+  "license": "ISC"
+}

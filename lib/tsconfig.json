@@ -1,16 +1,13 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "composite": true,
-    "declaration": true,
-    "outDir": "dist",
-    "rootDir": "."
-  },
-  "include": [
-    ".",
-  ],
-  "exclude": [
-    "dist",
-    "node_modules"
+  "files": [],
+  "references": [
+    { "path": "./authz/tsconfig.json" },
+    { "path": "./errors/tsconfig.json" },
+    { "path": "./event-log/tsconfig.json" },
+    { "path": "./http/tsconfig.json" },
+    { "path": "./mediator/tsconfig.json" },
+    { "path": "./shared-domain/tsconfig.json" },
+    { "path": "./temporal-contracts/tsconfig.json" },
+    { "path": "./message-bus/tsconfig.json" }
   ]
 }

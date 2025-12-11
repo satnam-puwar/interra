@@ -7,6 +7,7 @@ import type {
   TenantPayload,
   TenantResult,
   UpdateTenantPayload,
+  UserTenantListResponse,
 } from '@domain/interfaces/tenant-service';
 import type { TenantModuleStatusPayload } from '@domain/interfaces/tenant-repo';
 import type { ITenantRepository, TenantListQueryData } from '@domain/interfaces/tenant-repo';
@@ -15,6 +16,9 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { transformTenantToDTO } from '@app/dtos';
 import type { TenantWithModulesDTO } from '@app/dtos';
 import type { IOauth2Repository } from '@domain/interfaces';
+import type { IPasswordRepository } from '@domain/interfaces/password-repo';
+import type { IDefaultPasswordRepository } from '@domain/interfaces/default-password-repo';
+import type { PasswordAttributes } from '@domain/entities/password-policy';
 import {
   BadValueError,
   ConfigurationError,
@@ -26,6 +30,7 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import { validatePagination } from '@intterra/http';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+import type { PasswordValidationService } from './password-validation.service';
 
 export function transformToDTO(input: {
   id: UUID;
@@ -54,6 +59,9 @@ export class TenantService implements ITenantService {
   private readonly userRepository: IUserRepository;
   private readonly externalAuthRepository: IOauth2Repository;
   private readonly roleRepository: IRoleRepository;
+  private readonly passwordValidationService: PasswordValidationService;
+  private readonly passwordRepository: IPasswordRepository;
+  private readonly defaultPasswordRepository: IDefaultPasswordRepository;
 
   constructor(
     private readonly authz: IAuthorizationService,
@@ -62,41 +70,69 @@ export class TenantService implements ITenantService {
     userRepo: IUserRepository,
     externalAuthRepo: IOauth2Repository,
     roleRepo: IRoleRepository,
+    passwordValidationService: PasswordValidationService,
+    passwordRepo: IPasswordRepository,
+    defaultPasswordRepo: IDefaultPasswordRepository,
   ) {
     this.tenantRepository = tenantRepo;
     this.userRepository = userRepo;
     this.externalAuthRepository = externalAuthRepo;
     this.roleRepository = roleRepo;
+    this.passwordValidationService = passwordValidationService;
+    this.passwordRepository = passwordRepo;
+    this.defaultPasswordRepository = defaultPasswordRepo;
   }
 
   async createTenant(payload: TenantPayload): Promise<TenantResult> {
     const existingTenant = await this.tenantRepository.getByName(payload.name);
-    if (existingTenant) {
+    if (existingTenant !== null && existingTenant !== undefined) {
       throw new UniqueConstraintViolationError('Tenant name already exists');
     }
 
     const existAgencyAdmin = await this.userRepository.getByEmail(payload.initialAdmin.email);
-    if (existAgencyAdmin) {
+    if (existAgencyAdmin !== null && existAgencyAdmin !== undefined) {
       throw new UniqueConstraintViolationError('Agency admin with this email already exists');
     }
 
     const existUsername = await this.userRepository.getByUsername(payload.initialAdmin.username);
-    if (existUsername) {
+    if (existUsername !== null && existUsername !== undefined) {
       throw new UniqueConstraintViolationError('Username already exists');
     }
 
-    if (!payload.name || payload.name.trim() === '') {
+    if (payload.name === null || payload.name === undefined || payload.name.trim() === '') {
       throw new UnprocessableEntityError('Tenant name is required');
     }
 
-    let externalTenantId = null;
-    let internalTenantId = null;
-    let internalTenantAdminUser = null;
+    // Fetch global/default password policy first - validate BEFORE creating external tenant
+    const globalDefault = await this.defaultPasswordRepository.get();
+
+    // Map global default password policy to external tenant format
+    const passwordPolicy =
+      globalDefault !== null
+        ? {
+            minLength: globalDefault.attributes.minLength,
+            maxLength: globalDefault.attributes.maxLength,
+            requireUppercase: globalDefault.attributes.requireUppercase,
+            requireLowercase: globalDefault.attributes.requireLowercase,
+            requireNumber: globalDefault.attributes.requireNumber,
+            requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+            enforceHistory: globalDefault.attributes.history.enabled,
+            historyCount: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+            enableMaxAge: globalDefault.attributes.maxAge.enabled,
+            maxAgeDays: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+            enableMinAge: globalDefault.attributes.minAge.enabled,
+            minAgeDays: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+            requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+          }
+        : undefined;
+
+    let externalTenantId: string | null = null;
+    let internalTenantId: UUID | null = null;
+    let internalTenantAdminUser: UUID | null = null;
+    let passwordPolicyId: UUID | null = null;
     try {
-      // Create the tenant in the external auth system
-      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(
-        payload.name,
-      );
+      // Create the tenant in the external auth system (include password policy in the create request)
+      const externalAuthTenant = await this.externalAuthRepository.createExternalTenant(payload.name, passwordPolicy);
       externalTenantId = externalAuthTenant.tenantId;
 
       // CREATE entity in domain layer
@@ -116,7 +152,37 @@ export class TenantService implements ITenantService {
       const savedTenant = await this.tenantRepository.save(tenant);
       internalTenantId = savedTenant.id;
 
-      // Continue with module enabling and user creation logic...
+      // Create per-tenant password policy from global default if it exists
+      if (globalDefault !== null) {
+        const passwordAttrs: PasswordAttributes = {
+          tenantId: savedTenant.id.attributes.value,
+          minLength: globalDefault.attributes.minLength,
+          maxLength: globalDefault.attributes.maxLength,
+          requireUppercase: globalDefault.attributes.requireUppercase,
+          requireLowercase: globalDefault.attributes.requireLowercase,
+          requireNumber: globalDefault.attributes.requireNumber,
+          requireSpecialChar: globalDefault.attributes.requireSpecialChar,
+          history: {
+            enabled: globalDefault.attributes.history.enabled,
+            count: globalDefault.attributes.history.enabled ? globalDefault.attributes.history.count : undefined,
+          },
+          maxAge: {
+            enabled: globalDefault.attributes.maxAge.enabled,
+            days: globalDefault.attributes.maxAge.enabled ? globalDefault.attributes.maxAge.days : undefined,
+          },
+          minAge: {
+            enabled: globalDefault.attributes.minAge.enabled,
+            days: globalDefault.attributes.minAge.enabled ? globalDefault.attributes.minAge.days : undefined,
+          },
+          requireChangeOnFirstLogin: globalDefault.attributes.requireChangeOnFirstLogin,
+        };
+
+        const newPolicyId = new UUID();
+        passwordPolicyId = newPolicyId;
+        await this.passwordRepository.save(passwordAttrs, new UUID(payload.createdBy), newPolicyId);
+      }
+
+      // Enable modules for tenant (validation already done above)
       if (payload.modules?.length > 0) {
         await Promise.all(
           payload.modules.map(async moduleId =>
@@ -126,6 +192,16 @@ export class TenantService implements ITenantService {
               enabledBy: new UUID(payload.createdBy),
             }),
           ),
+        );
+      }
+
+      // Validate password against the tenant's password policy before creating external auth user
+      // Only validate if a password policy exists (either tenant-specific or global default)
+      const tenantPolicy = await this.passwordRepository.getByTenantId(savedTenant.id);
+      if (tenantPolicy) {
+        await this.passwordValidationService.validatePasswordOrThrow(
+          payload.initialAdmin.temporaryPassword,
+          savedTenant.id,
         );
       }
 
@@ -186,6 +262,14 @@ export class TenantService implements ITenantService {
         }
         // Delete the tenant from our DB as well
         if (internalTenantId !== null) {
+          // Clean up password policy if it was created
+          if (passwordPolicyId !== null) {
+            try {
+              await this.passwordRepository.delete(passwordPolicyId);
+            } catch {
+              // Ignore errors during cleanup - tenant deletion will cascade if needed
+            }
+          }
           await this.tenantRepository.delete(internalTenantId);
         }
       }
@@ -219,7 +303,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(updates.updatedBy);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -228,16 +312,10 @@ export class TenantService implements ITenantService {
       existingTenant.renameTenant(updates.name, actorUuid);
     }
 
-    if (
-      updates.contactEmail != null ||
-      updates.contactNumber !== undefined ||
-      updates.address !== undefined
-    ) {
+    if (updates.contactEmail != null || updates.contactNumber !== undefined || updates.address !== undefined) {
       existingTenant.updateContactDetails(
         updates.contactEmail ?? existingTenant.attributes.contactEmail,
-        updates.contactNumber !== undefined
-          ? updates.contactNumber
-          : existingTenant.attributes.contactNumber,
+        updates.contactNumber !== undefined ? updates.contactNumber : existingTenant.attributes.contactNumber,
         updates.address !== undefined ? updates.address : existingTenant.attributes.address,
         actorUuid,
       );
@@ -259,7 +337,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(actorId);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -277,7 +355,7 @@ export class TenantService implements ITenantService {
     const actorUuid = new UUID(actorId);
 
     const existingTenant = await this.tenantRepository.getById(uuid);
-    if (!existingTenant) {
+    if (existingTenant === null || existingTenant === undefined) {
       throw new NotFoundError(`Tenant with ID ${id} not found`);
     }
 
@@ -285,10 +363,7 @@ export class TenantService implements ITenantService {
     await this.tenantRepository.save(existingTenant);
   }
 
-  async setTenantModuleStatus(
-    payload: TenantModuleStatusPayload,
-    principal: Principal,
-  ): Promise<void> {
+  async setTenantModuleStatus(payload: TenantModuleStatusPayload, principal: Principal): Promise<void> {
     // implement enforceOrThrow
     await this.authz.enforceOrThrow(principal, 'tenant-module:update', {
       kind: 'tenant-module',
@@ -307,8 +382,7 @@ export class TenantService implements ITenantService {
       ...(query.filters && {
         filters: {
           ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
-          ...(query.filters.search != null &&
-            query.filters.search.trim() !== '' && { search: query.filters.search }),
+          ...(query.filters.search != null && query.filters.search.trim() !== '' && { search: query.filters.search }),
         },
       }),
       ...(query.sort && {
@@ -323,6 +397,45 @@ export class TenantService implements ITenantService {
     };
 
     const data = await this.tenantRepository.searchTenantsWithModules(repoQuery);
+
+    return {
+      tenants: data.tenants,
+      pagination: data.pagination,
+    };
+  }
+
+  async getTenantsByUserId(
+    userId: UUID,
+    query: TenantListQuery,
+    principal: Principal,
+  ): Promise<UserTenantListResponse> {
+    await this.authz.enforceOrThrow(principal, 'tenants:read', {
+      kind: 'tenants-by-userId',
+      tenant: principal.tenantId,
+      id: userId.attributes.value,
+      service: SERVICE_NAME,
+      uri: `user/${userId.attributes.value}/tenants`,
+    });
+    validatePagination(query.pagination);
+    const repoQuery: TenantListQueryData = {
+      ...(query.filters && {
+        filters: {
+          ...(query.filters.isActive !== undefined && { isActive: query.filters.isActive }),
+          ...(query.filters.search != null && query.filters.search.trim() !== '' && { search: query.filters.search }),
+        },
+      }),
+      ...(query.sort && {
+        sort: {
+          field: query.sort.field,
+          direction: query.sort.direction,
+        },
+      }),
+      ...(query.pagination && {
+        pagination: query.pagination,
+      }),
+    };
+
+    const data = await this.tenantRepository.getTenantsByUserId(userId, repoQuery);
 
     return {
       tenants: data.tenants,

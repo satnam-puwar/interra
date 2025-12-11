@@ -25,7 +25,7 @@ env:
       "capital-numbers": "capital-numbers-tech-leads-backend",
       "ivelum": "ivelum-tech-leads"
     }
-  INTERNAL_TEAM: intterra-tech-leads
+  INTERNAL_TEAM: intterra-tech-leads-backend
 
 jobs:
   gate:

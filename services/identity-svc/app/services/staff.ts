@@ -1,146 +1,144 @@
-// application/services/user-service.ts
-
 import { User } from '@domain/entities/user';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
-import type { IGroupRepository } from '@domain/interfaces/group-repo';
-import type {
-  CreateStaffRequest,
-  CreateTenantStaffPayload,
-  IStaffService,
-} from '@domain/interfaces/staff-service';
-import type { IOauth2Repository, ITenantRepository } from '@domain/interfaces';
+import type { CreateStaffPayload, CreateTenantStaffPayload, IStaffService } from '@domain/interfaces/staff-service';
+import type { IOauth2Repository, ITenantRepository, IEntraService } from '@domain/interfaces';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { NotFoundError, UniqueConstraintViolationError, BadValueError } from '@intterra/errors';
-import type { Role, Group } from '@domain/entities';
+import type { Tenant } from '@domain/entities';
+import { NotFoundError, UniqueConstraintViolationError, ConfigurationError, BadValueError } from '@intterra/errors';
+import type { Role } from '@domain/entities';
 import type { IStaffTenantRepository, StaffTenantData } from '@domain/interfaces/staff-tenant-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { SERVICE_NAME } from 'service-name';
+
 export class StaffService implements IStaffService {
   constructor(
     private readonly authz: IAuthorizationService,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
-    private readonly groupRepo: IGroupRepository,
-    private readonly externalAuthRepository: IOauth2Repository,
-    private readonly tenantRepo: ITenantRepository,
     private readonly staffTenantRepo: IStaffTenantRepository,
+    private readonly tenantRepo: ITenantRepository,
+    private readonly entraUserService: IEntraService,
+    private readonly oAuthRepo: IOauth2Repository,
   ) {}
 
-  async createStaff(payload: CreateStaffRequest): Promise<User> {
+  async createStaff(payload: CreateStaffPayload, principal: Principal): Promise<User> {
+    await this.authz.enforceOrThrow(principal, 'staff:create', {
+      kind: 'staff',
+      tenant: principal.tenantId,
+      service: SERVICE_NAME,
+      uri: `tenant/${principal.tenantId.attributes.value}/staff`,
+    });
     // Check if user already exists by email
     const existingUser = await this.userRepo.getByEmail(payload.email);
-    if (existingUser) {
-      throw new UniqueConstraintViolationError(`User with email ${payload.email} already exists`);
+    if (existingUser !== null) {
+      throw new UniqueConstraintViolationError(`User with email already exists`);
+    }
+
+    // Check if user exists in Entra
+    const entraLookup = await this.entraUserService.checkUserExists(payload.email);
+    if (entraLookup.exists !== true || entraLookup.id === undefined) {
+      throw new NotFoundError(
+        `User with email ${payload.email} not found in Microsoft Entra ID or missing external ID`,
+      );
+    }
+
+    const authId = entraLookup.id;
+    // Ensure names are present in Entra profile (no fallback to payload names)
+    const missingName =
+      entraLookup.firstname === null ||
+      entraLookup.firstname === undefined ||
+      entraLookup.firstname.trim() === '' ||
+      entraLookup.lastname === null ||
+      entraLookup.lastname === undefined ||
+      entraLookup.lastname.trim() === '';
+    if (missingName) {
+      throw new BadValueError('User missing first or last name in Microsoft Entra ID');
     }
 
     // Fetch roles if roleIds are provided
     const roles: Role[] = [];
-    if (payload.roleIds && payload.roleIds.length > 0) {
-      const roleResults = await Promise.all(
-        payload.roleIds.map(async roleId => this.roleRepo.getById(roleId)),
+    if (Array.isArray(payload.roleIds) && payload.roleIds.length > 0) {
+      // Only keep valid and active roles, ignore missing or inactive ones
+      const rolePromises = payload.roleIds.map(async roleId => this.roleRepo.getRoleById(principal.tenantId, roleId));
+      const roleResults = await Promise.all(rolePromises);
+      // Only keep valid and active roles, ignore missing or inactive ones
+      roles.push(
+        ...roleResults
+          .filter((r): r is { role: Role } => r !== null)
+          .map(r => r.role)
+          .filter(role => role.attributes.isActive === true),
       );
-
-      // Check for missing roles
-      const missingRoleIds: string[] = [];
-      roleResults.forEach((role, index) => {
-        if (!role) {
-          missingRoleIds.push(payload.roleIds![index].attributes.value);
-        } else {
-          roles.push(role);
-        }
-      });
-
-      if (missingRoleIds.length > 0) {
-        throw new NotFoundError(`Roles not found: ${missingRoleIds.join(', ')}`);
-      }
     }
 
-    // Fetch groups if groupIds are provided
-    const groups: Group[] = [];
-    if (payload.groupIds && payload.groupIds.length > 0) {
-      const groupPromises = payload.groupIds.map(async groupId => this.groupRepo.getById(groupId));
-      const groupResults = await Promise.all(groupPromises);
+    const { middlename, username } = entraLookup;
 
-      // Check for missing groups
-      const missingGroupIds: string[] = [];
-      groupResults.forEach((group, index) => {
-        if (!group) {
-          missingGroupIds.push(payload.groupIds![index].attributes.value);
-        } else {
-          groups.push(group);
-        }
-      });
+    // Normalize optional middle name: empty string -> null
+    const normalizedMiddleName =
+      typeof middlename === 'string' && middlename.trim() === '' ? null : (middlename ?? null);
 
-      if (missingGroupIds.length > 0) {
-        throw new NotFoundError(`Groups not found: ${missingGroupIds.join(', ')}`);
-      }
+    const normalizedUsername =
+      typeof username === 'string' && username.trim() !== ''
+        ? username.trim()
+        : ((): string => {
+            const [localPart = '', domainPart = ''] = payload.email.split('@');
+            const base = `${localPart}.${domainPart}`.toLowerCase().replace(/[^a-z0-9._-]/g, '');
+            return base.length <= 40 ? base : base.slice(0, 40);
+          })();
+
+    let tenantsData: Tenant[] = [];
+
+    if (payload.selectAll === true) {
+      tenantsData = await this.tenantRepo.getAllTenants();
+    } else if (payload.selectAll === false && Array.isArray(payload.tenantIds) && payload.tenantIds.length > 0) {
+      tenantsData = (await Promise.all(payload.tenantIds.map(async id => this.tenantRepo.getById(id)))).filter(
+        (t): t is Tenant => t !== null,
+      );
+    } else {
+      throw new BadValueError('Tenants not selected');
     }
 
-    const fusionAuthTenantId = await this.tenantRepo.getById(payload.tenantId);
-
-    if (fusionAuthTenantId === null) {
-      throw new NotFoundError(`Tenant not found in the system`);
-    }
-
-    if (fusionAuthTenantId.attributes.externalAuthId === null) {
-      throw new NotFoundError(`External Auth Tenant ID not found`);
-    }
-
-    let externalAuthUserId = null;
-    let internalUserId = null;
-    try {
-      const externalAuthUser = await this.externalAuthRepository.createAuthExternalStaff({
+    // Create user entity
+    // firstname and lastname are guaranteed to be non-empty strings due to validation above
+    const user = User.create(
+      {
+        authId: new UUID(authId),
+        tenantId: principal.tenantId,
+        firstName: entraLookup.firstname!,
+        middleName: normalizedMiddleName,
+        lastName: entraLookup.lastname!,
         email: payload.email,
-        password: payload.password,
-        firstName: payload.firstName,
-        lastName: payload.lastName,
-        tenantId: fusionAuthTenantId.attributes.externalAuthId,
-      });
-      externalAuthUserId = externalAuthUser.authId;
+        username: normalizedUsername,
+        isActive: true,
+      },
+      roles,
+      payload.createdBy,
+      payload.updatedBy,
+    );
 
-      // CREATE entity in domain layer using the authId from external auth
-      const user = User.create(
-        {
-          authId: externalAuthUser.authId,
-          tenantId: payload.tenantId,
-          firstName: payload.firstName,
-          middleName: payload.middleName ?? null,
-          lastName: payload.lastName,
-          email: payload.email,
-          username: payload.username,
-          ...(payload.phoneNumber != null && { phoneNumber: payload.phoneNumber }),
-          isActive: payload.isActive,
-        },
-        roles,
-        payload.createdBy,
-        payload.updatedBy,
-      );
+    // Save user and staff-tenant relationships in a single transaction
+    const { user: savedUser, tenants: assignedTenants } = await this.staffTenantRepo.saveUserWithTenants({
+      user,
+      tenants: tenantsData,
+    });
 
-      // Assign groups if any
-      if (groups.length > 0) {
-        user.setGroups(groups);
-      }
-      const savedUser = await this.userRepo.save(user);
-      internalUserId = savedUser.id;
-
-      return savedUser;
-    } catch (error) {
-      if (internalUserId === null && externalAuthUserId !== null) {
-        try {
-          await this.externalAuthRepository.deleteAuthExternalUser(externalAuthUserId);
-        } catch (rollbackError) {
-          throw rollbackError;
-        }
-      }
-      throw error;
+    // Check if data was saved successfully
+    if (savedUser.id === null || savedUser.id === undefined || !Array.isArray(assignedTenants)) {
+      throw new ConfigurationError('Failed to save user or assign tenants');
     }
+
+    // Send magic login email (firstname and lastname are guaranteed non-empty due to validation above)
+    await this.oAuthRepo.sendMagicLoginEmail(authId, entraLookup.firstname!, entraLookup.lastname!);
+
+    // Attach tenants to the user object for the response
+    const userWithTenants = Object.assign(savedUser, {
+      tenants: assignedTenants,
+    });
+
+    return userWithTenants;
   }
 
-  async assignTenantsToStaff(
-    payload: CreateTenantStaffPayload,
-    principal: Principal,
-  ): Promise<StaffTenantData[]> {
+  async assignTenantsToStaff(payload: CreateTenantStaffPayload, principal: Principal): Promise<StaffTenantData[]> {
     const { userId, tenantIds = [], selectAll: assignAll } = payload;
     await this.authz.enforceOrThrow(principal, 'tenant-staff:update', {
       kind: 'user',
@@ -157,18 +155,15 @@ export class StaffService implements IStaffService {
     if (!user) throw new NotFoundError('User not found');
 
     const defaultTenantId = user.attributes.tenantId.attributes.value;
-    let desiredTenantIds: string[];
+    let desiredTenantIds: UUID[];
     if (Boolean(assignAll)) {
       desiredTenantIds = [];
     } else {
-      // Normalize UUID value objects to string ids
-      desiredTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(
-        id => id !== defaultTenantId,
-      );
-      const tenants = await Promise.all(
-        desiredTenantIds.map(async id => this.tenantRepo.getById(new UUID(id))),
-      );
-      const tenantsNotFound = desiredTenantIds.filter((_, i) => !tenants[i]);
+      // Normalize UUID value objects, deduplicate and exclude default tenant
+      const uniqueTenantIds = [...new Set(tenantIds.map(t => t.attributes.value))].filter(id => id !== defaultTenantId);
+      desiredTenantIds = uniqueTenantIds.map(id => new UUID(id));
+      const tenants = await Promise.all(desiredTenantIds.map(async id => this.tenantRepo.getById(id)));
+      const tenantsNotFound = desiredTenantIds.filter((_, i) => tenants[i] === null);
       if (tenantsNotFound.length > 0) {
         throw new NotFoundError('Tenants not found');
       }
@@ -176,7 +171,7 @@ export class StaffService implements IStaffService {
 
     const tenantsDetails = await this.staffTenantRepo.getAllTenantsAndUpdateStaffTenantTable(
       userId,
-      desiredTenantIds.map(id => new UUID(id)),
+      desiredTenantIds,
       defaultTenantId,
       Boolean(assignAll),
     );

@@ -63,11 +63,7 @@ export class PgRoleRepo implements IRoleRepository {
   async getRolesByNames(names: string[], tenantId: UUID): Promise<Role[]> {
     const roles = await this._client
       .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
       .select([
         'identity.roles.id',
         'identity.roles.name',
@@ -88,41 +84,10 @@ export class PgRoleRepo implements IRoleRepository {
     return roles.map(reconstructRole);
   }
 
-  async getRolesByTenant(tenantId: UUID): Promise<Role[]> {
-    const roles = await this._client
-      .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
-      .select([
-        'identity.roles.id',
-        'identity.roles.name',
-        'identity.roles.description',
-        'identity.roles.moduleId',
-        'identity.roles.isActive',
-        'identity.roles.createdAt',
-        'identity.roles.updatedAt',
-        'identity.roles.createdBy',
-        'identity.roles.updatedBy',
-      ])
-      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
-      .where('identity.roles.isActive', '=', true)
-      .where('identity.tenant_modules.isActive', '=', true)
-      .execute();
-
-    return roles.map(reconstructRole);
-  }
-
   async getRoleById(tenantId: UUID, roleId: UUID): Promise<{ role: Role } | null> {
     const role = await this._client
       .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
       .select([
         'identity.roles.id',
         'identity.roles.name',
@@ -139,11 +104,32 @@ export class PgRoleRepo implements IRoleRepository {
       .where('identity.roles.id', '=', roleId.attributes.value)
       .where('identity.roles.isActive', '=', true)
       .executeTakeFirst();
-
     if (!role) return null;
     return {
       role: reconstructRole(role),
     };
+  }
+
+  async getRolesByIds(tenantId: UUID, roleIds: UUID[]): Promise<Role[]> {
+    if (roleIds.length === 0) {
+      return [];
+    }
+
+    const roles = await this._client
+      .selectFrom('identity.roles')
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
+      .selectAll('identity.roles')
+      .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
+      .where('identity.tenant_modules.isActive', '=', true)
+      .where(
+        'identity.roles.id',
+        'in',
+        roleIds.map(id => id.attributes.value),
+      )
+      .where('identity.roles.isActive', '=', true)
+      .execute();
+
+    return roles.map(reconstructRole);
   }
 
   async getRolesByModules(moduleIds: UUID[], tenantId: UUID): Promise<Role[]> {
@@ -153,22 +139,8 @@ export class PgRoleRepo implements IRoleRepository {
 
     return this._client
       .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
-      .select([
-        'identity.roles.id',
-        'identity.roles.name',
-        'identity.roles.description',
-        'identity.roles.moduleId',
-        'identity.roles.isActive',
-        'identity.roles.createdAt',
-        'identity.roles.updatedAt',
-        'identity.roles.createdBy',
-        'identity.roles.updatedBy',
-      ])
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
+      .selectAll('identity.roles')
       .where('identity.tenant_modules.tenantId', '=', tenantId.attributes.value)
       .where('identity.tenant_modules.isActive', '=', true)
       .where(
@@ -201,11 +173,7 @@ export class PgRoleRepo implements IRoleRepository {
     const allowedSortFields = ['name', 'createdAt', 'updatedAt', 'isActive'] as const;
     let dbQuery = this._client
       .selectFrom('identity.roles')
-      .innerJoin(
-        'identity.tenant_modules',
-        'identity.roles.moduleId',
-        'identity.tenant_modules.moduleId',
-      )
+      .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
       .select([
         'identity.roles.id',
         'identity.roles.name',
@@ -234,10 +202,7 @@ export class PgRoleRepo implements IRoleRepository {
     // For paginated results
     let pagedQuery = dbQuery;
     if (query.sortBy && allowedSortFields.includes(query.sortBy)) {
-      pagedQuery = pagedQuery.orderBy(
-        `identity.roles.${query.sortBy}`,
-        query.sortDir === 'desc' ? 'desc' : 'asc',
-      );
+      pagedQuery = pagedQuery.orderBy(`identity.roles.${query.sortBy}`, query.sortDir === 'desc' ? 'desc' : 'asc');
     } else {
       pagedQuery = pagedQuery.orderBy('identity.roles.name', 'asc');
     }
