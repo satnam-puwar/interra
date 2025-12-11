@@ -282,6 +282,25 @@ export function buildFileLocationProfileAttributes(
   };
 }
 
+/**
+ * Builds profile attributes without a data source configuration.
+ * Useful for testing profiles that haven't had a data source assigned yet.
+ */
+export function buildNoDataSourceProfileAttributes(
+  tenantId: UUID,
+  overrides: AttributeOverrides = {},
+): IntegrationProfileCreateInput {
+  const scheduleUnion = buildScheduleUnion(overrides);
+  return {
+    tenantId,
+    type: 'cloud_pull' as const,
+    isActive: overrides.isActive ?? true,
+    targetEntityType: overrides.targetEntityType ?? ('incident' as const),
+    profileName: overrides.profileName ?? 'Test Profile (No Data Source)',
+    ...scheduleUnion,
+  };
+}
+
 // ===== Entity Metadata Builder =====
 
 type MetadataOverrides = Partial<{
