@@ -46,8 +46,7 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
       },
       schema: {
         summary: 'Start OAuth2 login',
-        description:
-          'Returns the external provider authorization URL to initiate the OAuth2 login flow.',
+        description: 'Returns the external provider authorization URL to initiate the OAuth2 login flow.',
         tags: ['Authentication'],
         querystring: {
           type: 'object',
