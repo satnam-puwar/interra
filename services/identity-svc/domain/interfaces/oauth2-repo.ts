@@ -162,9 +162,29 @@ export interface ExternalTenantUpdatePayload {
 }
 
 export interface UnlockAccountPayload {
+  actionInstanceId: string; // Action instance ID to delete
+  actionerAuthId: UUID; // The admin/principal performing the unlock
+  tenantExternalAuthId: string;
+}
+
+export interface GetUserActionsPayload {
   authId: UUID;
   tenantExternalAuthId: string;
-  actionId: string;
+}
+
+export interface UserActionInstance {
+  id: string; // Action instance ID (used for DELETE)
+  actioneeUserId: string; // User the action is applied to
+  actionerUserId: string; // User who applied the action
+  userActionId: string; // Action definition ID
+  active: boolean;
+  preventLogin: boolean;
+  expiry?: number;
+  comment?: string;
+}
+
+export interface GetUserActionsResponse {
+  actions: UserActionInstance[];
 }
 
 export interface UpdateFailedAuthConfigPayload {
@@ -193,6 +213,7 @@ export interface IOauth2Repository {
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(externalTenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
+  getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse>;
   unlockAccount(payload: UnlockAccountPayload): Promise<void>;
   updateFailedAuthConfig(payload: UpdateFailedAuthConfigPayload): Promise<void>;
 }

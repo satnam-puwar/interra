@@ -166,6 +166,7 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     sendAccountStatusEmail: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
     updateExternalTenantPasswordPolicy: vi.fn(),
+    getUserActions: vi.fn(),
     unlockAccount: vi.fn(),
     updateFailedAuthConfig: vi.fn(),
   };

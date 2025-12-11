@@ -399,11 +399,33 @@ export class UserService implements IUserService {
       throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
     }
 
-    // Unlock account in FusionAuth using the configured user action ID
-    await this.externalAuthRepository.unlockAccount({
-      authId: principalUser.attributes.authId,
+    // Step 1: Get all active actions for the user from FusionAuth
+    const userActionsResponse = await this.externalAuthRepository.getUserActions({
+      authId: user.attributes.authId,
       tenantExternalAuthId: tenant.attributes.externalAuthId,
-      actionId: this.config.userActionId,
+    });
+
+    // Step 2: Find the action matching the lock action definition (userActionId)
+    // Query params already filter for active=true, so we only need to match userActionId
+    const lockAction = userActionsResponse.actions.find(action => action.userActionId === this.config.userActionId);
+
+    if (!lockAction) {
+      // No active lock actions found - user is not locked or already unlocked
+      // Update entity state anyway to ensure consistency
+      user.updateLockStatus(false, undefined, principal.userId);
+      await this.userRepo.save(user);
+
+      return {
+        isLocked: false,
+        message: 'Account is not locked',
+      };
+    }
+
+    // Step 3: Unlock account in FusionAuth by deleting the action instance
+    await this.externalAuthRepository.unlockAccount({
+      actionInstanceId: lockAction.id,
+      actionerAuthId: principalUser.attributes.authId, // The admin performing the unlock
+      tenantExternalAuthId: tenant.attributes.externalAuthId,
     });
 
     // Update entity state to unlock the account

@@ -16,6 +16,8 @@ import type {
   ExternalAuthPasswordPolicy,
   UnlockAccountPayload,
   UpdateFailedAuthConfigPayload,
+  GetUserActionsPayload,
+  GetUserActionsResponse,
 } from '@domain/interfaces';
 import jwt from 'jsonwebtoken';
 import {
@@ -729,20 +731,68 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
   }
 
+  async getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse> {
+    if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
+      throw new ConfigurationError('API key is not configured or is invalid');
+    }
+
+    try {
+      const queryParams = new URLSearchParams({
+        userId: payload.authId.attributes.value,
+        active: 'true',
+      }).toString();
+
+      const getActionsResponse = await fetch(`${this.config.baseUrl}/api/user/action?${queryParams}`, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-FusionAuth-TenantId': payload.tenantExternalAuthId,
+          Authorization: this.config.apiKey,
+        },
+      });
+
+      if (getActionsResponse.status === 401) {
+        const error = await getActionsResponse.text();
+        throw new UnauthorizedError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+      if (getActionsResponse.status === 404) {
+        const error = await getActionsResponse.text();
+        throw new NotFoundError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+      if (!getActionsResponse.ok) {
+        const error = await getActionsResponse.text();
+        throw new ConfigurationError(`Failed to get user action: ${getActionsResponse.status} ${error}`);
+      }
+
+      const data = await getActionsResponse.json();
+
+      return {
+        actions: data.actions ?? [],
+      };
+    } catch (error) {
+      if (error instanceof UnauthorizedError || error instanceof ConfigurationError || error instanceof NotFoundError) {
+        throw error;
+      }
+      throw new ConfigurationError(
+        `Failed to get user actions: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   async unlockAccount(payload: UnlockAccountPayload): Promise<void> {
     if (typeof this.config.apiKey !== 'string' || this.config.apiKey.trim() === '') {
       throw new ConfigurationError('API key is not configured or is invalid');
     }
 
     try {
-      // Deactivate the preventingLogin action (unlock the account)
       const unlockPayload = {
         action: {
-          actionerUserId: payload.authId.attributes.value,
+          actionerUserId: payload.actionerAuthId.attributes.value,
+          comment: 'Account unlocked by administrator',
         },
       };
 
-      const deleteActionResponse = await fetch(`${this.config.baseUrl}/api/user/action/${payload.actionId}`, {
+      const deleteActionResponse = await fetch(`${this.config.baseUrl}/api/user/action/${payload.actionInstanceId}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
