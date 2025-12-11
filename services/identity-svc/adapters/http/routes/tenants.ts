@@ -112,7 +112,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Create a new tenant',
+        description: 'Creates a tenant along with its initial admin user and enabled modules.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         body: createTenantSchema,
         response: {
           200: tenantSchema,
@@ -141,7 +144,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Get tenant by ID',
+        description: 'Returns a tenant with the given ID.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String(),
         }),
@@ -166,7 +172,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/modules',
     {
       schema: {
+        summary: 'List tenant modules',
+        description: 'Returns all modules and activation status for the specified tenant.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -210,7 +219,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       schema: {
+        summary: 'Activate tenant',
+        description: 'Sets tenant status to active.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -244,7 +256,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         },
       },
       schema: {
+        summary: 'Deactivate tenant',
+        description: 'Sets tenant status to inactive.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -268,7 +283,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Activate tenant module',
+        description: 'Enables a module for the specified tenant.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
           moduleId: Type.String({ format: 'uuid' }),
@@ -302,7 +320,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Deactivate tenant module',
+        description: 'Disables a module for the specified tenant.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
           moduleId: Type.String({ format: 'uuid' }),
@@ -334,7 +355,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Search tenants',
+        description: 'Search and list tenants with pagination, filtering by status.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         querystring: tenantListQuerySchema,
         response: {
           200: tenantListResponseSchema,
@@ -404,7 +428,10 @@ const tenantRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/public',
     {
       schema: {
+        summary: 'Set tenant public visibility',
+        description: 'Enables or disables the public visibility of the current tenant.',
         tags: ['Tenant'],
+        security: [{ bearerAuth: [] }],
         body: Type.Object({
           isPublic: Type.Boolean(),
         }),
