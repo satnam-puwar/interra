@@ -9,9 +9,8 @@ import { PermissionRepository } from './permission-repo';
 describe('PermissionRepository', () => {
   let db: Kysely<any>;
   let repo: PermissionRepository;
-
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let testPgContainer: (typeof snapshot)['pgContainer'];
+  let pool: Pool;
+  let testPgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
   const systemUserId = new UUID();
   const tenantId = new UUID();
@@ -21,29 +20,29 @@ describe('PermissionRepository', () => {
   const permission2Id = new UUID();
 
   beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
+    const snapshot = await setupDatabaseSnapshot();
     testPgContainer = snapshot.pgContainer;
-  }, 60000);
-
-  afterAll(async () => {
-    if (testPgContainer != null) {
-      await testPgContainer.stop();
-    }
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await testPgContainer.restoreSnapshot();
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
+        pool,
       }),
       plugins: [new CamelCasePlugin()],
     });
     repo = new PermissionRepository(db);
+  }, 60000);
+
+  afterAll(async () => {
+    await db.destroy();
+    await testPgContainer.stop();
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
+  });
+
+  beforeEach(async () => {
+    await pool.query('BEGIN');
 
     // Set up required test data - tenant, modules, permissions, roles, role_permission
     await db

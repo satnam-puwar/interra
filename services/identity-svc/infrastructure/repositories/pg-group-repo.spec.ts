@@ -12,45 +12,52 @@ import { PgGroupRepo } from './pg-group-repo';
 describe('PgGroupRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let groupRepo: PgGroupRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let pool: Pool;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
+
+  // Dynamic IDs per test to avoid PK conflicts
+  let systemUserId: string;
+  let testTenantId: string;
 
   // Increase the timeout to 60 seconds (60000ms)
   beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
+    const snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({
+        pool,
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    groupRepo = new PgGroupRepo(db);
   }, 60000);
 
-  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
-  const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
-
   afterAll(async () => {
+    await db?.destroy();
     await pgContainer?.stop();
   });
 
   afterEach(async () => {
-    await db?.destroy();
+    await pool.query('ROLLBACK');
   });
 
   beforeEach(async () => {
     if (!pgContainer) {
       throw new Error('pgContainer is not initialized');
     }
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-    groupRepo = new PgGroupRepo(db);
+    await pool.query('BEGIN');
 
-    // Setup test data
+    // Generate fresh UUIDs per test to avoid PK conflicts
+    systemUserId = new UUID().attributes.value;
+    testTenantId = new UUID().attributes.value;
+
+    // Setup test data with unique tenant name
     await db
       .insertInto('identity.tenants')
       .values({
         id: testTenantId,
-        name: 'Test Tenant',
+        name: `Test Tenant ${testTenantId}`,
         contactEmail: 'test@example.com',
         contactNumber: null,
         address: null,
@@ -67,8 +74,8 @@ describe('PgGroupRepo', () => {
         authId: systemUserId,
         firstName: 'System',
         lastName: 'User',
-        email: 'system@example.com',
-        username: 'system',
+        email: `system_${systemUserId}@example.com`,
+        username: `system_${systemUserId}`,
         phoneNumber: '+1234567890',
         isActive: true,
         createdBy: systemUserId,
@@ -344,7 +351,7 @@ describe('PgGroupRepo', () => {
 
       expect(tenantCheck).not.toBeNull();
       expect(tenantCheck?.name).toBe('Test Group');
-      expect(tenantCheck?.tenantName).toBe('Test Tenant');
+      expect(tenantCheck?.tenantName).toBe(`Test Tenant ${testTenantId}`);
     });
 
     it('should handle concurrent saves correctly', async () => {
@@ -543,13 +550,13 @@ describe('PgGroupRepo', () => {
 
     it('should not return groups from other tenants', async () => {
       // Create another tenant with groups
-      const secondTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d482';
+      const secondTenantId = new UUID().attributes.value;
       await db
         .insertInto('identity.tenants')
         .values({
           id: secondTenantId,
-          name: 'Second Tenant',
-          contactEmail: 'second@example.com',
+          name: `Second Tenant ${secondTenantId}`,
+          contactEmail: `second_${secondTenantId}@example.com`,
           contactNumber: null,
           address: null,
           isActive: true,

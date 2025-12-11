@@ -12,30 +12,34 @@ import { CamelCasePlugin } from 'kysely';
 describe('PgDefaultPasswordRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let repo: PgDefaultPasswordRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let pool: Pool;
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
   const systemUserId = '00000000-0000-0000-0000-000000000000';
 
   beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
-  }, 60000);
-
-  afterAll(async () => {
-    await snapshot.pgContainer.stop();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await snapshot.pgContainer.restoreSnapshot();
+    const snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
+        pool,
       }),
       plugins: [new CamelCasePlugin()],
     });
     repo = new PgDefaultPasswordRepo(db);
+  }, 60000);
+
+  afterAll(async () => {
+    await db.destroy();
+    await pgContainer.stop();
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
+  });
+
+  beforeEach(async () => {
+    await pool.query('BEGIN');
   });
 
   function createMockPasswordPolicy(overrides?: Partial<DefaultPasswordAttributes>): DefaultPasswordPolicy {
