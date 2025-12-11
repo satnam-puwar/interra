@@ -2,7 +2,7 @@ import { Entity, type EntityMetadata } from '@intterra/shared-domain/entities';
 import type { UUID } from '@intterra/shared-domain/value-objects';
 import { BadValueError } from '@intterra/errors';
 
-interface TenantLoginPolicyLockConfiguration {
+export interface TenantLoginPolicyLockConfiguration {
   duration: number;
   durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
 }
@@ -49,7 +49,15 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
     return this.attributes.loginPolicyDescription;
   }
 
-  updatePolicy(maxFailedAttempts: number, lockConfiguration: TenantLoginPolicyLockConfiguration, actorId: UUID): void {
+  updatePolicy(
+    maxFailedAttempts: number,
+    lockConfiguration: TenantLoginPolicyLockConfiguration,
+    actorId: UUID,
+    options?: {
+      loginPolicyName?: string;
+      loginPolicyDescription?: string;
+    },
+  ): void {
     if (maxFailedAttempts < 3) {
       throw new BadValueError('maxFailedAttempts must be at least 3');
     }
@@ -65,6 +73,14 @@ export class TenantLoginPolicy extends Entity<TenantLoginPolicyAttributes> {
 
     this.attributes.maxFailedAttempts = maxFailedAttempts;
     this.attributes.lockConfiguration = lockConfiguration;
+
+    if (options?.loginPolicyName !== undefined) {
+      this.attributes.loginPolicyName = options.loginPolicyName;
+    }
+    if (options?.loginPolicyDescription !== undefined) {
+      this.attributes.loginPolicyDescription = options.loginPolicyDescription;
+    }
+
     this.touch(actorId);
   }
 }

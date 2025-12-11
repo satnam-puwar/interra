@@ -25,6 +25,7 @@ describe('login-policy routes', () => {
     mockLoginPolicyService = {
       getLoginPolicy: vi.fn(),
       setLoginPolicy: vi.fn(),
+      updateLoginPolicy: vi.fn(),
     };
     mockAuthorizationService = {
       can: vi.fn().mockResolvedValue(true),
@@ -246,5 +247,215 @@ describe('login-policy routes', () => {
       },
     });
     expect(res.statusCode).toBe(500);
+  });
+
+  describe('PATCH /tenants/:tenantId/login-policy - Update login policy', () => {
+    const updateBody = {
+      maxFailedAttempts: 10,
+      lockConfiguration: {
+        duration: 60,
+        durationUnit: 'HOURS',
+      },
+      loginPolicyName: 'updated-policy-name',
+      loginPolicyDescription: 'Updated description',
+    };
+
+    it('returns 200 if updateLoginPolicy returns policy', async () => {
+      const mockPolicy = createMockPolicy({
+        maxFailedAttempts: 10,
+        lockConfiguration: {
+          duration: 60,
+          durationUnit: 'HOURS',
+        },
+        loginPolicyName: 'updated-policy-name',
+        loginPolicyDescription: 'Updated description',
+      });
+      mockLoginPolicyService.updateLoginPolicy.mockResolvedValue(mockPolicy);
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: updateBody,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      const body = JSON.parse(res.body);
+      expect(body.id).toBe(mockPolicy.id.attributes.value);
+      expect(body.attributes.maxFailedAttempts).toBe(10);
+      expect(body.attributes.lockConfiguration.duration).toBe(60);
+      expect(body.attributes.lockConfiguration.durationUnit).toBe('HOURS');
+      expect(body.attributes.loginPolicyName).toBe('updated-policy-name');
+      expect(body.attributes.loginPolicyDescription).toBe('Updated description');
+      expect(mockLoginPolicyService.updateLoginPolicy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          userId: actorId,
+          tenantId: tenantId,
+        }),
+        expect.objectContaining({
+          tenantId: tenantId,
+          maxFailedAttempts: 10,
+          lockConfiguration: {
+            duration: 60,
+            durationUnit: 'HOURS',
+          },
+          loginPolicyName: 'updated-policy-name',
+          loginPolicyDescription: 'Updated description',
+        }),
+      );
+    });
+
+    it('returns 200 if updateLoginPolicy called with only required fields', async () => {
+      const minimalUpdateBody = {
+        maxFailedAttempts: 7,
+        lockConfiguration: {
+          duration: 45,
+          durationUnit: 'MINUTES',
+        },
+      };
+      const mockPolicy = createMockPolicy({
+        maxFailedAttempts: 7,
+        lockConfiguration: {
+          duration: 45,
+          durationUnit: 'MINUTES',
+        },
+      });
+      mockLoginPolicyService.updateLoginPolicy.mockResolvedValue(mockPolicy);
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: minimalUpdateBody,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(mockLoginPolicyService.updateLoginPolicy).toHaveBeenCalledWith(
+        expect.any(Object),
+        expect.objectContaining({
+          tenantId: tenantId,
+          maxFailedAttempts: 7,
+          lockConfiguration: {
+            duration: 45,
+            durationUnit: 'MINUTES',
+          },
+        }),
+      );
+    });
+
+    it('returns 404 if updateLoginPolicy throws NotFoundError', async () => {
+      mockLoginPolicyService.updateLoginPolicy.mockRejectedValue(
+        new NotFoundError('No existing login policy found for tenant'),
+      );
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: updateBody,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(404);
+    });
+
+    it('returns 400 if updateLoginPolicy called with missing lockConfiguration', async () => {
+      const invalidBody = {
+        maxFailedAttempts: 5,
+      };
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: invalidBody,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 if updateLoginPolicy called with lockDuration less than minimum', async () => {
+      const invalidDuration = {
+        maxFailedAttempts: 5,
+        lockConfiguration: {
+          duration: 0,
+          durationUnit: 'MINUTES',
+        },
+      };
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: invalidDuration,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 400 if updateLoginPolicy called with maxFailedAttempts less than minimum', async () => {
+      const invalidAttempts = {
+        maxFailedAttempts: 2,
+        lockConfiguration: {
+          duration: 30,
+          durationUnit: 'MINUTES',
+        },
+      };
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: invalidAttempts,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(400);
+    });
+
+    it('returns 401 when principal is missing for updateLoginPolicy', async () => {
+      const local = buildServer({ skipPrincipal: true });
+      await local.ready();
+      try {
+        const res = await local.inject({
+          method: 'PATCH',
+          url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+          payload: updateBody,
+          headers: {
+            'content-type': 'application/json',
+            Authorization: 'Bearer test-token',
+          },
+        });
+        // tenantResolutionMiddleware throws UnauthorizedError when principal is missing
+        expect(res.statusCode).toBe(401);
+      } finally {
+        await local.close();
+      }
+    });
+
+    it('returns 500 if updateLoginPolicy throws an error', async () => {
+      mockLoginPolicyService.updateLoginPolicy.mockRejectedValue(new Error('Something went wrong'));
+      const res = await fastify.inject({
+        method: 'PATCH',
+        url: `/tenants/${tenantId.attributes.value}/login-policy/`,
+        payload: updateBody,
+        headers: {
+          'content-type': 'application/json',
+          'x-tenant-id': tenantId.attributes.value,
+          Authorization: 'Bearer test-token',
+        },
+      });
+      expect(res.statusCode).toBe(500);
+    });
   });
 });

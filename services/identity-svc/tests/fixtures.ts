@@ -439,6 +439,7 @@ export function createMockLoginPolicyService(): MockedObject<ILoginPolicyService
   return {
     getLoginPolicy: vi.fn(),
     setLoginPolicy: vi.fn(),
+    updateLoginPolicy: vi.fn(),
   };
 }
 

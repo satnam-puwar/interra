@@ -4,7 +4,7 @@ import type { IAuthorizationService } from '@intterra/authz';
 import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
-import { UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
+import { UnauthorizedError, UniqueConstraintViolationError, NotFoundError } from '@intterra/errors';
 import { TenantLoginPolicy, type TenantLoginPolicyAttributes } from '@domain/entities/tenant-login-policy';
 import { Tenant } from '@domain/entities/tenant';
 import type { ITenantRepository } from '@domain/interfaces/tenant-repo';
@@ -183,6 +183,191 @@ describe('LoginPolicyService', () => {
     });
   });
 
+  describe('updateLoginPolicy', () => {
+    const updatePayload = {
+      tenantId,
+      maxFailedAttempts: 10,
+      lockConfiguration: {
+        duration: 60,
+        durationUnit: 'HOURS' as const,
+      },
+      loginPolicyName: 'updated-policy-name',
+      loginPolicyDescription: 'Updated description',
+    };
+
+    it('updates existing login policy using pre-configured user action', async () => {
+      // Mock getLoginPolicy to return existing policy
+      const existingPolicy = TenantLoginPolicy.create(
+        {
+          tenantId,
+          maxFailedAttempts: 5,
+          lockConfiguration: {
+            duration: 30,
+            durationUnit: 'MINUTES',
+          },
+          loginPolicyName: 'old-policy-name',
+          loginPolicyDescription: 'Old description',
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: principal.userId,
+          updatedBy: principal.userId,
+        },
+      );
+      (repo.getLoginPolicy as any).mockResolvedValueOnce(existingPolicy);
+
+      // Mock save to return updated policy
+      const updatedPolicy = TenantLoginPolicy.create(
+        {
+          tenantId,
+          maxFailedAttempts: updatePayload.maxFailedAttempts,
+          lockConfiguration: updatePayload.lockConfiguration,
+          loginPolicyName: updatePayload.loginPolicyName,
+          loginPolicyDescription: updatePayload.loginPolicyDescription,
+        },
+        {
+          id: existingPolicy.id,
+          createdAt: existingPolicy.createdAt,
+          updatedAt: new Date(),
+          createdBy: existingPolicy.createdBy,
+          updatedBy: principal.userId,
+        },
+      );
+      (repo.save as any).mockResolvedValueOnce(updatedPolicy);
+
+      const result = await service.updateLoginPolicy(principal, updatePayload);
+
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'login-policy:update', expect.any(Object));
+      expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
+
+      // Should use pre-configured user action ID from config
+      expect(externalAuthRepository.updateFailedAuthConfig).toHaveBeenCalledWith({
+        tenantExternalAuthId: externalAuthId.attributes.value,
+        userActionId: 'pre-configured-action-id',
+        lockConfiguration: updatePayload.lockConfiguration,
+        maxFailedAttempts: updatePayload.maxFailedAttempts,
+      });
+
+      expect(repo.save).toHaveBeenCalled();
+      expect(result).toBeInstanceOf(TenantLoginPolicy);
+      expect(result.maxFailedAttempts).toBe(10);
+      expect(result.lockConfiguration.duration).toBe(60);
+      expect(result.lockConfiguration.durationUnit).toBe('HOURS');
+    });
+
+    it('updates policy with only required fields (optional fields undefined)', async () => {
+      const minimalPayload = {
+        tenantId,
+        maxFailedAttempts: 7,
+        lockConfiguration: {
+          duration: 45,
+          durationUnit: 'MINUTES' as const,
+        },
+      };
+
+      const existingPolicy = TenantLoginPolicy.create(
+        {
+          tenantId,
+          maxFailedAttempts: 5,
+          lockConfiguration: {
+            duration: 30,
+            durationUnit: 'MINUTES',
+          },
+          loginPolicyName: 'existing-policy',
+          loginPolicyDescription: 'Existing description',
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: principal.userId,
+          updatedBy: principal.userId,
+        },
+      );
+      (repo.getLoginPolicy as any).mockResolvedValueOnce(existingPolicy);
+
+      const updatedPolicy = TenantLoginPolicy.create(
+        {
+          tenantId,
+          maxFailedAttempts: minimalPayload.maxFailedAttempts,
+          lockConfiguration: minimalPayload.lockConfiguration,
+          loginPolicyName: existingPolicy.loginPolicyName, // Should keep existing
+          loginPolicyDescription: existingPolicy.loginPolicyDescription, // Should keep existing
+        },
+        {
+          id: existingPolicy.id,
+          createdAt: existingPolicy.createdAt,
+          updatedAt: new Date(),
+          createdBy: existingPolicy.createdBy,
+          updatedBy: principal.userId,
+        },
+      );
+      (repo.save as any).mockResolvedValueOnce(updatedPolicy);
+
+      const result = await service.updateLoginPolicy(principal, minimalPayload);
+
+      expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
+      expect(externalAuthRepository.updateFailedAuthConfig).toHaveBeenCalledWith({
+        tenantExternalAuthId: externalAuthId.attributes.value,
+        userActionId: 'pre-configured-action-id',
+        lockConfiguration: minimalPayload.lockConfiguration,
+        maxFailedAttempts: minimalPayload.maxFailedAttempts,
+      });
+      expect(result).toBeInstanceOf(TenantLoginPolicy);
+    });
+
+    it('throws NotFoundError when policy does not exist', async () => {
+      (repo.getLoginPolicy as any).mockResolvedValueOnce(null);
+
+      await expect(service.updateLoginPolicy(principal, updatePayload)).rejects.toBeInstanceOf(NotFoundError);
+      expect(authz.enforceOrThrow).toHaveBeenCalledWith(principal, 'login-policy:update', expect.any(Object));
+      expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
+      expect(repo.save).not.toHaveBeenCalled();
+      expect(externalAuthRepository.updateFailedAuthConfig).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundError when tenant external auth ID is missing', async () => {
+      const existingPolicy = TenantLoginPolicy.create(
+        {
+          tenantId,
+          maxFailedAttempts: 5,
+          lockConfiguration: {
+            duration: 30,
+            durationUnit: 'MINUTES',
+          },
+          loginPolicyName: 'existing-policy',
+        },
+        {
+          id: new UUID(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          createdBy: principal.userId,
+          updatedBy: principal.userId,
+        },
+      );
+      (repo.getLoginPolicy as any).mockResolvedValueOnce(existingPolicy);
+
+      // Mock tenant without externalAuthId
+      const tenantWithoutAuth = Tenant.create(
+        {
+          name: 'Test Tenant',
+          contactEmail: 'test@example.com',
+          externalAuthId: null,
+        },
+        actorId,
+        actorId,
+      );
+      (tenantRepository.getById as any).mockResolvedValueOnce(tenantWithoutAuth);
+
+      await expect(service.updateLoginPolicy(principal, updatePayload)).rejects.toBeInstanceOf(NotFoundError);
+      expect(repo.getLoginPolicy).toHaveBeenCalledWith(tenantId);
+      expect(externalAuthRepository.updateFailedAuthConfig).not.toHaveBeenCalled();
+      expect(repo.save).not.toHaveBeenCalled();
+    });
+  });
+
   describe('authorization failures', () => {
     it('getLoginPolicy throws if not authorized', async () => {
       (authz.enforceOrThrow as any).mockRejectedValueOnce(new UnauthorizedError('login-policy:get'));
@@ -191,6 +376,18 @@ describe('LoginPolicyService', () => {
     it('setLoginPolicy throws if not authorized', async () => {
       (authz.enforceOrThrow as any).mockRejectedValueOnce(new UnauthorizedError('login-policy:create'));
       await expect(service.setLoginPolicy(principal, payload)).rejects.toBeInstanceOf(UnauthorizedError);
+    });
+    it('updateLoginPolicy throws if not authorized', async () => {
+      (authz.enforceOrThrow as any).mockRejectedValueOnce(new UnauthorizedError('login-policy:update'));
+      const updatePayload = {
+        tenantId,
+        maxFailedAttempts: 10,
+        lockConfiguration: {
+          duration: 60,
+          durationUnit: 'HOURS' as const,
+        },
+      };
+      await expect(service.updateLoginPolicy(principal, updatePayload)).rejects.toBeInstanceOf(UnauthorizedError);
     });
   });
 });
