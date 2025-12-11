@@ -159,6 +159,10 @@ export const createIntegrationProfileResponseSchema = Type.Object({
   profile: integrationProfileSchema,
 });
 
+export const deleteIntegrationProfileResponseSchema = Type.Object({
+  success: Type.Boolean(),
+});
+
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
 export type TargetEntityType = Static<typeof targetEntityTypeEnum>;
 
