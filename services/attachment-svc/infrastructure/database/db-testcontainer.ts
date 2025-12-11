@@ -55,7 +55,6 @@ export async function setupDatabaseSnapshot() {
 
   // Check for success in logs
   if (logContent.includes('Successfully applied')) {
-    await pgContainer.snapshot();
     return { pgContainer, connectionConfig, network };
   }
 
