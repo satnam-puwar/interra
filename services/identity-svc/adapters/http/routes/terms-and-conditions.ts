@@ -66,8 +66,10 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     '/',
     {
       schema: {
+        summary: 'Upsert Terms & Conditions',
         description: 'Create or update (upsert) a Terms & Conditions record',
         tags: ['Terms & Conditions'],
+        security: [{ bearerAuth: [] }],
         params: tenantParamsSchema,
         body: upsertBodySchema,
         response: {
@@ -120,8 +122,10 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     '/',
     {
       schema: {
+        summary: 'Get latest Terms & Conditions',
         description: 'Get the latest Terms & Conditions for the specified tenant',
         tags: ['Terms & Conditions'],
+        security: [{ bearerAuth: [] }],
         params: tenantParamsSchema,
         querystring: getTermsQuerySchema,
         response: {
@@ -182,8 +186,10 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     '/:id/enable',
     {
       schema: {
+        summary: 'Enable Terms & Conditions',
         description: 'Enable specific Terms & Conditions by ID',
         tags: ['Terms & Conditions'],
+        security: [{ bearerAuth: [] }],
         params: tenantAndIdParamsSchema,
         response: {
           200: termsAndConditionsResponseSchema,
@@ -261,8 +267,10 @@ function termsAndConditionsRoutes(fastify: FastifyInstance): void {
     '/:id/disable',
     {
       schema: {
+        summary: 'Disable Terms & Conditions',
         description: 'Disable specific Terms & Conditions by ID',
         tags: ['Terms & Conditions'],
+        security: [{ bearerAuth: [] }],
         params: tenantAndIdParamsSchema,
         response: {
           200: termsAndConditionsResponseSchema,
