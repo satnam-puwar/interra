@@ -94,6 +94,8 @@ function createContainerStub(): IdentityServiceDIContainer {
     notificationService: createServiceStub('notificationService'),
     staffTenantRepo: createServiceStub('staffTenantRepo'),
     user2FaService: createServiceStub('user2FaService'),
+    loginPolicyService: createServiceStub('loginPolicyService'),
+    loginPolicyRepo: createServiceStub('loginPolicyRepo'),
     eventLogPublisher: createServiceStub('eventLogPublisher'),
     passwordValidationService: createServiceStub('passwordValidationService'),
   };
@@ -127,5 +129,6 @@ function createServiceConfigStub(): ServiceConfig {
       email: '',
       password: '',
     },
+    userActionId: 'stub-user-action-id',
   };
 }

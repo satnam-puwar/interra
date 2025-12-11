@@ -45,6 +45,8 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should use default port 3000 when PORT is not set', () => {
@@ -105,6 +107,8 @@ describe('Configuration', () => {
     describe('Database Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should parse PG_CONNECTION_STRING correctly', () => {
@@ -123,6 +127,8 @@ describe('Configuration', () => {
     describe('JWT Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should parse JWT_SECRET correctly', () => {
@@ -142,6 +148,8 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should default casbinIgnoreAuthorization to true when not set', () => {
@@ -183,6 +191,8 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should return empty array when ALLOWED_ORIGINS is not set', () => {
@@ -213,6 +223,8 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should use default logLevel of "info" when not set', () => {
@@ -249,6 +261,8 @@ describe('Configuration', () => {
       beforeEach(() => {
         vi.stubEnv('JWT_SECRET', 'test-secret');
         vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
       });
 
       it('should include OpenAPI configuration with overridden title and description', () => {
@@ -293,6 +307,8 @@ describe('Configuration', () => {
         vi.stubEnv('ALLOWED_ORIGINS', 'http://localhost:3000,https://example.com');
         vi.stubEnv('LOG_LEVEL', 'debug');
         vi.stubEnv('OPEN_API_INFO_VERSION', '2.5.0');
+        vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+        vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
 
         const config = loadEnvironment();
 
@@ -326,6 +342,8 @@ describe('Configuration', () => {
     beforeEach(() => {
       vi.stubEnv('JWT_SECRET', 'test-secret');
       vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+      vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+      vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
     });
 
     it('should return the same instance on multiple calls (singleton)', () => {
@@ -358,6 +376,8 @@ describe('Configuration', () => {
     beforeEach(() => {
       vi.stubEnv('JWT_SECRET', 'test-secret');
       vi.stubEnv('PG_CONNECTION_STRING', 'postgresql://localhost:5432/test');
+      vi.stubEnv('INCIDENT_SB_CONNECTION_STRING', 'test');
+      vi.stubEnv('INCIDENT_SB_TOPIC_NAME', 'test');
     });
 
     it('should clear the cached configuration', () => {

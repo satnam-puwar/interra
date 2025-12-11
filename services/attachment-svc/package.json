@@ -19,6 +19,7 @@
     "@fastify/multipart": "^9.3.0",
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
+    "@intterra/message-bus": "workspace:*",
     "@intterra/event-log": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",

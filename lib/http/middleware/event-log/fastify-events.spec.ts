@@ -1,28 +1,32 @@
-import type { Event, IEventLogPublisher } from '@intterra/event-log';
+import type { EventLog } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import type { MockedObject } from 'vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fastifyEventsPlugin from './fastify-events';
 import type { FastifyEventsPluginOptions } from './fastify-events.types';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 describe('fastifyEventsPlugin', () => {
   let fastify: FastifyInstance;
-  let mockPublisher: IEventLogPublisher;
-  let publishedEvents: Event<Record<string, unknown>>[];
+  let mockPublisher: MockedObject<IMessagePublisher>;
+  let publishedEvents: EventLog<Record<string, unknown>>[];
 
   beforeEach(() => {
     // Reset state
     publishedEvents = [];
 
-    // Create mock publisher
+    // Create mock publisher with explicit typing to satisfy generic constraints
     mockPublisher = {
-      publish: vi.fn(async (event: Event<Record<string, unknown>>) => {
-        publishedEvents.push(event);
-        return Promise.resolve({ success: true, event });
+      publish: vi.fn().mockImplementation(async <T extends Record<string, unknown>>(message: T) => {
+        publishedEvents.push(message as unknown as EventLog<Record<string, unknown>>);
+        return Promise.resolve({ success: true as const, message });
       }),
-      publishBatch: vi.fn(),
+      publishBatch: vi.fn().mockImplementation(async <T extends Record<string, unknown>>(messages: readonly T[]) => {
+        return Promise.resolve(messages.map(message => ({ success: true as const, message })));
+      }),
       close: vi.fn(),
-    };
+    } as MockedObject<IMessagePublisher>;
 
     // Create fresh Fastify instance
     fastify = Fastify({ logger: false });
@@ -591,7 +595,7 @@ describe('fastifyEventsPlugin', () => {
   describe('error handling', () => {
     it('should not break request when publishing fails by default', async () => {
       // Mock publisher that fails
-      const failingPublisher: IEventLogPublisher = {
+      const failingPublisher: IMessagePublisher = {
         publish: vi.fn(() => {
           throw new Error('Publishing failed');
         }),
@@ -630,7 +634,7 @@ describe('fastifyEventsPlugin', () => {
 
     it('should not break request when publishing fails and logPublishErrors is false', async () => {
       // Mock publisher that fails
-      const failingPublisher: IEventLogPublisher = {
+      const failingPublisher: IMessagePublisher = {
         publish: vi.fn(() => {
           throw new Error('Publishing failed');
         }),
@@ -670,7 +674,7 @@ describe('fastifyEventsPlugin', () => {
 
     it('should throw error when throwOnPublishError is true', async () => {
       // Mock publisher that fails
-      const failingPublisher: IEventLogPublisher = {
+      const failingPublisher: IMessagePublisher = {
         publish: vi.fn(() => {
           throw new Error('Publishing failed');
         }),

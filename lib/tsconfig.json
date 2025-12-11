@@ -7,6 +7,7 @@
     { "path": "./http/tsconfig.json" },
     { "path": "./mediator/tsconfig.json" },
     { "path": "./shared-domain/tsconfig.json" },
-    { "path": "./temporal-contracts/tsconfig.json" }
+    { "path": "./temporal-contracts/tsconfig.json" },
+    { "path": "./message-bus/tsconfig.json" }
   ]
 }
