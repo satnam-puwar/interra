@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createEventPublisherMiddleware, type EventPublisherMiddlewareOptions } from './event-publisher-middleware';
-import type { IEventLogPublisher } from '../..';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { createEventLoggingContext, type Ctx } from './context';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 describe('createEventPublisherMiddleware', () => {
-  let mockPublisher: IEventLogPublisher;
+  let mockPublisher: IMessagePublisher;
   let ctx: Ctx;
   const testKey = 'test.useCase' as const;
 

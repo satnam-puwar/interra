@@ -1,5 +1,6 @@
 import type { ValueObjectAttributes } from './value-object';
 import { ValueObject } from './value-object';
+import { BadValueError } from '@intterra/errors';
 
 export type Wkid = 4326 | 3857;
 
@@ -80,6 +81,43 @@ export class Coordinate extends ValueObject<CoordinateAttributes> {
    */
   toXY(): { x: number; y: number } {
     return { x: this.x, y: this.y };
+  }
+
+  /**
+   * Create a Coordinate from a WKT POINT string.
+   *
+   * Supports both:
+   * - "POINT(lon lat)"
+   * - "SRID=4326;POINT(lon lat)"
+   *
+   * @param pointWkt - WKT string representing a POINT
+   * @returns Coordinate instance with validated lat/lon
+   * @throws BadValueError if the WKT format is invalid or coordinates are invalid
+   */
+  static fromWkt(pointWkt: string): Coordinate {
+    const trimmed = pointWkt.trim();
+    const pointPart = trimmed.toUpperCase().startsWith('SRID=')
+      ? trimmed.substring(trimmed.toUpperCase().indexOf('POINT'))
+      : trimmed;
+
+    const match = /^POINT\(\s*([-+]?\d+(\.\d+)?)\s+([-+]?\d+(\.\d+)?)\s*\)$/i.exec(pointPart);
+    if (!match) {
+      throw new BadValueError('Invalid point WKT format. Expected POINT(lon lat) or SRID=4326;POINT(lon lat)');
+    }
+
+    const lon = Number(match[1]);
+    const lat = Number(match[3]);
+
+    try {
+      // Reuse constructor validation via assertLatLon
+      return new Coordinate({ wkid: 4326, coordinate: { lat, lon } });
+    } catch (error) {
+      // Convert constructor's Error to BadValueError for consistency
+      if (error instanceof Error) {
+        throw new BadValueError(`Invalid coordinates in point WKT: ${error.message}`);
+      }
+      throw error;
+    }
   }
 
   /**

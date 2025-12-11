@@ -170,6 +170,10 @@ export const listIntegrationProfilesResponseSchema = Type.Object({
   limit: Type.Number(),
 });
 
+export const deleteIntegrationProfileResponseSchema = Type.Object({
+  success: Type.Boolean(),
+});
+
 export type IntegrationProfileType = Static<typeof integrationProfileTypeEnum>;
 export type TargetEntityType = Static<typeof targetEntityTypeEnum>;
 

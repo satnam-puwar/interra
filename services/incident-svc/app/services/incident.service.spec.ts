@@ -17,6 +17,7 @@ import type {
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { BadValueError, NotFoundError } from '@intterra/errors';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 function createMockIncident(
   overrides: Partial<IncidentAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
@@ -130,6 +131,14 @@ function mockAuthzService(): MockedObject<IAuthorizationService> {
   };
 }
 
+function mockIncidentPublisher(): MockedObject<IMessagePublisher> {
+  return {
+    publish: vi.fn().mockResolvedValue(undefined),
+    publishBatch: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn(),
+  };
+}
+
 describe('IncidentService', () => {
   let incidentRepo: MockedObject<IIncidentRepository>;
   let countyRepo: MockedObject<ICountyRepository>;
@@ -141,6 +150,7 @@ describe('IncidentService', () => {
   let incidentStatusRepo: MockedObject<IIncidentStatusRepository>;
   let incidentTypeRepo: MockedObject<IIncidentTypeRepository>;
   let authzService: MockedObject<IAuthorizationService>;
+  let incidentPublisher: MockedObject<IMessagePublisher>;
   let service: IncidentService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');
@@ -165,6 +175,7 @@ describe('IncidentService', () => {
     resourceUrlRepo = mockResourceUrlRepo();
     incidentStatusRepo = mockIncidentStatusRepo();
     incidentTypeRepo = mockIncidentTypeRepo();
+    incidentPublisher = mockIncidentPublisher();
     service = new IncidentService(
       authzService,
       incidentRepo,
@@ -176,6 +187,7 @@ describe('IncidentService', () => {
       perimeterRepo,
       wildfireMetadataRepo,
       resourceUrlRepo,
+      incidentPublisher,
     );
   });
 
@@ -1719,6 +1731,111 @@ describe('IncidentService', () => {
       const [[savedIncident]] = incidentRepo.save.mock.calls;
       expect(savedIncident.attributes.name).toBe('Updated Name');
       expect(savedIncident.attributes.isPublic).toBe(true);
+    });
+
+    it('should auto-publish to Service Bus when isPublic changes from false to true', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: false,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      // Get existing incident (no longer needs second call for publishing)
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.save.mockResolvedValue(updatedIncident);
+      countyRepo.getByIncidentId.mockResolvedValue([]);
+      agencyRepo.getByIncidentId.mockResolvedValue([]);
+      commandTeamRepo.getById.mockResolvedValue(null);
+      wildfireMetadataRepo.getByIncidentId.mockResolvedValue(null);
+      perimeterRepo.getByIncidentId.mockResolvedValue([]);
+      incidentPublisher.publish.mockResolvedValue({ success: true, message: {} as any });
+
+      await service.updateIncident(testIncidentId, { isPublic: true }, validTenantId, principal);
+
+      expect(incidentPublisher.publish).toHaveBeenCalledTimes(1);
+      const [[publishedEvent]] = incidentPublisher.publish.mock.calls;
+      expect(publishedEvent.userId).toBe(validUserId.attributes.value);
+      expect(publishedEvent.tenantId).toBe(validTenantId.attributes.value);
+      expect(publishedEvent.eventType).toBe('incident.published');
+
+      // Type assertion for eventData
+      const eventData = publishedEvent.eventData as any;
+      expect(eventData.incident.id.attributes.value).toBe(testIncidentId.attributes.value);
+      expect(eventData.incident.attributes.isPublic).toBe(true);
+      expect(eventData.eventType).toBe('CREATED');
+      expect(eventData.publishedAt).toEqual(expect.any(Number));
+      expect(eventData.counties).toEqual([]);
+      expect(eventData.agencies).toEqual([]);
+      expect(eventData.perimeters).toEqual([]);
+    });
+
+    it('should not publish when isPublic remains false', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: false,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: false,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.save.mockResolvedValue(updatedIncident);
+
+      await service.updateIncident(testIncidentId, { name: 'Updated Name' }, validTenantId, principal);
+
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('should not publish when isPublic remains true', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.save.mockResolvedValue(updatedIncident);
+
+      await service.updateIncident(testIncidentId, { name: 'Updated Name' }, validTenantId, principal);
+
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
+    });
+
+    it('should not publish when isPublic changes from true to false', async () => {
+      const existingIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: true,
+      });
+
+      const updatedIncident = createMockIncident({
+        id: testIncidentId,
+        tenantId: validTenantId,
+        isPublic: false,
+      });
+
+      incidentRepo.getById.mockResolvedValue(existingIncident);
+      incidentRepo.save.mockResolvedValue(updatedIncident);
+
+      await service.updateIncident(testIncidentId, { isPublic: false }, validTenantId, principal);
+
+      expect(incidentPublisher.publish).not.toHaveBeenCalled();
     });
   });
 
