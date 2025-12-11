@@ -1,0 +1,21 @@
+{
+  "name": "@intterra/message-bus",
+  "version": "1.0.0",
+  "description": "Intterra Message Bus package for interacting with message buses",
+  "type": "module",
+  "main": "index.ts",
+  "dependencies": {
+    "@azure/service-bus": "^7.9.5"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest watch",
+    "test:coverage": "vitest run --coverage"
+  },
+  "keywords": [
+    "azure-service-bus",
+    "message-bus"
+  ],
+  "author": "",
+  "license": "ISC"
+}

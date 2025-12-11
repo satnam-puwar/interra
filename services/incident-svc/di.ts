@@ -55,8 +55,9 @@ import {
   buildNoOptAuthorizationManagementService,
 } from '@intterra/authz';
 import type { IAuthorizationManagementService, IAuthorizationService } from '@intterra/authz';
-import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import { getEventLogClientConfig } from '@intterra/event-log';
 import type { ServiceConfig } from 'config';
+import { AzureServiceBusMessagePublisher, type IMessagePublisher } from '@intterra/message-bus';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -80,7 +81,8 @@ export interface IncidentServiceDIContainer {
   perimeterRepository: IPerimeterRepository;
   wildfireMetadataRepository: IWildfireMetadataRepository;
   resourceUrlRepository: IResourceUrlRepository;
-  eventPublisher: IEventLogPublisher;
+  eventPublisher: IMessagePublisher;
+  incidentPublisher: IMessagePublisher;
 }
 
 // Create and configure the DI container
@@ -159,6 +161,9 @@ export async function createIncidentServiceContainer({
   const agencyService = new AgencyService(authorizationService, agencyRepository);
   const causeOfFireService = new CauseOfFireService(authorizationService, causeOfFireRepository);
   const countyService = new CountyService(authorizationService, countyRepository);
+  // Initialize incident publisher for public incidents
+  const incidentPublisher = AzureServiceBusMessagePublisher.create(config.incidentServiceBus);
+
   const incidentService = new IncidentService(
     authorizationService,
     incidentRepository,
@@ -170,10 +175,11 @@ export async function createIncidentServiceContainer({
     perimeterRepository,
     wildfireMetadataRepository,
     resourceUrlRepository,
+    incidentPublisher,
   );
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventPublisher = await createEventLogPublisher(eventPublisherConfig);
+  const eventPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
 
   return {
     authorizationService,
@@ -196,5 +202,6 @@ export async function createIncidentServiceContainer({
     wildfireMetadataRepository,
     resourceUrlRepository,
     eventPublisher,
+    incidentPublisher,
   };
 }

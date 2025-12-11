@@ -10,8 +10,9 @@ import type {
   Oauth2CreateResponse,
 } from '@domain/interfaces';
 import { ConfigurationError, ForbiddenError, NotFoundError } from '@intterra/errors';
-import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+import { logEvent } from '@intterra/event-log';
 import type { AppTokenPayloadDTO } from '@intterra/http';
+import type { IMessagePublisher } from '@intterra/message-bus';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import jwt from 'jsonwebtoken';
 import { SERVICE_NAME } from 'service-name';
@@ -28,9 +29,9 @@ export class ExternalAuthUserService implements IOauth2Service {
   private readonly authRepo: IOauth2Repository;
   private readonly userRepo: IUserRepository;
   private readonly jwtSecret: string;
-  private readonly eventLogPublisher: IEventLogPublisher;
+  private readonly eventLogPublisher: IMessagePublisher;
 
-  constructor(authRepo: IOauth2Repository, userRepo: IUserRepository, eventLogPublisher: IEventLogPublisher) {
+  constructor(authRepo: IOauth2Repository, userRepo: IUserRepository, eventLogPublisher: IMessagePublisher) {
     this.authRepo = authRepo;
     this.userRepo = userRepo;
     this.eventLogPublisher = eventLogPublisher;

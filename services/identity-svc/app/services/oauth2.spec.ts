@@ -17,7 +17,7 @@ import { UUID } from '@intterra/shared-domain/value-objects';
 import { ConfigurationError, NotFoundError, ForbiddenError } from '@intterra/errors';
 import jwt from 'jsonwebtoken';
 import { createMockEventLogPublisher, createMockOauth2Repository, createMockUserRepository } from 'tests/fixtures';
-import type { IEventLogPublisher } from '@intterra/event-log';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 const MOCK_JWT_SECRET = 'test-jwt-secret';
 const MOCK_AUTH_USER_ID = '123e4567-e89b-12d3-a456-426614174000';
@@ -60,7 +60,7 @@ const mockedJwt = vi.mocked(jwt);
 describe('ExternalAuthUserService', () => {
   let oauth2Repo: MockedObject<IOauth2Repository>;
   let userRepo: MockedObject<IUserRepository>;
-  let eventLogPublisher: MockedObject<IEventLogPublisher>;
+  let eventLogPublisher: MockedObject<IMessagePublisher>;
   let service: ExternalAuthUserService;
   beforeEach(() => {
     vi.clearAllMocks();

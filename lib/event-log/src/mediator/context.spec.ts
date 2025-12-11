@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EventContext } from '../event';
+import type { EventContext } from '../event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { createEventLoggingContext, type Ctx } from './context';
 import { createConsoleLoggingContext } from '@intterra/mediator';

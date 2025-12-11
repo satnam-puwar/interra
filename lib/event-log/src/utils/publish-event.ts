@@ -1,5 +1,5 @@
-import { buildEvent, type EventContext } from '../event';
-import type { IEventLogPublisher } from '../publisher.interface';
+import type { IMessagePublisher } from '@intterra/message-bus';
+import { buildEvent, type EventContext } from '../event-log';
 import pino from 'pino';
 
 /**
@@ -12,7 +12,7 @@ import pino from 'pino';
  * @property eventData - The data payload associated with the event.
  */
 export interface PublisherOptions<TData extends Record<string, unknown>> {
-  publisher: IEventLogPublisher;
+  publisher: IMessagePublisher;
   ctx: EventContext;
   eventType: string;
   eventData: TData;

@@ -1,5 +1,5 @@
+import type { IMessagePublisher } from '@intterra/message-bus';
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { IEventLogPublisher } from '@intterra/event-log';
 
 /**
  * Event stage types for documenting when events should be published
@@ -67,7 +67,7 @@ export interface FastifyEventsPluginOptions {
   /**
    * Event log publisher instance for publishing events
    */
-  publisher: IEventLogPublisher;
+  publisher: IMessagePublisher;
 
   /**
    * Service name to use for all events (e.g., 'identity-svc', 'incident-svc')

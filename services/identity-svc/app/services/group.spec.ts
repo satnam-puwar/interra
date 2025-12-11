@@ -6,7 +6,6 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { IUserRepository } from '@domain/interfaces/user-repo';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
 import { NotFoundError, UnauthorizedError, UniqueConstraintViolationError } from '@intterra/errors';
-import type { IEventLogPublisher } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import {
   createMockAuthorizationService,
@@ -18,6 +17,7 @@ import {
 import type { MockedObject } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GroupService } from './group';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 function createMockGroup(
   overrides: Partial<GroupAttributes & { id?: UUID; createdBy?: UUID; updatedBy?: UUID }> = {},
@@ -56,7 +56,7 @@ describe('GroupService', () => {
   let authService: MockedObject<IAuthorizationService>;
   let userRepo: MockedObject<IUserRepository>;
   let roleRepo: MockedObject<IRoleRepository>;
-  let eventLogPublisher: MockedObject<IEventLogPublisher>;
+  let eventLogPublisher: MockedObject<IMessagePublisher>;
   let service: IGroupService;
 
   const validTenantId = new UUID('550e8400-e29b-41d4-a716-446655440001');

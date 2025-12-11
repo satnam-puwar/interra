@@ -7,8 +7,9 @@ import type { GroupMembersDTO } from '../dtos/group';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { SERVICE_NAME } from 'service-name';
 import type { IUserRepository } from '@domain/interfaces';
-import { type IEventLogPublisher, logEvent } from '@intterra/event-log';
+import { logEvent } from '@intterra/event-log';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 type GroupCreatedEvent = {
   groupId: string;
@@ -26,7 +27,7 @@ export class GroupService implements IGroupService {
     private readonly groupRepo: IGroupRepository,
     private readonly userRepo: IUserRepository,
     private readonly roleRepo: IRoleRepository,
-    private readonly eventLogPublisher: IEventLogPublisher,
+    private readonly eventLogPublisher: IMessagePublisher,
   ) {}
 
   async createGroup(payload: GroupPayload, principal: Principal): Promise<Group> {

@@ -20,6 +20,7 @@
     "@intterra/authz": "workspace:*",
     "@intterra/errors": "workspace:*",
     "@intterra/event-log": "workspace:*",
+    "@intterra/message-bus": "workspace:*",
     "@intterra/http": "workspace:*",
     "@intterra/mediator": "workspace:*",
     "@intterra/shared-domain": "workspace:*",

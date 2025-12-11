@@ -1307,7 +1307,7 @@ export class CreateAttachment {
 
 // ❌ WRONG - Manual publishing (legacy pattern)
 export class CreateAttachment {
-  constructor(private eventPublisher: IEventLogPublisher) {} // ❌ AVOID
+  constructor(private eventPublisher: IMessagePublisher) {} // ❌ AVOID
 
   handle = async (ctx, request) => {
     const attachment = await this.deps.attachmentRepository.create(request);
