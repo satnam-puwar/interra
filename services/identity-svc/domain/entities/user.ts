@@ -108,8 +108,8 @@ export class User extends Entity<UserAttributes> {
       this.validatePhoneNumber(attributes.phoneNumber);
     }
 
-    const firstNameTrim = attributes.firstName != null ? attributes.firstName.trim() : '';
-    const lastNameTrim = attributes.lastName != null ? attributes.lastName.trim() : '';
+    const firstNameTrim = attributes.firstName.trim();
+    const lastNameTrim = attributes.lastName.trim();
 
     if (firstNameTrim.length === 0) {
       throw new BadValueError('First name cannot be empty');
@@ -119,28 +119,9 @@ export class User extends Entity<UserAttributes> {
       throw new BadValueError('Last name cannot be empty');
     }
 
-    // Enforce sensible length limits from API schema
-    if (firstNameTrim.length > 100) {
-      throw new BadValueError('First name is too long');
-    }
-
-    if (lastNameTrim.length > 100) {
-      throw new BadValueError('Last name is too long');
-    }
-
-    const usernameTrim = attributes.username != null ? attributes.username.trim() : '';
+    const usernameTrim = attributes.username.trim();
     if (usernameTrim.length === 0) {
       throw new BadValueError('Username cannot be empty');
-    }
-    // Enforce username length and character rules to match HTTP schema
-    if (usernameTrim.length < 3) {
-      throw new BadValueError('Username is too short');
-    }
-    if (usernameTrim.length > 50) {
-      throw new BadValueError('Username is too long');
-    }
-    if (/\s/.test(usernameTrim)) {
-      throw new BadValueError('Username cannot contain whitespace');
     }
 
     const user = new User(
