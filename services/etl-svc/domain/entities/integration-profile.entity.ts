@@ -4,14 +4,23 @@ import { BadValueError } from '@intterra/errors';
 import { Value } from '@sinclair/typebox/value';
 import {
   databaseConfigSchema,
+  webServiceConfigSchema,
+  esriConfigSchema,
   fileLocationConfigSchema,
   type DatabaseConfig,
   type WebServiceConfig,
   type ESRIConfig,
   type FileLocationConfig,
 } from '@domain/schemas/data-source.schemas';
-import type { ScheduleConfig } from '@domain/schemas/configuration.schemas';
+import {
+  intervalScheduleConfigSchema,
+  specificTimeScheduleConfigSchema,
+  oneTimeScheduleConfigSchema,
+  type ScheduleConfig,
+  type ScheduleType,
+} from '@domain/schemas/schedule.schemas';
 import type { FieldMappingsConfig } from '@domain/schemas/field-mapping.schemas';
+import type { DataSourceType } from '@domain/schemas/data-source.schemas';
 
 export const INTEGRATION_PROFILE_TYPES = ['cloud_pull'] as const;
 export type IntegrationProfileType = (typeof INTEGRATION_PROFILE_TYPES)[number];
@@ -19,40 +28,35 @@ export type IntegrationProfileType = (typeof INTEGRATION_PROFILE_TYPES)[number];
 export const TARGET_ENTITY_TYPES = ['incident'] as const;
 export type TargetEntityType = (typeof TARGET_ENTITY_TYPES)[number];
 
-export const DATA_SOURCE_TYPES = ['database', 'web_service', 'esri_service', 'file_location'] as const;
-export type DataSourceType = (typeof DATA_SOURCE_TYPES)[number];
-
-export const SCHEDULE_TYPES = ['interval', 'specific_time', 'one_time'] as const;
-export type ScheduleType = (typeof SCHEDULE_TYPES)[number];
-
 // Re-export types from schemas for backward compatibility
+export type { DataSourceType, ScheduleType };
 export type { DatabaseConfig, WebServiceConfig, ESRIConfig, FileLocationConfig, ScheduleConfig };
 
 // Union type for any data source config
 export type DataSourceConfig = DatabaseConfig | WebServiceConfig | ESRIConfig | FileLocationConfig;
 
 // Discriminated union for data source configuration
-type DatabaseDataSource = {
+export type DatabaseDataSource = {
   dataSourceType: 'database';
   dataSourceConfig: DatabaseConfig;
 };
 
-type WebServiceDataSource = {
+export type WebServiceDataSource = {
   dataSourceType: 'web_service';
   dataSourceConfig: WebServiceConfig;
 };
 
-type ESRIDataSource = {
+export type ESRIDataSource = {
   dataSourceType: 'esri_service';
   dataSourceConfig: ESRIConfig;
 };
 
-type FileLocationDataSource = {
+export type FileLocationDataSource = {
   dataSourceType: 'file_location';
   dataSourceConfig: FileLocationConfig;
 };
 
-type NoDataSource = {
+export type NoDataSource = {
   dataSourceType?: undefined;
   dataSourceConfig?: undefined;
 };
@@ -63,6 +67,12 @@ export type DataSourceUnion =
   | ESRIDataSource
   | FileLocationDataSource
   | NoDataSource;
+
+/**
+ * Input type for data source updates.
+ * Uses the same discriminated union types - ensures type safety without casting.
+ */
+export type DataSourceInput = DatabaseDataSource | WebServiceDataSource | ESRIDataSource | FileLocationDataSource;
 
 // Discriminated union for schedule configuration
 type IntervalSchedule = {
@@ -105,39 +115,66 @@ interface IntegrationProfileBaseAttributes {
 // Combine base attributes with discriminated unions
 export type IntegrationProfileAttributes = IntegrationProfileBaseAttributes & DataSourceUnion & ScheduleUnion;
 
+/**
+ * Input type for creating integration profiles.
+ * Uses flat dataSourceType + dataSourceConfig fields matching the entity/DB structure.
+ * Both fields are optional to support profiles without data source configured.
+ */
+export interface IntegrationProfileCreateInput {
+  tenantId: UUID;
+  type: IntegrationProfileType;
+  isActive?: boolean | undefined;
+  targetEntityType?: TargetEntityType | undefined;
+  profileName?: string | undefined;
+  dataSourceType?: DataSourceType | undefined;
+  dataSourceConfig?: DataSourceConfig | undefined;
+  scheduleType?: ScheduleType | undefined;
+  scheduleConfig?: ScheduleConfig | undefined;
+  fieldMappings?: FieldMappingsConfig | undefined;
+  // These are typically set via entity methods but needed for repository reconstruction
+  workflowId?: string | undefined;
+  scheduleId?: string | undefined;
+}
+
 export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
-  static create(attributes: IntegrationProfileAttributes, entityMetadata: EntityMetadata): IntegrationProfile {
-    // Validate data source configuration if provided
-    if (attributes.dataSourceType !== undefined) {
-      IntegrationProfile.validateDataSourceConfig(attributes.dataSourceType, attributes.dataSourceConfig);
+  /**
+   * Create an integration profile.
+   * Validates data source configuration matches the type.
+   */
+  static create(input: IntegrationProfileCreateInput, entityMetadata: EntityMetadata): IntegrationProfile {
+    // Build base attributes
+    const baseAttributes: IntegrationProfileBaseAttributes = {
+      tenantId: input.tenantId,
+      type: input.type,
+      isActive: input.isActive ?? false,
+      targetEntityType: input.targetEntityType,
+      profileName: input.profileName,
+      fieldMappings: input.fieldMappings,
+      workflowId: input.workflowId,
+      scheduleId: input.scheduleId,
+    };
+
+    // Build schedule union and validate if both are provided
+    let scheduleUnion: ScheduleUnion = {};
+    if (input.scheduleType !== undefined || input.scheduleConfig !== undefined) {
+      // Ensure both are provided together
+      if (input.scheduleType === undefined || input.scheduleConfig === undefined) {
+        throw new BadValueError('Both scheduleType and scheduleConfig must be provided together');
+      }
+      IntegrationProfile.validateScheduleConfig(input.scheduleType, input.scheduleConfig);
+      scheduleUnion = { scheduleType: input.scheduleType, scheduleConfig: input.scheduleConfig };
     }
+
+    // Validate data source configuration
+    const dataSourceUnion = IntegrationProfile.validateAndBuildDataSource(input.dataSourceType, input.dataSourceConfig);
+
+    const attributes: IntegrationProfileAttributes = {
+      ...baseAttributes,
+      ...scheduleUnion,
+      ...dataSourceUnion,
+    };
 
     return new IntegrationProfile(attributes, entityMetadata);
-  }
-
-  /**
-   * Validate data source configuration using TypeBox schemas.
-   * Throws BadValueError if validation fails.
-   */
-  private static validateDataSourceConfig(dataSourceType: DataSourceType, dataSourceConfig: DataSourceConfig): void {
-    switch (dataSourceType) {
-      case 'database':
-        if (!Value.Check(databaseConfigSchema, dataSourceConfig)) {
-          const errors = [...Value.Errors(databaseConfigSchema, dataSourceConfig)];
-          throw new BadValueError(`Invalid Database configuration: ${errors.map(e => e.message).join(', ')}`);
-        }
-        break;
-      case 'file_location':
-        if (!Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
-          const errors = [...Value.Errors(fileLocationConfigSchema, dataSourceConfig)];
-          throw new BadValueError(`Invalid File Location configuration: ${errors.map(e => e.message).join(', ')}`);
-        }
-        break;
-      case 'web_service':
-      case 'esri_service':
-        // TypeBox validation happens at HTTP layer for these types
-        break;
-    }
   }
 
   activate(userId: UUID): void {
@@ -147,6 +184,21 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
 
   deactivate(userId: UUID): void {
     this.attributes.isActive = false;
+    this.touch(userId);
+  }
+
+  updateType(type: IntegrationProfileType, userId: UUID): void {
+    this.attributes.type = type;
+    this.touch(userId);
+  }
+
+  updateTargetEntityType(targetEntityType: TargetEntityType | undefined, userId: UUID): void {
+    this.attributes.targetEntityType = targetEntityType;
+    this.touch(userId);
+  }
+
+  updateProfileName(profileName: string | undefined, userId: UUID): void {
+    this.attributes.profileName = profileName;
     this.touch(userId);
   }
 
@@ -160,8 +212,12 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
+  /**
+   * Update schedule configuration.
+   * Validates that the config matches the type using TypeBox schemas.
+   */
   updateSchedule(scheduleType: ScheduleType, scheduleConfig: ScheduleConfig, userId: UUID): void {
-    // Use type assertion to update the discriminated union
+    IntegrationProfile.validateScheduleConfig(scheduleType, scheduleConfig);
     this.attributes.scheduleType = scheduleType;
     this.attributes.scheduleConfig = scheduleConfig;
     this.touch(userId);
@@ -172,18 +228,114 @@ export class IntegrationProfile extends Entity<IntegrationProfileAttributes> {
     this.touch(userId);
   }
 
-  updateDataSource(dataSource: Exclude<DataSourceUnion, NoDataSource>, userId: UUID): void {
-    // Validate configuration using TypeBox schemas
-    IntegrationProfile.validateDataSourceConfig(dataSource.dataSourceType, dataSource.dataSourceConfig);
+  /**
+   * Validate that scheduleConfig matches scheduleType.
+   * Throws BadValueError if validation fails.
+   */
+  private static validateScheduleConfig(scheduleType: ScheduleType, scheduleConfig: ScheduleConfig): void {
+    switch (scheduleType) {
+      case 'interval':
+        if (!Value.Check(intervalScheduleConfigSchema, scheduleConfig)) {
+          throw new BadValueError(
+            `Invalid interval schedule configuration: ${[...Value.Errors(intervalScheduleConfigSchema, scheduleConfig)]
+              .map(e => e.message)
+              .join(', ')}`,
+          );
+        }
+        break;
+      case 'specific_time':
+        if (!Value.Check(specificTimeScheduleConfigSchema, scheduleConfig)) {
+          throw new BadValueError(
+            `Invalid specific_time schedule configuration: ${[
+              ...Value.Errors(specificTimeScheduleConfigSchema, scheduleConfig),
+            ]
+              .map(e => e.message)
+              .join(', ')}`,
+          );
+        }
+        break;
+      case 'one_time':
+        if (!Value.Check(oneTimeScheduleConfigSchema, scheduleConfig)) {
+          throw new BadValueError(
+            `Invalid one_time schedule configuration: ${[...Value.Errors(oneTimeScheduleConfigSchema, scheduleConfig)]
+              .map(e => e.message)
+              .join(', ')}`,
+          );
+        }
+        break;
+    }
+  }
 
-    // Update the discriminated union fields
-    this.attributes.dataSourceType = dataSource.dataSourceType;
-    this.attributes.dataSourceConfig = dataSource.dataSourceConfig;
+  /**
+   * Validate that dataSourceConfig matches dataSourceType
+   */
+  private static validateAndBuildDataSource(
+    dataSourceType: DataSourceType | undefined,
+    dataSourceConfig: DataSourceConfig | undefined,
+  ): DataSourceUnion {
+    // If both are undefined, return empty data source
+    if (dataSourceType === undefined && dataSourceConfig === undefined) {
+      return {};
+    }
+
+    // If only one is provided, that's an error
+    if (dataSourceType === undefined || dataSourceConfig === undefined) {
+      throw new BadValueError('Both dataSourceType and dataSourceConfig must be provided together');
+    }
+
+    switch (dataSourceType) {
+      case 'database':
+        if (Value.Check(databaseConfigSchema, dataSourceConfig)) {
+          return { dataSourceType, dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid database configuration: ${[...Value.Errors(databaseConfigSchema, dataSourceConfig)]
+            .map(e => e.message)
+            .join(', ')}`,
+        );
+      case 'web_service':
+        if (Value.Check(webServiceConfigSchema, dataSourceConfig)) {
+          return { dataSourceType, dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid web service configuration: ${[...Value.Errors(webServiceConfigSchema, dataSourceConfig)]
+            .map(e => e.message)
+            .join(', ')}`,
+        );
+      case 'esri_service':
+        if (Value.Check(esriConfigSchema, dataSourceConfig)) {
+          return { dataSourceType, dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid ESRI service configuration: ${[...Value.Errors(esriConfigSchema, dataSourceConfig)]
+            .map(e => e.message)
+            .join(', ')}`,
+        );
+      case 'file_location':
+        if (Value.Check(fileLocationConfigSchema, dataSourceConfig)) {
+          return { dataSourceType, dataSourceConfig };
+        }
+        throw new BadValueError(
+          `Invalid file location configuration: ${[...Value.Errors(fileLocationConfigSchema, dataSourceConfig)]
+            .map(e => e.message)
+            .join(', ')}`,
+        );
+    }
+  }
+
+  /**
+   * Update data source configuration.
+   * Validates that the config matches the type using TypeBox schemas.
+   */
+  updateDataSource(dataSourceType: DataSourceType, dataSourceConfig: DataSourceConfig, userId: UUID): void {
+    const validated = IntegrationProfile.validateAndBuildDataSource(dataSourceType, dataSourceConfig);
+    this.attributes.dataSourceType = validated.dataSourceType;
+    this.attributes.dataSourceConfig = validated.dataSourceConfig;
     this.touch(userId);
   }
 
   /**
-   * Generate workflow config input for Temporal job based on this profile
+   * Generate workflow config input for Scheduler job based on this profile
    */
   getWorkflowConfig(): Record<string, unknown> {
     // Validate data source type is set

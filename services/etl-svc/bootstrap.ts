@@ -26,6 +26,10 @@ import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
 import { AzureServiceBusMessagePublisher, type IMessagePublisher } from '@intterra/message-bus';
+import { createTypeBoxValidators } from '@src/validation/create-typebox-validators';
+
+// Register TypeBox format validators for Value.Check() to work with format validations
+createTypeBoxValidators();
 
 export type ETLServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
