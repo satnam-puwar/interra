@@ -32,4 +32,7 @@ export interface IGroupRepository {
   validateUsersExistAndBelongToTenant(userIds: UUID[], tenantId: UUID): Promise<string[] | boolean>;
   isUserMemberOfGroup(groupId: UUID, userId: UUID): Promise<boolean>;
   removeUserFromGroup(groupId: UUID, userId: UUID): Promise<void>;
+
+  // Batch operations for bulk user creation
+  getByNames(names: string[], tenantId: UUID): Promise<Group[]>;
 }
