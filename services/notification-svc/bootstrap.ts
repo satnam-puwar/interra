@@ -7,13 +7,7 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import {
-  createEventLogPublisher,
-  createEventPublisherMiddleware,
-  getEventLogClientConfig,
-  type Ctx,
-  type IEventLogPublisher,
-} from '@intterra/event-log';
+import { createEventPublisherMiddleware, getEventLogClientConfig, type Ctx } from '@intterra/event-log';
 import { Mediator, createLoggingMiddleware, createTimingMiddleware } from '@intterra/mediator';
 import type { ServiceConfig } from '@src/config';
 import type { NotificationDatabase } from '@infrastructure/database/database';
@@ -22,11 +16,12 @@ import { CamelCasePlugin, Kysely, PostgresDialect, sql } from 'kysely';
 import pg from 'pg';
 import type { BaseLogger } from 'pino';
 import { runtimeUseCases, type Deps as UseCaseDeps, type UseCaseKey, type UseCaseMap } from './features/use-cases';
+import { AzureServiceBusMessagePublisher, type IMessagePublisher } from '@intterra/message-bus';
 
 /** Concrete mediator type for this service. */
 export type NotificationServiceMediator = Mediator<Ctx, UseCaseKey, UseCaseMap>;
 
-export type Deps = UseCaseDeps & { eventLogPublisher: IEventLogPublisher };
+export type Deps = UseCaseDeps & { eventLogPublisher: IMessagePublisher };
 
 /** Build and return the mediator instance for this service. */
 export function buildMediator(deps: Deps): NotificationServiceMediator {
@@ -83,7 +78,7 @@ export async function createNotificationServiceContainer({
 
   // Create event publisher
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
 
   // Create database service
   const dbService = new PgDatabaseService(db);

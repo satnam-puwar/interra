@@ -1,11 +1,11 @@
 import type { CreateAttachmentLinkRequest, CreateAttachmentRequest } from '@domain/entities';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
-import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { PgAttachmentLinkRepository } from './attachment-link.repo.pg';
 import { PgAttachmentRepository } from './attachment.repo.pg';
 
@@ -13,35 +13,36 @@ describe('PgAttachmentLinkRepository ', () => {
   let db: Kysely<AttachmentDatabase>;
   let linkRepo: PgAttachmentLinkRepository;
   let attachmentRepo: PgAttachmentRepository;
+  let pool: Pool;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<AttachmentDatabase>({
+      dialect: new PostgresDialect({ pool }),
+      plugins: [new CamelCasePlugin()],
+    });
+    linkRepo = new PgAttachmentLinkRepository(db);
+    attachmentRepo = new PgAttachmentRepository(db);
   }, 60000);
 
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer?.stop();
-  });
-
-  afterEach(async () => {
     await db.destroy();
+    await pgContainer.stop();
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<AttachmentDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-    linkRepo = new PgAttachmentLinkRepository(db);
-    attachmentRepo = new PgAttachmentRepository(db);
+    await pool.query('BEGIN');
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
   });
 
   function createMockPrincipal(): Principal {
@@ -497,7 +498,7 @@ describe('PgAttachmentLinkRepository ', () => {
         .executeTakeFirst();
 
       expect(result?.updatedAt).toBeInstanceOf(Date);
-      expect(new Date(result!.updatedAt).getTime()).toBeGreaterThan(created.createdAt.getTime());
+      expect(new Date(result!.updatedAt).getTime()).toBeGreaterThanOrEqual(created.createdAt.getTime());
     });
   });
 

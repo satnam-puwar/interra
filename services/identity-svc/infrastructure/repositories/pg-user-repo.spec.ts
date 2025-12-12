@@ -17,6 +17,11 @@ const authId = new UUID();
 const tenantId = new UUID();
 const moduleId = new UUID();
 
+let db: Kysely<IdentityDatabase>;
+let userRepo: PgUserRepo;
+let pool: Pool;
+let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const baseAttributes = {
     authId: authId,
@@ -68,82 +73,77 @@ function createMockGroup(overrides = {}): Group {
   );
 }
 
+async function seedBaseData(): Promise<void> {
+  // Create tenant
+  await db
+    .insertInto('identity.tenants')
+    .values({
+      id: tenantId.attributes.value,
+      name: 'Test Tenant',
+      contactEmail: 'tenant@example.com',
+      contactNumber: null,
+      address: null,
+      externalAuthId: new UUID().attributes.value,
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+
+  // Create module
+  await db
+    .insertInto('identity.modules')
+    .values({
+      id: moduleId.attributes.value,
+      name: 'Test Module',
+      description: 'Test Module Description',
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+
+  // Create tenant-module relationship
+  await db
+    .insertInto('identity.tenant_modules')
+    .values({
+      tenantId: tenantId.attributes.value,
+      moduleId: moduleId.attributes.value,
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+}
+
+beforeAll(async () => {
+  const snapshot = await setupDatabaseSnapshot();
+  ({ pgContainer } = snapshot);
+  pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+  db = new Kysely<IdentityDatabase>({
+    dialect: new PostgresDialect({
+      pool,
+    }),
+    plugins: [new CamelCasePlugin()],
+  });
+  userRepo = new PgUserRepo(db);
+}, 60000);
+
+afterAll(async () => {
+  await db.destroy();
+  await pgContainer.stop();
+});
+
+beforeEach(async () => {
+  await pool.query('BEGIN');
+  await seedBaseData();
+});
+
+afterEach(async () => {
+  await pool.query('ROLLBACK');
+});
+
 describe('PgUserRepo', () => {
-  let db: Kysely<IdentityDatabase>;
-  let userRepo: PgUserRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
-
-  beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
-    ({ pgContainer } = snapshot);
-  }, 60000);
-
-  afterAll(async () => {
-    await pgContainer?.stop();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-    userRepo = new PgUserRepo(db);
-
-    // Setup test data
-    await setupTestData();
-  });
-
-  async function setupTestData(): Promise<void> {
-    // Create tenant
-    await db
-      .insertInto('identity.tenants')
-      .values({
-        id: tenantId.attributes.value,
-        name: 'Test Tenant',
-        contactEmail: 'tenant@example.com',
-        contactNumber: null,
-        address: null,
-        externalAuthId: new UUID().attributes.value,
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-
-    // Create module
-    await db
-      .insertInto('identity.modules')
-      .values({
-        id: moduleId.attributes.value,
-        name: 'Test Module',
-        description: 'Test Module Description',
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-
-    // Create tenant-module relationship
-    await db
-      .insertInto('identity.tenant_modules')
-      .values({
-        tenantId: tenantId.attributes.value,
-        moduleId: moduleId.attributes.value,
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-  }
-
   describe('save', () => {
     it('should save a new user', async () => {
       const user = createMockUser();
@@ -1979,21 +1979,7 @@ describe('PgUserRepo', () => {
 });
 
 describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
-  let db: Kysely<IdentityDatabase>;
-  let userRepo: PgUserRepo;
-  const snapshotPromise = setupDatabaseSnapshot();
-  let snapshotRef: Awaited<ReturnType<typeof setupDatabaseSnapshot>> | null = null;
-
   beforeEach(async () => {
-    const snapshot = await snapshotPromise;
-    snapshotRef = snapshot;
-    await snapshot.pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
-      plugins: [new CamelCasePlugin()],
-    });
-    userRepo = new PgUserRepo(db);
-
     // Ensure base tenant/module records exist for these focused tests
     await db
       .insertInto('identity.tenants')
@@ -2010,17 +1996,6 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
       })
       .onConflict(oc => oc.columns(['id']).doNothing())
       .execute();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  afterAll(async () => {
-    if (snapshotRef) {
-      await snapshotRef.pgContainer.stop();
-      snapshotRef = null;
-    }
   });
 
   it('getUsersByIds should return users for the specified tenant and ids', async () => {

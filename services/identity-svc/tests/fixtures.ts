@@ -11,6 +11,7 @@ import type {
   IInvitationNotifier,
   IInvitationRepository,
   IInvitationService,
+  ILoginPolicyService,
   IModuleService,
   INotificationRepo,
   INotificationService,
@@ -38,16 +39,16 @@ import type { IRoleRepository } from '@domain/interfaces/role-repo';
 import type { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import type { Principal } from '@intterra/authz';
 import { type IAuthorizationManagementService, type IAuthorizationService } from '@intterra/authz';
-import { type IEventLogPublisher } from '@intterra/event-log';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { type IdentityServiceDIContainer } from 'di';
 import { type MockedObject, vi } from 'vitest';
+import type { IMessagePublisher } from '@intterra/message-bus';
 
 // ============================================================================
 // Event Log
 // ============================================================================
 
-export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {
+export function createMockEventLogPublisher(): MockedObject<IMessagePublisher> {
   return {
     publish: vi.fn().mockResolvedValue(undefined),
     publishBatch: vi.fn().mockResolvedValue(undefined),
@@ -169,6 +170,10 @@ export function createMockOauth2Repository(): MockedObject<IOauth2Repository> {
     sendAccountStatusEmail: vi.fn(),
     sendMagicLoginEmail: vi.fn(),
     updateExternalTenantPasswordPolicy: vi.fn(),
+    getUserActions: vi.fn(),
+    unlockAccount: vi.fn(),
+    createUserAction: vi.fn(),
+    updateFailedAuthConfig: vi.fn(),
   };
 }
 
@@ -191,13 +196,6 @@ export function createMockTermsAndConditionsRepository(): MockedObject<ITermsAnd
     save: vi.fn(),
     getByTenantId: vi.fn(),
     getById: vi.fn(),
-  };
-}
-
-export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> {
-  return {
-    save: vi.fn(),
-    getByUserId: vi.fn(),
   };
 }
 
@@ -337,6 +335,14 @@ export function createMockStaffService(): MockedObject<IStaffService> {
   };
 }
 
+export function createMockUser2FaService(): MockedObject<IUser2FaService> {
+  return {
+    send2FaCode: vi.fn(),
+    activate2Fa: vi.fn(),
+    deactivate2Fa: vi.fn(),
+  };
+}
+
 export function createMockUserMfaService(): MockedObject<IUserMfaService> {
   return {
     addMfa: vi.fn(),
@@ -344,11 +350,10 @@ export function createMockUserMfaService(): MockedObject<IUserMfaService> {
   };
 }
 
-export function createMockUser2FaService(): MockedObject<IUser2FaService> {
+export function createMockUserMfaRepository(): MockedObject<IUserMfaRepository> {
   return {
-    send2FaCode: vi.fn(),
-    activate2Fa: vi.fn(),
-    deactivate2Fa: vi.fn(),
+    save: vi.fn(),
+    getByUserId: vi.fn(),
   };
 }
 
@@ -434,6 +439,13 @@ export function createMockPasswordValidationService(): MockedObject<PasswordVali
   } as unknown as MockedObject<PasswordValidationService>;
 }
 
+export function createMockLoginPolicyService(): MockedObject<ILoginPolicyService> {
+  return {
+    getLoginPolicy: vi.fn(),
+    setLoginPolicy: vi.fn(),
+  };
+}
+
 export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier> {
   return {
     sendGuestInvitation: vi.fn().mockResolvedValue(undefined),
@@ -470,6 +482,7 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     user2FaService: createMockUser2FaService(),
     staffService: createMockStaffService(),
     passwordPolicy: createMockPasswordPolicyService(),
+    loginPolicyService: createMockLoginPolicyService(),
     termsAndConditionsService: createMockTermsAndConditionsService(),
     invitationService: createMockInvitationService(),
     notificationService: createMockNotificationService(),

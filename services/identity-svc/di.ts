@@ -19,6 +19,8 @@ import type {
   IBulkUserService,
 } from '@domain/interfaces';
 import type { IInvitationService } from '@domain/interfaces/invitation-service';
+import type { ILoginPolicyService } from '@domain/interfaces/login-policy-service';
+import type { ILoginPolicyRepo } from '@domain/interfaces/login-policy-repo';
 import { ExternalAuthRepository } from '@infrastructure/oauth2/oauth2-repo';
 import { PgTenantRepo } from '@infrastructure/repositories/pg-tenant-repo';
 
@@ -42,12 +44,14 @@ import { StaffService } from '@app/services/staff';
 import { TermsAndConditionsService } from '@app/services/terms-and-conditions';
 import { User2FaService } from '@app/services/user-2fa.service';
 import { PasswordValidationService } from '@app/services/password-validation.service';
+import { LoginPolicyService } from '@app/services/login-policy.service';
 import type { IEntraRepository, IEntraService } from '@domain/interfaces';
 import type { IdentityDatabase } from '@infrastructure/database/database';
 import { NodemailerEmailService } from '@infrastructure/email/nodemailer-email';
 import { EntraRepository } from '@infrastructure/oauth2/entra-repo';
 import { PgGroupRepo, PgModuleRepo, PgPasswordRepo, PgUserRepo } from '@infrastructure/repositories';
 import { PgDefaultPasswordRepo } from '@infrastructure/repositories/default-password-policy.repo.pg';
+import { PgLoginPolicyRepo } from '@infrastructure/repositories/pg-login-policy.repo';
 import { PermissionRepository } from '@infrastructure/repositories/permission-repo';
 import { PgInvitationRepo } from '@infrastructure/repositories/pg-invitation-repo';
 import { PgNotificationRepo } from '@infrastructure/repositories/pg-notification-repo';
@@ -67,11 +71,13 @@ import {
   buildRedisWatcher,
   getDefaultPGEnforcerOptions,
 } from '@intterra/authz';
-import { createEventLogPublisher, getEventLogClientConfig, type IEventLogPublisher } from '@intterra/event-log';
+import { getEventLogClientConfig } from '@intterra/event-log';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import { WelcomeNotifier } from '@app/notifications/welcome-notifier';
 import type { ServiceConfig } from './config';
+import type { IMessagePublisher } from '@intterra/message-bus';
+import { AzureServiceBusMessagePublisher } from '@intterra/message-bus';
 
 // Define the DI container interface
 // This interface specifies the services that will be available in the DI container.
@@ -98,7 +104,9 @@ export interface IdentityServiceDIContainer {
   staffTenantRepo: PgStaffTenantRepo;
   user2FaService: IUser2FaService;
   welcomeNotifier: WelcomeNotifier;
-  eventLogPublisher: IEventLogPublisher;
+  loginPolicyService: ILoginPolicyService;
+  loginPolicyRepo?: ILoginPolicyRepo;
+  eventLogPublisher: IMessagePublisher;
   passwordValidationService: PasswordValidationService;
 }
 
@@ -134,7 +142,7 @@ export async function createIdentityServiceContainer({
   }
 
   const eventPublisherConfig = getEventLogClientConfig();
-  const eventLogPublisher = await createEventLogPublisher(eventPublisherConfig);
+  const eventLogPublisher = AzureServiceBusMessagePublisher.create(eventPublisherConfig);
 
   // Create repositories
   // Initialize the user repository using the database connection.
@@ -152,6 +160,7 @@ export async function createIdentityServiceContainer({
   const staffTenantRepo = new PgStaffTenantRepo(db);
   const notificationRepo = new PgNotificationRepo(db);
   const user2FaRepo = new PgUser2FaRepo(db);
+  const loginPolicyRepo = new PgLoginPolicyRepo(db);
 
   // Create services
 
@@ -199,6 +208,7 @@ export async function createIdentityServiceContainer({
   const permissionService = new PermissionService(permissionRepo);
   const roleService = new RoleService(roleRepo, permissionService, authorizationService);
   const moduleService = new ModuleService(moduleRepo);
+  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const passwordValidationService = new PasswordValidationService(passwordPolicyRepo, defaultPasswordPolicyRepo);
   const tenantService = new TenantService(
     authorizationService,
@@ -210,7 +220,6 @@ export async function createIdentityServiceContainer({
     passwordPolicyRepo,
     defaultPasswordPolicyRepo,
   );
-  const userMfaService = new UserMfaService(authorizationService, userMfaRepo);
   const staffService = new StaffService(
     authorizationService,
     userRepo,
@@ -233,6 +242,13 @@ export async function createIdentityServiceContainer({
   );
   const termsAndConditionsService = new TermsAndConditionsService(termsAndConditionsRepo);
   const notificationService = new NotificationService(notificationRepo, authorizationService);
+  const loginPolicyService = new LoginPolicyService(
+    authorizationService,
+    loginPolicyRepo,
+    tenantRepo,
+    externalAuthRepository,
+    config,
+  );
   const user2FaService = new User2FaService(authorizationService, user2FaRepo, userRepo);
 
   const { service: nodemailerService, email: nodemailerEmail, password: nodemailerPassword } = config.nodeMailer;
@@ -278,6 +294,8 @@ export async function createIdentityServiceContainer({
     staffTenantRepo,
     user2FaService,
     welcomeNotifier,
+    loginPolicyService,
+    loginPolicyRepo,
     eventLogPublisher: eventLogPublisher,
     passwordValidationService,
   };

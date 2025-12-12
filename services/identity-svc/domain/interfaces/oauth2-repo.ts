@@ -161,6 +161,57 @@ export interface ExternalTenantUpdatePayload {
   };
 }
 
+export interface GetUserActionsPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+}
+
+export interface UserAction {
+  id: string;
+  name: string;
+  active: boolean;
+  preventingLogin: boolean;
+  userActionId: string;
+}
+
+export interface GetUserActionsResponse {
+  actions: UserAction[];
+}
+
+export interface UnlockAccountPayload {
+  authId: UUID;
+  tenantExternalAuthId: string;
+  actionId: string;
+}
+
+export interface CreateUserActionPayload {
+  name: string;
+  description: string | null;
+  allowManualApplication: boolean;
+  preventLogin: boolean;
+  temporal: boolean;
+  userEmailingEnabled: boolean;
+  cancelEmailTemplateId?: string | null;
+  endEmailTemplateId?: string | null;
+  modifyEmailTemplateId?: string | null;
+  startEmailTemplateId?: string | null;
+  tenantExternalAuthId: string;
+}
+
+export interface CreateUserActionResponse {
+  userActionId: string;
+}
+
+export interface UpdateFailedAuthConfigPayload {
+  tenantExternalAuthId: string;
+  userActionId: string;
+  lockConfiguration: {
+    duration: number;
+    durationUnit: 'MINUTES' | 'HOURS' | 'DAYS' | 'WEEKS' | 'MONTHS' | 'YEARS';
+  };
+  maxFailedAttempts: number;
+}
+
 export interface IOauth2Repository {
   getAuthUrl(state: string): Promise<AuthUrlResponse>;
   getLogoutUrl(): string;
@@ -177,4 +228,8 @@ export interface IOauth2Repository {
   sendAccountStatusEmail(userId: UUID, status: boolean): Promise<void>;
   deleteExternalTenant(externalTenantId: string): Promise<void>;
   sendMagicLoginEmail(authId: string, firstName: string, lastName: string): Promise<void>;
+  getUserActions(payload: GetUserActionsPayload): Promise<GetUserActionsResponse>;
+  unlockAccount(payload: UnlockAccountPayload): Promise<void>;
+  createUserAction(payload: CreateUserActionPayload): Promise<CreateUserActionResponse>;
+  updateFailedAuthConfig(payload: UpdateFailedAuthConfigPayload): Promise<void>;
 }

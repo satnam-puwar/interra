@@ -2,10 +2,11 @@ import { Attachment, AttachmentLink, type AttachmentAttributes, type AttachmentL
 import type { IFileValidationService, IStorageClient, IUrlGenerator } from '@domain/interfaces';
 import type { IAttachmentLinkRepository, IAttachmentRepository } from '@domain/repositories';
 import type { IAuthorizationService, Principal } from '@intterra/authz';
-import type { EventContext, IEventLogPublisher } from '@intterra/event-log';
+import type { EventContext } from '@intterra/event-log';
 import { createEventLoggingContext, type Ctx } from '@intterra/event-log';
 import type { AppTokenPayload } from '@intterra/http';
 import { createPinoLoggingContext, Mediator } from '@intterra/mediator';
+import type { IMessagePublisher } from '@intterra/message-bus';
 import type { EntityMetadata } from '@intterra/shared-domain/entities';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { AttachmentServiceMediator } from '@src/bootstrap';
@@ -149,10 +150,10 @@ export function createMockDatabaseService(): MockedObject<IDatabaseService> {
   };
 }
 
-export function createMockEventLogPublisher(): MockedObject<IEventLogPublisher> {
+export function createMockEventLogPublisher(): MockedObject<IMessagePublisher> {
   return {
-    publish: vi.fn(),
-    publishBatch: vi.fn(),
+    publish: vi.fn().mockResolvedValue(undefined),
+    publishBatch: vi.fn().mockResolvedValue(undefined),
     close: vi.fn(),
   };
 }

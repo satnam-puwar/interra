@@ -25,6 +25,7 @@ import userRoutes from './routes/users';
 import bulkUserUploadRoutes from './routes/bulk-user-upload';
 import userMfaRoutes from './routes/user-mfa';
 import user2FaRoutes from './routes/user-2fa.route';
+import loginPolicyRoutes from './routes/login-policy.route';
 
 export async function createOpenApiServer({ config }: { config: ServiceConfig }): Promise<FastifyInstance> {
   const fastify = Fastify({
@@ -69,6 +70,7 @@ export async function registerIdentityRoutes(fastify: FastifyInstance): Promise<
   await fastify.register(notificationRoutes, { prefix: '/users' });
   await fastify.register(user2FaRoutes, { prefix: '/users/2fa' });
   await fastify.register(bulkUserUploadRoutes, { prefix: '/users/bulk' });
+  await fastify.register(loginPolicyRoutes, { prefix: '/tenants/:tenantId/login-policy' });
 }
 
 async function registerIdentityPlugins(

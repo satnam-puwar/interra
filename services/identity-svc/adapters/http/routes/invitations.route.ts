@@ -258,7 +258,7 @@ const invitationRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         tags: ['Invitations'],
         summary: 'Get the list of user invitations for the tenant(Intterra users)',
         description:
-          'Retrieve a list of user invitations accross all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
+          'Retrieve a list of user invitations across all the tenants. The response includes details about each invitation, such as its purpose, target audience, expiration date, and associated roles and groups.',
         querystring: userInvitationApiQuerySchema,
         response: {
           200: userInvitationApiResponseSchema,

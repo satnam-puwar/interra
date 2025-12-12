@@ -9,7 +9,7 @@ import type { UUID } from '@intterra/shared-domain/value-objects';
  * Base event interface that wraps strongly-typed event details.
  * @template T The type of the event details object
  */
-export interface Event<T extends Record<string, unknown> = Record<string, unknown>> {
+export interface EventLog<T extends Record<string, unknown> = Record<string, unknown>> extends Record<string, unknown> {
   /** UUID string of the user who triggered the event */
   userId: string;
   /** UUID string of the tenant the event belongs to */
@@ -133,7 +133,7 @@ export class EventBuilder<T extends Record<string, unknown> = Record<string, unk
    * Build the event object.
    * Throws an error if required fields are missing.
    */
-  build(): Event<T> {
+  build(): EventLog<T> {
     if (this.userId === undefined) {
       throw new BadValueError('userId is required');
     }
@@ -147,7 +147,7 @@ export class EventBuilder<T extends Record<string, unknown> = Record<string, unk
       throw new BadValueError('eventType is required');
     }
 
-    const event: Event<T> = {
+    const event: EventLog<T> = {
       userId: this.userId,
       tenantId: this.tenantId,
       service: this.service,
@@ -254,8 +254,8 @@ export function createEvent<T extends Record<string, unknown> = Record<string, u
 export function buildEvent<T extends Record<string, unknown> = Record<string, unknown>>(
   context: EventContext,
   details: EventDetails<T>,
-): Event<T> {
-  const event: Event<T> = {
+): EventLog<T> {
+  const event: EventLog<T> = {
     userId: typeof context.userId === 'string' ? context.userId : context.userId.attributes.value,
     tenantId: typeof context.tenantId === 'string' ? context.tenantId : context.tenantId.attributes.value,
     service: context.service,
