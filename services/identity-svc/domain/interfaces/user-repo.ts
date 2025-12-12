@@ -21,6 +21,8 @@ export interface UserListFilter {
   groupIds?: string[];
   search?: string; // Search by username, name, or email
   notInGroup?: string; // Fetch users not in this group ID
+  emails?: string[]; // Filter by list of emails
+  usernames?: string[]; // Filter by list of usernames
 }
 
 export interface UserListSorts {

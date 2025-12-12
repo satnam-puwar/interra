@@ -112,6 +112,8 @@ describe('group routes', () => {
       defaultPasswordPolicy: {} as any,
       invitationService: {} as any,
       notificationService: {} as any, // Added mock notificationService
+      bulkUserService: {} as any,
+      welcomeNotifier: {} as any,
       staffTenantRepo: {} as any,
       loginPolicyService: {} as any,
       loginPolicyRepo: {} as any,
@@ -1871,6 +1873,8 @@ describe('group routes', () => {
         invitationService: {} as any,
         notificationService: {} as any,
         staffTenantRepo: {} as any,
+        bulkUserService: {} as any,
+        welcomeNotifier: {} as any,
         loginPolicyService: {} as any,
         loginPolicyRepo: {} as any,
         eventLogPublisher: createMockEventLogPublisher(),

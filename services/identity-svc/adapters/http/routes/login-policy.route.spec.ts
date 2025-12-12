@@ -55,6 +55,8 @@ describe('login-policy routes', () => {
       defaultPasswordPolicy: {} as any,
       eventLogPublisher: {} as any,
       passwordValidationService: {} as any,
+      bulkUserService: {} as any,
+      welcomeNotifier: {} as any,
     };
     f.decorate('diContainer', di);
     f.decorateRequest('diContainer', { getter: () => di });

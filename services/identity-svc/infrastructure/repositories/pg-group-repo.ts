@@ -35,7 +35,7 @@ export class PgGroupRepo implements IGroupRepository {
     this._client = client;
   }
 
-  private async getRolesByGroupId(groupId: string): Promise<RoleInfo[]> {
+  async getRolesByGroupId(groupId: string): Promise<RoleInfo[]> {
     const roles = await this._client
       .selectFrom('identity.group_roles')
       .innerJoin('identity.roles', 'identity.group_roles.roleId', 'identity.roles.id')
@@ -330,5 +330,28 @@ export class PgGroupRepo implements IGroupRepository {
       .where('groupId', '=', groupId.attributes.value)
       .where('userId', '=', userId.attributes.value)
       .execute();
+  }
+
+  // Batch operations for bulk user creation
+  async getByNames(names: string[], tenantId: UUID): Promise<Group[]> {
+    if (names.length === 0) return [];
+
+    const groups = await this._client
+      .selectFrom('identity.groups')
+      .where('name', 'in', names)
+      .where('tenantId', '=', tenantId.attributes.value)
+      .where('isActive', '=', true)
+      .selectAll()
+      .execute();
+
+    // Fetch role IDs for each group
+    const groupsWithRoles = await Promise.all(
+      groups.map(async group => {
+        const roles = await this.getRolesByGroupId(group.id);
+        return reconstructGroup({ ...group, roles });
+      }),
+    );
+
+    return groupsWithRoles;
   }
 }

@@ -98,6 +98,8 @@ function createContainerStub(): IdentityServiceDIContainer {
     loginPolicyRepo: createServiceStub('loginPolicyRepo'),
     eventLogPublisher: createServiceStub('eventLogPublisher'),
     passwordValidationService: createServiceStub('passwordValidationService'),
+    bulkUserService: createServiceStub('bulkUserService'),
+    welcomeNotifier: createServiceStub('welcomeNotifier'),
   };
 }
 
