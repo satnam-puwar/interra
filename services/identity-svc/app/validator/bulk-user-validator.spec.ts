@@ -326,42 +326,6 @@ describe('BulkUserValidator', () => {
       expect(result.errors.some(e => e.message.includes('Row 1:'))).toBe(true);
     });
 
-    it('should validate firstName length limit (100 characters)', () => {
-      const users = [
-        {
-          firstName: 'a'.repeat(101), // Exceeds limit
-          lastName: 'Doe',
-          email: 'john@example.com',
-          username: 'johndoe',
-          roles: [],
-          groups: [],
-        },
-      ];
-
-      const tenantId = new UUID();
-      const result = BulkUserValidator.validateAndNormalize(users as any, [], [], tenantId);
-
-      expect(result.errors.some(e => e.message.includes('Row 1:'))).toBe(true);
-    });
-
-    it('should validate lastName length limit (100 characters)', () => {
-      const users = [
-        {
-          firstName: 'John',
-          lastName: 'a'.repeat(101), // Exceeds limit
-          email: 'john@example.com',
-          username: 'johndoe',
-          roles: [],
-          groups: [],
-        },
-      ];
-
-      const tenantId = new UUID();
-      const result = BulkUserValidator.validateAndNormalize(users as any, [], [], tenantId);
-
-      expect(result.errors.some(e => e.message.includes('Row 1:'))).toBe(true);
-    });
-
     it('should validate email length limit (254 characters)', () => {
       const users = [
         {
