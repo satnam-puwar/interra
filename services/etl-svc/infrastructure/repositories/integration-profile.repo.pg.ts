@@ -285,6 +285,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
       scheduleUnion = { scheduleType, scheduleConfig };
     }
 
+    // Pass flat dataSourceType/dataSourceConfig to entity
+    // The entity's create() method handles validating and building the discriminated union
     return IntegrationProfile.create(
       {
         tenantId: new UUID(row.tenantId),
@@ -292,7 +294,8 @@ export class PgIntegrationProfileRepository implements IIntegrationProfileReposi
         isActive: row.isActive,
         targetEntityType: row.targetEntityType ?? undefined,
         profileName: row.profileName ?? undefined,
-        ...dataSourceUnion,
+        dataSourceType: 'dataSourceType' in dataSourceUnion ? dataSourceUnion.dataSourceType : undefined,
+        dataSourceConfig: 'dataSourceConfig' in dataSourceUnion ? dataSourceUnion.dataSourceConfig : undefined,
         ...scheduleUnion,
         fieldMappings: row.fieldMappings ?? undefined,
         workflowId: row.workflowId ?? undefined,
