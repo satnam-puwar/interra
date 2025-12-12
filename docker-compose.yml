@@ -2,6 +2,62 @@ volumes:
   dev-pg-1-data:
   pnpm-store:
 
+x-profiles:
+  pg: &profiles_pg
+    - db
+    - migrations
+    - users
+    - identity
+    - incident
+    - attachment
+    - event-log
+    - cad
+    - proximity-alerts
+    - etl
+    - notification
+  pg-create-databases: &profiles_pg_create_databases
+    - migrations
+    - identity
+    - users
+    - incident
+    - event-log
+    - attachment
+    - cad
+    - proximity-alerts
+    - etl
+    - notification
+  redis: &profiles_redis
+    - db
+    - identity
+    - incident
+    - users
+    - event-log
+    - attachment
+    - cad
+    - proximity-alerts
+    - etl
+
+x-depends-on:
+  pg-healthy: &depends_on_pg_healthy
+    dev-pg-1:
+      condition: service_healthy
+  pg-and-create-databases: &depends_on_pg_and_create_databases
+    dev-pg-1:
+      condition: service_healthy
+    dev-pg-1-create-databases:
+      condition: service_completed_successfully
+
+x-node-service-base: &node_service_base
+  image: node:24-alpine
+  working_dir: /app
+  environment:
+    CI: "true"
+  volumes:
+    - ${HOST_PROJECT_PATH:-.}:/app:cached
+    - pnpm-store:/root/.local/share/pnpm/store
+  networks:
+    - horizon
+
 networks:
   horizon:
     driver: bridge
@@ -9,22 +65,8 @@ networks:
 
 services:
   dev-pg-1:
-    container_name: horizon-platform-dev-pg-1
     image: postgis/postgis:15-3.5-alpine
-    profiles:
-      [
-        "db",
-        "migrations",
-        "users",
-        "identity",
-        "incident",
-        "attachment",
-        "event-log",
-        "cad",
-        "proximity-alerts",
-        "etl",
-        "notification",
-      ]
+    profiles: *profiles_pg
     restart: unless-stopped
     ports:
       - 5433:5432
@@ -46,24 +88,9 @@ services:
   # runs a script to create databases in the specified pg server
   # required before migrations can be executed
   dev-pg-1-create-databases:
-    container_name: horizon-platform-dev-pg-1-create-databases
     image: postgres:15-alpine
-    profiles:
-      [
-        "migrations",
-        "identity",
-        "users",
-        "incident",
-        "event-log",
-        "attachment",
-        "cad",
-        "proximity-alerts",
-        "etl",
-        "notification",
-      ]
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
+    profiles: *profiles_pg_create_databases
+    depends_on: *depends_on_pg_healthy
     environment:
       POSTGRES_USER: local-admin
       PGPASSWORD: local-dev
@@ -78,32 +105,21 @@ services:
       - horizon
 
   dev-redis-1:
-    container_name: horizon-platform-dev-redis-1
     image: redis:7-alpine
-    profiles:
-      [
-        "db",
-        "identity",
-        "incident",
-        "users",
-        "event-log",
-        "attachment",
-        "cad",
-        "proximity-alerts",
-        "etl",
-      ]
+    profiles: *profiles_redis
     restart: unless-stopped
     ports:
       - 6379:6379
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 2s
-      timeout: 1s
+      timeout: 2s
+      retries: 90
+      start_period: 5s
     networks:
       - horizon
 
   identity-service-migrations:
-    container_name: horizon-platform-identity-service-migrations
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/identity-svc
       dockerfile: Dockerfile.identity-migrations
@@ -119,23 +135,18 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/identity-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   identity-svc-api:
-    container_name: horizon-platform-identity-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["identity"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: "true"
     env_file:
       - ./services/identity-svc/.env
     # Expose app port + unique debug port
@@ -149,19 +160,12 @@ services:
       pnpm install &&
       pnpm serve:identity-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       identity-service-migrations:
         condition: service_completed_successfully
 
   public-users-svc-migrate:
-    container_name: horizon-platform-public-users-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/public-users
       dockerfile: Dockerfile.public-users-migrations
@@ -177,21 +181,16 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/public-users/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   public-users-svc-api:
-    container_name: horizon-platform-public-users-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["users"]
-    working_dir: /app
     env_file:
       - ./services/public-users/.env
     environment:
       PORT: 3000
+      CI: "true"
     ports:
       - "3002:3000"
       - "9230:9230"
@@ -202,21 +201,14 @@ services:
       pnpm install &&
       pnpm serve:public-users
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       public-users-svc-migrate:
         condition: service_completed_successfully
       dev-redis-1:
-        condition: service_started
+        condition: service_healthy
 
   incident-svc-migrate:
-    container_name: horizon-platform-incident-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/incident-svc
       dockerfile: Dockerfile.incident-migrations
@@ -232,23 +224,18 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/incident-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   incident-svc-api:
-    container_name: horizon-platform-incident-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["incident"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: "true"
     env_file:
       - ./services/incident-svc/.env
     # Expose app port + unique debug port
@@ -262,19 +249,12 @@ services:
       pnpm install &&
       pnpm serve:incident-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       incident-svc-migrate:
         condition: service_completed_successfully
 
   event-log-svc-migrate:
-    container_name: horizon-platform-event-log-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/event-log-svc
       dockerfile: Dockerfile.event-log-migrations
@@ -290,22 +270,17 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/event-log-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
   event-log-svc-api:
-    container_name: horizon-platform-event-log-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["event-log"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: "true"
     env_file:
       - ./services/event-log-svc/.env
     # Expose app port + unique debug port
@@ -319,19 +294,12 @@ services:
       pnpm install &&
       pnpm serve:event-log-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       event-log-svc-migrate:
         condition: service_completed_successfully
 
   attachment-svc-migrate:
-    container_name: horizon-platform-attachment-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/attachment-svc
       dockerfile: Dockerfile.migrations
@@ -347,14 +315,9 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/attachment-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   proximity-alerts-af2:
-    container_name: horizon-platform-proximity-alerts-af2
     platform: linux/amd64
     build:
       context: ${HOST_PROJECT_PATH:-.}
@@ -367,13 +330,11 @@ services:
     networks:
       - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       proximity-alerts-migrate:
         condition: service_completed_successfully
 
   proximity-alerts-af1:
-    container_name: horizon-platform-proximity-alerts-af1
     platform: linux/amd64
     build:
       context: ${HOST_PROJECT_PATH:-.}
@@ -386,16 +347,13 @@ services:
     networks:
       - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       proximity-alerts-migrate:
         condition: service_completed_successfully
 
   attachment-svc-api:
-    container_name: horizon-platform-attachment-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["attachment"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
@@ -416,20 +374,13 @@ services:
       pnpm install &&
       pnpm serve:attachment-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       dev-redis-1:
-        condition: service_started
+        condition: service_healthy
       attachment-svc-migrate:
         condition: service_completed_successfully
   cad-svc-migrate:
-    container_name: horizon-platform-cad-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/cad-svc
       dockerfile: Dockerfile.migrations
@@ -445,23 +396,18 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/cad-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   cad-svc-api:
-    container_name: horizon-platform-cad-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["cad"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: "true"
     env_file:
       - ./services/cad-svc/.env
     # Expose app port + unique debug port
@@ -475,19 +421,12 @@ services:
       pnpm install &&
       pnpm serve:cad-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       cad-svc-migrate:
         condition: service_completed_successfully
 
   etl-svc-migrate:
-    container_name: horizon-platform-etl-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/etl-svc
       dockerfile: Dockerfile.migrations
@@ -503,14 +442,9 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/etl-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   proximity-alerts-migrate:
-    container_name: horizon-platform-proximity-alerts-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/proximity-alerts
       dockerfile: Dockerfile.proximity-alerts-migrations
@@ -526,14 +460,9 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/proximity-alerts/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   etl-svc-api:
-    container_name: horizon-platform-etl-svc-api
     image: node:24
     profiles: ["etl"]
     working_dir: /app
@@ -543,6 +472,7 @@ services:
       # Optional: set to "development" to ensure sourcemaps/stack traces, etc.
       NODE_ENV: development
       PORT: 3000
+      CI: "true"
     env_file:
       - ./services/etl-svc/.env
     # Expose app port + unique debug port
@@ -554,7 +484,7 @@ services:
       corepack enable &&
       corepack prepare pnpm@latest --activate &&
       rm -rf node_modules/.pnpm &&
-      pnpm install --frozen-lockfile &&
+      pnpm install &&
       pnpm serve:etl-svc
       "
     volumes:
@@ -565,8 +495,7 @@ services:
     networks:
       - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       etl-svc-migrate:
         condition: service_completed_successfully
       temporal:
@@ -574,7 +503,6 @@ services:
 
   # Temporal Server with auto-setup
   temporal:
-    container_name: horizon-platform-temporal
     image: temporalio/auto-setup:1.25.2
     profiles: ["etl", "temporal"]
     ports:
@@ -587,9 +515,7 @@ services:
       - POSTGRES_SEEDS=dev-pg-1
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
+    depends_on: *depends_on_pg_healthy
     healthcheck:
       test: ["CMD", "tctl", "--address", "temporal:7233", "workflow", "list"]
       interval: 5s
@@ -599,7 +525,6 @@ services:
 
   # Temporal Web UI
   temporal-ui:
-    container_name: horizon-platform-temporal-ui
     image: temporalio/ui:2.31.1
     profiles: ["etl", "temporal"]
     ports:
@@ -614,7 +539,6 @@ services:
         condition: service_healthy
 
   notification-svc-migrate:
-    container_name: horizon-platform-notification-svc-migrate
     build:
       context: ${HOST_PROJECT_PATH:-.}/services/notification-svc
       dockerfile: Dockerfile.migrations
@@ -630,17 +554,11 @@ services:
       - ${HOST_PROJECT_PATH:-.}/services/notification-svc/infrastructure/database/migrations:/flyway/sql
     networks:
       - horizon
-    depends_on:
-      dev-pg-1:
-        condition: service_healthy
-      dev-pg-1-create-databases:
-        condition: service_completed_successfully
+    depends_on: *depends_on_pg_and_create_databases
 
   notification-svc-api:
-    container_name: horizon-platform-notification-svc-api
-    image: node:24-alpine
+    <<: *node_service_base
     profiles: ["notification"]
-    working_dir: /app
     environment:
       # Enable Node debugging & TS source-maps
       NODE_OPTIONS: --enable-source-maps
@@ -661,13 +579,7 @@ services:
       pnpm install &&
       pnpm serve:notification-svc
       "
-    volumes:
-      - ${HOST_PROJECT_PATH:-.}:/app:cached
-      - pnpm-store:/root/.local/share/pnpm/store
-    networks:
-      - horizon
     depends_on:
-      dev-pg-1:
-        condition: service_healthy
+      <<: *depends_on_pg_healthy
       notification-svc-migrate:
         condition: service_completed_successfully
