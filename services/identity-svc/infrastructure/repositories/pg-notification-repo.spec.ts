@@ -12,33 +12,33 @@ let notificationRepo: PgNotificationRepo;
 let userId: UUID;
 let categoryId: UUID;
 let now: Date;
-let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-let pgContainer: any;
+let pool: Pool;
+let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
 beforeAll(async () => {
-  snapshot = await setupDatabaseSnapshot();
+  const snapshot = await setupDatabaseSnapshot();
   ({ pgContainer } = snapshot);
-}, 60000);
-
-afterAll(async () => {
-  if (pgContainer !== null && pgContainer !== undefined) {
-    await pgContainer.stop();
-  }
-});
-
-afterEach(async () => {
-  await db.destroy();
-});
-
-beforeEach(async () => {
-  await pgContainer.restoreSnapshot();
+  pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
   db = new Kysely<IdentityDatabase>({
     dialect: new PostgresDialect({
-      pool: new Pool(snapshot.connectionConfig),
+      pool,
     }),
     plugins: [new CamelCasePlugin()],
   });
   notificationRepo = new PgNotificationRepo(db);
+}, 60000);
+
+afterAll(async () => {
+  await db.destroy();
+  await pgContainer.stop();
+});
+
+afterEach(async () => {
+  await pool.query('ROLLBACK');
+});
+
+beforeEach(async () => {
+  await pool.query('BEGIN');
   userId = new UUID();
   categoryId = new UUID();
   now = new Date();

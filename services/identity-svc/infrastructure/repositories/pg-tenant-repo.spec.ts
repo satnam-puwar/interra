@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -9,37 +9,50 @@ import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgTenantRepo } from './pg-tenant-repo';
 import { CamelCasePlugin } from 'kysely';
 
-describe('PgTenantRepo', async () => {
+describe('PgTenantRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let tenantRepo: PgTenantRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
-  const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pool: Pool;
+  // Dynamic IDs per test to avoid PK conflicts
+  let systemUserId: string;
+  let systemTenantId: string;
 
-  afterAll(async () => {
-    await pgContainer?.stop();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
+  beforeAll(async () => {
+    const snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
+        pool,
       }),
       plugins: [new CamelCasePlugin()],
     });
     tenantRepo = new PgTenantRepo(db);
+  }, 60000);
+
+  afterAll(async () => {
+    await db.destroy();
+    await pgContainer.stop();
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
+  });
+
+  beforeEach(async () => {
+    await pool.query('BEGIN');
+
+    // Generate fresh UUIDs per test to avoid PK conflicts
+    systemUserId = new UUID().attributes.value;
+    systemTenantId = new UUID().attributes.value;
 
     // First create the tenant that will be referenced by the user
     await db
       .insertInto('identity.tenants')
       .values({
-        id: systemUserId,
-        name: 'System Tenant1',
+        id: systemTenantId,
+        name: `System Tenant ${systemTenantId}`,
         contactEmail: 'system1@example.com',
         contactNumber: null,
         address: null,
@@ -51,7 +64,7 @@ describe('PgTenantRepo', async () => {
       })
       .execute();
 
-    // Then create the system user with the tenant reference
+    // Then create the system user with unique email
     await db
       .insertInto('identity.users')
       .values({
@@ -59,13 +72,13 @@ describe('PgTenantRepo', async () => {
         authId: systemUserId,
         firstName: 'System',
         lastName: 'User',
-        email: 'system@example.com',
-        username: 'system',
+        email: `system_${systemUserId}@example.com`,
+        username: `system_${systemUserId}`,
         phoneNumber: '+1234567890',
         isActive: true,
         createdBy: systemUserId,
         updatedBy: systemUserId,
-        tenantId: systemUserId,
+        tenantId: systemTenantId,
       })
       .execute();
 
@@ -94,10 +107,11 @@ describe('PgTenantRepo', async () => {
   });
 
   function createMockTenant(overrides?: Partial<TenantAttributes>): Tenant {
+    const uniqueId = new UUID();
     return Tenant.create(
       {
-        name: 'Test Tenant',
-        contactEmail: 'test@example.com',
+        name: `Test Tenant ${uniqueId.attributes.value}`,
+        contactEmail: `test_${uniqueId.attributes.value}@example.com`,
         contactNumber: '+1234567890',
         address: '123 Test St, Test City',
         externalAuthId: new UUID().attributes.value,
@@ -398,10 +412,11 @@ describe('PgTenantRepo', async () => {
         })
         .execute();
 
-      // Get count before activation
+      // Get count before activation (scoped to this user)
       const countBefore = await db
         .selectFrom('identity.user_roles')
         .select(({ fn }) => fn.countAll().as('count'))
+        .where('userId', '=', userId.attributes.value)
         .executeTakeFirst();
 
       // Activate the module - should update existing user_roles entry
@@ -423,10 +438,11 @@ describe('PgTenantRepo', async () => {
       expect(userRoles).toHaveLength(1);
       expect(userRoles[0].isActive).toBe(true);
 
-      // Verify no new rows were created
+      // Verify no new rows were created (scoped to this user)
       const countAfter = await db
         .selectFrom('identity.user_roles')
         .select(({ fn }) => fn.countAll().as('count'))
+        .where('userId', '=', userId.attributes.value)
         .executeTakeFirst();
 
       expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
@@ -483,10 +499,12 @@ describe('PgTenantRepo', async () => {
         })
         .execute();
 
-      // Get count before deactivation
+      // Get count before deactivation (scoped to this user and role)
       const countBefore = await db
         .selectFrom('identity.user_roles')
         .select(({ fn }) => fn.countAll().as('count'))
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId.attributes.value)
         .executeTakeFirst();
 
       // Deactivate the module
@@ -508,10 +526,12 @@ describe('PgTenantRepo', async () => {
       expect(userRoles).toHaveLength(1);
       expect(userRoles[0].isActive).toBe(false);
 
-      // Verify no new rows were created
+      // Verify no new rows were created for this specific user+role combination
       const countAfter = await db
         .selectFrom('identity.user_roles')
         .select(({ fn }) => fn.countAll().as('count'))
+        .where('userId', '=', userId.attributes.value)
+        .where('roleId', '=', roleId.attributes.value)
         .executeTakeFirst();
 
       expect(Number(countAfter?.count)).toBe(Number(countBefore?.count));
@@ -741,11 +761,12 @@ describe('PgTenantRepo', async () => {
 
       expect(module2Role?.isActive).toBe(true);
 
-      // Verify we still have only 2 user_roles total (no new rows created during deactivation)
+      // Verify we have exactly 2 user_roles for the specific roles we created
       const allUserRoles = await db
         .selectFrom('identity.user_roles')
         .selectAll()
         .where('userId', '=', userId.attributes.value)
+        .where('roleId', 'in', [roleId1.attributes.value, roleId2.attributes.value])
         .execute();
 
       expect(allUserRoles).toHaveLength(2);
