@@ -83,6 +83,31 @@ These boundaries are enforced by lint rules; do not fight them.
 - Implements domain interfaces (repositories, external clients).
 - Uses Kysely, PostgresDialect, etc.
 
+## File Naming Conventions
+
+Keep file names predictable and consistent with existing patterns (see `services/attachment-svc`).
+
+- **General**
+  - Prefer **kebab-case**.
+  - Avoid underscores.
+  - Dots are used sometimes for variants (e.g., `storage.azure-blob.ts`) — follow existing local patterns.
+
+- **Feature/use-case files**
+  - Use case: `<use-case>.use-case.ts` (e.g., `create-attachment.use-case.ts`)
+  - Route: `<use-case>.route.ts` (e.g., `create-attachment.route.ts`)
+  - Schema: `<use-case>.schema.ts` (e.g., `create-attachment.schema.ts`)
+  - Tests: `*.spec.ts` co-located next to the source
+
+- **Ports (domain interfaces)**
+  - Domain interfaces live in `domain/interfaces/` and use: `<thing>.interface.ts`
+    - Examples: `storage-client.interface.ts`, `file-validation-service.interface.ts`
+
+- **Repository naming**
+  - Repository interfaces live in `domain/repositories/` and use: `<thing>.repo.interface.ts`
+    - Examples: `attachment.repo.interface.ts`, `attachment-link.repo.interface.ts`
+  - Postgres implementations live in `infrastructure/repositories/` and use: `<thing>.repo.pg.ts`
+    - Examples: `attachment.repo.pg.ts`, `attachment-link.repo.pg.ts`
+
 ## Fastify + TypeBox Route Expectations
 
 Follow the existing pattern:
@@ -91,6 +116,15 @@ Follow the existing pattern:
 - Route definitions should be generically typed with `Static<typeof schema>` for `Body/Params/Headers/Reply`.
 - Routes should execute business logic via the mediator:
   - `await mediator.execute('<use-case-key>', ctx, request)`
+
+## Architecture Pattern
+
+This repo’s “happy path” is:
+
+- **Routes** adapt HTTP → build request DTO → call mediator (no direct DB/repo calls).
+- **Mediator** dispatches to a keyed use case and runs cross-cutting middleware (logging, timing, event publishing).
+- **Use cases** orchestrate domain rules and call domain repository interfaces.
+- **Infrastructure** implements those interfaces (Kysely/Postgres, external clients).
 
 ## Mediator / Use Case Pattern (Attachment‑svc is the Template)
 
@@ -111,6 +145,12 @@ When adding a new endpoint:
 4) Ensure the service-level `features/use-cases.ts` and `features/routes.ts` include the feature.
 
 5) Wire dependencies in `bootstrap.ts` (composition root). Do not instantiate dependencies inside routes/use cases.
+
+## Dependency Injection
+
+- Construct “real” infrastructure dependencies in `bootstrap.ts` (DB clients, repositories, external SDK clients, authz).
+- Pass dependencies into the mediator/use cases via the DI container; do not create new clients inside `*.route.ts` or `*.use-case.ts`.
+- Route plugins should receive `mediator` via plugin options (e.g., `{ mediator }`) rather than importing bootstrap singletons.
 
 ## Repository Pattern (Persistence)
 
