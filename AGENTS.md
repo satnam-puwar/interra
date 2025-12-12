@@ -56,6 +56,13 @@ Notes:
 
 - The Dev Container sets up tools and runs `pnpm install`, but does **not** auto-start compose services by default.
 
+### DB / Migrations Pattern
+
+- Each service owns its database + migrations.
+- Canonical layout:
+  - SQL migrations live at: `services/<service>/infrastructure/database/migrations/`
+  - DB wiring typically lives at: `services/<service>/infrastructure/database/`
+
 ## Architecture Rules (Layer Boundaries)
 
 These boundaries are enforced by lint rules; do not fight them.
@@ -82,6 +89,10 @@ These boundaries are enforced by lint rules; do not fight them.
 
 - Implements domain interfaces (repositories, external clients).
 - Uses Kysely, PostgresDialect, etc.
+
+## ESM / Runtime Nuance
+
+- This repo is ESM (`"type": "module"` at the root). Prefer ESM-style imports/exports and avoid introducing CommonJS-only patterns (`require`, `module.exports`).
 
 ## File Naming Conventions
 
@@ -211,3 +222,12 @@ Notes:
 - Don’t add new global config patterns; follow service `config.ts` conventions.
 - Don’t use default exports.
 - Don’t create `__tests__` folders; co-locate `*.spec.ts`.
+
+## When Uncertain, Stop And Ask
+
+If a change falls into any of these buckets, pause and ask the user for confirmation/constraints before implementing:
+
+- Cross-service refactors (touching multiple `services/*` packages)
+- Shared libraries under `lib/` (changes can cascade across all services)
+- AuthZ model/policy changes (Casbin rules, roles/permissions, enforcement behavior)
+- Docker/compose changes (profiles, infra wiring, migrations behavior)
