@@ -32,8 +32,8 @@
     {
       "type": "node",
       "request": "attach",
-      "name": "Attach: devcontainer - users-svc-api",
-      "address": "users-svc-api",
+      "name": "Attach: devcontainer - public-users-svc-api",
+      "address": "public-users-svc-api",
       "port": 9230,
       "restart": true,
       "localRoot": "${workspaceFolder}",
@@ -58,7 +58,7 @@
     {
       "type": "node",
       "request": "attach",
-      "name": "Attach: users-svc-api",
+      "name": "Attach: public-users-svc-api",
       "address": "localhost",
       "port": 9230,
       "restart": true,

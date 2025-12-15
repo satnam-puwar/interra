@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [main, dev]
 
-env:
-  # Define all services here - update this list when adding new services
-  SERVICES: '["identity-svc", "incident-svc", "public-users", "attachment-svc", "event-log-svc", "cad-svc", "proximity-alerts"]'
-
 jobs:
   # Setup job to generate dynamic configuration
   setup:
@@ -19,14 +15,32 @@ jobs:
       test-suites: ${{ steps.set-test-suites.outputs.test-suites }}
       filters: ${{ steps.generate-filters.outputs.filters }}
     steps:
-      - name: Set services list
+      - uses: actions/checkout@v4
+
+      - name: Set services list (auto-discover)
         id: set-services
-        run: echo "services=${{ env.SERVICES }}" >> $GITHUB_OUTPUT
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Discover services by scanning `services/*/package.json`.
+          # This keeps CI aligned with the monorepo without manually updating a list.
+          services=$(find services -mindepth 2 -maxdepth 2 -name package.json -printf '%h\n' \
+            | sed 's#^services/##' \
+            | sort \
+            | jq -R -s -c 'split("\n")[:-1]')
+
+          if [ -z "$services" ] || [ "$services" = "[]" ]; then
+            echo "No services discovered under services/*/package.json" >&2
+            exit 1
+          fi
+
+          echo "services=$services" >> "$GITHUB_OUTPUT"
 
       - name: Set test suites (services + lib)
         id: set-test-suites
         run: |
-          services='${{ env.SERVICES }}'
+          services='${{ steps.set-services.outputs.services }}'
           # Add lib to the services list for test-suites
           test_suites=$(echo "$services" | jq -c '. + ["lib"]')
           echo "test-suites=$test_suites" >> $GITHUB_OUTPUT
@@ -34,7 +48,7 @@ jobs:
       - name: Generate filters configuration
         id: generate-filters
         run: |
-          services='${{ env.SERVICES }}'
+          services='${{ steps.set-services.outputs.services }}'
           
           # Generate filters for each service
           filters=""
