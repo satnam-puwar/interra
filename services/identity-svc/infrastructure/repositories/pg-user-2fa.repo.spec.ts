@@ -33,30 +33,32 @@ let db: Kysely<IdentityDatabase>;
 let repo: PgUser2FaRepo;
 let userId: UUID;
 let tenantId: UUID;
-let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-let pgContainer: any;
+let pool: Pool;
+let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
 beforeAll(async () => {
-  snapshot = await setupDatabaseSnapshot();
+  const snapshot = await setupDatabaseSnapshot();
   ({ pgContainer } = snapshot);
+  pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+  db = new Kysely<IdentityDatabase>({
+    dialect: new PostgresDialect({ pool }),
+    plugins: [new CamelCasePlugin()],
+  });
+  repo = new PgUser2FaRepo(db);
 }, 60000);
 
 afterAll(async () => {
-  if (pgContainer !== undefined && pgContainer !== null) await pgContainer.stop();
+  await db.destroy();
+  await pgContainer.stop();
 });
 
 afterEach(async () => {
-  await db.destroy();
+  await pool.query('ROLLBACK');
 });
 
 beforeEach(async () => {
   fetchMock.mockClear();
-  await pgContainer.restoreSnapshot();
-  db = new Kysely<IdentityDatabase>({
-    dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
-    plugins: [new CamelCasePlugin()],
-  });
-  repo = new PgUser2FaRepo(db);
+  await pool.query('BEGIN');
   tenantId = new UUID();
   userId = new UUID();
   await db

@@ -162,7 +162,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/',
     {
       schema: {
+        summary: 'Create user',
+        description: 'Create a new user within the current tenant.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         body: createUserSchema,
         response: {
           201: userSchema,
@@ -197,7 +200,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'List users',
+        description: 'List users for the current tenant with pagination, sorting, and filters.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         querystring: userListQuerySchema,
         response: {
           200: userListResponseSchema,
@@ -255,7 +261,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Get user by ID',
+        description: 'Retrieve a single user by ID.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -285,7 +294,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Update user',
+        description: 'Update user details, roles, and groups.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -320,7 +332,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/deactivate',
     {
       schema: {
+        summary: 'Deactivate user',
+        description: 'Set user status to inactive.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -351,7 +366,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id/activate',
     {
       schema: {
+        summary: 'Activate user',
+        description: 'Set user status to active.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -382,7 +400,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/:id',
     {
       schema: {
+        summary: 'Delete user',
+        description: 'Delete a user by ID.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         params: Type.Object({
           id: Type.String({ format: 'uuid' }),
         }),
@@ -408,7 +429,10 @@ const userRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     '/me/change-password',
     {
       schema: {
+        summary: 'Change my password',
+        description: 'Change password for the authenticated user.',
         tags: ['Users'],
+        security: [{ bearerAuth: [] }],
         body: changePasswordBodySchema,
         response: {
           200: Type.Object({

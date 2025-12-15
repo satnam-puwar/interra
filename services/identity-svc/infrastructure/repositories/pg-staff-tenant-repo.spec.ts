@@ -16,7 +16,7 @@ const systemUserId = new UUID();
 describe('PgStaffTenantRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let repo: PgStaffTenantRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let pool: Pool;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
   let defaultTenantId: UUID;
   let tenant1Id: UUID;
@@ -25,25 +25,27 @@ describe('PgStaffTenantRepo', () => {
   let moduleId: UUID;
 
   beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
+    const snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({ pool: pool }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgStaffTenantRepo(db);
   }, 60000);
 
   afterAll(async () => {
+    await db.destroy();
     await pgContainer.stop();
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await pool.query('ROLLBACK');
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
-      plugins: [new CamelCasePlugin()],
-    });
-    repo = new PgStaffTenantRepo(db);
+    await pool.query('BEGIN');
 
     // Setup test data
     await setupTestData();
@@ -56,12 +58,12 @@ describe('PgStaffTenantRepo', () => {
     tenant3Id = new UUID();
     moduleId = new UUID();
 
-    // Create module
+    // Create module with unique name per test
     await db
       .insertInto('identity.modules')
       .values({
         id: moduleId.attributes.value,
-        name: 'Test Module',
+        name: `Test Module ${moduleId.attributes.value}`,
         description: 'Test Module Description',
         isActive: true,
         createdBy: systemUserId.attributes.value,
@@ -69,12 +71,12 @@ describe('PgStaffTenantRepo', () => {
       })
       .execute();
 
-    // Create default tenant
+    // Create default tenant with unique name
     await db
       .insertInto('identity.tenants')
       .values({
         id: defaultTenantId.attributes.value,
-        name: 'Default Tenant',
+        name: `Default Tenant ${defaultTenantId.attributes.value}`,
         contactEmail: 'default@example.com',
         contactNumber: null,
         address: null,
@@ -85,13 +87,13 @@ describe('PgStaffTenantRepo', () => {
       })
       .execute();
 
-    // Create additional tenants
+    // Create additional tenants with unique names
     await db
       .insertInto('identity.tenants')
       .values([
         {
           id: tenant1Id.attributes.value,
-          name: 'Tenant 1',
+          name: `Tenant 1 ${tenant1Id.attributes.value}`,
           contactEmail: 'tenant1@example.com',
           contactNumber: null,
           address: null,
@@ -102,7 +104,7 @@ describe('PgStaffTenantRepo', () => {
         },
         {
           id: tenant2Id.attributes.value,
-          name: 'Tenant 2',
+          name: `Tenant 2 ${tenant2Id.attributes.value}`,
           contactEmail: 'tenant2@example.com',
           contactNumber: null,
           address: null,
@@ -113,7 +115,7 @@ describe('PgStaffTenantRepo', () => {
         },
         {
           id: tenant3Id.attributes.value,
-          name: 'Tenant 3',
+          name: `Tenant 3 ${tenant3Id.attributes.value}`,
           contactEmail: 'tenant3@example.com',
           contactNumber: null,
           address: null,

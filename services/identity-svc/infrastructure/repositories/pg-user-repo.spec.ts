@@ -17,6 +17,11 @@ const authId = new UUID();
 const tenantId = new UUID();
 const moduleId = new UUID();
 
+let db: Kysely<IdentityDatabase>;
+let userRepo: PgUserRepo;
+let pool: Pool;
+let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+
 function createMockUser(overrides: Partial<UserAttributes> = {}): User {
   const baseAttributes = {
     authId: authId,
@@ -68,82 +73,77 @@ function createMockGroup(overrides = {}): Group {
   );
 }
 
+async function seedBaseData(): Promise<void> {
+  // Create tenant
+  await db
+    .insertInto('identity.tenants')
+    .values({
+      id: tenantId.attributes.value,
+      name: 'Test Tenant',
+      contactEmail: 'tenant@example.com',
+      contactNumber: null,
+      address: null,
+      externalAuthId: new UUID().attributes.value,
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+
+  // Create module
+  await db
+    .insertInto('identity.modules')
+    .values({
+      id: moduleId.attributes.value,
+      name: 'Test Module',
+      description: 'Test Module Description',
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+
+  // Create tenant-module relationship
+  await db
+    .insertInto('identity.tenant_modules')
+    .values({
+      tenantId: tenantId.attributes.value,
+      moduleId: moduleId.attributes.value,
+      isActive: true,
+      createdBy: systemUserId.attributes.value,
+      updatedBy: systemUserId.attributes.value,
+    })
+    .execute();
+}
+
+beforeAll(async () => {
+  const snapshot = await setupDatabaseSnapshot();
+  ({ pgContainer } = snapshot);
+  pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+  db = new Kysely<IdentityDatabase>({
+    dialect: new PostgresDialect({
+      pool,
+    }),
+    plugins: [new CamelCasePlugin()],
+  });
+  userRepo = new PgUserRepo(db);
+}, 60000);
+
+afterAll(async () => {
+  await db.destroy();
+  await pgContainer.stop();
+});
+
+beforeEach(async () => {
+  await pool.query('BEGIN');
+  await seedBaseData();
+});
+
+afterEach(async () => {
+  await pool.query('ROLLBACK');
+});
+
 describe('PgUserRepo', () => {
-  let db: Kysely<IdentityDatabase>;
-  let userRepo: PgUserRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
-  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
-
-  beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
-    ({ pgContainer } = snapshot);
-  }, 60000);
-
-  afterAll(async () => {
-    await pgContainer?.stop();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-    userRepo = new PgUserRepo(db);
-
-    // Setup test data
-    await setupTestData();
-  });
-
-  async function setupTestData(): Promise<void> {
-    // Create tenant
-    await db
-      .insertInto('identity.tenants')
-      .values({
-        id: tenantId.attributes.value,
-        name: 'Test Tenant',
-        contactEmail: 'tenant@example.com',
-        contactNumber: null,
-        address: null,
-        externalAuthId: new UUID().attributes.value,
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-
-    // Create module
-    await db
-      .insertInto('identity.modules')
-      .values({
-        id: moduleId.attributes.value,
-        name: 'Test Module',
-        description: 'Test Module Description',
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-
-    // Create tenant-module relationship
-    await db
-      .insertInto('identity.tenant_modules')
-      .values({
-        tenantId: tenantId.attributes.value,
-        moduleId: moduleId.attributes.value,
-        isActive: true,
-        createdBy: systemUserId.attributes.value,
-        updatedBy: systemUserId.attributes.value,
-      })
-      .execute();
-  }
-
   describe('save', () => {
     it('should save a new user', async () => {
       const user = createMockUser();
@@ -668,12 +668,14 @@ describe('PgUserRepo', () => {
       expect(user).toBeNull();
     });
 
-    it('should be case-sensitive for username lookup', async () => {
+    it('should be case-insensitive for username lookup', async () => {
       const user = createMockUser({ username: 'TestUser' });
       await userRepo.save(user);
 
+      // Username is stored lowercase and lookup is case-insensitive
       const foundUser = await userRepo.getByUsername('testuser');
-      expect(foundUser).toBeNull();
+      expect(foundUser).not.toBeNull();
+      expect(foundUser?.attributes.username).toBe('testuser');
     });
 
     it('should return null when getting deleted user by username', async () => {
@@ -1435,6 +1437,381 @@ describe('PgUserRepo', () => {
     });
   });
 
+  describe('getByEmails', () => {
+    it('should return users matching the provided emails', async () => {
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'user1@example.com',
+        username: 'user1',
+      });
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'user2@example.com',
+        username: 'user2',
+      });
+      const user3 = createMockUser({
+        authId: new UUID(),
+        email: 'user3@example.com',
+        username: 'user3',
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+      await userRepo.save(user3);
+
+      const emails = ['user1@example.com', 'user2@example.com'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(2);
+      expect(result.users.map(u => u.email).sort()).toEqual(emails.sort());
+    });
+
+    it('should return empty array when no emails match', async () => {
+      const user = createMockUser({
+        email: 'existing@example.com',
+        username: 'existing',
+      });
+      await userRepo.save(user);
+
+      const emails = ['nonexistent1@example.com', 'nonexistent2@example.com'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(0);
+    });
+
+    it('should return empty array when emails array is empty', async () => {
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { emails: [] },
+        pagination: { page: 1, limit: 100 },
+      });
+
+      expect(result.users).toHaveLength(0);
+    });
+
+    it('should only return users from the specified tenant', async () => {
+      const otherTenantId = new UUID();
+
+      // Create tenant for other users
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Other Tenant',
+          contactEmail: 'other@example.com',
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'tenant1user@example.com',
+        username: 'tenant1user',
+        tenantId: tenantId,
+      });
+
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'tenant2user@example.com',
+        username: 'tenant2user',
+        tenantId: otherTenantId,
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+
+      const emails = ['tenant1user@example.com', 'tenant2user@example.com'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('tenant1user@example.com');
+    });
+
+    it('should not return deleted users', async () => {
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'active@example.com',
+        username: 'activeuser1',
+      });
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'deleted@example.com',
+        username: 'deleteduser',
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+
+      // Mark user2 as deleted
+      user2.delete(systemUserId);
+      await userRepo.save(user2);
+
+      const emails = ['active@example.com', 'deleted@example.com'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('active@example.com');
+    });
+
+    it('should handle case-insensitive email matching', async () => {
+      const user = createMockUser({
+        email: 'user@example.com',
+        username: 'testuser',
+      });
+      await userRepo.save(user);
+
+      // Email is stored lowercase and lookup is case-insensitive
+      const emails = ['USER@EXAMPLE.COM'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      // Should find the user despite case mismatch in query
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('user@example.com');
+    });
+
+    it('should return partial matches when some emails exist', async () => {
+      const user1 = createMockUser({
+        email: 'exists@example.com',
+        username: 'existsuser',
+      });
+      await userRepo.save(user1);
+
+      const emails = ['exists@example.com', 'notexists@example.com'];
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].email).toBe('exists@example.com');
+    });
+
+    it('should handle large batch of emails', async () => {
+      // Create 50 users
+      const users = Array.from({ length: 50 }, (_, i) =>
+        createMockUser({
+          authId: new UUID(),
+          email: `user${i}@example.com`,
+          username: `user${i}`,
+        }),
+      );
+
+      for (const user of users) {
+        await userRepo.save(user);
+      }
+
+      // Query for all 50 emails
+      const emails = users.map(u => u.attributes.email);
+      const result = await userRepo.getUsers({ tenantId, filters: { emails }, pagination: { page: 1, limit: 1000 } });
+
+      expect(result.users).toHaveLength(50);
+    });
+  });
+
+  describe('getByUsernames', () => {
+    it('should return users matching the provided usernames', async () => {
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'user1@example.com',
+        username: 'username1',
+      });
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'user2@example.com',
+        username: 'username2',
+      });
+      const user3 = createMockUser({
+        authId: new UUID(),
+        email: 'user3@example.com',
+        username: 'username3',
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+      await userRepo.save(user3);
+
+      const usernames = ['username1', 'username2'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(2);
+      expect(result.users.map(u => u.username).sort()).toEqual(usernames.sort());
+    });
+
+    it('should return empty array when no usernames match', async () => {
+      const user = createMockUser({
+        email: 'existing@example.com',
+        username: 'existinguser',
+      });
+      await userRepo.save(user);
+
+      const usernames = ['nonexistent1', 'nonexistent2'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(0);
+    });
+
+    it('should return empty array when usernames array is empty', async () => {
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { usernames: [] },
+        pagination: { page: 1, limit: 100 },
+      });
+
+      expect(result.users).toHaveLength(0);
+    });
+
+    it('should only return users from the specified tenant', async () => {
+      const otherTenantId = new UUID();
+
+      // Create tenant for other users
+      await db
+        .insertInto('identity.tenants')
+        .values({
+          id: otherTenantId.attributes.value,
+          name: 'Other Tenant',
+          contactEmail: 'other@example.com',
+          isActive: true,
+          createdBy: systemUserId.attributes.value,
+          updatedBy: systemUserId.attributes.value,
+        })
+        .execute();
+
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'user1@example.com',
+        username: 'tenant1username',
+        tenantId: tenantId,
+      });
+
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'user2@example.com',
+        username: 'tenant2username',
+        tenantId: otherTenantId,
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+
+      const usernames = ['tenant1username', 'tenant2username'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('tenant1username');
+    });
+
+    it('should not return deleted users', async () => {
+      const user1 = createMockUser({
+        authId: new UUID(),
+        email: 'active@example.com',
+        username: 'activeusername',
+      });
+      const user2 = createMockUser({
+        authId: new UUID(),
+        email: 'deleted@example.com',
+        username: 'deletedusername',
+      });
+
+      await userRepo.save(user1);
+      await userRepo.save(user2);
+
+      // Mark user2 as deleted
+      user2.delete(systemUserId);
+      await userRepo.save(user2);
+
+      const usernames = ['activeusername', 'deletedusername'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('activeusername');
+    });
+
+    it('should be case-insensitive for username matching', async () => {
+      const user = createMockUser({
+        email: 'user@example.com',
+        username: 'testuser',
+      });
+      await userRepo.save(user);
+
+      // Username is stored lowercase and lookup is case-insensitive
+      const usernames = ['TESTUSER'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      // Should find the user despite case mismatch in query
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('testuser');
+    });
+
+    it('should return partial matches when some usernames exist', async () => {
+      const user1 = createMockUser({
+        email: 'exists@example.com',
+        username: 'existsusername',
+      });
+      await userRepo.save(user1);
+
+      const usernames = ['existsusername', 'notexistsusername'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('existsusername');
+    });
+
+    it('should handle large batch of usernames', async () => {
+      // Create 50 users
+      const users = Array.from({ length: 50 }, (_, i) =>
+        createMockUser({
+          authId: new UUID(),
+          email: `user${i}@example.com`,
+          username: `batchuser${i}`,
+        }),
+      );
+
+      for (const user of users) {
+        await userRepo.save(user);
+      }
+
+      // Query for all 50 usernames
+      const usernames = users.map(u => u.attributes.username);
+      const result = await userRepo.getUsers({
+        tenantId,
+        filters: { usernames },
+        pagination: { page: 1, limit: 1000 },
+      });
+
+      expect(result.users).toHaveLength(50);
+    });
+
+    it('should handle duplicate usernames in input array', async () => {
+      const user = createMockUser({
+        email: 'user@example.com',
+        username: 'duplicatetest',
+      });
+      await userRepo.save(user);
+
+      // Pass the same username multiple times
+      const usernames = ['duplicatetest', 'duplicatetest', 'duplicatetest'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      // Should only return the user once, not three times
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].username).toBe('duplicatetest');
+    });
+
+    it('should reconstruct users without roles or groups', async () => {
+      const user = createMockUser({
+        email: 'noroles@example.com',
+        username: 'norolesuser',
+      });
+      await userRepo.save(user);
+
+      const usernames = ['norolesuser'];
+      const result = await userRepo.getUsers({ tenantId, filters: { usernames }, pagination: { page: 1, limit: 100 } });
+
+      expect(result.users).toHaveLength(1);
+      expect(result.users[0].roles).toEqual([]);
+      expect(result.users[0].groups).toEqual([]);
+    });
+  });
+
   describe('savePasswordResetRequest', () => {
     it('should log a successful password reset request', async () => {
       const user = createMockUser();
@@ -1602,21 +1979,7 @@ describe('PgUserRepo', () => {
 });
 
 describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
-  let db: Kysely<IdentityDatabase>;
-  let userRepo: PgUserRepo;
-  const snapshotPromise = setupDatabaseSnapshot();
-  let snapshotRef: Awaited<ReturnType<typeof setupDatabaseSnapshot>> | null = null;
-
   beforeEach(async () => {
-    const snapshot = await snapshotPromise;
-    snapshotRef = snapshot;
-    await snapshot.pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
-      plugins: [new CamelCasePlugin()],
-    });
-    userRepo = new PgUserRepo(db);
-
     // Ensure base tenant/module records exist for these focused tests
     await db
       .insertInto('identity.tenants')
@@ -1633,17 +1996,6 @@ describe('additional repo helpers: getUsersByIds & extendAccountExpiry', () => {
       })
       .onConflict(oc => oc.columns(['id']).doNothing())
       .execute();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  afterAll(async () => {
-    if (snapshotRef) {
-      await snapshotRef.pgContainer.stop();
-      snapshotRef = null;
-    }
   });
 
   it('getUsersByIds should return users for the specified tenant and ids', async () => {

@@ -45,6 +45,9 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: allowAnonymous,
       },
       schema: {
+        summary: 'Start OAuth2 login',
+        description: 'Returns the external provider authorization URL to initiate the OAuth2 login flow.',
+        tags: ['Authentication'],
         querystring: {
           type: 'object',
           properties: {
@@ -105,6 +108,10 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: allowAnonymous,
       },
       schema: {
+        summary: 'Handle OAuth2 callback',
+        description:
+          'Exchanges the authorization code for an access token and redirects the browser to the application callback URL with the token as a query parameter.',
+        tags: ['Authentication'],
         querystring: {
           type: 'object',
           properties: {
@@ -138,6 +145,10 @@ const oauth2Routes: FastifyPluginCallback = (fastify: FastifyInstance) => {
         auth: allowAnonymous,
       },
       schema: {
+        summary: 'Request password reset link',
+        description:
+          'Sends a password reset link to the provided email address if an account exists. Always returns a generic success message for privacy.',
+        tags: ['Authentication'],
         body: forgotPasswordSchema,
         response: {
           200: forgotPasswordResponseSchema,

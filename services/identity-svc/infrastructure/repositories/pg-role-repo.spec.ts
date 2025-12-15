@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -11,29 +11,36 @@ const systemUserId = new UUID();
 const moduleId = new UUID();
 const tenantId = new UUID();
 
-describe('PgRoleRepo', async () => {
+describe('PgRoleRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let roleRepo: PgRoleRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let pool: Pool;
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
-  afterAll(async () => {
-    await pgContainer.stop();
-  });
-
-  afterEach(async () => {
-    await db.destroy();
-  });
-
-  beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
+  beforeAll(async () => {
+    const snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
     db = new Kysely<IdentityDatabase>({
       dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
+        pool,
       }),
       plugins: [new CamelCasePlugin()],
     });
     roleRepo = new PgRoleRepo(db);
+  }, 60000);
+
+  afterAll(async () => {
+    await db.destroy();
+    await pgContainer.stop();
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
+  });
+
+  beforeEach(async () => {
+    await pool.query('BEGIN');
 
     // Set up required test data - tenant, module, and tenant_modules
     await db
@@ -908,6 +915,4 @@ describe('PgRoleRepo', async () => {
       expect(result.pagination.limit).toBe(20);
     });
   });
-
-  await Promise.resolve();
 });

@@ -61,6 +61,8 @@ export class PgRoleRepo implements IRoleRepository {
   }
 
   async getRolesByNames(names: string[], tenantId: UUID): Promise<Role[]> {
+    if (names.length === 0) return [];
+
     const roles = await this._client
       .selectFrom('identity.roles')
       .innerJoin('identity.tenant_modules', 'identity.roles.moduleId', 'identity.tenant_modules.moduleId')
