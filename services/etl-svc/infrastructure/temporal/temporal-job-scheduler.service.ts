@@ -192,13 +192,10 @@ export class TemporalJobScheduler implements IJobScheduler {
       return { cronSchedule };
     }
 
-    if (scheduleType === 'one_time') {
-      // One-time schedules would need special handling with a specific datetime
-      // For now, we don't support one_time in Temporal scheduler
-      this.logger.warn({ scheduleType }, 'One-time schedules are not fully supported yet');
-      return {};
-    }
-
+    // At this point, scheduleType is 'one_time' (exhaustive narrowing)
+    // One-time schedules would need special handling with a specific datetime
+    // For now, we don't support one_time in Temporal scheduler
+    this.logger.warn({ scheduleType }, 'One-time schedules are not fully supported yet');
     return {};
   }
 }

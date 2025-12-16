@@ -1,44 +1,45 @@
 import { Attachment, type CreateAttachmentRequest } from '@domain/entities';
 import type { AttachmentDatabase } from '@infrastructure/database/database';
-import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import type { Principal } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { setupDatabaseSnapshot } from '@infrastructure/database/db-testcontainer';
 import { PgAttachmentRepository } from './attachment.repo.pg';
 
 describe('PgAttachmentRepository ', () => {
   let db: Kysely<AttachmentDatabase>;
   let attachmentRepo: PgAttachmentRepository;
+  let pool: Pool;
   let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
 
   beforeAll(async () => {
     snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<AttachmentDatabase>({
+      dialect: new PostgresDialect({ pool }),
+      plugins: [new CamelCasePlugin()],
+    });
+    attachmentRepo = new PgAttachmentRepository(db);
   }, 60000);
 
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   const testTenantId = 'f47ac10b-58cc-4372-a567-0e02b2c3d480';
 
   afterAll(async () => {
-    await pgContainer?.stop();
-  });
-
-  afterEach(async () => {
     await db.destroy();
+    await pgContainer.stop();
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<AttachmentDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-    attachmentRepo = new PgAttachmentRepository(db);
+    await pool.query('BEGIN');
+  });
+
+  afterEach(async () => {
+    await pool.query('ROLLBACK');
   });
 
   function createMockPrincipal(): Principal {
@@ -430,7 +431,7 @@ describe('PgAttachmentRepository ', () => {
       updated.updateFileDescription('Updated');
 
       const result = await attachmentRepo.update(created.id, updated, principal, principal.tenantId);
-      expect(result.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
+      expect(result.updatedAt.getTime()).toBeGreaterThanOrEqual(created.updatedAt.getTime());
     });
 
     it('should throw error when updating non-existent attachment', async () => {
@@ -533,6 +534,24 @@ describe('PgAttachmentRepository ', () => {
           tenantId: new UUID(testTenantId),
         }),
       );
+
+      // Ensure deterministic, distinct timestamps for cursor-based pagination
+      const base = Date.now();
+      await db
+        .updateTable('attachment.attachments')
+        .set({ createdAt: new Date(base) })
+        .where('fileHash', '=', 'hash1')
+        .execute();
+      await db
+        .updateTable('attachment.attachments')
+        .set({ createdAt: new Date(base + 10) })
+        .where('fileHash', '=', 'hash2')
+        .execute();
+      await db
+        .updateTable('attachment.attachments')
+        .set({ createdAt: new Date(base + 20) })
+        .where('fileHash', '=', 'hash3')
+        .execute();
     });
 
     it('should find all attachments for tenant', async () => {

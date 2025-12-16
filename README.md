@@ -6,19 +6,20 @@ A modular, domain-driven monorepo for building scalable backend services with Ty
 
 ## Monorepo Structure
 
-- **data/**: Data-related utilities or seed data (if any).
-- **lib/**: Shared libraries, domain entities, and value objects.
-  - `shared-domain/`: Domain primitives and business logic shared across services.
-- **services/**: Main backend services (e.g., `core/`).
-  - `core/`: Example service, organized by DDD layers:
-    - `adapters/`: Inbound adapters (HTTP, etc.)
-    - `app/`: Application layer (DTOs, service orchestration)
-    - `domain/`: Business logic, entities, interfaces, value objects
-    - `infrastructure/`: Database, repositories, migrations
-- **docker-compose.yml / Dockerfile**: Containerization and orchestration.
-- **eslint.config.ts**: Linting configuration.
-- **vitest.config.ts**: Test runner configuration.
-- **pnpm-workspace.yaml**: Monorepo package management.
+- **lib/**: Shared libraries used across services (errors, http, mediator, authz, shared-domain, etc.).
+- **services/**: Backend services (e.g., `attachment-svc`, `identity-svc`, `incident-svc`, `event-log-svc`).
+  - Each service typically contains:
+    - `main.ts`: Entry point
+    - `bootstrap.ts`: Dependency injection / composition root
+    - `adapters/`: Inbound adapters (Fastify HTTP server, external integrations)
+    - `domain/`: Business logic, entities, repository interfaces
+    - `features/`: Use cases + routes + schemas organized by feature (DDD)
+    - `infrastructure/`: Database (Kysely), migrations, repository implementations
+- **docs/**: High-level documentation (e.g., authorization patterns)
+- **specs/**: Requirements and API specs for key services
+- **docker-compose.yml**: Local development orchestration (profiles per service)
+- **pnpm-workspace.yaml**: Workspace configuration
+- **eslint.config.ts** / **vitest.config.ts**: Linting + test runner configuration
 
 ---
 
@@ -26,9 +27,16 @@ A modular, domain-driven monorepo for building scalable backend services with Ty
 
 ### Prerequisites
 
-- [pnpm](https://pnpm.io/) (enable with [Corepack](https://nodejs.org/api/corepack.html): `corepack enable pnpm`)
-- [fnm](https://github.com/Schniz/fnm) (recommended Node.js version manager)
-- [Docker](https://www.docker.com/)
+- Node.js 24+ (this repo enforces `>=24.0.0`)
+- [pnpm](https://pnpm.io/) via [Corepack](https://nodejs.org/api/corepack.html)
+- [Docker](https://www.docker.com/) + Docker Compose
+
+Quick setup:
+
+```bash
+corepack enable
+pnpm install
+```
 
 ## Using Dev Containers & Docker Compose Profiles
 
@@ -40,13 +48,13 @@ This project supports [VS Code Dev Containers](https://code.visualstudio.com/doc
 
 - Automatic Node.js, pnpm, and Docker CLI setup
 - Pre-configured VS Code extensions
-- Automatic startup of required services (database, etc.)
+- Runs `pnpm install` on first create (services are not auto-started by default)
 
 ---
 
 ### Running Services with Docker Compose Profiles
 
-You can use Docker Compose profiles to selectively start only the services you need for development or testing. For example, to start the database, migrations, and the identity and users services:
+You can use Docker Compose profiles to selectively start only the services you need for development or testing. For example, to start the database, migrations, and the identity + public users services:
 
 ```bash
 docker compose --profile db --profile migrations --profile identity --profile users up
@@ -73,7 +81,11 @@ docker compose --profile "*" up
 - `db`: Database services (e.g., PostgreSQL, Redis)
 - `migrations`: Database migration jobs
 - `identity`: Identity service and related jobs
-- `users`: Public users service and related jobs
+- `users`: Public users service (`public-users`) and related jobs
+- `attachment`: Attachment service and related jobs
+- `event-log`: Event log service and related jobs
+- `incident`: Incident service and related jobs
+- `cad`, `etl`, `notification`, `proximity-alerts`: Additional services
 
 You can combine profiles as needed. This allows for fast, modular startup and resource usage tailored to your workflow.
 
@@ -102,13 +114,17 @@ pnpm install
 
 ### Running the Project
 
-- **Start all services and database:**
+Two common workflows:
+
+- **Run a service in Docker Compose (includes DB + migrations):**
   ```bash
-  docker compose --profile db --profile migrations --profile users --profile identity up
+  docker compose --profile identity up
   ```
-- **Start core service locally (with DB already running):**
+
+- **Run a service with `pnpm` (with DB/migrations already running):**
   ```bash
-  pnpm serve
+  docker compose --profile db --profile migrations up
+  pnpm serve:attachment-svc
   ```
 
 ---
@@ -121,7 +137,7 @@ pnpm install
 
 ### File Validation Configuration
 
-File uploads are validated for both MIME type and file extension. Allowed types and extensions are configurable via environment variables:
+Some endpoints (notably in `attachment-svc`) validate file uploads by both MIME type and file extension. Allowed types and extensions are configurable via environment variables:
 
 - `ALLOWED_FILE_TYPES`: Comma-separated list of allowed MIME types (e.g. `application/pdf,image/jpeg,image/png`)
 - `ALLOWED_FILE_EXTENSIONS`: Comma-separated list of allowed file extensions (e.g. `pdf,jpg,png`)
@@ -148,10 +164,12 @@ pnpm test
 
 ### Debugging Services
 
-You can launch a debugger and attach to the running Node.js services using the provided VS Code launch profiles. These profiles are pre-configured in `.vscode/launch.json` to connect to the debugger ports exposed by the containers:
+You can attach a debugger to running Node.js services using the provided VS Code launch profiles in `.vscode/launch.json`.
 
 - **Attach: identity-svc-api** (port `9229`)
-- **Attach: users-svc-api** (port `9230`)
+- **Attach: public-users-svc-api** (port `9230`)
+- **Attach: attachment-svc-api** (port `9227`)
+- **Attach: event-log-svc-api** (port `9231`)
 
 **How to use:**
 
@@ -167,7 +185,33 @@ You can also use the "Serve Identity Service" or "Run Tests" launch profiles to 
 ### Code Structure
 
 - Follow DDD principles: keep business logic in `domain/`, infrastructure in `infrastructure/`, and adapters in `adapters/`.
-- Shared types and logic go in `lib/shared-domain/`.
+- Use cases + HTTP routes live under `features/` (see `attachment-svc` for the canonical pattern).
+- Shared types and logic go in `lib/` (notably `lib/shared-domain/`, `lib/http/`, `lib/mediator/`).
+
+---
+
+## Service Conventions (attachment-svc as the reference)
+
+If you’re adding a new endpoint or feature, `attachment-svc` is the best reference for structure and flow:
+
+- **HTTP layer**: Fastify route plugins live alongside their use case under `services/attachment-svc/features/<feature>/<use-case>/*.route.ts`.
+- **Use cases**: Business orchestration lives in `*.use-case.ts` and is executed via the mediator (string keys like `attachment.create`).
+- **Feature aggregation**: `features/<feature>/use-cases.ts` aggregates a feature’s use cases; `features/use-cases.ts` aggregates the whole service.
+- **Composition root**: `services/attachment-svc/bootstrap.ts` wires repositories, authz, storage, and builds the mediator.
+- **Infrastructure**: Postgres access is via Kysely in `services/attachment-svc/infrastructure/`.
+
+---
+
+## Recommended Reading
+
+Start here for context and conventions:
+
+- `docs/authorization.md` (authorization model + expectations)
+- `services/event-log-svc/README.md` (service overview + local workflows)
+- `services/proximity-alerts/README.md` (example of a more specialized service)
+- `services/etl-svc/README.md` (ETL conventions and workflows)
+- `lib/mediator/` and `lib/http/` (cross-cutting patterns used by most services)
+- `specs/attachment-service/` and `specs/event-log/` (requirements + API specs)
 
 ---
 

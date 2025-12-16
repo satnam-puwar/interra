@@ -1,4 +1,4 @@
-import { describe, it, expect, afterAll, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, afterAll, beforeEach, afterEach, beforeAll } from 'vitest';
 import { Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
 import type { IdentityDatabase } from '@infrastructure/database/database';
@@ -8,31 +8,38 @@ import { PgInvitationRepo } from './pg-invitation-repo';
 import { CamelCasePlugin } from 'kysely';
 import { UnprocessableEntityError, ForbiddenError, NotFoundError } from '@intterra/errors';
 
-describe('PgInvitationRepo', async () => {
+describe('PgInvitationRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let invitationRepo: PgInvitationRepo;
-  const snapshot = await setupDatabaseSnapshot();
-  const { pgContainer } = snapshot;
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
+  let pool: Pool;
+  let connectionConfig: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['connectionConfig'];
   const systemUserId = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
 
+  beforeAll(async () => {
+    const snapshot = await setupDatabaseSnapshot();
+    ({ pgContainer, connectionConfig } = snapshot);
+    pool = new Pool({ ...connectionConfig, max: 1 });
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({
+        pool,
+      }),
+      plugins: [new CamelCasePlugin()],
+    });
+    invitationRepo = new PgInvitationRepo(db);
+  }, 60000);
+
   afterAll(async () => {
+    await db.destroy();
     await pgContainer.stop();
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await pool.query('ROLLBACK');
   });
 
   beforeEach(async () => {
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({
-        pool: new Pool(snapshot.connectionConfig),
-      }),
-      plugins: [new CamelCasePlugin()],
-    });
-
-    invitationRepo = new PgInvitationRepo(db);
+    await pool.query('BEGIN');
 
     // Ensure there is a tenant and a system user to associate with invitations
     await db
@@ -580,7 +587,7 @@ describe('PgInvitationRepo', async () => {
     // Some test DB snapshots may not include this constraint; create it here idempotently.
     // Some test DB snapshots may not include this constraint; create it here idempotently
     // using a direct PG client query (Kysely doesn't expose a .raw helper reliably in tests).
-    const poolForRaw = new Pool(snapshot.connectionConfig);
+    const poolForRaw = new Pool(connectionConfig);
     try {
       await poolForRaw.query(`DO $$ BEGIN
            IF NOT EXISTS (

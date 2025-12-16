@@ -111,23 +111,31 @@ export class User extends Entity<UserAttributes> {
       this.validatePhoneNumber(attributes.phoneNumber);
     }
 
-    if (attributes.firstName.trim().length === 0) {
+    const firstNameTrim = attributes.firstName.trim();
+    const lastNameTrim = attributes.lastName.trim();
+
+    if (firstNameTrim.length === 0) {
       throw new BadValueError('First name cannot be empty');
     }
 
-    if (attributes.lastName.trim().length === 0) {
+    if (lastNameTrim.length === 0) {
       throw new BadValueError('Last name cannot be empty');
+    }
+
+    const usernameTrim = attributes.username.trim();
+    if (usernameTrim.length === 0) {
+      throw new BadValueError('Username cannot be empty');
     }
 
     const user = new User(
       {
         authId: attributes.authId,
         tenantId: attributes.tenantId,
-        firstName: attributes.firstName.trim(),
+        firstName: firstNameTrim,
         middleName: attributes.middleName != null ? attributes.middleName.trim() : null,
-        lastName: attributes.lastName.trim(),
+        lastName: lastNameTrim,
         email: attributes.email.toLowerCase().trim(),
-        username: attributes.username.trim(),
+        username: usernameTrim,
         ...(attributes.phoneNumber != null && { phoneNumber: attributes.phoneNumber.trim() }),
         isActive: attributes.isActive ?? true,
         emailVerified: attributes.emailVerified ?? true,

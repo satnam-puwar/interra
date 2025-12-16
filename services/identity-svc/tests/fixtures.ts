@@ -1,3 +1,5 @@
+import type { BulkUserService } from '@app/services/bulk-user';
+import type { WelcomeNotifier } from '@app/notifications/welcome-notifier';
 import type { IPermissionService } from '@app/services/permission';
 import type { PasswordValidationService } from '@app/services/password-validation.service';
 import type {
@@ -34,6 +36,7 @@ import type { IModuleRepo } from '@domain/interfaces/module-repo';
 import type { IPasswordRepository } from '@domain/interfaces/password-repo';
 import type { IPasswordPolicyService } from '@domain/interfaces/password-service';
 import type { IRoleRepository } from '@domain/interfaces/role-repo';
+import type { PgStaffTenantRepo } from '@infrastructure/repositories/pg-staff-tenant-repo';
 import type { Principal } from '@intterra/authz';
 import { type IAuthorizationManagementService, type IAuthorizationService } from '@intterra/authz';
 import { UUID } from '@intterra/shared-domain/value-objects';
@@ -119,6 +122,7 @@ export function createMockGroupRepository(): MockedObject<IGroupRepository> {
     addUsersToGroup: vi.fn(),
     isUserMemberOfGroup: vi.fn(),
     removeUserFromGroup: vi.fn(),
+    getByNames: vi.fn(),
   };
 }
 
@@ -449,6 +453,18 @@ export function createMockInvitationNotifier(): MockedObject<IInvitationNotifier
   };
 }
 
+export function createMockBulkUserService(): MockedObject<BulkUserService> {
+  return {
+    validateBulkUsers: vi.fn(),
+  } as unknown as MockedObject<BulkUserService>;
+}
+
+export function createMockWelcomeNotifier(): MockedObject<WelcomeNotifier> {
+  return {
+    sendWelcomeEmails: vi.fn(),
+  } as unknown as MockedObject<WelcomeNotifier>;
+}
+
 export function createMockDiContainer(overrides: Partial<IdentityServiceDIContainer> = {}): IdentityServiceDIContainer {
   return {
     externalUserService: createMockOauth2Service(),
@@ -470,10 +486,12 @@ export function createMockDiContainer(overrides: Partial<IdentityServiceDIContai
     termsAndConditionsService: createMockTermsAndConditionsService(),
     invitationService: createMockInvitationService(),
     notificationService: createMockNotificationService(),
-    staffTenantRepo: createMockStaffTenantRepository(),
+    staffTenantRepo: createMockStaffTenantRepository() as unknown as PgStaffTenantRepo,
     eventLogPublisher: createMockEventLogPublisher(),
     defaultPasswordPolicy: createMockDefaultPasswordPolicyService(),
     passwordValidationService: createMockPasswordValidationService(),
+    bulkUserService: createMockBulkUserService(),
+    welcomeNotifier: createMockWelcomeNotifier(),
     ...overrides,
   };
 }

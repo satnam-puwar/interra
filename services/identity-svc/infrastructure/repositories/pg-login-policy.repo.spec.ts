@@ -1,32 +1,35 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi, beforeAll } from 'vitest';
-import { Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
 import { Pool } from 'pg';
-import { CamelCasePlugin } from 'kysely';
 import { UUID } from '@intterra/shared-domain/value-objects';
 import type { IdentityDatabase } from '@infrastructure/database/database';
+import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 import { setupDatabaseSnapshot } from '../database/db-testcontainer';
 import { PgLoginPolicyRepo } from './pg-login-policy.repo';
-import { TenantLoginPolicy } from '@domain/entities/tenant-login-policy';
 
-// Integration-ish tests: DB snapshot + mocked external HTTP via global.fetch
+// Integration-ish tests: DB container + mocked external HTTP via global.fetch
 
 describe('PgLoginPolicyRepo', () => {
-  let db: Kysely<IdentityDatabase> | null;
+  let db: Kysely<IdentityDatabase>;
   let repo: PgLoginPolicyRepo;
-  let pgContainer: any;
-  let connectionConfig: any;
-  let systemUserId: UUID;
+  let pool: Pool;
+  let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'];
   let tenantId: UUID;
+  let systemUserId: UUID;
 
   beforeAll(async () => {
     const snapshot = await setupDatabaseSnapshot();
-    ({ pgContainer, connectionConfig } = snapshot);
-    systemUserId = new UUID();
-    tenantId = new UUID();
-  }, 60000);
+    ({ pgContainer } = snapshot);
+
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({ pool }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgLoginPolicyRepo(db);
+  }, 60_000);
 
   beforeEach(async () => {
-    // minimal env required by repo
     process.env.ACCOUNT_LOCK_START_EMAIL_TEMPLATE_ID = 'start';
     process.env.ACCOUNT_LOCK_END_EMAIL_TEMPLATE_ID = 'end';
     process.env.ACCOUNT_LOCK_MODIFY_EMAIL_TEMPLATE_ID = 'modify';
@@ -39,14 +42,10 @@ describe('PgLoginPolicyRepo', () => {
     process.env.EXTERNALAUTH_REDIRECT_URI = 'http://localhost:3000/callback';
     process.env.EXTERNALAUTH_SUPER_KEY = 'super-key';
 
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({ pool: new Pool(connectionConfig) }),
-      plugins: [new CamelCasePlugin()],
-    });
-    repo = new PgLoginPolicyRepo(db);
+    tenantId = new UUID();
+    systemUserId = new UUID();
 
-    // seed a tenant used by tests
+    await pool.query('BEGIN');
     await db
       .insertInto('identity.tenants')
       .values({
@@ -64,25 +63,20 @@ describe('PgLoginPolicyRepo', () => {
   });
 
   afterEach(async () => {
-    if (db !== null) {
-      await db.destroy();
-      db = null;
-    }
-    const g: any = global as any;
+    await pool.query('ROLLBACK');
+
+    const g = global as any;
     if (typeof g.fetch === 'function' && typeof g.fetch.mockClear === 'function') {
       g.fetch.mockClear();
     }
     try {
-      delete (global as any).fetch;
+      delete g.fetch;
     } catch {}
   });
 
   afterAll(async () => {
-    if (pgContainer !== undefined && pgContainer !== null) {
-      if (typeof pgContainer.stop === 'function') {
-        await pgContainer.stop();
-      }
-    }
+    await db.destroy();
+    await pgContainer.stop();
   });
 
   function mockFetchSequence(responses: Array<{ status: number; body?: unknown; text?: string }>): void {
@@ -132,7 +126,7 @@ describe('PgLoginPolicyRepo', () => {
 
     it('updates existing policy when userActionId already exists', async () => {
       // Create existing policy
-      await db!
+      await db
         .insertInto('identity.tenant_login_policy')
         .values({
           id: new UUID().attributes.value,
@@ -176,7 +170,7 @@ describe('PgLoginPolicyRepo', () => {
     });
 
     it('returns policy when present', async () => {
-      await db!
+      await db
         .insertInto('identity.tenant_login_policy')
         .values({
           id: new UUID().attributes.value,

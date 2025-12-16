@@ -10,11 +10,10 @@ import { Type } from '@sinclair/typebox';
 
 // ===== Helper for Non-Empty Trimmed Strings =====
 // Pattern requires at least one non-whitespace character
-const nonEmptyString = (options?: { format?: string }): ReturnType<typeof Type.String> =>
+const nonEmptyString = (): ReturnType<typeof Type.String> =>
   Type.String({
     minLength: 1,
     pattern: '^(?!\\s*$).+', // Must contain at least one non-whitespace character
-    ...options,
   });
 
 // ===== Data Source Type Enum =====
@@ -67,7 +66,7 @@ export const webServiceCredentialsSchema = Type.Object({
 export type WebServiceCredentials = Static<typeof webServiceCredentialsSchema>;
 
 export const webServiceConfigSchema = Type.Object({
-  endpointUrl: Type.String({ format: 'uri' }),
+  endpointUrl: Type.String({ minLength: 1 }),
   serviceType: Type.Union([Type.Literal('soap'), Type.Literal('rest')]),
   authMethod: Type.Union([Type.Literal('none'), Type.Literal('basic'), Type.Literal('bearer'), Type.Literal('apiKey')]),
   credentials: Type.Optional(webServiceCredentialsSchema),
@@ -86,7 +85,7 @@ export const esriCredentialsSchema = Type.Object({
   clientId: Type.Optional(Type.String()),
   clientSecret: Type.Optional(Type.String()),
   token: Type.Optional(Type.String()),
-  tokenUrl: Type.Optional(Type.String({ format: 'uri' })),
+  tokenUrl: Type.Optional(Type.String()),
 });
 
 export type ESRICredentials = Static<typeof esriCredentialsSchema>;
@@ -99,7 +98,7 @@ export const esriPagingConfigSchema = Type.Object({
 export type ESRIPagingConfig = Static<typeof esriPagingConfigSchema>;
 
 export const esriConfigSchema = Type.Object({
-  serviceUrl: Type.String({ format: 'uri' }),
+  serviceUrl: Type.String({ minLength: 1 }),
   layerId: Type.Optional(Type.Number({ minimum: 0 })),
   whereClause: Type.Optional(Type.String()),
   outFields: Type.Optional(Type.Array(Type.String())),

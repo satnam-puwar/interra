@@ -58,8 +58,8 @@ export class PgUserRepo implements IUserRepository {
           firstName: user.attributes.firstName,
           middleName: user.attributes.middleName,
           lastName: user.attributes.lastName,
-          email: user.attributes.email,
-          username: user.attributes.username,
+          email: user.attributes.email.toLowerCase(), // Normalize to lowercase
+          username: user.attributes.username.toLowerCase(), // Normalize to lowercase
           phoneNumber: user.attributes.phoneNumber,
           isActive: user.attributes.isActive,
           isEmailVerified: user.attributes.emailVerified,
@@ -75,8 +75,8 @@ export class PgUserRepo implements IUserRepository {
             firstName: user.attributes.firstName,
             middleName: user.attributes.middleName,
             lastName: user.attributes.lastName,
-            email: user.attributes.email,
-            username: user.attributes.username,
+            email: user.attributes.email.toLowerCase(), // Normalize to lowercase
+            username: user.attributes.username.toLowerCase(), // Normalize to lowercase
             phoneNumber: user.attributes.phoneNumber,
             isActive: user.attributes.isActive,
             isDeleted: user.isDeleted,
@@ -226,9 +226,12 @@ export class PgUserRepo implements IUserRepository {
   }
 
   async getByEmail(email: string): Promise<User | null> {
+    // Normalize email to lowercase to match LOWER() index in database
+    const normalizedEmail = email.toLowerCase();
+
     const user = await this._client
       .selectFrom('identity.users')
-      .where('email', '=', email)
+      .where('email', '=', normalizedEmail)
       .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
@@ -237,9 +240,12 @@ export class PgUserRepo implements IUserRepository {
   }
 
   async getByUsername(username: string): Promise<User | null> {
+    // Normalize username to lowercase to match LOWER() index in database
+    const normalizedUsername = username.toLowerCase();
+
     const user = await this._client
       .selectFrom('identity.users')
-      .where('username', '=', username)
+      .where('username', '=', normalizedUsername)
       .where('isDeleted', '=', false)
       .selectAll()
       .executeTakeFirst();
@@ -251,8 +257,13 @@ export class PgUserRepo implements IUserRepository {
     await this._client.deleteFrom('identity.users').where('id', '=', id.attributes.value).execute();
   }
 
-  private async reconstructUserData(userData: Selectable<IdentityDatabase['identity.users']>): Promise<User> {
-    const userRoles = await this._client
+  private async reconstructUserData(
+    userData: Selectable<IdentityDatabase['identity.users']>,
+    trx?: Kysely<IdentityDatabase>,
+  ): Promise<User> {
+    const client = trx ?? this._client;
+
+    const userRoles = await client
       .selectFrom('identity.user_roles')
       .innerJoin('identity.roles', 'identity.user_roles.roleId', 'identity.roles.id')
       .select([
@@ -269,7 +280,7 @@ export class PgUserRepo implements IUserRepository {
       .where('identity.user_roles.isActive', '=', true)
       .execute();
 
-    const userGroups = await this._client
+    const userGroups = await client
       .selectFrom('identity.users_groups')
       .innerJoin('identity.groups', 'identity.users_groups.groupId', 'identity.groups.id')
       .select([
@@ -446,6 +457,17 @@ export class PgUserRepo implements IUserRepository {
           sql<boolean>`(identity.users.first_name || ' ' || identity.users.last_name) ilike ${searchTerm}`,
         ]),
       );
+    }
+
+    // Apply emails and usernames filters
+    if (filters.emails && filters.emails.length > 0) {
+      const normalizedEmails = filters.emails.map(email => email.toLowerCase());
+      baseQuery = baseQuery.where('identity.users.email', 'in', normalizedEmails);
+    }
+
+    if (filters.usernames && filters.usernames.length > 0) {
+      const normalizedUsernames = filters.usernames.map(username => username.toLowerCase());
+      baseQuery = baseQuery.where('identity.users.username', 'in', normalizedUsernames);
     }
 
     baseQuery = baseQuery.where('isDeleted', '=', false);

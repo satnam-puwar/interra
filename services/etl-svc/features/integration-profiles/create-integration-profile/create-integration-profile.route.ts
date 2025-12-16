@@ -40,36 +40,17 @@ export const createIntegrationProfileRoute: FastifyPluginCallbackTypebox<CreateI
       const tenantId =
         typeof body.tenantId === 'string' && body.tenantId.length > 0 ? new UUID(body.tenantId) : ctx.resolvedTenantId;
 
-      // Build base fields, only including optional properties when defined (exactOptionalPropertyTypes)
-      const base = {
+      const result = await mediator.execute('integration-profile.create', ctx, {
         type: body.type,
         tenantId,
-        ...(body.isActive !== undefined && { isActive: body.isActive }),
-        ...(body.targetEntityType !== undefined && { targetEntityType: body.targetEntityType }),
-        ...(body.profileName !== undefined && { profileName: body.profileName }),
-        ...(body.scheduleType !== undefined && {
-          scheduleType: body.scheduleType,
-          scheduleConfig: body.scheduleConfig,
-        }),
-      };
-
-      let request;
-      switch (body.dataSourceType) {
-        case 'database':
-          request = { ...base, dataSourceType: body.dataSourceType, dataSourceConfig: body.dataSourceConfig };
-          break;
-        case 'web_service':
-          request = { ...base, dataSourceType: body.dataSourceType, dataSourceConfig: body.dataSourceConfig };
-          break;
-        case 'esri_service':
-          request = { ...base, dataSourceType: body.dataSourceType, dataSourceConfig: body.dataSourceConfig };
-          break;
-        case 'file_location':
-          request = { ...base, dataSourceType: body.dataSourceType, dataSourceConfig: body.dataSourceConfig };
-          break;
-      }
-
-      const result = await mediator.execute('integration-profile.create', ctx, request);
+        isActive: body.isActive,
+        targetEntityType: body.targetEntityType,
+        profileName: body.profileName,
+        dataSourceType: body.dataSourceType,
+        dataSourceConfig: body.dataSourceConfig,
+        scheduleType: body.scheduleType,
+        scheduleConfig: body.scheduleConfig,
+      });
 
       return reply.code(201).send(result);
     },

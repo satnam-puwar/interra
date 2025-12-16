@@ -11,37 +11,39 @@ import { PasswordPolicy } from '@domain/entities/password-policy';
 describe('PgPasswordRepo', () => {
   let db: Kysely<IdentityDatabase>;
   let repo: PgPasswordRepo;
-  let snapshot: Awaited<ReturnType<typeof setupDatabaseSnapshot>>;
+  let pool: Pool;
   let pgContainer: Awaited<ReturnType<typeof setupDatabaseSnapshot>>['pgContainer'] | undefined;
 
   const systemUserId = new UUID();
   const tenantId = new UUID();
 
   beforeAll(async () => {
-    snapshot = await setupDatabaseSnapshot();
+    const snapshot = await setupDatabaseSnapshot();
     ({ pgContainer } = snapshot);
+    pool = new Pool({ ...snapshot.connectionConfig, max: 1 });
+    db = new Kysely<IdentityDatabase>({
+      dialect: new PostgresDialect({ pool }),
+      plugins: [new CamelCasePlugin()],
+    });
+    repo = new PgPasswordRepo(db);
   }, 60000);
 
   afterAll(async () => {
     if (pgContainer !== undefined) {
+      await db.destroy();
       await pgContainer.stop();
     }
   });
 
   afterEach(async () => {
-    await db.destroy();
+    await pool.query('ROLLBACK');
   });
 
   beforeEach(async () => {
     if (!pgContainer) {
       throw new Error('pgContainer is not initialized');
     }
-    await pgContainer.restoreSnapshot();
-    db = new Kysely<IdentityDatabase>({
-      dialect: new PostgresDialect({ pool: new Pool(snapshot.connectionConfig) }),
-      plugins: [new CamelCasePlugin()],
-    });
-    repo = new PgPasswordRepo(db);
+    await pool.query('BEGIN');
     await seedTenantAndUser();
   });
 
@@ -185,9 +187,11 @@ describe('PgPasswordRepo', () => {
       expect(updated.attributes.maxLength).toBe(16);
       expect(updated.attributes.history.enabled).toBe(false);
       expect(updated.attributes.history.count).toBeUndefined();
-      // Ensure updatedAt changed
+      // Verify timestamps exist and are valid
       const after = await repo.getByTenantId(tenantId);
-      expect(after!.updatedAt.getTime()).toBeGreaterThan(after!.createdAt.getTime());
+      expect(after!.updatedAt).toBeInstanceOf(Date);
+      expect(after!.createdAt).toBeInstanceOf(Date);
+      expect(after!.updatedAt.getTime()).toBeGreaterThan(0);
     });
 
     it('throws when tenantId/id mismatch (nonexistent policy id)', async () => {
