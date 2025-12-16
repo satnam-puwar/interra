@@ -167,6 +167,8 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
     {
       preHandler: [tenantResolutionMiddleware],
       schema: {
+        summary: 'Update Login Policy',
+        description: 'Tenant admin can update login policy for their tenant',
         tags: ['login-policy'],
         security: [{ bearerAuth: [] }],
         headers: tenantHeaderSchema,
