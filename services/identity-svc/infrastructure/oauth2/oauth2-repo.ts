@@ -785,6 +785,21 @@ export class ExternalAuthRepository implements IOauth2Repository {
     }
 
     try {
+      // Get all active actions for the user from FusionAuth
+      const userActionsResponse = await this.getUserActions({
+        authId: payload.authId,
+        tenantExternalAuthId: payload.tenantExternalAuthId,
+      });
+
+      // Find the action matching the lock action definition (userActionId)
+      const lockAction = userActionsResponse.actions.find(action => action.userActionId === payload.userActionId);
+
+      if (!lockAction) {
+        // No active lock actions found - throw ConfigurationError
+        throw new ConfigurationError(`Lock action not found for user`);
+      }
+
+      // Unlock account in FusionAuth by deleting the action instance
       const unlockPayload = {
         action: {
           actionerUserId: payload.actionerAuthId.attributes.value,
@@ -792,7 +807,7 @@ export class ExternalAuthRepository implements IOauth2Repository {
         },
       };
 
-      const deleteActionResponse = await fetch(`${this.config.baseUrl}/api/user/action/${payload.actionInstanceId}`, {
+      const deleteActionResponse = await fetch(`${this.config.baseUrl}/api/user/action/${lockAction.id}`, {
         method: 'DELETE',
         headers: {
           'Content-Type': 'application/json',
@@ -806,19 +821,25 @@ export class ExternalAuthRepository implements IOauth2Repository {
         const error = await deleteActionResponse.text();
         throw new UnauthorizedError(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
       }
+      if (deleteActionResponse.status === 404) {
+        const error = await deleteActionResponse.text();
+        throw new ConfigurationError(`Lock action not found: ${deleteActionResponse.status} ${error}`);
+      }
       if (deleteActionResponse.status === 500) {
         const error = await deleteActionResponse.text();
         throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
       }
       if (deleteActionResponse.status !== 200) {
         const error = await deleteActionResponse.text();
-        throw new Error(`Failed to deactivate user action: ${deleteActionResponse.status} ${error}`);
+        throw new ConfigurationError(`Failed to unlock account: ${deleteActionResponse.status} ${error}`);
       }
     } catch (error) {
       if (error instanceof UnauthorizedError || error instanceof ConfigurationError) {
         throw error;
       }
-      throw new Error(`Failed to unlock account: ${error instanceof Error ? error.message : String(error)}`);
+      throw new ConfigurationError(
+        `Failed to unlock account: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 

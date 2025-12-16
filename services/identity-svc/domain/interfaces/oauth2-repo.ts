@@ -162,9 +162,10 @@ export interface ExternalTenantUpdatePayload {
 }
 
 export interface UnlockAccountPayload {
-  actionInstanceId: string; // Action instance ID to delete
+  authId: UUID; // User ID to unlock
   actionerAuthId: UUID; // The admin/principal performing the unlock
   tenantExternalAuthId: string;
+  userActionId: string; // The user action ID to identify the lock action
 }
 
 export interface GetUserActionsPayload {

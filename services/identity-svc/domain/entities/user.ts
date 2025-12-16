@@ -31,7 +31,8 @@ export class User extends Entity<UserAttributes> {
   private static readonly PHONE_REGEX = /^\+?[0-9().\-\s]{6,20}$/;
 
   private static validatePhoneNumber(phoneNumber: string): void {
-    if (!this.PHONE_REGEX.test(phoneNumber)) {
+    const normalized = phoneNumber.trim();
+    if (!this.PHONE_REGEX.test(normalized)) {
       throw new BadValueError('Invalid phone number format');
     }
   }
@@ -99,7 +100,7 @@ export class User extends Entity<UserAttributes> {
       emailVerified?: boolean;
       accountExpiry?: Date | null;
       isLocked?: boolean;
-      lockedReason?: string | undefined;
+      lockReason?: string | undefined;
     },
     initialRoles: Role[] = [],
     createdBy: UUID,
@@ -141,7 +142,7 @@ export class User extends Entity<UserAttributes> {
         emailVerified: attributes.emailVerified ?? true,
         accountExpiry: attributes.accountExpiry ?? null,
         isLocked: attributes.isLocked ?? false,
-        lockReason: attributes.lockedReason,
+        lockReason: attributes.lockReason,
       },
       {
         createdBy,
