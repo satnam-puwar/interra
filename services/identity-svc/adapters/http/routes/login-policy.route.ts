@@ -186,7 +186,7 @@ const loginPolicyRoutes: FastifyPluginCallback = (fastify: FastifyInstance) => {
           requires: [
             {
               action: 'login-policy:update',
-              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy', SERVICE_NAME),
+              resource: (req: FastifyRequest): Resource => describeResource(req, 'login-policy:update', SERVICE_NAME),
             },
           ],
         },
