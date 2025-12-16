@@ -375,13 +375,13 @@ export class UserService implements IUserService {
 
     const principalUser = await this.userRepo.getById(principal.userId);
     if (!principalUser) {
-      throw new NotFoundError(`Principal user with ID ${principal.userId.attributes.value} not found`);
+      throw new NotFoundError('Principal user not found');
     }
 
     // Fetch the user entity
     const user = await this.userRepo.getById(payload.userId);
     if (!user) {
-      throw new NotFoundError(`User with ID ${payload.userId.attributes.value} not found`);
+      throw new NotFoundError('User not found');
     }
     if (user.attributes.isLocked === false) {
       return {
@@ -393,10 +393,10 @@ export class UserService implements IUserService {
     // Get tenant external auth ID for FusionAuth API calls
     const tenant = await this.tenantRepo.getById(payload.tenantId);
     if (!tenant) {
-      throw new NotFoundError(`Tenant with ID ${payload.tenantId.attributes.value} not found`);
+      throw new NotFoundError('Tenant not found');
     }
     if (tenant.attributes.externalAuthId === null) {
-      throw new NotFoundError(`External Auth Tenant ID not found for tenant ${payload.tenantId.attributes.value}`);
+      throw new NotFoundError('External Auth Tenant ID not configured');
     }
 
     // Call unlockAccount on the external auth provider
