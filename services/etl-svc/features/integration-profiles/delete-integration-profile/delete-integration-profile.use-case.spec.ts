@@ -110,7 +110,9 @@ describe('DeleteIntegrationProfile Use Case', () => {
       mockRepository.findById.mockResolvedValue(null);
 
       await expect(useCase.handle(mockContext, request)).rejects.toThrow(NotFoundError);
-      await expect(useCase.handle(mockContext, request)).rejects.toThrow('Integration profile not found');
+      await expect(useCase.handle(mockContext, request)).rejects.toThrow(
+        `IntegrationProfile with id ${request.id.attributes.value} not found`,
+      );
       expect(mockRepository.save).not.toHaveBeenCalled();
     });
 
